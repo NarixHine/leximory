@@ -239,9 +239,10 @@ final class BrowserWebView: WKWebView {
         return url
     }
     @ObservationIgnored var committed: ((WKBackForwardListItem) -> Void)?
+    @ObservationIgnored var historyChanged: (() -> Void)?
     @ObservationIgnored var historyGesture: ((URL) -> Bool)?
     @ObservationIgnored var navigationBegan: (() -> Void)?
-    @ObservationIgnored private var pendingScroll: (navigation: WKNavigation, offset: CGFloat)?
+    @ObservationIgnored private var pendingScroll: (navigation: WKNavigation, offset: CGFloat, waitsForPageLoad: Bool)?
     @ObservationIgnored private var currentNavigation: WKNavigation?
     @ObservationIgnored private var inAppRequest: URLRequest?
     @ObservationIgnored private var searchNavigation: WKNavigation?
@@ -267,11 +268,11 @@ final class BrowserWebView: WKWebView {
         web.scrollView.contentInset.bottom = 80
         Task { try? await adBlocker.currentPolicy() }
         observations = [
-            web.observe(\.url, options: [.new]) { [weak self] _, _ in Task { @MainActor in self?.update() } },
+            web.observe(\.url, options: [.new]) { [weak self] _, _ in Task { @MainActor in self?.updateHistory() } },
             web.observe(\.title, options: [.new]) { [weak self] _, _ in Task { @MainActor in self?.update() } },
             web.observe(\.isLoading, options: [.new]) { [weak self] _, _ in Task { @MainActor in self?.update() } },
-            web.observe(\.canGoBack, options: [.new]) { [weak self] _, _ in Task { @MainActor in self?.update() } },
-            web.observe(\.canGoForward, options: [.new]) { [weak self] _, _ in Task { @MainActor in self?.update() } },
+            web.observe(\.canGoBack, options: [.new]) { [weak self] _, _ in Task { @MainActor in self?.updateHistory() } },
+            web.observe(\.canGoForward, options: [.new]) { [weak self] _, _ in Task { @MainActor in self?.updateHistory() } },
             web.observe(\.themeColor, options: [.initial, .new]) { [weak self] _, _ in Task { @MainActor in self?.update() } },
             web.observe(\.underPageBackgroundColor, options: [.initial, .new]) { [weak self] _, _ in Task { @MainActor in self?.update() } },
         ]
@@ -327,7 +328,7 @@ final class BrowserWebView: WKWebView {
         requestedURL = url
         let navigation = loadInBrowser(URLRequest(url: url))
         currentNavigation = navigation
-        if let navigation, let offset { pendingScroll = (navigation, offset) }
+        if let navigation, let offset { pendingScroll = (navigation, offset, false) }
         else { pendingScroll = nil }
         searchNavigation = animateSearch ? navigation : nil
     }
@@ -344,18 +345,23 @@ final class BrowserWebView: WKWebView {
             currentNavigation = web.reload()
         }
     }
-    var scrollPosition: CGFloat { pendingScroll?.offset ?? web.scrollView.contentOffset.y }
-    func go(to item: WKBackForwardListItem, offset: CGFloat) -> WKNavigation? {
+    var scrollPosition: CGFloat {
+        if let pendingScroll, !pendingScroll.waitsForPageLoad { return pendingScroll.offset }
+        return web.scrollView.contentOffset.y
+    }
+    func go(to item: WKBackForwardListItem, offset: CGFloat?) -> WKNavigation? {
         error = nil
         requestedURL = item.url
         let navigation = web.go(to: item)
         currentNavigation = navigation
-        pendingScroll = navigation.map { ($0, offset) }
+        // In-page traversals leave scroll restoration to WebKit and the site.
+        if let navigation, let offset { pendingScroll = (navigation, offset, true) }
+        else { pendingScroll = nil }
         return navigation
     }
     func restoreScrollPosition(_ offset: CGFloat) {
         if error?.url != web.url { error = nil }
-        if web.isLoading, let currentNavigation { pendingScroll = (currentNavigation, offset) }
+        if web.isLoading, let currentNavigation { pendingScroll = (currentNavigation, offset, false) }
         else {
             requestedURL = web.url
             pendingScroll = nil
@@ -379,10 +385,15 @@ final class BrowserWebView: WKWebView {
         web.backgroundColor = pageColor
         web.scrollView.backgroundColor = pageColor
     }
+    private func updateHistory() {
+        update()
+        historyChanged?()
+    }
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         currentNavigation = navigation
         externalURL = nil
-        if pendingScroll?.navigation !== navigation { pendingScroll = nil }
+        if pendingScroll?.navigation === navigation { pendingScroll?.waitsForPageLoad = false }
+        else { pendingScroll = nil }
         pdfDownload?.cancel()
         isPDF = false
         web.invalidateSelection()
@@ -396,7 +407,7 @@ final class BrowserWebView: WKWebView {
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         update()
         if let item = webView.backForwardList.currentItem { committed?(item) }
-        if let pendingScroll, pendingScroll.navigation === navigation {
+        if let pendingScroll, pendingScroll.navigation === navigation, !pendingScroll.waitsForPageLoad {
             Task { @MainActor [weak self] in
                 guard let self, self.pendingScroll?.navigation === navigation else { return }
                 let top = (pendingScroll.offset + webView.scrollView.adjustedContentInset.top) / webView.scrollView.zoomScale

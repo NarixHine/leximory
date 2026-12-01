@@ -41,7 +41,66 @@ private final class ScrollHistoryServer: Sendable {
     }
 }
 
-@MainActor struct BrowserWorkspaceTests {
+@MainActor @Suite(.serialized) struct BrowserWorkspaceTests {
+    @Test func addressBarTraversesSinglePageRoutesBeforeReturningToPreviousSite() async throws {
+        let namespace = "workspace-test." + UUID().uuidString
+        let workspace = BrowserWorkspaceModel(client: client(WorkspaceTransport()), namespace: namespace)
+        let web = workspace.browser.web
+        let server = try await ScrollHistoryServer()
+        defer { server.listener.cancel() }
+        let host = try WebViewTestHost(web)
+        defer {
+            web.stopLoading()
+            host.close()
+            UserDefaults.standard.removeObject(forKey: "browser.recent-web." + namespace)
+            UserDefaults.standard.removeObject(forKey: "browser.web-history." + namespace)
+        }
+        var previousAddress = URLComponents(url: server.origin.appending(path: "previous"), resolvingAgainstBaseURL: false)
+        previousAddress?.host = "localhost"
+        let previousSite = try #require(previousAddress?.url)
+        let feed = server.origin.appending(path: "feed")
+        let thread = server.origin.appending(path: "thread")
+        let replies = try #require(URL(string: "#replies", relativeTo: thread)?.absoluteURL)
+
+        func expectPage(_ url: URL, route: String? = nil) async throws {
+            try await WebViewTestHost.waitUntil { web.url == url && !web.isLoading }
+            try #require(web.url == url)
+            #expect(try await web.evaluateJavaScript("history.state?.route ?? ''") as? String == (route ?? ""))
+        }
+
+        workspace.openURL(previousSite)
+        try await expectPage(previousSite)
+        workspace.openURL(feed)
+        try await expectPage(feed)
+        _ = try await web.evaluateJavaScript("""
+            window.originalDocument = true;
+            history.pushState({route: 'thread'}, '', '/thread');
+            history.pushState({route: 'details'}, '', '/thread');
+            history.pushState({route: 'replies'}, '', '/thread#replies');
+            """)
+        try await expectPage(replies, route: "replies")
+
+        workspace.go(-1)
+        try await expectPage(thread, route: "details")
+        workspace.go(-1)
+        try await expectPage(thread, route: "thread")
+        workspace.go(-1)
+        try await expectPage(feed)
+        #expect(try await web.evaluateJavaScript("window.originalDocument === true") as? Bool == true)
+        workspace.go(-1)
+        try await expectPage(previousSite)
+        workspace.go(1)
+        try await expectPage(feed)
+        workspace.go(1)
+        try await expectPage(thread, route: "thread")
+        web.scrollView.setContentOffset(CGPoint(x: 0, y: 600), animated: false)
+        workspace.visit(.bookmarks)
+        web.scrollView.setContentOffset(.zero, animated: false)
+        workspace.go(-1)
+        try await expectPage(thread, route: "thread")
+        #expect(abs(web.scrollView.contentOffset.y - 600) < 2)
+    }
+
     @Test func webpageHistoryRestoresEachPagesScrollPosition() async throws {
         let namespace = "workspace-test." + UUID().uuidString
         defer {
@@ -85,7 +144,8 @@ private final class ScrollHistoryServer: Sendable {
         workspace.browser.load(second)
         try await waitForPage(second)
         if case .web(let saved) = workspace.history.entries[1].resource {
-            #expect(abs(saved.offset - 420) < 2, "The departing page must be captured before navigation resets its scroll view")
+            let offset = try #require(saved.offset)
+            #expect(abs(offset - 420) < 2, "The departing page must be captured before navigation resets its scroll view")
         }
         web.scrollView.setContentOffset(CGPoint(x: 0, y: 980), animated: false)
         workspace.go(-1)

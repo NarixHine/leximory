@@ -32,7 +32,7 @@ struct WebResource {
     let url: URL
     var bookmarkID: String?
     var item: WKBackForwardListItem?
-    var offset: CGFloat = 0
+    var offset: CGFloat?
 }
 
 private struct RecentReading: Codable {
@@ -523,6 +523,7 @@ struct AnnotationActivity: Identifiable, Codable {
         browser.web.allowsBackForwardNavigationGestures = canSwipe(-1) || canSwipe(1)
         browser.web.search = { [weak self] query in self?.search(query) }
         browser.committed = { [weak self] item in self?.committed(item) }
+        browser.historyChanged = { [weak self] in self?.synchronizeWebHistory() }
         browser.historyGesture = { [weak self] url in self?.handleWebGesture(url) ?? false }
         browser.navigationBegan = { [weak self] in
             guard let self, !restoringWeb else { return }
@@ -531,7 +532,10 @@ struct AnnotationActivity: Identifiable, Codable {
     }
     func visit(_ resource: BrowserResource, rememberingWebPosition: Bool = true) {
         openRequest = UUID(); opening = false
-        if rememberingWebPosition { rememberWebPosition() }
+        if rememberingWebPosition {
+            synchronizeWebHistory()
+            rememberWebPosition()
+        }
         history.visit(BrowserEntry(resource: resource))
         rememberCurrentReading()
         rememberCurrentWebpage()
@@ -553,7 +557,10 @@ struct AnnotationActivity: Identifiable, Codable {
             model.exercise = nil
             return
         }
-        if rememberingWebPosition { rememberWebPosition() }
+        if rememberingWebPosition {
+            synchronizeWebHistory()
+            rememberWebPosition()
+        }
         guard history.go(distance) else { return }
         openRequest = UUID(); opening = false; error = nil
         if case .web(let page) = current.resource {
@@ -561,8 +568,11 @@ struct AnnotationActivity: Identifiable, Codable {
             if let item = page.item, browser.web.backForwardList.currentItem !== item {
                 if browser.go(to: item, offset: page.offset) == nil { browser.load(page.url, offset: page.offset) }
             }
-            else if browser.url != page.url { browser.load(page.url, offset: page.offset) }
-            else { restoringWeb = false; browser.restoreScrollPosition(page.offset) }
+            else if browser.web.url != page.url { browser.load(page.url, offset: page.offset) }
+            else {
+                restoringWeb = false
+                if let offset = page.offset { browser.restoreScrollPosition(offset) }
+            }
         }
         rememberCurrentWebpage()
         acknowledgeCurrent()
@@ -579,11 +589,24 @@ struct AnnotationActivity: Identifiable, Codable {
         restoringWeb = true
         browser.load(url)
     }
-    private func committed(_ item: WKBackForwardListItem) {
-        guard current.isWeb else { return }
-        if case .web(let page) = current.resource, restoringWeb || page.item === item {
+    private func synchronizeWebHistory() {
+        let web = browser.web
+        guard !web.isLoading, browser.error == nil,
+              case .web(let page) = current.resource, let anchor = page.item,
+              let item = web.backForwardList.currentItem else { return }
+        if restoringWeb {
+            guard anchor === item else { return }
             restoringWeb = false
-            let updated = WebResource(url: browser.url ?? item.url, bookmarkID: page.bookmarkID, item: item, offset: page.offset)
+        }
+        guard anchor !== item || page.url != web.url else { return }
+        committed(item)
+    }
+    private func committed(_ item: WKBackForwardListItem) {
+        guard case .web(let page) = current.resource else { return }
+        let url = browser.web.url ?? item.url
+        if restoringWeb || page.item === item {
+            restoringWeb = false
+            let updated = WebResource(url: url, bookmarkID: page.bookmarkID, item: item, offset: page.offset)
             var entry = current; entry.resource = .web(updated); history.replaceCurrent(entry)
             rememberCurrentWebpage()
             return
@@ -591,7 +614,14 @@ struct AnnotationActivity: Identifiable, Codable {
         if let index = history.entries.firstIndex(where: { entry in
             if case .web(let page) = entry.resource { return page.item === item }; return false
         }) { go(index - history.index, rememberingWebPosition: false); return }
-        visit(.web(WebResource(url: browser.url ?? item.url, item: item)), rememberingWebPosition: false)
+        // A single-page app can add several entries before WebKit's observable URL changes.
+        let backList = browser.web.backForwardList.backList
+        if let anchor = backList.lastIndex(where: { $0 === page.item }) {
+            for intermediate in backList.dropFirst(anchor + 1) {
+                history.visit(BrowserEntry(resource: .web(WebResource(url: intermediate.url, item: intermediate))))
+            }
+        }
+        visit(.web(WebResource(url: url, item: item)), rememberingWebPosition: false)
     }
     func rememberCurrentWebpage() {
         guard case .web(let page) = current.resource, page.item != nil else { return }
