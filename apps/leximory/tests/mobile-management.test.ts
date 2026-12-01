@@ -692,9 +692,7 @@ function persistenceFixture(t: import('node:test').TestContext, failure = '', be
         }
         if (name === 'GET')
             return Response.json({
-                result: publication.has(command[1])
-                    ? Buffer.from(JSON.stringify(publication.get(command[1]))).toString('base64')
-                    : null,
+                result: publication.has(command[1]) ? JSON.stringify(publication.get(command[1])) : null,
             })
         if (name === 'DEL') {
             if (!failed && failure === 'outline-state') {

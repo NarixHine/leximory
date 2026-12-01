@@ -40,10 +40,17 @@ test('iOS job publishing preserves payloads, identities, retries and per-owner f
         }
         assert.deepEqual(await publisher.publishArticleImport(input), { eventId: 'wfr_article-stable-id' })
         await publisher.publishArticleImport(input)
-        assert.deepEqual(messages[0], messages[1])
-        assert.equal(messages[0]?.destination, 'https://deployment.example/api/workflows/ios/article-annotation')
-        assert.deepEqual(JSON.parse(messages[0]!.body), input.data)
-        const headers = new Headers(messages[0]!.headers)
+        const [first, retry] = messages
+        assert.ok(first && retry)
+        const { 'upstash-workflow-createdat': firstCreatedAt, ...firstHeaders } = first.headers
+        const { 'upstash-workflow-createdat': retryCreatedAt, ...retryHeaders } = retry.headers
+        assert.match(firstCreatedAt ?? '', /^\d+$/)
+        assert.match(retryCreatedAt ?? '', /^\d+$/)
+        assert.deepEqual({ ...first, headers: firstHeaders }, { ...retry, headers: retryHeaders })
+        assert.equal(first.destination, 'https://deployment.example/api/workflows/ios/article-annotation')
+        assert.deepEqual(JSON.parse(first.body), input.data)
+        const headers = new Headers(firstHeaders)
+        assert.equal(headers.get('upstash-workflow-runid'), 'wfr_article-stable-id')
         assert.equal(headers.get('upstash-retries'), '5')
         assert.match(headers.get('upstash-flow-control-key') ?? '', /^ios-article\.[a-f0-9]{64}$/)
         await publisher.publishAppleSubscription({ environment: 'Sandbox', chain: 'chain-1' }, 'notification-1')

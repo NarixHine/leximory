@@ -89,15 +89,7 @@ for key, value in pairs(ttl) do print('T\\t' .. hex(key) .. '\\t' .. tostring(va
             lose = false
             throw new Error('Response lost after commit')
         }
-        const encoded = (value: unknown) => (typeof value === 'string' ? Buffer.from(value).toString('base64') : value)
-        return Response.json({
-            result:
-                name === 'GET'
-                    ? encoded(result)
-                    : name === 'MGET' && Array.isArray(result)
-                      ? result.map(encoded)
-                      : result,
-        })
+        return Response.json({ result })
     }
     const redis = new Redis({
         url: 'https://guest-redis.fixture.invalid',
