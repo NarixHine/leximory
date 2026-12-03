@@ -12,7 +12,7 @@ import { submitReviewConversation } from '@/server/review/conversation'
 
 const operations = createReviewOperations({
     timeline: getTimelineData,
-    check: checkReview,
+    check: (request, userId) => checkReview(request, userId, true),
     start: (request, userId) => startReview(request, userId, true),
     translation: submitReviewTranslation,
     conversation: submitReviewConversation,

@@ -2,7 +2,7 @@ import 'server-only'
 import { after, NextResponse } from 'next/server'
 import { Lang } from '@repo/env/config'
 import { z } from '@repo/schema'
-import { redis } from '@repo/kv/redis'
+import { publishReviewEvaluation } from './native-progress'
 import { getFlashback, updateFlashbackReview } from '@/server/db/flashback'
 import { evaluateReviewTranslation } from '@/server/ai/evaluate-review-translation'
 
@@ -59,8 +59,7 @@ export async function submitReviewTranslation(request: Request, userId: string) 
         })
 
         const progressKey = getReviewProgressKey(userId, date, lang)
-        await redis.set(progressKey, {
-            stage: 'complete',
+        await publishReviewEvaluation(progressKey, {
             story: flashback.story,
             translations: nextTranslations,
             conversation: flashback.conversation,
@@ -78,25 +77,19 @@ export async function submitReviewTranslation(request: Request, userId: string) 
 
                 const latestFlashback = await getFlashback({ userId, date, lang })
                 const latestTranslation = latestFlashback?.translations[index]
-                if (
-                    !latestFlashback ||
-                    !latestTranslation ||
-                    latestTranslation.submission !== submission
-                ) {
+                if (!latestFlashback || !latestTranslation || latestTranslation.submission !== submission) {
                     return
                 }
 
-                const completedTranslations = latestFlashback.translations.map(
-                    (item, itemIndex) => {
-                        if (itemIndex !== index) return item
-                        return {
-                            ...item,
-                            status: 'complete' as const,
-                            feedback,
-                            evaluatedAt: new Date().toISOString(),
-                        }
-                    },
-                )
+                const completedTranslations = latestFlashback.translations.map((item, itemIndex) => {
+                    if (itemIndex !== index) return item
+                    return {
+                        ...item,
+                        status: 'complete' as const,
+                        feedback,
+                        evaluatedAt: new Date().toISOString(),
+                    }
+                })
 
                 await updateFlashbackReview({
                     userId,
@@ -106,8 +99,7 @@ export async function submitReviewTranslation(request: Request, userId: string) 
                     conversation: latestFlashback.conversation,
                 })
 
-                await redis.set(progressKey, {
-                    stage: 'complete',
+                await publishReviewEvaluation(progressKey, {
                     story: latestFlashback.story,
                     translations: completedTranslations,
                     conversation: latestFlashback.conversation,
@@ -117,11 +109,7 @@ export async function submitReviewTranslation(request: Request, userId: string) 
 
                 const latestFlashback = await getFlashback({ userId, date, lang })
                 const latestTranslation = latestFlashback?.translations[index]
-                if (
-                    !latestFlashback ||
-                    !latestTranslation ||
-                    latestTranslation.submission !== submission
-                ) {
+                if (!latestFlashback || !latestTranslation || latestTranslation.submission !== submission) {
                     return
                 }
 
@@ -143,8 +131,7 @@ export async function submitReviewTranslation(request: Request, userId: string) 
                     conversation: latestFlashback.conversation,
                 })
 
-                await redis.set(progressKey, {
-                    stage: 'complete',
+                await publishReviewEvaluation(progressKey, {
                     story: latestFlashback.story,
                     translations: failedTranslations,
                     conversation: latestFlashback.conversation,

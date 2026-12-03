@@ -26,14 +26,16 @@ struct ReviewSessionView: View {
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { loadStatusHeight = $0 }
                     .padding(.top, 12)
                     .padding(.horizontal, 20)
-                if let exercise = model.exercise {
-                    let trayTop = max(64, loadStatusHeight + 20)
-                    let usableHeight = max(160, min(geometry.size.height, keyboardTop ?? geometry.size.height) - chromeHeight - trayTop - 12)
-                    ReviewExerciseView(model: model, index: { if case .translation(let index) = exercise { return index }; return nil }(), availableHeight: usableHeight)
-                        .id(exercise).frame(height: usableHeight).padding(.horizontal, 16).padding(.top, trayTop)
-                        .transition(.opacity.combined(with: .offset(y: -12)))
-                }
-            }.animation(reduceMotion ? nil : .spring(response: 0.46, dampingFraction: 0.9), value: model.exercise)
+                ZStack(alignment: .top) {
+                    if let exercise = model.exercise {
+                        let trayTop = max(64, loadStatusHeight + 20)
+                        let usableHeight = max(160, min(geometry.size.height, keyboardTop ?? geometry.size.height) - chromeHeight - trayTop - 12)
+                        ReviewExerciseView(model: model, index: { if case .translation(let index) = exercise { return index }; return nil }(), availableHeight: usableHeight)
+                            .id(exercise).frame(height: usableHeight).padding(.horizontal, 16).padding(.top, trayTop)
+                            .transition(reduceMotion ? .identity : .opacity.combined(with: .offset(y: -12)))
+                    }
+                }.animation(reduceMotion ? nil : .spring(response: 0.46, dampingFraction: 0.9), value: model.exercise)
+            }
             .background(ReviewKeyboardProbe { top, duration in
                 withAnimation(reduceMotion ? nil : .timingCurve(0.22, 1, 0.36, 1, duration: max(0.3, duration))) { keyboardTop = top }
             })
@@ -91,12 +93,12 @@ struct ReviewSessionView: View {
                 ForEach(translations) { task in
                     taskPill(task.value.keyword, symbol: task.value.status == .pending ? "hourglass" : nil, completed: task.value.status == .complete) {
                         open(.translation(task.index), target: "translation-\(task.index)")
-                    }.reviewTaskID("translation-\(task.index)", onPosition: { taskPoints["translation-\(task.index)"] = $0 })
+                    }.modifier(LeximoryFadeIn()).reviewTaskID("translation-\(task.index)", onPosition: { taskPoints["translation-\(task.index)"] = $0 })
                 }
                 if model.snapshot?.conversation != nil {
                     Button { open(.conversation, target: "conversation") } label: {
                         if let frame = ReviewArtwork.blackFrames[0] { Image(uiImage: frame).resizable().scaledToFit().frame(width: 146, height: 80).contentShape(.rect) }
-                    }.buttonStyle(.plain).reviewTaskID("conversation", onPosition: { taskPoints["conversation"] = $0 })
+                    }.buttonStyle(.plain).modifier(LeximoryFadeIn()).reviewTaskID("conversation", onPosition: { taskPoints["conversation"] = $0 })
                         .accessibilityLabel(model.snapshot?.conversationUnlocked == true ? "每日练笔" : "每日练笔，完成六成翻译后解锁")
                         .accessibilityIdentifier("review-task-conversation")
                 }
@@ -123,38 +125,24 @@ struct ReviewSessionView: View {
         }.buttonStyle(.plain).opacity(completed ? 0.6 : 1).accessibilityIdentifier("review-task-" + title).accessibilityLabel("\(title)\(completed ? "，已完成" : "")")
     }
     private func open(_ item: ReviewExercise, target: String) {
-        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { model.exercise = item }
+        model.exercise = item
         if let point = taskPoints[target] { cat.move(to: point, reduceMotion: reduceMotion) }
     }
 }
 
 private struct ReviewLoadingPill: View {
     let title: String
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: 10) {
-            Group {
-                if reduceMotion {
-                    Image(systemName: "hourglass").font(.subheadline)
-                } else {
-                    ProgressView().controlSize(.small).tint(LeximoryPalette.paper)
-                }
-            }
-            .accessibilityHidden(true)
-
-            Text(title)
-                .displayFont(19, relativeTo: .headline)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .foregroundStyle(LeximoryPalette.paper)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .frame(minHeight: 44)
-        .background(Color(uiColor: LeximoryPalette.readingInkUI), in: .capsule)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("review-loading")
-        .allowsHitTesting(false)
+        LeximoryLoadingLabel(title: title, tint: LeximoryPalette.paper)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .frame(minHeight: 44)
+            .background(Color(uiColor: LeximoryPalette.readingInkUI), in: .capsule)
+            .modifier(LeximoryFadeIn())
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("review-loading")
+            .allowsHitTesting(false)
     }
 }
 

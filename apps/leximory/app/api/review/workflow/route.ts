@@ -12,11 +12,16 @@ import { ACTION_QUOTA_COST } from '@repo/env/config'
 import { articleAnnotationPrompt } from '@/server/ai/annotate'
 import { fixDumbPunctuation } from '@repo/utils'
 import { redis } from '@repo/kv/redis'
-import { createFlashback, getFlashback } from '@/server/db/flashback'
+import { createFlashback, getFlashback, saveFlashbackStory } from '@/server/db/flashback'
 import { getReviewLanguageCopy } from '@/lib/review-language'
 import { LEXIMORY_WORLD_VIEW, type ReviewConversation } from '@/lib/review'
 
-import { publishReviewTranslation, replaceNativeReviewProgress } from '@/server/review/native-progress'
+import {
+    finishNativeReviewStory,
+    publishNativeReviewExercises,
+    publishReviewTranslation,
+    replaceNativeReviewProgress,
+} from '@/server/review/native-progress'
 
 const nativeTranslationSchema = z.object({
     prompt: z.string().trim().min(1),
@@ -30,6 +35,7 @@ interface StoryWorkflowPayload {
     storyStyle?: string
     progressKey: string
     generationId?: string
+    exercisesFirst?: true
 }
 
 interface GeneratedConversation {
@@ -49,12 +55,7 @@ type PendingReviewResult =
     | { kind: 'translations'; value: Array<{ prompt: string; answer: string; keyword: string }> }
     | { kind: 'conversation'; value: GeneratedConversation | null }
 
-const buildStoryConfig = async (
-    comments: string[],
-    lang: Lang,
-    userId: string,
-    storyStyle?: string,
-) => ({
+const buildStoryConfig = async (comments: string[], lang: Lang, userId: string, storyStyle?: string) => ({
     instructions: `
         你是一位专业的${getLanguageStrategy(lang).name}教师，擅长为语言学习者创作包含指定词汇的短篇故事，帮助他们记忆单词。
         
@@ -73,7 +74,7 @@ const buildStoryConfig = async (
         ${await getLanguageServerStrategy(lang).getAccentPrompt(userId)}
         请使用以下关键词创作一个短故事，全文使用${getLanguageStrategy(lang).name}。关键词在文中用<must></must>包裹来表示。
         关键词：
-        ${comments.map(comment => `${parseCommentParams(comment)[1]}（义项：${parseCommentParams(comment)[2]}）`).join('\n')}
+        ${comments.map((comment) => `${parseCommentParams(comment)[1]}（义项：${parseCommentParams(comment)[2]}）`).join('\n')}
     `,
     maxOutputTokens: 6000,
     ...miniAI,
@@ -91,7 +92,7 @@ const buildStoryConfig = async (
  */
 const extractTitleAndStory = (text: string): { title: string; rawStory: string } => {
     const lines = text.split('\n')
-    const titleIndex = lines.findIndex(line => /^##[^#]/.test(line.trim()))
+    const titleIndex = lines.findIndex((line) => /^##[^#]/.test(line.trim()))
 
     if (titleIndex === -1) {
         return { title: 'Untitled Story', rawStory: text.trim() }
@@ -101,9 +102,7 @@ const extractTitleAndStory = (text: string): { title: string; rawStory: string }
         .trim()
         .replace(/^##\s*/, '')
         .trim()
-    const rawStory = [...lines.slice(0, titleIndex), ...lines.slice(titleIndex + 1)]
-        .join('\n')
-        .trim()
+    const rawStory = [...lines.slice(0, titleIndex), ...lines.slice(titleIndex + 1)].join('\n').trim()
 
     return { title: title || 'Untitled Story', rawStory }
 }
@@ -113,7 +112,7 @@ const chunkText = (text: string, maxLength: number): string[] => {
     if (text.length <= maxLength) return [text]
 
     const chunks: string[] = []
-    const paragraphs = text.split(/\n\s*\n/).filter(p => p.trim())
+    const paragraphs = text.split(/\n\s*\n/).filter((p) => p.trim())
     let currentChunk = ''
 
     for (const paragraph of paragraphs) {
@@ -133,9 +132,7 @@ const chunkText = (text: string, maxLength: number): string[] => {
                         sentenceChunk = ''
                     }
                     for (let i = 0; i < sentence.length; i += maxLength) {
-                        chunks.push(
-                            sentence.slice(i, Math.min(i + maxLength, sentence.length)).trim(),
-                        )
+                        chunks.push(sentence.slice(i, Math.min(i + maxLength, sentence.length)).trim())
                     }
                 } else if ((sentenceChunk + sentence).length >= maxLength) {
                     chunks.push(sentenceChunk.trim())
@@ -160,25 +157,24 @@ const chunkText = (text: string, maxLength: number): string[] => {
         chunks.push(currentChunk.trim())
     }
 
-    return chunks.filter(chunk => chunk)
+    return chunks.filter((chunk) => chunk)
 }
 
 async function generateConversation(
     words: Awaited<ReturnType<typeof getWordsWithin>>,
     reviewCopy: ReturnType<typeof getReviewLanguageCopy>,
+    model: typeof miniAI | typeof nanoAI = miniAI,
 ): Promise<GeneratedConversation> {
-    const selectedWords = [...words]
-        .sort(() => 0.5 - Math.random())
-        .slice(0, Math.min(8, words.length))
+    const selectedWords = [...words].sort(() => 0.5 - Math.random()).slice(0, Math.min(8, words.length))
     const selectedKeywords = selectedWords
-        .map(word => {
+        .map((word) => {
             const parts = word.word.replace(/\{\{|\}\}/g, '').split('||')
             return parts[1] || parts[0]
         })
         .filter(Boolean)
 
     const { object } = await generateObject({
-        ...miniAI,
+        ...model,
         schema: z.object({
             prompt: z.string(),
         }),
@@ -222,7 +218,7 @@ function reviewConversation(value: GeneratedConversation | null): ReviewConversa
 }
 
 export const { POST } = serve<StoryWorkflowPayload>(async context => {
-    const { date, lang, userId, storyStyle, progressKey, generationId } = context.requestPayload
+    const { date, lang, userId, storyStyle, progressKey, generationId, exercisesFirst } = context.requestPayload
     const reviewLang = lang as Lang
     const languageStrategy = getLanguageStrategy(reviewLang)
     const reviewCopy = getReviewLanguageCopy(reviewLang)
@@ -233,9 +229,7 @@ export const { POST } = serve<StoryWorkflowPayload>(async context => {
         async () => {
             const targetDate = new Date(date)
             const today = new Date()
-            const daysDiff = Math.floor(
-                (today.getTime() - targetDate.getTime()) / (1000 * 60 * 60 * 24),
-            )
+            const daysDiff = Math.floor((today.getTime() - targetDate.getTime()) / (1000 * 60 * 60 * 24))
 
             const allWords = await getWordsWithin({
                 fromDayAgo: daysDiff,
@@ -243,7 +237,7 @@ export const { POST } = serve<StoryWorkflowPayload>(async context => {
                 userId,
             })
 
-            const words = allWords.filter(word => word.lang === reviewLang)
+            const words = allWords.filter((word) => word.lang === reviewLang)
 
             if (words.length === 0) {
                 throw new Error('No words found for the specified date')
@@ -260,7 +254,7 @@ export const { POST } = serve<StoryWorkflowPayload>(async context => {
             }
 
             return {
-                comments: words.map(w => w.word),
+                comments: words.map((w) => w.word),
                 words,
                 translationQuotaExceeded,
                 selectedNativeWords: generationId ? [...words].sort(() => 0.5 - Math.random()).slice(0, 5) : [],
@@ -269,16 +263,23 @@ export const { POST } = serve<StoryWorkflowPayload>(async context => {
     )
 
     if (generationId) {
-        const [raw, writing] = await Promise.all([
+        const generateRawStory = () =>
             context.run('generate-native-story', async () => {
                 const config = await buildStoryConfig(comments, reviewLang, userId, storyStyle)
                 const { text } = await generateText({ ...config, temperature: 1.2 })
                 return extractTitleAndStory(text)
-            }),
-            context.run('generate-native-conversation', () => generateConversation(words, reviewCopy)),
-            ...selectedNativeWords.map(word =>
+            })
+        const generateWriting = () =>
+            context.run('generate-native-conversation', () =>
+                generateConversation(words, reviewCopy, exercisesFirst ? nanoAI : miniAI),
+            )
+        const generateTranslations = () =>
+            selectedNativeWords.map((word) =>
                 context.run(`generate-native-translation-${word.id}`, async () => {
-                    const progress = await redis.get<{ generationId?: string; published?: Record<string, boolean> }>(progressKey)
+                    const progress = await redis.get<{
+                        generationId?: string
+                        published?: Record<string, boolean>
+                    }>(progressKey)
                     if (progress?.generationId !== generationId || progress.published?.[word.id]) return
                     const [original, lemma, definition] = parseCommentParams(word.word)
                     const keyword = original || lemma
@@ -292,11 +293,38 @@ export const { POST } = serve<StoryWorkflowPayload>(async context => {
                     })
                     await publishReviewTranslation(progressKey, generationId, word.id, { ...object, keyword })
                 }),
-            ),
-        ])
+            )
 
+        // Keep the original step order for runs which started before exercises were saved separately.
+        const [raw, writing] = exercisesFirst
+            ? ([null, (await Promise.all([generateWriting(), ...generateTranslations()]))[0]] as const)
+            : await Promise.all([generateRawStory(), generateWriting(), ...generateTranslations()])
+
+        if (exercisesFirst) {
+            const active = await context.run('save-native-exercises', async () => {
+                const progress = await redis.get<{
+                    generationId?: string
+                    exercisesReady?: boolean
+                    translations: ReviewGenerationProgress['translations']
+                }>(progressKey)
+                if (progress?.generationId !== generationId) return false
+                if (progress.exercisesReady) return true
+                const existing = await getFlashback({ userId, date, lang })
+            const review = existing ?? {
+                story: '',
+                translations: progress.translations ?? [],
+                conversation: reviewConversation(writing),
+            }
+            if (!existing) await createFlashback({ userId, date, lang, ...review })
+            await publishNativeReviewExercises(progressKey, generationId, review)
+            return true
+            })
+            if (!active) return
+        }
+
+        const { rawStory, title } = raw ?? (await generateRawStory())
         const annotated = await Promise.all(
-            chunkText(raw.rawStory, languageStrategy.maxChunkSize).map((chunk, index) =>
+            chunkText(rawStory, languageStrategy.maxChunkSize).map((chunk, index) =>
                 context.run(`annotate-native-chunk-${index}`, async () => {
                     const config = await articleAnnotationPrompt(reviewLang, chunk, false, userId, true)
                     return (await generateText(config)).text
@@ -304,12 +332,24 @@ export const { POST } = serve<StoryWorkflowPayload>(async context => {
             ),
         )
 
+        const annotatedStory = `## ${title}\n\n${fixDumbPunctuation(annotated.join('\n\n'))}`
+        if (exercisesFirst) {
+            await context.run('save-native-story', async () => {
+                await saveFlashbackStory({ userId, date, lang, story: annotatedStory })
+                await finishNativeReviewStory(progressKey, generationId, annotatedStory)
+            })
+            return
+        }
+
         await context.run('save-native-flashback', async () => {
-            const progress = await redis.get<{ generationId?: string; translations: ReviewGenerationProgress['translations'] }>(progressKey)
+            const progress = await redis.get<{
+                generationId?: string
+                translations: ReviewGenerationProgress['translations']
+            }>(progressKey)
             if (progress?.generationId !== generationId) return
             const existing = await getFlashback({ userId, date, lang })
             const content = existing ?? {
-                story: `## ${raw.title}\n\n${fixDumbPunctuation(annotated.join('\n\n'))}`,
+                story: annotatedStory,
                 translations: progress.translations ?? [],
                 conversation: reviewConversation(writing),
             }
@@ -317,7 +357,12 @@ export const { POST } = serve<StoryWorkflowPayload>(async context => {
             // The published order is the same order used by submission indexes.
             if (!existing) await createFlashback({ userId, date, lang, ...content })
             const { story, translations, conversation } = content
-            await replaceNativeReviewProgress(progressKey, generationId, { stage: 'complete', story, translations, conversation })
+            await replaceNativeReviewProgress(progressKey, generationId, {
+                stage: 'complete',
+                story,
+                translations,
+                conversation,
+            })
         })
         return
     }
@@ -367,9 +412,7 @@ export const { POST } = serve<StoryWorkflowPayload>(async context => {
         const annotationConfigs = await context.run('build-annotation-configs', async () => {
             const chunks = chunkText(rawStory, languageStrategy.maxChunkSize)
             return Promise.all(
-                chunks.map(chunk =>
-                    articleAnnotationPrompt(reviewLang, chunk, false, userId, true),
-                ),
+                chunks.map((chunk) => articleAnnotationPrompt(reviewLang, chunk, false, userId, true)),
             )
         })
 
@@ -396,9 +439,7 @@ export const { POST } = serve<StoryWorkflowPayload>(async context => {
             return []
         }
 
-        const selectedWords = [...words]
-            .sort(() => 0.5 - Math.random())
-            .slice(0, Math.min(5, words.length))
+        const selectedWords = [...words].sort(() => 0.5 - Math.random()).slice(0, Math.min(5, words.length))
 
         const { text } = await generateText({
             instructions: `Create translation exercises for learners of ${reviewCopy.targetLanguageName}. Return ONLY a JSON array, no markdown, no explanation.
@@ -412,11 +453,11 @@ For each vocabulary word:
 Format: [{"prompt": "...", "answer": "...", "keyword": "..."}]`,
             prompt: `Create ${selectedWords.length} translation exercises for these ${reviewCopy.targetLanguageName} vocabulary words:
 ${selectedWords
-    .map((w, i) => {
-        const parts = w.word.replace(/\{\{|\}\}/g, '').split('||')
-        return `${i + 1}. ${parts[0]} - ${parts[2] || parts[1]}`
-    })
-    .join('\n')}`,
+.map((w, i) => {
+    const parts = w.word.replace(/\{\{|\}\}/g, '').split('||')
+    return `${i + 1}. ${parts[0]} - ${parts[2] || parts[1]}`
+})
+.join('\n')}`,
             maxOutputTokens: 2000,
             ...miniAI,
         })
@@ -436,17 +477,17 @@ ${selectedWords
     const conversationPromise = context.run('generate-conversation', () => generateConversation(words, reviewCopy))
 
     const pending = new Map<string, Promise<PendingReviewResult>>([
-        ['story', storyPromise.then(story => ({ kind: 'story' as const, value: story }))],
+        ['story', storyPromise.then((story) => ({ kind: 'story' as const, value: story }))],
         [
             'translations',
-            translationsPromise.then(translations => ({
+            translationsPromise.then((translations) => ({
                 kind: 'translations' as const,
                 value: translations,
             })),
         ],
         [
             'conversation',
-            conversationPromise.then(generatedConversation => ({
+            conversationPromise.then((generatedConversation) => ({
                 kind: 'conversation' as const,
                 value: generatedConversation,
             })),
@@ -525,6 +566,6 @@ ${selectedWords
 }, {
     failureFunction: async ({ context }) => {
         const { progressKey, generationId } = context.requestPayload
-        if (generationId) await replaceNativeReviewProgress(progressKey, generationId, null)
+        if (generationId) await finishNativeReviewStory(progressKey, generationId, null)
     },
 })

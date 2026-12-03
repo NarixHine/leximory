@@ -73,7 +73,12 @@ struct ReviewMovingCat: View {
                         .position(sample.position)
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        }.allowsHitTesting(false).accessibilityHidden(true)
+        }
+        .transaction {
+            $0.animation = nil
+            $0.disablesAnimations = true
+        }
+        .allowsHitTesting(false).accessibilityHidden(true)
             .task(id: driver.journey?.id) {
                 guard let journey = driver.journey else { return }
                 do { try await Task.sleep(for: .seconds(journey.motion.duration)) } catch { return }

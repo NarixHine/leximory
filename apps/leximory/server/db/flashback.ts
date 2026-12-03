@@ -107,6 +107,24 @@ export async function createFlashback({
     return data
 }
 
+export async function saveFlashbackStory({
+    userId,
+    date,
+    lang,
+    story,
+}: Pick<CreateFlashbackParams, 'userId' | 'date' | 'lang' | 'story'>) {
+    await assertUserActive(userId)
+    await supabase
+        .from('flashbacks')
+        .update({ story })
+        .eq('user', userId)
+        .eq('date', date)
+        .eq('lang', lang)
+        .select('story')
+        .single()
+        .throwOnError()
+}
+
 export async function updateFlashbackReview({
     userId,
     date,

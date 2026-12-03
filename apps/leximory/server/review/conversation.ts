@@ -2,7 +2,7 @@ import 'server-only'
 import { after, NextResponse } from 'next/server'
 import { Lang } from '@repo/env/config'
 import { z } from '@repo/schema'
-import { redis } from '@repo/kv/redis'
+import { publishReviewEvaluation } from './native-progress'
 import { getFlashback, updateFlashbackReview } from '@/server/db/flashback'
 import { evaluateReviewConversation } from '@/server/ai/evaluate-review-conversation'
 import { getConversationUnlockProgress } from '@/lib/review'
@@ -57,8 +57,7 @@ export async function submitReviewConversation(request: Request, userId: string)
         })
 
         const progressKey = getReviewProgressKey(userId, date, lang)
-        await redis.set(progressKey, {
-            stage: 'complete',
+        await publishReviewEvaluation(progressKey, {
             story: flashback.story,
             translations: flashback.translations,
             conversation: nextConversation,
@@ -74,10 +73,7 @@ export async function submitReviewConversation(request: Request, userId: string)
                 })
 
                 const latestFlashback = await getFlashback({ userId, date, lang })
-                if (
-                    !latestFlashback?.conversation ||
-                    latestFlashback.conversation.submission !== submission
-                ) {
+                if (!latestFlashback?.conversation || latestFlashback.conversation.submission !== submission) {
                     return
                 }
 
@@ -100,8 +96,7 @@ export async function submitReviewConversation(request: Request, userId: string)
                     conversation: completedConversation,
                 })
 
-                await redis.set(progressKey, {
-                    stage: 'complete',
+                await publishReviewEvaluation(progressKey, {
                     story: latestFlashback.story,
                     translations: latestFlashback.translations,
                     conversation: completedConversation,
@@ -110,10 +105,7 @@ export async function submitReviewConversation(request: Request, userId: string)
                 console.error('Failed to evaluate review conversation:', error)
 
                 const latestFlashback = await getFlashback({ userId, date, lang })
-                if (
-                    !latestFlashback?.conversation ||
-                    latestFlashback.conversation.submission !== submission
-                ) {
+                if (!latestFlashback?.conversation || latestFlashback.conversation.submission !== submission) {
                     return
                 }
 
@@ -133,8 +125,7 @@ export async function submitReviewConversation(request: Request, userId: string)
                     conversation: failedConversation,
                 })
 
-                await redis.set(progressKey, {
-                    stage: 'complete',
+                await publishReviewEvaluation(progressKey, {
                     story: latestFlashback.story,
                     translations: latestFlashback.translations,
                     conversation: failedConversation,

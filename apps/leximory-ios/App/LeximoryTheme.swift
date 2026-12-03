@@ -53,6 +53,42 @@ enum LeximoryLayout {
     static let textGalleryMeasure: CGFloat = 880
 }
 
+struct LeximoryLoadingLabel: View {
+    let title: String
+    let tint: Color
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Group {
+                if reduceMotion {
+                    Image(systemName: "hourglass").font(.subheadline)
+                } else {
+                    ProgressView().controlSize(.small).tint(tint)
+                }
+            }
+            .accessibilityHidden(true)
+
+            Text(title)
+                .displayFont(19, relativeTo: .headline)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(tint)
+    }
+}
+
+struct LeximoryFadeIn: ViewModifier {
+    @State private var appeared = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(appeared || reduceMotion ? 1 : 0.55)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: appeared)
+            .onAppear { appeared = true }
+    }
+}
+
 /// Shows a watercolor lawn and three running sprite frames.
 struct ReadingLoadingIndicator: View {
     let label: String

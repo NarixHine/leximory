@@ -336,11 +336,8 @@ struct DefinitionView: View {
                             .interfaceFont(17).buttonStyle(.borderedProminent).tint(LeximoryPalette.ink)
                             .foregroundStyle(LeximoryPalette.paper)
                     } else if waiting {
-                        HStack(spacing: 10) {
-                            ProgressView().tint(LeximoryPalette.muted)
-                            Text("正在理解语境").interfaceFont(15)
-                                .foregroundStyle(LeximoryPalette.muted)
-                        }.frame(maxWidth: .infinity, minHeight: waiting && topTrayHeight != nil ? 32 : 24, alignment: .center)
+                        LeximoryLoadingLabel(title: "正在理解语境", tint: LeximoryPalette.muted)
+                            .frame(maxWidth: .infinity, minHeight: topTrayHeight != nil ? 32 : 24)
                     } else if client == nil && guest == nil { Text("示例模式暂不支持生成语境释义。").foregroundStyle(LeximoryPalette.muted) }
                 case .failed(let message, _):
                     Text(message).foregroundStyle(LeximoryPalette.muted)

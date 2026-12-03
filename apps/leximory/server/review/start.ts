@@ -26,12 +26,16 @@ export async function startReview(req: Request, userId: string, native = false) 
 
         if (existingFlashback) {
             // Return existing data immediately
-            await redis.set(progressKey, {
-                stage: 'complete',
-                story: existingFlashback.story,
-                translations: existingFlashback.translations,
-                conversation: existingFlashback.conversation,
-            })
+            await redis.set(
+                progressKey,
+                {
+                    stage: 'complete',
+                    story: existingFlashback.story,
+                    translations: existingFlashback.translations,
+                    conversation: existingFlashback.conversation,
+                },
+                { nx: true },
+            )
             console.log('Returning cached flashback for review generation')
             return NextResponse.json({ success: true, cached: true })
         }
@@ -39,13 +43,24 @@ export async function startReview(req: Request, userId: string, native = false) 
         const generationId = native ? randomUUID() : undefined
         const initial = { stage: 'story', story: null, translations: null, conversation: null }
         const claimed = generationId
-            ? await redis.set(progressKey, { ...initial, translations: [], published: {}, generationId }, { nx: true, ex: 900 })
+            ? await redis.set(
+                  progressKey,
+                  { ...initial, translations: [], published: {}, generationId },
+                  { nx: true, ex: 900 },
+              )
             : await redis.set(progressKey, initial, { nx: true })
 
         if (!claimed) return NextResponse.json({ success: true, inProgress: true })
 
         try {
-            await generateStory({ date, lang, userId, progressKey, generationId })
+            await generateStory({
+                date,
+                lang,
+                userId,
+                progressKey,
+                generationId,
+                exercisesFirst: generationId ? true : undefined,
+            })
         } catch (error) {
             if (generationId) await replaceNativeReviewProgress(progressKey, generationId, null)
             throw error
