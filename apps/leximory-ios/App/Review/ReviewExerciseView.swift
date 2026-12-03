@@ -15,7 +15,10 @@ struct ReviewExerciseView: View {
     private var translationFont: UIFont { LeximoryTypography.proseUI(translationFontSize, language: learningLanguageName(model.selection.language)) }
     private var inputHeight: CGFloat { index == nil ? editorHeight : max(60, max(editorHeight, translationFont.lineHeight * 2 + 16)) }
 
-    private var key: String { index.map { "translation-\($0)" } ?? "conversation" }
+    private var key: String {
+        guard let translation else { return "conversation" }
+        return "translation-\(translation.keyword)\n\(translation.prompt)"
+    }
     private var translation: ReviewTranslation? {
         guard let index, let items = model.snapshot?.translations, items.indices.contains(index) else { return nil }
         return items[index]
@@ -32,7 +35,7 @@ struct ReviewExerciseView: View {
     }
     private var canSubmit: Bool {
         let text = draft.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        return sync?.online != false && !locked && !model.submitting && !model.awaitingConfirmation && status != .pending && !text.isEmpty && text.utf16.count <= limit
+        return model.snapshot?.exists == true && sync?.online != false && !locked && !model.submitting && !model.awaitingConfirmation && status != .pending && !text.isEmpty && text.utf16.count <= limit
     }
     var body: some View {
         VStack(spacing: 12) {

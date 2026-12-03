@@ -5,10 +5,16 @@ import OpenAPIRuntime
 import HTTPTypes
 
 actor ReviewFixtureTransport: ClientTransport {
-    private var translations: [[String: Any]] = ["quiet", "river", "discover", "connection", "wonder"].enumerated().map { index, word in
-        ["prompt": "我们在河边发现了一个安静的地方。", "answer": "We discovered a quiet place by the river.", "keyword": word,
-         "status": index < 2 ? "complete" : "idle", "submission": index < 2 ? "We found a quiet place." : NSNull(), "feedback": NSNull()]
-    }
+    private var translations: [[String: Any]] = {
+        let streaming = ProcessInfo.processInfo.arguments.contains("--review-stream-fixture")
+        let words = streaming ? ["discover", "quiet", "river", "connection", "wonder"]
+            : ["quiet", "river", "discover", "connection", "wonder"]
+        return words.map { word in
+            let complete = word == "quiet" || word == "river"
+            return ["prompt": "我们在河边发现了一个安静的地方。", "answer": "We discovered a quiet place by the river.", "keyword": word,
+                    "status": complete ? "complete" : "idle", "submission": complete ? "We found a quiet place." : NSNull(), "feedback": NSNull()]
+        }
+    }()
     private var conversation: [String: Any] = ["prompt": "小黑猫问：今天有什么让你停下脚步的小事？", "keywords": ["quiet", "discover", "wonder"], "status": "idle", "submission": NSNull(), "feedback": NSNull(), "reply": NSNull()]
     private var pendingIndex: Int?
     private var pendingConversation = false
@@ -50,11 +56,30 @@ actor ReviewFixtureTransport: ClientTransport {
                 }
             }
             payload = ["exists": true, "inProgress": false, "stage": "complete", "story": "A quiet story", "translations": translations, "conversation": conversation]
-            if ProcessInfo.processInfo.arguments.contains("--review-stream-fixture"), reads < 4, pendingIndex == nil {
-                payload["exists"] = false
-                payload["inProgress"] = true
-                payload["translations"] = reads == 2 ? [] : Array(translations.prefix(3))
-                payload["conversation"] = NSNull()
+            if ProcessInfo.processInfo.arguments.contains("--review-stream-fixture"),
+               request.headerFields[.accept] == "application/x-ndjson", reads == 1 {
+                let frames: [[String: Any]] = [
+                    ["exists": false, "inProgress": true, "translations": Array(translations.prefix(1))],
+                    ["exists": false, "inProgress": true, "translations": []],
+                    ["exists": false, "inProgress": true, "translations": Array(translations.prefix(3))],
+                    ["exists": false, "inProgress": true, "translations": translations],
+                    payload,
+                ]
+                let lines = try frames.map { Array(try JSONSerialization.data(withJSONObject: $0) + Data([10]))[...] }
+                let chunks = AsyncThrowingStream<ArraySlice<UInt8>, Error> { continuation in
+                    let task = Task {
+                        do {
+                            for (line, delay) in zip(lines, [0, 2, 3, 2, 9]) {
+                                try await Task.sleep(for: .seconds(delay))
+                                continuation.yield(line)
+                            }
+                            continuation.finish()
+                        } catch { continuation.finish(throwing: error) }
+                    }
+                    continuation.onTermination = { _ in task.cancel() }
+                }
+                return (HTTPResponse(status: .ok, headerFields: [.contentType: "application/x-ndjson"]),
+                        HTTPBody(chunks, length: .unknown, iterationBehavior: .single))
             }
 
         } else {

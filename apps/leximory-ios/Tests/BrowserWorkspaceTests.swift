@@ -461,7 +461,8 @@ private final class ScrollHistoryServer: Sendable {
     @Test func reviewBackDismissesEachTrayBeforeLeavingTheLawn() {
         let workspace = BrowserWorkspaceModel(client: client(WorkspaceTransport()), namespace: "workspace-test." + UUID().uuidString)
         workspace.visit(.review)
-        workspace.openReview(ReviewSelection(date: "2026-10-13", language: "en"))
+        workspace.openReview(ReviewSelection(date: "2026-02-03", language: "en"))
+        #expect(workspace.addressLabel == "02/03 每日复习")
         guard case .reviewSession(let model) = workspace.current.resource else { Issue.record("Expected a review lawn"); return }
         let lawnID = workspace.current.id
         let entries = workspace.history.entries.count

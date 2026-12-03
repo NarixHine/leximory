@@ -274,30 +274,78 @@ public struct MobileClient: Sendable {
         self.notesStore = notesStore
         client = Client(serverURL: baseURL.appending(path: "api/mobile/v1"), configuration: .init(dateTranscoder: APIExpiryDates()), transport: sharedTransport, middlewares: [middleware])
     }
-    private func reviewRequest<Result: Decodable & Sendable>(_ path: String, body: Data? = nil) async throws -> Result {
+    private func reviewResponse(_ path: String, body: Data? = nil, streaming: Bool = false) async throws -> (HTTPResponse, HTTPBody) {
         let base = webURL.appending(path: "api/mobile/v1")
         var request = HTTPRequest(method: body == nil ? .get : .post, scheme: base.scheme, authority: base.host, path: "/review" + path)
         request.headerFields[.contentType] = "application/json"
+        if streaming { request.headerFields[.accept] = "application/x-ndjson" }
         let (response, responseBody) = try await bearerMiddleware.intercept(request, body: body.map { HTTPBody($0) }, baseURL: base, operationID: "review") { request, body, base in
             try await transport.send(request, body: body, baseURL: base, operationID: "review")
         }
         guard let responseBody else { throw URLError(.badServerResponse) }
-        let data = try await Data(collecting: responseBody, upTo: 4 * 1024 * 1024)
         guard (200..<300).contains(response.status.code) else {
+            let data = try await Data(collecting: responseBody, upTo: 4 * 1024 * 1024)
             if let failure = try? JSONDecoder().decode(MobileFailure.self, from: data) { throw failure }
             throw ReviewHTTPError(status: response.status.code)
         }
+        return (response, responseBody)
+    }
+
+    private func reviewRequest<Result: Decodable & Sendable>(_ path: String, body: Data? = nil) async throws -> Result {
+        let (_, responseBody) = try await reviewResponse(path, body: body)
+        let data = try await Data(collecting: responseBody, upTo: 4 * 1024 * 1024)
         return try JSONDecoder().decode(Result.self, from: data)
     }
+
     public func reviewTimeline(cursor: String? = nil) async throws -> ReviewTimeline {
         var query = URLComponents()
         if let cursor { query.queryItems = [.init(name: "cursor", value: cursor)] }
         return try await reviewRequest(query.percentEncodedQuery.map { "?" + $0 } ?? "")
     }
-    public func reviewSnapshot(_ selection: ReviewSelection) async throws -> ReviewSnapshot {
+
+    private func reviewSnapshotPath(_ selection: ReviewSelection) -> String {
         var query = URLComponents()
         query.queryItems = [.init(name: "date", value: selection.date), .init(name: "lang", value: selection.language)]
-        return try await reviewRequest("/check?" + (query.percentEncodedQuery ?? ""))
+        return "/check?" + (query.percentEncodedQuery ?? "")
+    }
+
+    public func reviewSnapshot(_ selection: ReviewSelection) async throws -> ReviewSnapshot {
+        try await reviewRequest(reviewSnapshotPath(selection))
+    }
+
+    public func reviewUpdates(_ selection: ReviewSelection) -> AsyncThrowingStream<ReviewSnapshot, Error> {
+        AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    let (response, body) = try await reviewResponse(reviewSnapshotPath(selection), streaming: true)
+                    let decoder = JSONDecoder()
+                    let limit = 4 * 1024 * 1024
+                    if response.headerFields[.contentType]?.hasPrefix("application/x-ndjson") == true {
+                        var buffer = Data()
+                        for try await chunk in body {
+                            try Task.checkCancellation()
+                            buffer.append(contentsOf: chunk)
+                            while let newline = buffer.firstIndex(of: 10) {
+                                guard buffer.distance(from: buffer.startIndex, to: newline) <= limit else {
+                                    throw URLError(.dataLengthExceedsMaximum)
+                                }
+                                continuation.yield(try decoder.decode(ReviewSnapshot.self, from: Data(buffer[..<newline])))
+                                buffer.removeSubrange(...newline)
+                            }
+                            guard buffer.count <= limit else { throw URLError(.dataLengthExceedsMaximum) }
+                        }
+                        guard buffer.isEmpty else { throw URLError(.cannotParseResponse) }
+                    } else {
+                        // Older servers return a single JSON snapshot.
+                        continuation.yield(try await decoder.decode(ReviewSnapshot.self, from: Data(collecting: body, upTo: limit)))
+                    }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
     }
     public func startReview(_ selection: ReviewSelection) async throws {
         struct Result: Decodable, Sendable { let success: Bool }

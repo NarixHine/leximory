@@ -1,10 +1,76 @@
 import Foundation
+import Network
 import Testing
 import HTTPTypes
 import OpenAPIRuntime
 @testable import LeximoryCore
 
 struct ReviewTests {
+    @Test(.timeLimit(.minutes(1)))
+    func firstReviewTranslationArrivesThroughURLSessionBeforeTheResponseEnds() async throws {
+        let listener = try NWListener(using: .tcp, on: .any)
+        defer { listener.cancel() }
+        let (release, gate) = AsyncStream<Void>.makeStream()
+        defer { gate.finish() }
+        listener.newConnectionHandler = { connection in
+            connection.start(queue: .global())
+            connection.receive(minimumIncompleteLength: 1, maximumLength: 8192) { bytes, _, _, _ in
+                let request = String(decoding: bytes ?? Data(), as: UTF8.self).lowercased()
+                guard request.hasPrefix("get /api/mobile/v1/review/check?date=2026-10-12&lang=en "),
+                      request.contains("\r\nauthorization: bearer fixture\r\n"),
+                      request.contains("\r\naccept: application/x-ndjson\r\n") else {
+                    connection.cancel()
+                    return
+                }
+                let first = #"{"exists":false,"inProgress":true,"translations":[{"prompt":"河边。","answer":"By the river.","keyword":"river"}]}"# + "\n"
+                let final = #"{"exists":true,"inProgress":false,"translations":[{"prompt":"河边。","answer":"By the river.","keyword":"river"},{"prompt":"安静。","answer":"Quiet.","keyword":"quiet"}]}"# + "\n"
+                let headers = "HTTP/1.1 200 OK\r\nContent-Type: application/x-ndjson\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n"
+                let firstBytes = Data(first.utf8)
+                let split = firstBytes.firstIndex { $0 >= 128 }! + 1
+                let head = Data(headers.utf8) + Self.chunk(firstBytes[..<split]) + Self.chunk(firstBytes[split...])
+                connection.send(content: head, completion: .contentProcessed { error in
+                    guard error == nil else { connection.cancel(); return }
+                    Task {
+                        for await _ in release { break }
+                        let tail = Self.chunk(Data(final.utf8)) + Data("0\r\n\r\n".utf8)
+                        connection.send(content: tail, completion: .contentProcessed { _ in connection.cancel() })
+                    }
+                })
+            }
+        }
+        let port: UInt16 = try await withCheckedThrowingContinuation { continuation in
+            listener.stateUpdateHandler = { state in
+                switch state {
+                case .ready:
+                    listener.stateUpdateHandler = nil
+                    if let port = listener.port { continuation.resume(returning: port.rawValue) }
+                    else { continuation.resume(throwing: URLError(.cannotConnectToHost)) }
+                case .failed(let error):
+                    listener.stateUpdateHandler = nil
+                    continuation.resume(throwing: error)
+                default: break
+                }
+            }
+            listener.start(queue: .global())
+        }
+        let origin = try #require(URL(string: "http://127.0.0.1:\(port)"))
+        let client = MobileClient(baseURL: origin, token: { _ in "fixture" })
+        let selection = ReviewSelection(date: "2026-10-12", language: "en")
+        var updates = client.reviewUpdates(selection).makeAsyncIterator()
+        let partial = try #require(await updates.next())
+        #expect(partial.inProgress)
+        #expect(partial.translations?.map(\.prompt) == ["河边。"])
+        gate.yield()
+        let final = try #require(await updates.next())
+        #expect(final.exists && !final.inProgress)
+        #expect(final.translations?.map(\.keyword) == ["river", "quiet"])
+        #expect(try await updates.next() == nil)
+    }
+
+    private static func chunk(_ data: Data) -> Data {
+        Data("\(String(data.count, radix: 16))\r\n".utf8) + data + Data("\r\n".utf8)
+    }
+
     @Test func partialPollKeepsTheOpenExerciseAndItsEvaluation() throws {
         let decoder = JSONDecoder()
         let previous = try decoder.decode(ReviewSnapshot.self, from: Data(#"{"exists":false,"inProgress":true,"translations":[{"prompt":"翻译这句话。","answer":"A quiet place.","keyword":"quiet","submission":"A quiet place.","status":"complete","feedback":{"rationale":"表达自然。","badPairs":[]}}]}"#.utf8))

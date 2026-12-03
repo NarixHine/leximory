@@ -121,6 +121,50 @@ test('review checks preserve identity, headers and cancellation across Fetch imp
     }
 })
 
+test('native review streams each available snapshot before generation completes', async () => {
+    const translations = [
+        { keyword: 'river', prompt: '河边。', answer: 'By the river.' },
+        { keyword: 'quiet', prompt: '安静。', answer: 'Quiet.' },
+    ]
+    let published = 0
+    let complete = false
+    const handler = testMobileHandler(createReviewOperations({
+        ...dependencies,
+        check: async (forwarded, owner) => {
+            assert.equal(owner, subject.userId)
+            assert.equal(forwarded.headers.get('accept'), 'application/x-ndjson')
+            return Response.json({
+                exists: complete,
+                inProgress: !complete,
+                translations: translations.slice(0, published),
+            })
+        },
+    }), verify)
+    const input = request('/check?date=2026-10-12&lang=en')
+    input.headers.set('accept', 'application/x-ndjson')
+    const response = await handler(input)
+    assert.equal(response.headers.get('content-type'), 'application/x-ndjson')
+    assert.equal(response.headers.get('cache-control'), 'private, no-store')
+    const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader()
+    try {
+        assert.deepEqual(JSON.parse((await reader.read()).value!), {
+            exists: false, inProgress: true, translations: [],
+        })
+        for (published = 1; published <= 2; published++) {
+            assert.deepEqual(JSON.parse((await reader.read()).value!), {
+                exists: false, inProgress: true, translations: translations.slice(0, published),
+            })
+        }
+        complete = true
+        assert.deepEqual(JSON.parse((await reader.read()).value!), {
+            exists: true, inProgress: false, translations,
+        })
+        assert.equal((await reader.read()).done, true)
+    } finally {
+        await reader.cancel()
+    }
+})
+
 test('native timeline separates display words from definition markup', async () => {
     const handler = testMobileHandler(
         createReviewOperations({

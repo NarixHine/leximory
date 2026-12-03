@@ -7,6 +7,7 @@ struct ReviewSessionView: View {
     @State private var cat = ReviewCatDriver()
     @State private var taskPoints: [String: CGPoint] = [:]
     @State private var keyboardTop: CGFloat?
+    @State private var loadStatusHeight: CGFloat = 0
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -21,11 +22,15 @@ struct ReviewSessionView: View {
                     lawn(width: geometry.size.width, availableHeight: geometry.size.height - chromeHeight)
                         .padding(.bottom, chromeHeight)
                 }.scrollBounceBehavior(.basedOnSize).accessibilityIdentifier("review-session-scroll")
-                loadStatus.padding(.top, 12).padding(.horizontal, 20)
+                VStack(spacing: 0) { loadStatus }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { loadStatusHeight = $0 }
+                    .padding(.top, 12)
+                    .padding(.horizontal, 20)
                 if let exercise = model.exercise {
-                    let usableHeight = max(160, min(geometry.size.height, keyboardTop ?? geometry.size.height) - chromeHeight - 76)
+                    let trayTop = max(64, loadStatusHeight + 20)
+                    let usableHeight = max(160, min(geometry.size.height, keyboardTop ?? geometry.size.height) - chromeHeight - trayTop - 12)
                     ReviewExerciseView(model: model, index: { if case .translation(let index) = exercise { return index }; return nil }(), availableHeight: usableHeight)
-                        .id(exercise).frame(height: usableHeight).padding(.horizontal, 16).padding(.top, 64)
+                        .id(exercise).frame(height: usableHeight).padding(.horizontal, 16).padding(.top, trayTop)
                         .transition(.opacity.combined(with: .offset(y: -12)))
                 }
             }.animation(reduceMotion ? nil : .spring(response: 0.46, dampingFraction: 0.9), value: model.exercise)
@@ -54,11 +59,7 @@ struct ReviewSessionView: View {
     @ViewBuilder private var loadStatus: some View {
         switch model.loadState {
         case .loading, .preparing:
-            HStack(spacing: 10) {
-                ProgressView().tint(.secondary)
-                Text(model.loadState == .loading ? "正在打开复习" : "正在准备练习")
-                    .interfaceFont(15).foregroundStyle(.secondary)
-            }.accessibilityElement(children: .combine).accessibilityIdentifier("review-loading")
+            ReviewLoadingPill(title: model.loadState == .loading ? "正在打开复习" : "正在准备练习")
         case .unavailable(let message):
             VStack(spacing: 12) {
                 Text(message).interfaceFont(15).foregroundStyle(.secondary).multilineTextAlignment(.center)
@@ -124,6 +125,36 @@ struct ReviewSessionView: View {
     private func open(_ item: ReviewExercise, target: String) {
         withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { model.exercise = item }
         if let point = taskPoints[target] { cat.move(to: point, reduceMotion: reduceMotion) }
+    }
+}
+
+private struct ReviewLoadingPill: View {
+    let title: String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Group {
+                if reduceMotion {
+                    Image(systemName: "hourglass").font(.subheadline)
+                } else {
+                    ProgressView().controlSize(.small).tint(LeximoryPalette.paper)
+                }
+            }
+            .accessibilityHidden(true)
+
+            Text(title)
+                .displayFont(19, relativeTo: .headline)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(LeximoryPalette.paper)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .frame(minHeight: 44)
+        .background(Color(uiColor: LeximoryPalette.readingInkUI), in: .capsule)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("review-loading")
+        .allowsHitTesting(false)
     }
 }
 

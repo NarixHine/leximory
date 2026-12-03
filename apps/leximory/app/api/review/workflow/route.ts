@@ -4,7 +4,7 @@ import { getWordsWithin } from '@repo/supabase/word'
 import { z } from '@repo/schema'
 import { getLanguageStrategy } from '@/lib/languages/strategies'
 import { parseCommentParams } from '@/lib/comment'
-import { miniAI } from '@/server/ai/config'
+import { miniAI, nanoAI } from '@/server/ai/config'
 import getLanguageServerStrategy from '@/lib/languages/strategies.server'
 import { Lang } from '@repo/env/config'
 import incrCommentaryQuota from '@repo/user/quota'
@@ -12,9 +12,16 @@ import { ACTION_QUOTA_COST } from '@repo/env/config'
 import { articleAnnotationPrompt } from '@/server/ai/annotate'
 import { fixDumbPunctuation } from '@repo/utils'
 import { redis } from '@repo/kv/redis'
-import { createFlashback } from '@/server/db/flashback'
+import { createFlashback, getFlashback } from '@/server/db/flashback'
 import { getReviewLanguageCopy } from '@/lib/review-language'
 import { LEXIMORY_WORLD_VIEW, type ReviewConversation } from '@/lib/review'
+
+import { publishReviewTranslation, replaceNativeReviewProgress } from '@/server/review/native-progress'
+
+const nativeTranslationSchema = z.object({
+    prompt: z.string().trim().min(1),
+    answer: z.string().trim().min(1),
+})
 
 interface StoryWorkflowPayload {
     date: string
@@ -22,6 +29,7 @@ interface StoryWorkflowPayload {
     userId: string
     storyStyle?: string
     progressKey: string
+    generationId?: string
 }
 
 interface GeneratedConversation {
@@ -155,14 +163,72 @@ const chunkText = (text: string, maxLength: number): string[] => {
     return chunks.filter(chunk => chunk)
 }
 
+async function generateConversation(
+    words: Awaited<ReturnType<typeof getWordsWithin>>,
+    reviewCopy: ReturnType<typeof getReviewLanguageCopy>,
+): Promise<GeneratedConversation> {
+    const selectedWords = [...words]
+        .sort(() => 0.5 - Math.random())
+        .slice(0, Math.min(8, words.length))
+    const selectedKeywords = selectedWords
+        .map(word => {
+            const parts = word.word.replace(/\{\{|\}\}/g, '').split('||')
+            return parts[1] || parts[0]
+        })
+        .filter(Boolean)
+
+    const { object } = await generateObject({
+        ...miniAI,
+        schema: z.object({
+            prompt: z.string(),
+        }),
+        temperature: 1.2,
+        prompt: `
+${LEXIMORY_WORLD_VIEW}
+
+你要为 Leximory 语言学习软件的每日练笔生成一个简明而有新意的写作情境，供用户回答小黑猫。
+
+严格要求：
+1. 输出内容必须使用用户正在学习词汇的目标语言：${reviewCopy.targetLanguageName}。
+2. 叙述口吻必须是小黑猫，语气娴静、探问、好奇。假定双方并非初次接触。
+3. 情境必须围绕这些关键词，尽量与尽可能多的关键词产生自然关联：${selectedKeywords.join(' / ')}；但是禁止刻意堆砌场景设定。且注意：**禁止在你的情境设定本身中出现这些关键词！**
+4. 情境必须基于现实生活且具体、针对性强，可以邀请小白猫谈谈生活中的点滴思考、关于自身生活方方面面的介绍，如家中的陈设、学校里的社团、参与的社会实践课题，或对社会热点和新闻事件的倡议或异议。
+5. 构建设定必须基于一个类人类社会，但禁止脱离猫忆世界的大体世界观。
+6. 把这当作一次真实交流，鼓励用户选用新学习的关键词，也不要把要求写得像考试说明。语气、句式要自然，可以多样。
+7. 成品要简明，像小黑猫轻声发来的一个练笔邀约，不要超过140个目标语言字符为宜。
+8. 只生成练笔情境本身，不要添加标题、编号、解释或中文。
+`,
+    })
+
+    return {
+        prompt: object.prompt.trim(),
+        keywords: selectedKeywords,
+    }
+}
+
+function reviewConversation(value: GeneratedConversation | null): ReviewConversation | null {
+    return value
+        ? {
+              prompt: value.prompt,
+              keywords: value.keywords,
+              submission: null,
+              status: 'idle',
+              feedback: null,
+              reply: null,
+              submittedAt: null,
+              evaluatedAt: null,
+          }
+        : null
+}
+
 export const { POST } = serve<StoryWorkflowPayload>(async context => {
-    const { date, lang, userId, storyStyle, progressKey } = context.requestPayload
+    const { date, lang, userId, storyStyle, progressKey, generationId } = context.requestPayload
     const reviewLang = lang as Lang
     const languageStrategy = getLanguageStrategy(reviewLang)
     const reviewCopy = getReviewLanguageCopy(reviewLang)
 
     // Step 1: Get words once
-    const { comments, words, translationQuotaExceeded } = await context.run(
+    const { comments, words, translationQuotaExceeded, selectedNativeWords } = await context.run(
         'get-words-and-check-quotas',
         async () => {
             const targetDate = new Date(date)
@@ -197,9 +263,64 @@ export const { POST } = serve<StoryWorkflowPayload>(async context => {
                 comments: words.map(w => w.word),
                 words,
                 translationQuotaExceeded,
+                selectedNativeWords: generationId ? [...words].sort(() => 0.5 - Math.random()).slice(0, 5) : [],
             }
         },
     )
+
+    if (generationId) {
+        const [raw, writing] = await Promise.all([
+            context.run('generate-native-story', async () => {
+                const config = await buildStoryConfig(comments, reviewLang, userId, storyStyle)
+                const { text } = await generateText({ ...config, temperature: 1.2 })
+                return extractTitleAndStory(text)
+            }),
+            context.run('generate-native-conversation', () => generateConversation(words, reviewCopy)),
+            ...selectedNativeWords.map(word =>
+                context.run(`generate-native-translation-${word.id}`, async () => {
+                    const progress = await redis.get<{ generationId?: string; published?: Record<string, boolean> }>(progressKey)
+                    if (progress?.generationId !== generationId || progress.published?.[word.id]) return
+                    const [original, lemma, definition] = parseCommentParams(word.word)
+                    const keyword = original || lemma
+                    if (!keyword) throw new Error('Review word has no keyword')
+                    const { object } = await generateObject({
+                        ...nanoAI,
+                        schema: nativeTranslationSchema,
+                        maxOutputTokens: 300,
+                        instructions: `Create one translation exercise. Write a natural Chinese sentence and its correct ${reviewCopy.targetLanguageName} translation. Include the given word or its inflected form in the translation.`,
+                        prompt: JSON.stringify({ keyword, meaning: definition || lemma }),
+                    })
+                    await publishReviewTranslation(progressKey, generationId, word.id, { ...object, keyword })
+                }),
+            ),
+        ])
+
+        const annotated = await Promise.all(
+            chunkText(raw.rawStory, languageStrategy.maxChunkSize).map((chunk, index) =>
+                context.run(`annotate-native-chunk-${index}`, async () => {
+                    const config = await articleAnnotationPrompt(reviewLang, chunk, false, userId, true)
+                    return (await generateText(config)).text
+                }),
+            ),
+        )
+
+        await context.run('save-native-flashback', async () => {
+            const progress = await redis.get<{ generationId?: string; translations: ReviewGenerationProgress['translations'] }>(progressKey)
+            if (progress?.generationId !== generationId) return
+            const existing = await getFlashback({ userId, date, lang })
+            const content = existing ?? {
+                story: `## ${raw.title}\n\n${fixDumbPunctuation(annotated.join('\n\n'))}`,
+                translations: progress.translations ?? [],
+                conversation: reviewConversation(writing),
+            }
+
+            // The published order is the same order used by submission indexes.
+            if (!existing) await createFlashback({ userId, date, lang, ...content })
+            const { story, translations, conversation } = content
+            await replaceNativeReviewProgress(progressKey, generationId, { stage: 'complete', story, translations, conversation })
+        })
+        return
+    }
 
     const progress: ReviewGenerationProgress = {
         stage: 'story',
@@ -312,48 +433,7 @@ ${selectedWords
         }
     })
 
-    const conversationPromise = context.run(
-        'generate-conversation',
-        async (): Promise<GeneratedConversation | null> => {
-            const selectedWords = [...words]
-                .sort(() => 0.5 - Math.random())
-                .slice(0, Math.min(8, words.length))
-            const selectedKeywords = selectedWords
-                .map(word => {
-                    const parts = word.word.replace(/\{\{|\}\}/g, '').split('||')
-                    return parts[1] || parts[0]
-                })
-                .filter(Boolean)
-
-            const { object } = await generateObject({
-                ...miniAI,
-                schema: z.object({
-                    prompt: z.string(),
-                }),
-                temperature: 1.2,
-                prompt: `
-${LEXIMORY_WORLD_VIEW}
-
-你要为 Leximory 语言学习软件的每日练笔生成一个简明而有新意的写作情境，供用户回答小黑猫。
-
-严格要求：
-1. 输出内容必须使用用户正在学习词汇的目标语言：${reviewCopy.targetLanguageName}。
-2. 叙述口吻必须是小黑猫，语气娴静、探问、好奇。假定双方并非初次接触。
-3. 情境必须围绕这些关键词，尽量与尽可能多的关键词产生自然关联：${selectedKeywords.join(' / ')}；但是禁止刻意堆砌场景设定。且注意：**禁止在你的情境设定本身中出现这些关键词！**
-4. 情境必须基于现实生活且具体、针对性强，可以邀请小白猫谈谈生活中的点滴思考、关于自身生活方方面面的介绍，如家中的陈设、学校里的社团、参与的社会实践课题，或对社会热点和新闻事件的倡议或异议。
-5. 构建设定必须基于一个类人类社会，但禁止脱离猫忆世界的大体世界观。
-6. 把这当作一次真实交流，鼓励用户选用新学习的关键词，也不要把要求写得像考试说明。语气、句式要自然，可以多样。
-7. 成品要简明，像小黑猫轻声发来的一个练笔邀约，不要超过140个目标语言字符为宜。
-8. 只生成练笔情境本身，不要添加标题、编号、解释或中文。
-`,
-            })
-
-            return {
-                prompt: object.prompt.trim(),
-                keywords: selectedKeywords,
-            }
-        },
-    )
+    const conversationPromise = context.run('generate-conversation', () => generateConversation(words, reviewCopy))
 
     const pending = new Map<string, Promise<PendingReviewResult>>([
         ['story', storyPromise.then(story => ({ kind: 'story' as const, value: story }))],
@@ -416,18 +496,7 @@ ${LEXIMORY_WORLD_VIEW}
             continue
         }
 
-        conversation = settled.value
-            ? {
-                  prompt: settled.value.prompt,
-                  keywords: settled.value.keywords,
-                  submission: null,
-                  status: 'idle',
-                  feedback: null,
-                  reply: null,
-                  submittedAt: null,
-                  evaluatedAt: null,
-              }
-            : null
+        conversation = reviewConversation(settled.value)
         conversationReady = true
 
         await context.run('update-progress-conversation', async () => {
@@ -453,4 +522,9 @@ ${LEXIMORY_WORLD_VIEW}
             conversation,
         })
     })
+}, {
+    failureFunction: async ({ context }) => {
+        const { progressKey, generationId } = context.requestPayload
+        if (generationId) await replaceNativeReviewProgress(progressKey, generationId, null)
+    },
 })

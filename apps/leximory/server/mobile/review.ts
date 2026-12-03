@@ -1,4 +1,5 @@
 import 'server-only'
+import { setTimeout as delay } from 'node:timers/promises'
 import { z } from 'zod'
 import {
     reviewSelectionSchema,
@@ -14,6 +15,7 @@ import { mobileErrorFromStatus } from './errors'
 import { renderDocument } from './render-document'
 import { checkedResponse, jsonBody, query, type MobileContext, type MobileOperation } from './http'
 
+const reviewStreamType = 'application/x-ndjson'
 const checkPayload = reviewSnapshotSchema.omit({ storyDocument: true }).passthrough()
 
 type ReviewBackendOperation = (request: Request, userId: string) => Promise<Response>
@@ -79,13 +81,54 @@ export function createReviewOperations(dependencies: ReviewDependencies) {
         },
         reviewCheck: async ({ request, subject, signal }) => {
             reviewSelectionSchema.parse(query(request, ['date', 'lang']))
-            const forwarded = new Request(request.url, { method: 'GET', headers: request.headers, signal })
-            const response = await dependencies.check(forwarded, subject.userId)
-            if (!response.ok) throw mobileErrorFromStatus(response.status)
-            const payload = checkedResponse(checkPayload, await response.json())
-            return checkedResponse(reviewSnapshotSchema, {
-                ...payload,
-                storyDocument: payload.story ? renderDocument(payload.story) : null,
+            const read = async (signal: AbortSignal) => {
+                signal.throwIfAborted()
+                const forwarded = new Request(request.url, { method: 'GET', headers: request.headers, signal })
+                const response = await dependencies.check(forwarded, subject.userId)
+                if (!response.ok) throw mobileErrorFromStatus(response.status)
+                return checkedResponse(checkPayload, await response.json())
+            }
+            const first = await read(signal)
+            if (request.headers.get('accept') !== reviewStreamType) {
+                return checkedResponse(reviewSnapshotSchema, {
+                    ...first,
+                    storyDocument: first.story ? renderDocument(first.story) : null,
+                })
+            }
+
+            const encoder = new TextEncoder()
+            const frame = (snapshot: typeof first) =>
+                JSON.stringify(checkedResponse(reviewSnapshotSchema, snapshot)) + '\n'
+            const started = performance.now()
+            const cancel = new AbortController()
+            const streamSignal = AbortSignal.any([signal, cancel.signal])
+            let previous = frame(first)
+            return new Response(new ReadableStream<Uint8Array>({
+                start(controller) {
+                    controller.enqueue(encoder.encode(previous))
+                    if (!first.inProgress) controller.close()
+                },
+                async pull(controller) {
+                    try {
+                        while (performance.now() - started < 20_000) {
+                            await delay(performance.now() - started < 10_000 ? 300 : 900, undefined, { signal: streamSignal })
+                            const snapshot = await read(streamSignal)
+                            const next = frame(snapshot)
+                            if (next !== previous) {
+                                previous = next
+                                controller.enqueue(encoder.encode(next))
+                                if (!snapshot.inProgress) controller.close()
+                                return
+                            }
+                        }
+                        controller.close()
+                    } catch (error) {
+                        if (!cancel.signal.aborted) controller.error(error)
+                    }
+                },
+                cancel() { cancel.abort() },
+            }), {
+                headers: { 'Content-Type': reviewStreamType, 'X-Accel-Buffering': 'no' },
             })
         },
         reviewStart: async (context) => forwardSubmission(context, dependencies.start, reviewStartSchema),

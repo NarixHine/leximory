@@ -1,10 +1,12 @@
 import 'server-only'
+import { randomUUID } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import { redis } from '@repo/kv/redis'
 import { generateStory } from '@/app/api/review/steps/generate-story'
 import { getFlashback } from '@/server/db/flashback'
+import { replaceNativeReviewProgress } from './native-progress'
 
-export async function startReview(req: Request, userId: string) {
+export async function startReview(req: Request, userId: string, native = false) {
     try {
         const { date, lang } = await req.json()
 
@@ -34,16 +36,20 @@ export async function startReview(req: Request, userId: string) {
             return NextResponse.json({ success: true, cached: true })
         }
 
-        // Initialize progress
-        await redis.set(progressKey, {
-            stage: 'story',
-            story: null,
-            translations: null,
-            conversation: null,
-        })
+        const generationId = native ? randomUUID() : undefined
+        const initial = { stage: 'story', story: null, translations: null, conversation: null }
+        const claimed = generationId
+            ? await redis.set(progressKey, { ...initial, translations: [], published: {}, generationId }, { nx: true, ex: 900 })
+            : await redis.set(progressKey, initial, { nx: true })
 
-        // Trigger Upstash Workflow
-        await generateStory({ date, lang, userId, progressKey })
+        if (!claimed) return NextResponse.json({ success: true, inProgress: true })
+
+        try {
+            await generateStory({ date, lang, userId, progressKey, generationId })
+        } catch (error) {
+            if (generationId) await replaceNativeReviewProgress(progressKey, generationId, null)
+            throw error
+        }
 
         return NextResponse.json({ success: true })
     } catch (error) {

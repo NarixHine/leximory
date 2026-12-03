@@ -9,7 +9,7 @@ actor ReadCoalescingTransport: ClientTransport {
     private var requests: [String: Task<Response, Error>] = [:]
     init(_ upstream: any ClientTransport) { self.upstream = upstream }
     func send(_ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String) async throws -> (HTTPResponse, HTTPBody?) {
-        guard request.method == .get else { return try await upstream.send(request, body: body, baseURL: baseURL, operationID: operationID) }
+        guard request.method == .get, request.headerFields[.accept] != "application/x-ndjson" else { return try await upstream.send(request, body: body, baseURL: baseURL, operationID: operationID) }
         let key = baseURL.absoluteString + (request.path ?? "") + (request.headerFields[.authorization] ?? "")
         if let pending = requests[key] {
             let response = try await pending.value

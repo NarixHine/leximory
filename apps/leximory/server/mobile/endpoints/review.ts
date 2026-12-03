@@ -13,7 +13,7 @@ import { submitReviewConversation } from '@/server/review/conversation'
 const operations = createReviewOperations({
     timeline: getTimelineData,
     check: checkReview,
-    start: startReview,
+    start: (request, userId) => startReview(request, userId, true),
     translation: submitReviewTranslation,
     conversation: submitReviewConversation,
     charge: (userId, action, signal) => requireCommentaryQuota(userId, ACTION_QUOTA_COST[action], signal),

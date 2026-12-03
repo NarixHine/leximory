@@ -17,14 +17,21 @@ final class ReviewUITests: XCTestCase {
             XCTAssertGreaterThanOrEqual(word.frame.height, 44)
         }
         day.tap()
+        let loading = app.descendants(matching: .any)["review-loading"]
         let word = app.buttons["review-task-discover"]
-        XCTAssertTrue(word.waitForExistence(timeout: 10)); word.tap()
+        let laterWord = app.buttons["review-task-wonder"]
+        XCTAssertTrue(word.waitForExistence(timeout: 5))
+        XCTAssertTrue(loading.exists)
+        XCTAssertFalse(laterWord.exists)
+        word.tap()
         let input = app.textViews["你的翻译"]
         XCTAssertTrue(input.waitForExistence(timeout: 5)); input.tap()
         input.typeText("We found a quiet place.")
-        XCTAssertTrue(app.buttons["review-task-wonder"].waitForExistence(timeout: 12))
+        XCTAssertTrue(laterWord.waitForExistence(timeout: 12))
+        XCTAssertTrue(loading.exists)
         XCTAssertEqual(input.value as? String, "We found a quiet place.")
         XCTAssertTrue(app.textViews["我们在河边发现了一个安静的地方。"].exists)
+        XCTAssertTrue(loading.waitForNonExistence(timeout: 14))
         XCTAssertFalse(app.buttons["修改回答"].exists)
     }
 

@@ -47,31 +47,50 @@ enum ReviewLoadState: Equatable {
         }
         if !hasExercises { loadState = .loading }
         var failures = 0
+        var requestedStart = false
         let startedAt = now()
         while !Task.isCancelled {
             do {
-                let value = try await client.reviewSnapshot(selection)
-                try Task.checkCancellation()
-                accept(value)
-                await client.localStore?.save(snapshot ?? value, for: "review/" + selection.id)
-                try Task.checkCancellation()
-                if !value.exists && !value.inProgress {
-                    try await client.startReview(selection)
-                    try Task.checkCancellation()
-                }
-                if !confirmationUnresolved { error = nil }
-                failures = 0
-                if !hasExercises && !value.exists && now().timeIntervalSince(startedAt) >= 120 {
-                    loadState = .unavailable("练习还没有准备好，请稍后重试。")
-                    return
+                if snapshot?.exists == true {
+                    try await receive(client.reviewSnapshot(selection))
+                    failures = 0
+                } else {
+                    var needsStart = false
+                    for try await value in client.reviewUpdates(selection) {
+                        try Task.checkCancellation()
+                        if !value.exists && !value.inProgress {
+                            if requestedStart {
+                                loadState = .unavailable("练习还没有准备好，请稍后重试。")
+                                return
+                            }
+                            // A new run may select and order a different set of words.
+                            exercise = nil
+                            snapshot = nil
+                            loadState = .preparing
+                            needsStart = true
+                            break
+                        }
+                        try await receive(value)
+                        failures = 0
+                    }
+                    if needsStart {
+                        try await client.startReview(selection)
+                        try Task.checkCancellation()
+                        requestedStart = true
+                        continue
+                    }
                 }
             } catch {
                 if Task.isCancelled { return }
                 failures += 1
-                if !hasExercises && (failures >= 4 || !MutationRetry.isRetryable(error)) {
+                if snapshot?.exists != true && (failures >= 4 || !MutationRetry.isRetryable(error)) {
                     loadState = .unavailable("暂时无法打开复习，请稍后重试。")
                     return
                 }
+            }
+            if snapshot?.exists != true && now().timeIntervalSince(startedAt) >= 120 {
+                loadState = .unavailable("练习还没有准备好，请稍后重试。")
+                return
             }
             let idle = snapshot?.exists == true && snapshot?.needsRefresh == false && !awaitingConfirmation
             for _ in 0..<(idle ? 15 : min(15, 1 << min(max(0, failures - 1), 4))) {
@@ -81,9 +100,23 @@ enum ReviewLoadState: Equatable {
         }
     }
 
+    private func receive(_ value: ReviewSnapshot) async throws {
+        try Task.checkCancellation()
+        // An observation may have started before a submission was accepted.
+        // Read the post-submission state from submit() or the next observation.
+        guard !submitting else { return }
+        accept(value)
+        if value.exists { await client.localStore?.save(snapshot ?? value, for: "review/" + selection.id) }
+        if !confirmationUnresolved { error = nil }
+    }
+
     private func accept(_ value: ReviewSnapshot) {
         snapshot = value.preservingStreamedContent(from: snapshot)
-        loadState = hasExercises ? .ready : value.inProgress || !value.exists ? .preparing : .empty
+        if value.inProgress || !value.exists {
+            loadState = .preparing
+        } else {
+            loadState = hasExercises ? .ready : .empty
+        }
         guard let pendingSubmission else { return }
         let saved: String?
         if let index = pendingSubmission.index {
@@ -102,7 +135,7 @@ enum ReviewLoadState: Equatable {
     }
 
     func submit(index: Int?, text: String) async {
-        guard !submitting && !awaitingConfirmation else { return }
+        guard snapshot?.exists == true, !submitting, !awaitingConfirmation else { return }
         submitting = true
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         pendingSubmission = (index, text, Date())

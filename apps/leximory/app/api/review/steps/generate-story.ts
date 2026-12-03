@@ -8,6 +8,7 @@ interface TriggerStoryWorkflowParams {
     userId: string
     storyStyle?: string
     progressKey: string
+    generationId?: string
 }
 
 const workflowClient = new Client({ token: env.QSTASH_TOKEN })
@@ -18,10 +19,11 @@ export async function generateStory({
     userId,
     storyStyle,
     progressKey,
+    generationId,
 }: TriggerStoryWorkflowParams) {
     const { workflowRunId } = await workflowClient.trigger({
         url: prefixUrl('/api/review/workflow'),
-        body: { date, lang, userId, storyStyle, progressKey },
+        body: { date, lang, userId, storyStyle, progressKey, generationId },
         retries: 2,
     })
 
