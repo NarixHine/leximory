@@ -28,6 +28,30 @@ import LeximoryCore
         Attachment.record(data, named: "shortcut-\(scheme == .dark ? "dark" : "light").png")
     }
 
+    @Test(arguments: [DynamicTypeSize.large, .accessibility3])
+    func shortcutResultWrapsAllSectionsInConstrainedLayout(textSize: DynamicTypeSize) throws {
+        let annotation = [
+            "lemma": "consider",
+            "definition": String(repeating: "Think about something carefully. ", count: 16) + "Definition ends here.",
+            "etymology": String(repeating: "From Latin *considerare*. ", count: 8) + "Etymology ends here.",
+            "cognates": "**Consideration**, **considerate**, and **reconsider**.",
+        ]
+        let data = try JSONSerialization.data(withJSONObject: ["language": "en", "annotation": annotation])
+        let result = try JSONDecoder().decode(ShortcutWordResult.self, from: data)
+        let renderer = ImageRenderer(content: ShortcutAnnotationView(result: result).dynamicTypeSize(textSize))
+        renderer.proposedSize = ProposedViewSize(width: 320, height: nil)
+        let fullHeight = try #require(renderer.uiImage).size.height
+
+        let constrainedRenderer = ImageRenderer(content: ShortcutAnnotationView(result: result)
+            .dynamicTypeSize(textSize)
+            .lineLimit(1))
+        constrainedRenderer.proposedSize = ProposedViewSize(width: 320, height: 180)
+        let fittedHeight = try #require(constrainedRenderer.uiImage).size.height
+
+        #expect(fullHeight > 180)
+        #expect(fittedHeight == fullHeight)
+    }
+
     @Test func webLinkRegexKeepsVisibleTextAndImages() {
         #expect(ArticleMarkdownDocument.strippingLinks("Read [**this**](https://example.com) and ![cover](https://example.com/cover.png).") == "Read **this** and ![cover](https://example.com/cover.png).")
     }

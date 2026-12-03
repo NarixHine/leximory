@@ -85,6 +85,9 @@ struct ShortcutAnnotationView: View {
         .padding(.top, 4)
         .foregroundStyle(.primary)
         .accessibilityIdentifier("shortcut-annotation")
+        .lineLimit(nil)
+        // Keep all wrapped lines when the host proposes a shorter height.
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func section(_ title: String, content: String) -> some View {
