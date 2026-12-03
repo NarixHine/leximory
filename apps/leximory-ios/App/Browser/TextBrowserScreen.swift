@@ -416,9 +416,45 @@ final class BrowserURLTextField: UITextField {
         didSet { applyTypography() }
     }
 
+    override func setMarkedText(_ markedText: String?, selectedRange: NSRange) {
+        withCompositionFont(for: markedText) {
+            super.setMarkedText(markedText, selectedRange: selectedRange)
+        }
+    }
+
+    override func setAttributedMarkedText(_ markedText: NSAttributedString?, selectedRange: NSRange) {
+        withCompositionFont(for: markedText?.string) {
+            super.setAttributedMarkedText(markedText, selectedRange: selectedRange)
+        }
+    }
+
+    private func withCompositionFont(for markedText: String?, update: () -> Void) {
+        guard let markedText, !markedText.isEmpty,
+              let replacement = markedTextRange ?? selectedTextRange else {
+            update()
+            return
+        }
+        let start = offset(from: beginningOfDocument, to: replacement.start)
+        let length = offset(from: replacement.start, to: replacement.end)
+        let pending = ((text ?? "") as NSString).replacingCharacters(in: NSRange(location: start, length: length), with: markedText)
+        let styled = LeximoryTypography.addressInput(pending, size: addressPointSize)
+
+        // UITextField lays out the marked edit using its typing font.
+        let previousTypingAttributes = typingAttributes
+        var composingAttributes = previousTypingAttributes ?? [:]
+        composingAttributes[.font] = styled.attribute(.font, at: start, effectiveRange: nil)
+        typingAttributes = composingAttributes
+        update()
+        typingAttributes = previousTypingAttributes
+    }
+
     override func unmarkText() {
         super.unmarkText()
         applyTypography()
+    }
+
+    private var addressPointSize: CGFloat {
+        UIFontMetrics(forTextStyle: .subheadline).scaledValue(for: LeximoryTypography.addressSize, compatibleWith: traitCollection)
     }
 
     @objc private func applyTypography() {
@@ -426,9 +462,8 @@ final class BrowserURLTextField: UITextField {
         guard !applyingTypography, markedTextRange == nil else { return }
         applyingTypography = true
         defer { applyingTypography = false }
-        let base = UIFontMetrics(forTextStyle: .subheadline).scaledFont(
-            for: LeximoryTypography.editorialUI(LeximoryTypography.addressSize), compatibleWith: traitCollection)
-        let styled = LeximoryTypography.addressInput(text ?? "", size: base.pointSize)
+        let size = addressPointSize
+        let styled = LeximoryTypography.addressInput(text ?? "", size: size)
         let current = attributedText ?? NSAttributedString(string: "")
         let formatted = NSMutableAttributedString(attributedString: current)
         var changed = false
@@ -449,7 +484,7 @@ final class BrowserURLTextField: UITextField {
         }
         if let placeholder {
             let styledPlaceholder = NSMutableAttributedString(attributedString:
-                LeximoryTypography.addressInput(placeholder, size: base.pointSize))
+                LeximoryTypography.addressInput(placeholder, size: size))
             styledPlaceholder.addAttribute(.foregroundColor, value: UIColor.placeholderText,
                                            range: NSRange(location: 0, length: styledPlaceholder.length))
             attributedPlaceholder = styledPlaceholder

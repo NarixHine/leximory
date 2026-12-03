@@ -229,6 +229,50 @@ import Network
         #expect(submitted == "river猫忆")
     }
 
+    @Test(arguments: ["", "日本語の", "A", "中文", "🙂", "https://example.com"], ["ほん", "中国"])
+    func addressTextKeepsItsGeometryWhenMarkedTextCommits(prefix: String, draft: String) throws {
+        let field = BrowserURLTextField(frame: CGRect(x: 0, y: 0, width: 360, height: 48))
+        field.font = LeximoryTypography.addressUI
+        field.text = prefix
+        let controller = UIViewController()
+        controller.view.addSubview(field)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        defer { field.wantsFocus = false; field.resignFirstResponder(); window.isHidden = true }
+        try #require(field.becomeFirstResponder())
+        let replacingURL = prefix.hasPrefix("https://")
+        let retained = replacingURL ? "" : prefix
+        let insertion = replacingURL ? field.beginningOfDocument : field.endOfDocument
+        field.selectedTextRange = field.textRange(from: insertion, to: field.endOfDocument)
+
+        func textRect(at offset: Int) throws -> CGRect {
+            field.layoutIfNeeded()
+            let start = try #require(field.position(from: field.beginningOfDocument, offset: offset))
+            let end = try #require(field.position(from: start, offset: 1))
+            let range = try #require(field.textRange(from: start, to: end))
+            let rect = field.firstRect(for: range)
+            try #require(rect.height > 0)
+            return rect
+        }
+
+        for marked in [draft == "ほん" ? "ほn" : "zhong", draft] {
+            field.setMarkedText(marked, selectedRange: NSRange(location: marked.utf16.count, length: 0))
+            try #require(field.markedTextRange != nil)
+            #expect(field.text == retained + marked)
+        }
+        let offsets = draft.indices.map { retained.utf16.count + draft[..<$0].utf16.count }
+        let composing = try offsets.map(textRect)
+        field.unmarkText()
+        #expect(field.markedTextRange == nil)
+        #expect(field.text == retained + draft)
+        for (before, after) in zip(composing, try offsets.map(textRect)) {
+            #expect(abs(before.minY - after.minY) <= 0.5)
+            #expect(abs(before.height - after.height) <= 0.5)
+            #expect(abs(before.width - after.width) <= 0.5)
+        }
+    }
+
     @Test func addressInputSizesCJKDuringEditingAndDynamicTypeChanges() throws {
         let field = BrowserURLTextField(frame: CGRect(x: 0, y: 0, width: 360, height: 48))
         field.wantsFocus = false
