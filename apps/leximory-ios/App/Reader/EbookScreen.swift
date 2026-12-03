@@ -47,7 +47,6 @@ struct EbookBookmarkColorRequest: Equatable {
     var chapter: String?
     var chapterPage = 1
     var chapterPages = 0
-    var selectionLocation: String?
     var selection: EbookSelection?
     var menuSelection: EbookSelection?
     var selectionAction: EbookSelectionAction?
@@ -705,6 +704,7 @@ private struct NativeEPUBReader: UIViewRepresentable {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.browserWorkspace) private var workspace
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
     func makeCoordinator() -> Coordinator { Coordinator(self) }
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
@@ -833,32 +833,50 @@ private struct NativeEPUBReader: UIViewRepresentable {
             let safeTop = web.window?.safeAreaInsets.top ?? 0
             let safeBottom = (web.window?.safeAreaInsets.bottom ?? 0) + parent.bottomChromeHeight
             var theme = LeximoryPalette.ebookAnnotationTheme(dark: dark)
+            #if targetEnvironment(macCatalyst)
+            let touchSelection = false
+            #else
+            let touchSelection = !parent.voiceOverEnabled
+            #endif
             theme.merge([
                 "paper": colors.paper, "ink": colors.ink, "mode": dark ? "dark" : "light",
                 "size": String(Double(size)), "leading": String(parent.lineHeight), "weight": "400",
                 "writing": parent.language == "Japanese" ? "vertical-rl" : "horizontal-tb",
+                "touchSelection": String(touchSelection),
                 "top": String(Double(safeTop) + 52), "bottom": String(Double(safeBottom) + 12),
                 "highlightOpacity": String(Double(EbookHighlightColor.opacity(dark: dark)))
             ]) { _, value in value }
             return theme
         }
-        func webView(_ web: WKWebView, didFinish navigation: WKNavigation!) {
-            let cjk = parent.language == "Chinese" || parent.language == "Japanese"
-            let font = parent.language == "Japanese" ? "ChillDuanHeiSongProJP_Regular" : cjk ? "ChillDuanHeiSongRegular" : "LibreBaskerville"
-            let fontExtension = cjk ? "otf" : "ttf"
+        private func embeddedFonts() -> [String: String] {
+            guard parent.language != "Japanese" else { return [:] }
+            let chinese = parent.language == "Chinese"
+            let font = chinese ? "ChillDuanHeiSongRegular" : "LibreBaskerville"
+            let fontExtension = chinese ? "otf" : "ttf"
             let fontData = Bundle.main.url(forResource: font, withExtension: fontExtension).flatMap { try? Data(contentsOf: $0) } ?? Data()
-            let boldData = parent.language == "Chinese" ? Bundle.main.url(forResource: "ChillDuanHeiSongBold", withExtension: "otf").flatMap { try? Data(contentsOf: $0) } : nil
+            let boldData = chinese ? Bundle.main.url(forResource: "ChillDuanHeiSongBold", withExtension: "otf").flatMap { try? Data(contentsOf: $0) } : nil
             let italicData = Bundle.main.url(forResource: "LibreBaskerville-Italic", withExtension: "ttf").flatMap { try? Data(contentsOf: $0) } ?? Data()
+            let displayFont = chinese ? font : "EBGaramond"
+            let displayData = Bundle.main.url(forResource: displayFont, withExtension: fontExtension).flatMap { try? Data(contentsOf: $0) } ?? Data()
+            let displayItalicData = chinese ? displayData : Bundle.main.url(forResource: "EBGaramond-Italic", withExtension: "ttf").flatMap { try? Data(contentsOf: $0) } ?? displayData
+            return [
+                "regular": "data:font/\(fontExtension);base64," + fontData.base64EncodedString(),
+                "italic": "data:font/ttf;base64," + italicData.base64EncodedString(),
+                "display": "data:font/\(fontExtension);base64," + displayData.base64EncodedString(),
+                "displayItalic": "data:font/\(fontExtension);base64," + displayItalicData.base64EncodedString(),
+                "displayRange": chinese ? "" : "U+0000-024F,U+1E00-1EFF,U+2000-206F",
+                "bold": boldData.map { "data:font/otf;base64," + $0.base64EncodedString() } ?? ""
+            ]
+        }
+        func webView(_ web: WKWebView, didFinish navigation: WKNavigation!) {
+            let fonts = embeddedFonts()
             let bookmarks = parent.reader.bookmarks.map { ["id":String($0.id), "location": $0.location ?? "", "quote": $0.quote, "color": $0.color.rawValue] }
             let theme = theme(web)
             appliedTheme = theme
-            let displayFont = cjk ? font : "EBGaramond"
-            let displayData = Bundle.main.url(forResource: displayFont, withExtension: fontExtension).flatMap { try? Data(contentsOf: $0) } ?? Data()
-            let displayItalicData = cjk ? displayData : Bundle.main.url(forResource: "EBGaramond-Italic", withExtension: "ttf").flatMap { try? Data(contentsOf: $0) } ?? displayData
             Task { do {
             _ = try await web.callAsyncJavaScript("await window.openBook(bytes, location, fonts, theme, bookmarks)", arguments: [
                 "bytes": parent.data.base64EncodedString(), "location": parent.reader.location ?? "",
-                "fonts": ["regular": "data:font/\(fontExtension);base64," + fontData.base64EncodedString(), "italic": "data:font/ttf;base64," + italicData.base64EncodedString(), "display": "data:font/\(fontExtension);base64," + displayData.base64EncodedString(), "displayItalic": "data:font/\(fontExtension);base64," + displayItalicData.base64EncodedString(), "displayRange": cjk ? "" : "U+0000-024F,U+1E00-1EFF,U+2000-206F", "bold": boldData.map { "data:font/otf;base64," + $0.base64EncodedString() } ?? ""],
+                "fonts": fonts,
                 "theme": theme, "bookmarks": bookmarks
             ], in: nil, contentWorld: .page)
             } catch { parent.reader.loadFailure = "电子书未能加载，请重试。" } }
@@ -913,11 +931,24 @@ private struct NativeEPUBReader: UIViewRepresentable {
                     return EbookChapter(title: title, location: href, depth: item["depth"] as? Int ?? 0)
                 }
             case "selected":
-                guard let quote = body["quote"] as? String, let context = body["context"] as? String, let offset = body["offset"] as? Int else { return }
-                let anchor = body["rect"] as? [String: Double] ?? [:]
-                parent.reader.selection = EbookSelection(quote: quote, context: context, offset: offset, location: parent.reader.selectionLocation,
-                    rect: web?.convert(CGRect(x: anchor["x"] ?? 0, y: anchor["y"] ?? 0, width: anchor["width"] ?? 1, height: anchor["height"] ?? 1), to: nil) ?? .zero)
-                parent.reader.menuSelection = parent.reader.selection
+                guard let quote = body["quote"] as? String, let context = body["context"] as? String,
+                      let offset = body["offset"] as? Int, let anchor = body["rect"] as? [String: Double],
+                      let web = web as? LearningWebView else { return }
+                let phase = body["touch"] as? String
+                let rect = web.convert(CGRect(x: anchor["x"] ?? 0, y: anchor["y"] ?? 0,
+                    width: anchor["width"] ?? 0, height: anchor["height"] ?? 0), to: nil)
+                let selection = EbookSelection(quote: quote, context: context, offset: offset, location: body["location"] as? String,
+                                               rect: rect, isTouchSelection: phase != nil)
+                if phase != nil {
+                    web.dismissHighlightMenu()
+                    parent.reader.annotationSelection = nil
+                    ReadingGlassMenu.dismiss(from: web)
+                }
+                parent.reader.selection = selection
+                parent.reader.menuSelection = selection
+                if phase == "committed" { web.presentTouchSelection(selection) }
+            case "selectionAdjusting":
+                if let web { ReadingGlassMenu.dismiss(from: web) }
             case "highlightTapped":
                 guard let value = body["bookmarkID"] as? String, let id = Int(value),
                       let bookmark = parent.reader.bookmarks.first(where: { $0.id == id }),
@@ -927,12 +958,9 @@ private struct NativeEPUBReader: UIViewRepresentable {
                 let selection = EbookSelection(quote: bookmark.quote, context: body["context"] as? String ?? bookmark.quote,
                     offset: body["offset"] as? Int ?? 0, location: bookmark.location, bookmarkID: id, rect: rect)
                 web.presentHighlightMenu(selection: selection)
-            case "selectionLocation":
-                parent.reader.selectionLocation = body["location"] as? String
-                parent.reader.selection?.location = parent.reader.selectionLocation
-                parent.reader.menuSelection?.location = parent.reader.selectionLocation
             case "selectionCleared":
-                parent.reader.selection = nil; parent.reader.selectionLocation = nil
+                parent.reader.selection = nil
+                if parent.reader.menuSelection?.isTouchSelection == true { parent.reader.menuSelection = nil }
                 if let web { ReadingGlassMenu.dismiss(from: web) }
             case "location":
                 parent.reader.location = body["location"] as? String

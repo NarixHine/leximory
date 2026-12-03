@@ -5,7 +5,7 @@
 <style>html,body{height:100%;margin:0;background:#fff;color:#192024}body{box-sizing:border-box;padding:56px 0 24px;overflow:hidden;position:fixed;inset:0}#book{height:100%;width:min(calc(100% - 88px),616px);margin:0 auto}body[data-writing="vertical-rl"] #book{width:min(calc(100% - 88px),1100px)}@media(min-width:760px) and (orientation:landscape){body:not([data-writing="vertical-rl"]) #book{width:min(calc(100% - 88px),1232px)}}@media(max-width:759px){body:not([data-writing="vertical-rl"]) #book{width:min(calc(100% - 40px),560px)}}iframe{border:0}</style>
 <script src="jszip.min.js"></script><script src="epub.min.js"></script></head>
 <body><div id="book"></div><script>
-let book, rendition, selected, ready = false, currentTheme, pageTurn, reportLocation, pendingTheme, bookmarkQuotes = [], reflowing = false, resizeAnchor = null, reportedCFI;
+let book, rendition, ready = false, currentTheme, pageTurn, reportLocation, pendingTheme, bookmarkQuotes = [], reflowing = false, resizeAnchor = null, reportedCFI;
 const send = (kind, payload = {}) => window.webkit.messageHandlers.reader.postMessage({kind,...payload});
 let commandQueue = Promise.resolve(), navigationWaiters = [];
 const bookmarkIgnoreClass = 'leximory-bookmark';
@@ -29,7 +29,7 @@ async function finishPageTurn() {
 // Check the live DOM at the tap, including overflowing publisher content.
 // Fractions map native view coordinates to the actual WebKit viewport.
 window.readerGutter = (fractionX, fractionY) => {
-  if (!ready || reflowing) return null;
+  if (!ready || reflowing || epubTouchSelection.active) return null;
   const x = fractionX * window.innerWidth, y = fractionY * window.innerHeight;
   const bounds = document.getElementById('book').getBoundingClientRect();
   if (y < bounds.top || y > bounds.bottom || x >= bounds.left && x <= bounds.right) return null;
@@ -74,13 +74,18 @@ function proseCSS(theme, latinHeadings = false) {
   const vertical = theme.writing === 'vertical-rl';
   const headings = `:is(${headingElements})`;
   const headingCSS = `${headings},${headings} :not(rt,rp,pre,code,kbd,samp){font-family:LeximoryDisplay,LeximoryProse,"Apple Color Emoji",serif!important}`;
-  if (vertical) return `html,body{direction:ltr!important;writing-mode:vertical-rl!important;-webkit-writing-mode:vertical-rl!important;text-orientation:mixed!important;background:${theme.paper}!important;color:${theme.ink}!important}
-  body{font-family:LeximoryProse,serif!important;font-size:${theme.size}px!important;line-height:${theme.leading}!important}
-  p,div{font-family:LeximoryProse,serif!important;font-size:${theme.size}px!important;line-height:${theme.leading}!important;text-rendering:optimizeLegibility}
-  ${headingCSS}
+  const verticalFace = '"Hiragino Mincho ProN","Apple Color Emoji",serif';
+  // In vertical text the page height is the inline measure. A width-based
+  // epub.js column size can put two stacked fragments inside one page.
+  if (vertical) return `html,body{direction:ltr!important;writing-mode:vertical-rl!important;-webkit-writing-mode:vertical-rl!important;text-orientation:mixed!important;-webkit-text-size-adjust:100%!important;background:${theme.paper}!important;color:${theme.ink}!important}
+  ${book.package.metadata.layout !== 'pre-paginated' ? 'body{column-width:auto!important;column-count:1!important}' : ''}
+  html[data-leximory-touch-selection],html[data-leximory-touch-selection] *{-webkit-user-select:none!important;-webkit-touch-callout:none!important}
+  html[data-leximory-touch-selection]{touch-action:none}
+  body,p,div{font-family:${verticalFace}!important;font-size:${theme.size}px!important;line-height:${theme.leading}!important}
+  ${headings},${headings} :not(rt,rp,pre,code,kbd,samp){font-family:${verticalFace}!important}
   ${isDarkTheme(theme) ? `*{color:${theme.ink}!important}` : ''}
   [data-leximory-bookmark]{background:${isDarkTheme(theme) ? 'rgb(105 170 78 / .45)' : 'rgb(183 224 143 / .45)'}!important;color:inherit!important;-webkit-box-decoration-break:clone}`;
-  return `html,body{-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important;background:${theme.paper}!important;color:${theme.ink}!important;${vertical ? 'direction:ltr!important;writing-mode:vertical-rl!important;-webkit-writing-mode:vertical-rl!important;text-orientation:mixed!important;' : ''}}
+  return `html,body{-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important;background:${theme.paper}!important;color:${theme.ink}!important}
   body{box-sizing:border-box!important;padding:12px 28px!important;margin:0!important;font-family:LeximoryProse,"Apple Color Emoji",serif!important;font-size:${theme.size}px!important;line-height:${theme.leading}!important;font-weight:${theme.weight}!important}
   p,[data-leximory-paragraph],li,blockquote,dd,dt{font-family:LeximoryProse,"Apple Color Emoji",serif!important;font-size:${theme.size}px!important;line-height:${theme.leading}!important;color:${theme.ink}!important;letter-spacing:0!important}
   p{margin:0!important;margin-block-end:0.95em!important;text-indent:0!important;text-align:start!important}
@@ -117,6 +122,7 @@ function styleContents(contents) {
   let style = contents.document.getElementById('leximory-prose');
   if (!style) { style=contents.document.createElement('style');style.id='leximory-prose';contents.document.head.append(style); }
   style.textContent=proseCSS(currentTheme, !!preloadConfiguration?.fonts?.displayRange);
+  contents.document.documentElement.toggleAttribute('data-leximory-touch-selection', epubTouchSelection.enabled);
   contents.document.querySelectorAll('[data-leximory-bookmark]').forEach(mark => {
     mark.style.setProperty('background-color', highlightColor(bookmarkForMark(mark)), 'important');
   });
@@ -127,11 +133,32 @@ function textWithoutRuby(node) {
   clone.querySelectorAll?.('rt,rp,script,style').forEach(element => element.remove());
   return clone.textContent || '';
 }
+const contextBlock = 'p,div,blockquote,li,dd,dt,h1,h2,h3,h4,h5,h6';
+const excludedSelectionText = 'rt,rp,script,style';
+const elementFor = node => node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+
+function selectionTextRanges(range) {
+  const root = range.commonAncestorContainer, doc = root.ownerDocument;
+  const walker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const ranges = [];
+  let node = root.nodeType === Node.TEXT_NODE ? root : walker.nextNode();
+  for (; node; node = walker.nextNode()) {
+    if (!node.length || node.parentElement.closest(excludedSelectionText) || !range.intersectsNode(node)) continue;
+    const start = node === range.startContainer ? range.startOffset : 0;
+    const end = node === range.endContainer ? range.endOffset : node.length;
+    if (start === end || range.comparePoint(node, end) < 0 || range.comparePoint(node, start) > 0) continue;
+    const part = doc.createRange(); part.setStart(node, start); part.setEnd(node, end); ranges.push(part);
+  }
+  return ranges;
+}
+
 function selectionContext(range) {
-  const quote = textWithoutRuby(range.cloneContents()).trim();
+  const selectedText = selectionTextRanges(range).map(part => part.toString()).join('');
+  const quote = selectedText.trim();
   if (!quote || quote.length > 1024) return null;
-  const element = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
-  const container = element?.closest('p,div,blockquote,li') || range.startContainer.ownerDocument.body;
+  const startBlock = elementFor(range.startContainer)?.closest(contextBlock);
+  const container = startBlock?.contains(range.endContainer) ? startBlock :
+    elementFor(range.commonAncestorContainer)?.closest(contextBlock) || range.startContainer.ownerDocument.body;
   let text = '', line = 0; const lines = [];
   const blocks = new Set(['ADDRESS','ARTICLE','ASIDE','BLOCKQUOTE','DD','DIV','DL','DT','FIELDSET','FIGCAPTION','FIGURE','FOOTER','FORM','H1','H2','H3','H4','H5','H6','HEADER','HR','LI','MAIN','NAV','OL','P','PRE','SECTION','TABLE','TBODY','TD','TFOOT','TH','THEAD','TR','UL']);
   const visit = node => {
@@ -143,12 +170,19 @@ function selectionContext(range) {
   };
   visit(container);
   const prefix = range.cloneRange(); prefix.selectNodeContents(container); prefix.setEnd(range.startContainer,range.startOffset);
-  const offset = textWithoutRuby(prefix.cloneContents()).length + textWithoutRuby(range.cloneContents()).indexOf(quote);
+  const offset = textWithoutRuby(prefix.cloneContents()).length + selectedText.indexOf(quote);
   if (text.slice(offset, offset+quote.length) !== quote) return null;
   const radius = currentTheme.writing === 'vertical-rl' ? 300 : 500;
   const start = Math.max(lines.indexOf(lines[offset]),offset-radius);
   const end = Math.min(lines.lastIndexOf(lines[offset+quote.length-1])+1,offset+quote.length+radius);
   return {quote,context:text.slice(start,end),offset:offset-start};
+}
+function reportSelection(contents, range, rect, touch = null) {
+  const context = selectionContext(range);
+  if (!context || !rect) return false;
+  const location = contents.cfiFromRange(range, bookmarkIgnoreClass);
+  send('selected', {...context, location, rect, touch});
+  return true;
 }
 // The web highlights text in the iframe DOM; SVG overlays lose their anchor on reflow.
 function highlightColor(mark) {
@@ -160,6 +194,22 @@ const normalizeQuote = quote => quote.replace(/\s+/g, ' ').trim();
 const bookmarkKey = entry => typeof entry === 'string' ? entry : entry.id != null ? String(entry.id) : normalizeQuote(entry.quote) + (entry.location || '');
 const bookmarkForMark = mark => bookmarkQuotes.find(entry => bookmarkKey(entry) === mark.dataset.bookmarkKey);
 const highlightStates = new WeakMap();
+
+function bookmarkFragments(range) {
+  const fragments = [];
+  let block;
+  for (const part of selectionTextRanges(range)) {
+    const nextBlock = part.startContainer.parentElement.closest(contextBlock);
+    if (fragments.length && block === nextBlock) {
+      fragments.at(-1).setEnd(part.endContainer, part.endOffset);
+    } else {
+      fragments.push(part);
+    }
+    block = nextBlock;
+  }
+  return fragments;
+}
+
 function highlightBookmarks() {
   if (!rendition) return;
   for (const contents of rendition.getContents()) {
@@ -167,6 +217,7 @@ function highlightBookmarks() {
     const structure = JSON.stringify(bookmarkQuotes.map(entry => [bookmarkKey(entry), entry.location || '', typeof entry === 'string' ? entry : entry.quote]));
     let state = highlightStates.get(doc);
     if (state?.structure !== structure) {
+      if (epubTouchSelection.active) epubTouchSelection.clear();
       // Rebuild ranges only when saves change. Color edits keep the live nodes.
       for (const mark of doc.querySelectorAll('[data-leximory-bookmark]')) {
         const parent = mark.parentNode; mark.replaceWith(...mark.childNodes); parent.normalize();
@@ -212,29 +263,30 @@ function highlightBookmarks() {
         const start=positions[index], end=positions[index+target.length-1];
         range=doc.createRange();range.setStart(start[0],start[1]);range.setEnd(end[0],end[1]+1);
       }
-      const firstRuby=range.startContainer.parentElement?.closest('ruby'), lastRuby=range.endContainer.parentElement?.closest('ruby');
-      if(firstRuby) range.setStartBefore(firstRuby); if(lastRuby) range.setEndAfter(lastRuby);
-      const mark=doc.createElement('span');mark.classList.add(bookmarkIgnoreClass);mark.dataset.leximoryBookmark='true';mark.dataset.quote=target;
-      mark.dataset.bookmarkKey=key; mark.dataset.bookmarkId=entry.id == null ? '' : String(entry.id);
-      mark.style.setProperty('background-color',highlightColor(entry),'important');
-      mark.style.setProperty('color','inherit','important');mark.style.setProperty('-webkit-box-decoration-break','clone');
       try {
-        mark.appendChild(range.extractContents());
-        // Newer saves cover overlaps once, matching PDF's single-coat markers.
-        mark.querySelectorAll('[data-leximory-bookmark]').forEach(nested => nested.replaceWith(...nested.childNodes));
-        range.insertNode(mark);
-        let older;
-        while ((older = mark.parentElement.closest('[data-leximory-bookmark]'))) {
-          // Split an older marker around this save, retaining authored inline
-          // ancestors on each fragment instead of layering translucent spans.
-          const ancestors = [];
-          for (let parent = mark.parentElement; parent !== older; parent = parent.parentElement) ancestors.push(parent.cloneNode(false));
-          const before = doc.createRange(); before.selectNodeContents(older); before.setEndBefore(mark);
-          const after = doc.createRange(); after.selectNodeContents(older); after.setStartAfter(mark);
-          const leading = older.cloneNode(false), trailing = older.cloneNode(false);
-          leading.append(before.extractContents()); trailing.append(after.extractContents());
-          for (const ancestor of ancestors) { ancestor.append(...mark.childNodes); mark.append(ancestor); }
-          older.replaceWith(...(leading.hasChildNodes() ? [leading] : []), mark, ...(trailing.hasChildNodes() ? [trailing] : []));
+        // A range can cross paragraphs. Wrap its text within each publisher block.
+        for (const fragment of bookmarkFragments(range).reverse()) {
+          const firstRuby=fragment.startContainer.parentElement?.closest('ruby'), lastRuby=fragment.endContainer.parentElement?.closest('ruby');
+          if(firstRuby) fragment.setStartBefore(firstRuby); if(lastRuby) fragment.setEndAfter(lastRuby);
+          const mark=doc.createElement('span');mark.classList.add(bookmarkIgnoreClass);mark.dataset.leximoryBookmark='true';mark.dataset.quote=target;
+          mark.dataset.bookmarkKey=key; mark.dataset.bookmarkId=entry.id == null ? '' : String(entry.id);
+          mark.style.setProperty('background-color',highlightColor(entry),'important');
+          mark.style.setProperty('color','inherit','important');mark.style.setProperty('-webkit-box-decoration-break','clone');
+          mark.appendChild(fragment.extractContents());
+          // Newer saves cover overlaps once, matching PDF's single-coat markers.
+          mark.querySelectorAll('[data-leximory-bookmark]').forEach(nested => nested.replaceWith(...nested.childNodes));
+          fragment.insertNode(mark);
+          let older;
+          while ((older = mark.parentElement.closest('[data-leximory-bookmark]'))) {
+            const ancestors = [];
+            for (let parent = mark.parentElement; parent !== older; parent = parent.parentElement) ancestors.push(parent.cloneNode(false));
+            const before = doc.createRange(); before.selectNodeContents(older); before.setEndBefore(mark);
+            const after = doc.createRange(); after.selectNodeContents(older); after.setStartAfter(mark);
+            const leading = older.cloneNode(false), trailing = older.cloneNode(false);
+            leading.append(before.extractContents()); trailing.append(after.extractContents());
+            for (const ancestor of ancestors) { ancestor.append(...mark.childNodes); mark.append(ancestor); }
+            older.replaceWith(...(leading.hasChildNodes() ? [leading] : []), mark, ...(trailing.hasChildNodes() ? [trailing] : []));
+          }
         }
         state.resolved.add(key);
       } catch (_) {}
@@ -244,6 +296,7 @@ function highlightBookmarks() {
 const retryHighlights = () => { highlightBookmarks(); requestAnimationFrame(highlightBookmarks); setTimeout(highlightBookmarks,100); setTimeout(highlightBookmarks,500); };
 window.readerBookmarks = quotes => { bookmarkQuotes=quotes;retryHighlights(); };
 window.readerClearSelection = () => {
+  epubTouchSelection.clear();
   for (const contents of rendition.getContents()) contents.window.getSelection()?.removeAllRanges();
 };
 window.readerTapHighlight = (fractionX, fractionY) => {
@@ -269,12 +322,13 @@ window.readerTapHighlight = (fractionX, fractionY) => {
   return false;
 };
 window.readerTapMarkedText = (fractionX, fractionY) =>
+  epubTouchSelection.tap(fractionX, fractionY) ||
   window.readerTapAnnotation?.(fractionX, fractionY) || window.readerTapHighlight(fractionX, fractionY);
 function pageKey(event) {
   if (!ready || pageTurn || event.defaultPrevented || event.repeat || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
   if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
   const selection = event.target.ownerDocument?.getSelection();
-  if (selection && !selection.isCollapsed) return;
+  if (epubTouchSelection.active || selection && !selection.isCollapsed) return;
   event.preventDefault();
   const next = currentTheme.writing === 'vertical-rl' ? event.key === 'ArrowLeft' : event.key === 'ArrowRight';
   window.readerCommand(next ? 'next' : 'previous');
@@ -288,6 +342,7 @@ window.readerTheme = async theme => {
     resizeAnchor ||= anchorPosition();
   }
   currentTheme=theme; document.body.style.background=theme.paper; document.body.dataset.writing=theme.writing;
+  if (!epubTouchSelection.enabled) epubTouchSelection.clear();
   window.readerAnnotationTheme?.(theme);
   if (theme.top) document.body.style.paddingTop=theme.top+'px';
   if (theme.bottom) document.body.style.paddingBottom=theme.bottom+'px';
@@ -340,6 +395,10 @@ window.openBook = async (base64, location, fonts, theme, bookmarks) => {
         element.style.setProperty('-webkit-writing-mode', 'vertical-rl', 'important');
         element.style.setProperty('direction', 'ltr', 'important');
       }
+      const style = document.createElement('style');
+      style.id = 'leximory-prose';
+      style.textContent = proseCSS(currentTheme);
+      document.head?.append(style);
     });
     // Reflowable books follow the reader's window layout, even when their OPF
     // requests a single page. Preserve fixed-layout publisher spreads.
@@ -361,7 +420,7 @@ window.openBook = async (base64, location, fonts, theme, bookmarks) => {
     });
     // Own resize relocation so epub.js cannot re-display a stale page-start CFI.
     if (book.package.metadata.layout !== 'pre-paginated') installReflow();
-    rendition.themes.default({'@font-face':[
+    if (theme.writing !== 'vertical-rl') rendition.themes.default({'@font-face':[
       {'font-family':'LeximoryProse','font-weight':fonts.bold ? '100 500' : '100 900','src':`url('${fonts.regular}')`},
       ...(fonts.bold ? [{'font-family':'LeximoryProse','font-weight':'600 900','src':`url('${fonts.bold}')`}] : []),
       {'font-family':'LeximoryProse','font-style':'italic','font-weight':'100 900','src':`url('${fonts.italic}')`},
@@ -383,20 +442,22 @@ window.openBook = async (base64, location, fonts, theme, bookmarks) => {
       }
       styleContents(contents);
       contents.document.addEventListener('keydown', pageKey);
-      await Promise.all([contents.document.fonts.load(`${currentTheme.size}px LeximoryProse`), contents.document.fonts.load(`${currentTheme.size}px LeximoryDisplay`)]);
+      if (currentTheme.writing !== 'vertical-rl') {
+        await Promise.all([contents.document.fonts.load(`${currentTheme.size}px LeximoryProse`), contents.document.fonts.load(`${currentTheme.size}px LeximoryDisplay`)]);
+      }
+      epubTouchSelection.install(contents);
       contents.document.addEventListener('selectionchange', () => {
         try {
+        if (epubTouchSelection.active) return;
         const selection = contents.window.getSelection();
-        if (!selection || !selection.rangeCount || selection.isCollapsed) { selected=null; send('selectionCleared'); return; }
+        if (!selection || !selection.rangeCount || selection.isCollapsed) { send('selectionCleared'); return; }
         const range = selection.getRangeAt(0);
-        const context = selectionContext(range);
-        if (!context) { selected=null; send('selectionCleared'); return; }
         const bounds=range.getBoundingClientRect();
         const view=rendition.views().all().find(v=>v.contents===contents);
-        const frame=view?.iframe.getBoundingClientRect() || {x:0,y:0};
-        send('selectionLocation', {location:contents.cfiFromRange(range, bookmarkIgnoreClass)});
-        selected = {...context,rect:{x:bounds.x+frame.x,y:bounds.y+frame.y,width:bounds.width,height:bounds.height}};
-        send('selected', selected);
+        const frame=view?.iframe?.getBoundingClientRect();
+        if (!reportSelection(contents, range, frame && {x:bounds.x+frame.x,y:bounds.y+frame.y,width:bounds.width,height:bounds.height})) {
+          send('selectionCleared');
+        }
         } catch(error) { send('diagnostic', {message:String(error)}); }
       });
     });
@@ -503,6 +564,7 @@ function installReflow() {
     const manager = rendition.manager, size = manager._stageSize;
     if (!(width > 0 && height > 0)) return task || Promise.resolve();
     if (!force && !pending && size?.width === width && size?.height === height) return task || Promise.resolve();
+    epubTouchSelection.clear();
     pending = {width, height};
     reflowing = true;
     if (task) return task;
@@ -571,7 +633,7 @@ function compactTapActions(actions, location) {
 // at book boundaries; publish only the position the reader actually requested.
 window.readerTap = async actions => {
   if (reflowing) await navigationIdle();
-  if (!rendition) return false;
+  if (!rendition || epubTouchSelection.active) return false;
   if (!pageTurn) pageTurn = {origin: pagePosition()};
   const origin = pageTurn.origin;
   let compacted = actions.length > 1 ? compactTapActions(actions, rendition.currentLocation()) : [...actions];
@@ -630,6 +692,7 @@ window.readerTurn = async action => {
   if (!rendition) return false;
   if (action === 'next' || action === 'previous') {
     await navigationIdle();
+    if (epubTouchSelection.active) return false;
     pageTurn = {origin: pagePosition()};
     try {
       await (action === 'next' ? rendition.next() : rendition.prev());
@@ -679,6 +742,7 @@ window.readerCommand = (command,value,quote) => {
   const operation = commandQueue.then(async () => {
     await navigationIdle();
     if (!rendition) return;
+    epubTouchSelection.clear();
     if (command === 'next') await rendition.next();
     if (command === 'previous') await rendition.prev();
     if (command === 'display') {
@@ -713,4 +777,4 @@ const resizeAfterViewportChange = () => {
 new ResizeObserver(resizeBook).observe(document.getElementById('book'));
 window.addEventListener('resize', resizeAfterViewportChange);
 window.visualViewport?.addEventListener('resize', resizeAfterViewportChange);
-</script><script src="ebook-annotations.js"></script></body></html>
+</script><script src="ebook-selection.js"></script><script src="ebook-annotations.js"></script></body></html>

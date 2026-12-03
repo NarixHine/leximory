@@ -145,8 +145,10 @@ import WebKit
         #expect(result["sameNode"] as? Bool == true)
         #expect(result["purple"] as? String == "rgba(189, 155, 235, 0.45)")
         #expect(result["blue"] as? String == "rgba(128, 191, 255, 0.45)")
-        #expect((result["headingFonts"] as? [String])?.allSatisfy { $0.hasPrefix("LeximoryDisplay") } == true)
-        #expect((result["bodyFont"] as? String)?.hasPrefix("LeximoryProse") == true)
+        #expect((result["headingFonts"] as? [String])?.allSatisfy {
+            $0.contains(japanese ? "Hiragino Mincho ProN" : "LeximoryDisplay")
+        } == true)
+        #expect((result["bodyFont"] as? String)?.contains(japanese ? "Hiragino Mincho ProN" : "LeximoryProse") == true)
         if !japanese { #expect(result["headingWeights"] as? [String] == ["400", "700", "700"]) }
         #expect(result["latinRange"] as? Bool == !japanese, "Display ranges: \(result["displayRanges"] ?? "none")")
         #expect(result["oneCoat"] as? Bool == true)
@@ -157,6 +159,76 @@ import WebKit
         let tap = try #require(probe.highlightTaps.last)
         #expect(tap["bookmarkID"] as? String == "-9223372036854775807")
     }
+
+    #if !targetEnvironment(macCatalyst)
+    @Test func verticalTouchSelectsTheVisibleOccurrenceOnALaterPage() async throws {
+        let page = try #require(Bundle.main.url(forResource: "ebook-reader", withExtension: "html"))
+        let book = try #require(Bundle.main.url(forResource: "japanese-fixture", withExtension: "epub"))
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = .nonPersistent()
+        let probe = EbookBridgeProbe()
+        configuration.userContentController.add(probe, name: "reader")
+        let web = WKWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 844), configuration: configuration)
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = web.frame
+        window.rootViewController = UIViewController()
+        window.rootViewController?.view.addSubview(web)
+        window.isHidden = false
+        defer {
+            window.isHidden = true
+            configuration.userContentController.removeScriptMessageHandler(forName: "reader")
+        }
+        web.navigationDelegate = probe
+        try await probe.load(web, url: page)
+        let result = try #require(try await web.callAsyncJavaScript("""
+            await openBook(bytes, '', {}, theme, []);
+            await painted(); await navigationIdle();
+            await readerCommand('next'); await readerCommand('next'); await chapterPainted();
+            const view = rendition.manager.views.first(), c = view.contents, doc = c.document;
+            const page = rendition.manager.container.getBoundingClientRect(), frame = view.iframe.getBoundingClientRect();
+            const css = c.window.getComputedStyle(doc.body);
+            let expected, position, point;
+            for (const p of doc.querySelectorAll('p')) {
+              const node = p.firstChild, index = node.data?.indexOf('猫') ?? -1;
+              if (index < 0) continue;
+              const range = doc.createRange(); range.setStart(node, index); range.setEnd(node, index + 1);
+              const rect = range.getBoundingClientRect(), x = rect.x + rect.width / 2, y = rect.y + rect.height / 2;
+              if (x + frame.x <= page.left || x + frame.x >= page.right || y + frame.y <= page.top || y + frame.y >= page.bottom) continue;
+              expected = c.cfiFromRange(range, bookmarkIgnoreClass); position = index; point = {x, y}; break;
+            }
+            if (!point) throw Error('No visible repeated word on the later page');
+            const dispatch = type => doc.dispatchEvent(new c.window.PointerEvent(type, {
+              pointerType:'touch', pointerId:1, isPrimary:true, button:0, clientX:point.x, clientY:point.y
+            }));
+            dispatch('pointerdown');
+            await new Promise(resolve => setTimeout(resolve, 520));
+            dispatch('pointerup');
+            await painted();
+            return {expected, position, x:point.x + frame.x, y:point.y + frame.y,
+              scrollTop:rendition.manager.container.scrollTop, columnCount:css.columnCount, columnWidth:css.columnWidth};
+            """, arguments: [
+                "bytes": try Data(contentsOf: book).base64EncodedString(),
+                "theme": ["paper":"#ffffff", "ink":"#192024", "size":"20", "leading":"1.6",
+                          "weight":"400", "writing":"vertical-rl", "touchSelection":"true"]
+            ], in: nil, contentWorld: .page) as? [String: Any])
+        #expect((result["scrollTop"] as? Double ?? 0) > 0)
+        #expect(result["columnCount"] as? String == "1")
+        #expect(result["columnWidth"] as? String == "auto")
+        let selected = try #require(probe.selection)
+        #expect(selected["touch"] as? String == "committed")
+        #expect(selected["quote"] as? String == "猫")
+        #expect(selected["location"] as? String == result["expected"] as? String)
+        #expect(selected["offset"] as? Int == result["position"] as? Int)
+        let rect = try #require(selected["rect"] as? [String: Double])
+        let x = try #require(result["x"] as? Double)
+        let y = try #require(result["y"] as? Double)
+        #expect(CGRect(x: rect["x"] ?? 0, y: rect["y"] ?? 0, width: rect["width"] ?? 0, height: rect["height"] ?? 0)
+            .contains(CGPoint(x: x, y: y)))
+        _ = try await web.callAsyncJavaScript("await readerCommand('next'); await painted()", arguments: [:], in: nil, contentWorld: .page)
+        #expect(probe.selection == nil)
+    }
+    #endif
 
     @Test(arguments: ["turn", "displayFailure", "turnFailure", "reflow", "highlightedBookmark", "legacyBookmark"], [false, true])
     func bookmarkJumpDoesNotDiscardNavigationOrBlockLaterTurns(scenario: String, japanese: Bool) async throws {
@@ -796,17 +868,36 @@ import WebKit
             const range = doc.createRange(); range.selectNodeContents(ruby);
             const result = selectionContext(range);
             paragraph.remove();
+            const siblings = doc.createElement('section');
+            siblings.innerHTML = '<p>庭に出る。<ruby>東京<rt>とうきょう</rt></ruby></p><p>雨が降る。</p>';
+            doc.body.prepend(siblings);
+            const [first, second] = siblings.children;
+            const across = doc.createRange();
+            across.setStart(first.lastChild.firstChild, 0);
+            across.setEnd(second.firstChild, 3);
+            const contextAcross = selectionContext(across);
+            const saved = {id:'cross', location:rendition.getContents()[0].cfiFromRange(across, bookmarkIgnoreClass), quote:'東京雨が降'};
+            window.readerBookmarks([saved]);
+            const preserved = siblings.children.length === 2 && siblings.children[0] === first &&
+              siblings.children[1] === second && first.querySelector('ruby rt')?.textContent === 'とうきょう' &&
+              first.querySelector('[data-bookmark-id="cross"]') && second.querySelector('[data-bookmark-id="cross"]');
+            window.readerBookmarks([]);
+            siblings.remove();
             window.readerBookmarks(['東京']);
             await painted(); highlightBookmarks();
             const count = doc.querySelectorAll('[data-leximory-bookmark]').length;
             highlightBookmarks();
-            return {result, count, duplicate:doc.querySelectorAll('[data-leximory-bookmark]').length !== count,
+            return {result, contextAcross, preserved:!!preserved, count, duplicate:doc.querySelectorAll('[data-leximory-bookmark]').length !== count,
               rubyIntact:!!doc.querySelector('[data-leximory-bookmark] ruby rt')};
             """, arguments: [:], in: nil, contentWorld: .page) as? [String: Any])
         let selection = try #require(rubyChecks["result"] as? [String: Any])
         #expect(selection["quote"] as? String == "東京")
         #expect(selection["context"] as? String == "再び東京で休む。")
         #expect(selection["offset"] as? Int == 2)
+        let across = try #require(rubyChecks["contextAcross"] as? [String: Any])
+        #expect(across["quote"] as? String == "東京雨が降")
+        #expect(across["offset"] as? Int == 5)
+        #expect(rubyChecks["preserved"] as? Bool == true)
         #expect(rubyChecks["duplicate"] as? Bool == false)
         #expect(rubyChecks["rubyIntact"] as? Bool == true)
     }
@@ -1053,6 +1144,7 @@ import WebKit
             pages = body["pages"] as? Int
         case "highlightTapped": highlightTaps.append(body)
         case "selected": selection = body
+        case "selectionCleared": selection = nil
         default: break
         }
     }

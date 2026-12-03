@@ -10,6 +10,7 @@ struct EbookSelection: Equatable {
     var location: String?
     var bookmarkID: Int? = nil
     var rect = CGRect.zero
+    var isTouchSelection = false
 }
 
 struct EbookSelectionAction {
@@ -158,7 +159,7 @@ struct EbookThemePicker: View {
         }
         return [palette] + (includeSearch ? [searchAction(reader: reader)] : []) + [remove]
     }
-    private static func searchAction(reader: EbookReaderState) -> UIAction {
+    fileprivate static func searchAction(reader: EbookReaderState) -> UIAction {
         let selected = reader.selection ?? reader.menuSelection
         return UIAction(title: BrowserSearchEngine.selected().name, image: UIImage(systemName: "magnifyingglass"), identifier: ReadingSelectionMenu.searchIdentifier, attributes: reader.search == nil ? .disabled : []) { _ in
             guard let selection = selected ?? reader.menuSelection ?? reader.selection else { return }
@@ -190,6 +191,16 @@ final class LearningWebView: WKWebView, @MainActor UIEditMenuInteractionDelegate
                 responder = current.next
             }
         }
+    }
+    func presentTouchSelection(_ selection: EbookSelection) {
+        guard let reader else { return }
+        let copy = UIAction(title: "复制", image: UIImage(systemName: "doc.on.doc")) { _ in
+            UIPasteboard.general.string = selection.quote
+        }
+        let actions = EbookLearningMenu.actions(reader: reader, includeSearch: false)
+            + [dictionaryAction(for: selection), copy, EbookLearningMenu.searchAction(reader: reader)]
+        let anchor = convert(selection.rect, from: nil).insetBy(dx: 0, dy: -16)
+        ReadingGlassMenu.present(from: self, rect: anchor, elements: actions)
     }
     func presentHighlightMenu(selection: EbookSelection) {
         guard let reader, EbookLearningMenu.bookmark(reader: reader, selection: selection) != nil else { return }
@@ -223,12 +234,19 @@ final class LearningWebView: WKWebView, @MainActor UIEditMenuInteractionDelegate
         activeHighlight = nil
     }
     override var keyCommands: [UIKeyCommand]? {
-        let paging = [
+        var commands = [
             UIKeyCommand(input: UIKeyCommand.inputLeftArrow, modifierFlags: [], action: #selector(previousKey)),
             UIKeyCommand(input: UIKeyCommand.inputRightArrow, modifierFlags: [], action: #selector(nextKey))
         ]
-        paging.forEach { $0.wantsPriorityOverSystemBehavior = true }
-        return (super.keyCommands ?? []) + paging
+        if reader?.selection?.isTouchSelection == true {
+            commands.append(UIKeyCommand(input: "c", modifierFlags: .command, action: #selector(copyTouchSelection)))
+        }
+        commands.forEach { $0.wantsPriorityOverSystemBehavior = true }
+        return (super.keyCommands ?? []) + commands
+    }
+    @objc private func copyTouchSelection() {
+        guard let selection = reader?.selection, selection.isTouchSelection else { return }
+        UIPasteboard.general.string = selection.quote
     }
     @objc private func previousKey() { reader?.navigate(reader?.rightToLeft == true ? "next" : "previous") }
     @objc private func nextKey() { reader?.navigate(reader?.rightToLeft == true ? "previous" : "next") }
@@ -499,7 +517,7 @@ final class LearningPDFView: PDFView, @MainActor UIEditMenuInteractionDelegate {
     @objc private func tapped(_ gesture: UITapGestureRecognizer) {
         guard let view = gesture.view else { return }
         if let web = view as? LearningWebView {
-            guard reader.selection == nil else { return }
+            guard reader.selection == nil || reader.selection?.isTouchSelection == true else { return }
             let point = gesture.location(in: web)
             Task { [weak self, weak web] in
                 guard let self, let web else { return }

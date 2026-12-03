@@ -191,7 +191,8 @@
             doc.addEventListener('pointerup', event => {
                 const pressed = state.pressed
                 release()
-                if (pressed && performance.now() - pressed.time < 350 && contents.window.getSelection()?.isCollapsed !== false)
+                    if (pressed && performance.now() - pressed.time < 350 &&
+                        !epubTouchSelection.active && contents.window.getSelection()?.isCollapsed !== false)
                     openAnnotation(pressed.hit.mark, pressed.hit.rect, view.iframe.getBoundingClientRect())
             }, { passive: true })
             doc.addEventListener('pointercancel', release, { passive: true })
