@@ -396,7 +396,7 @@ struct BrowserHomeView: View {
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 1) {
-                Text(LeximoryTypography.recentTitle(title, size: recentTitleSize))
+                Text(LeximoryTypography.scaledEditorialTitle(title, size: recentTitleSize))
                     .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
                 if !byline.isEmpty {
                     Text(byline)

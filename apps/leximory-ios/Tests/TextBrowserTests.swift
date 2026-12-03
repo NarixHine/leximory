@@ -1,3 +1,4 @@
+import CoreText
 import Foundation
 import Testing
 import WebKit
@@ -228,13 +229,13 @@ import Network
         #expect(submitted == "river猫忆")
     }
 
-    @Test func addressInputSizesChineseDuringInitialDisplayEditingAndDynamicTypeChanges() throws {
+    @Test func addressInputSizesCJKDuringEditingAndDynamicTypeChanges() throws {
         let field = BrowserURLTextField(frame: CGRect(x: 0, y: 0, width: 360, height: 48))
         field.wantsFocus = false
         field.placeholder = "输入网址或搜索"
-        field.text = "A猫，。𠀀かな🙂"
+        field.text = "A猫，。𠀀🙂"
 
-        func checkSizes() throws {
+        func checkSizes(kana: String = "") throws {
             let text = try #require(field.attributedText)
             let base = try #require(text.attribute(.font, at: 0, effectiveRange: nil) as? UIFont).pointSize
             if field.traitCollection.preferredContentSizeCategory.isAccessibilityCategory {
@@ -244,16 +245,20 @@ import Network
             }
             var offset = 0
             for (glyph, scale): (String, CGFloat) in [
-                ("A", 1), ("猫", 0.85), ("，", 0.85), ("。", 0.85), ("𠀀", 0.85),
-                ("か", 1), ("な", 1), ("🙂", 1)
-            ] {
+                ("A", 1), ("猫", 0.85), ("，", 0.85), ("。", 0.85), ("𠀀", 0.85), ("🙂", 1)
+            ] + kana.map({ (String($0), 0.85) }) {
                 let font = try #require(text.attribute(.font, at: offset, effectiveRange: nil) as? UIFont)
                 #expect(abs(font.pointSize - base * scale) < 0.001, "Incorrect input size for \(glyph)")
                 offset += glyph.utf16.count
             }
+            let kanji = text.attributedSubstring(from: NSRange(location: 1, length: 1))
+            let runs = CTLineGetGlyphRuns(CTLineCreateWithAttributedString(kanji)) as! [CTRun]
+            let run = try #require(runs.first)
+            let font = try #require((CTRunGetAttributes(run) as NSDictionary)[kCTFontAttributeName] as? UIFont)
+            #expect(font.fontName == (kana.isEmpty ? "ChillDuanHeiSongRegular" : "ChillDuanHeiSongProJP_Regular"))
             let placeholder = try #require(field.attributedPlaceholder)
-            let font = try #require(placeholder.attribute(.font, at: 0, effectiveRange: nil) as? UIFont)
-            #expect(abs(font.pointSize - base * 0.85) < 0.001)
+            let placeholderFont = try #require(placeholder.attribute(.font, at: 0, effectiveRange: nil) as? UIFont)
+            #expect(abs(placeholderFont.pointSize - base * 0.85) < 0.001)
         }
 
         try checkSizes()
@@ -269,8 +274,17 @@ import Network
         field.sendActions(for: .editingChanged)
         try checkSizes()
 
+        field.insertText("かな")
+        field.sendActions(for: .editingChanged)
+        try checkSizes(kana: "かな")
+
         field.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
         field.updateTraitsIfNeeded()
+        try checkSizes(kana: "かな")
+
+        field.deleteBackward()
+        field.deleteBackward()
+        field.sendActions(for: .editingChanged)
         try checkSizes()
     }
 

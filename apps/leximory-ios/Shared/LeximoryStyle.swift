@@ -60,9 +60,8 @@ enum LeximoryTypography {
         UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: editorialUI(addressSize))
     }
 
-    static func recentTitle(_ string: String, size: CGFloat) -> AttributedString {
-        let japanese = string.contains(#/[\p{sc=Hiragana}\p{sc=Katakana}]/#)
-        return scaledEditorialText(string, size: size, japanese: japanese)
+    static func scaledEditorialTitle(_ string: String, size: CGFloat) -> AttributedString {
+        scaledEditorialText(string, size: size, japanese: containsKana(string))
     }
 
     static func scaledChineseText(_ string: String, size: CGFloat) -> AttributedString {
@@ -75,29 +74,35 @@ enum LeximoryTypography {
         let cjk = Font(editorialUI(size * chineseGlyphScale, language: japanese ? "Japanese" : "Chinese"))
         for index in text.characters.indices {
             let character = text.characters[index]
-            if isChinese(character) || (japanese && String(character).contains(#/[\p{scx=Hiragana}\p{scx=Katakana}]/#)) {
+            if usesReducedSize(character, japanese: japanese) {
                 text[index..<text.characters.index(after: index)].font = cjk
             }
         }
         return text
     }
 
-    static func scaledChineseInput(_ string: String, size: CGFloat) -> NSAttributedString {
-        let text = NSMutableAttributedString(string: string, attributes: [.font: editorialUI(size)])
-        let chinese = editorialUI(size * chineseGlyphScale, language: "Chinese")
+    static func addressInput(_ string: String, size: CGFloat) -> NSAttributedString {
+        let japanese = containsKana(string)
+        let text = NSMutableAttributedString(string: string, attributes: [.font: editorialUI(size, language: japanese ? "Japanese" : nil)])
+        let cjk = editorialUI(size * chineseGlyphScale, language: japanese ? "Japanese" : "Chinese")
         var offset = 0
         for character in string {
             let length = String(character).utf16.count
-            if isChinese(character) {
-                text.addAttribute(.font, value: chinese, range: NSRange(location: offset, length: length))
+            if usesReducedSize(character, japanese: japanese) {
+                text.addAttribute(.font, value: cjk, range: NSRange(location: offset, length: length))
             }
             offset += length
         }
         return text
     }
 
-    private static func isChinese(_ character: Character) -> Bool {
-        character.unicodeScalars.contains {
+    private static func containsKana(_ string: String) -> Bool {
+        string.contains(#/[\p{sc=Hiragana}\p{sc=Katakana}]/#)
+    }
+
+    private static func usesReducedSize(_ character: Character, japanese: Bool) -> Bool {
+        if japanese && String(character).contains(#/[\p{scx=Hiragana}\p{scx=Katakana}]/#) { return true }
+        return character.unicodeScalars.contains {
             (0x3400...0x9FFF).contains($0.value) || (0xF900...0xFAFF).contains($0.value)
                 || (0x20000...0x323AF).contains($0.value) || (0x3000...0x303F).contains($0.value)
                 || (0xFF01...0xFF60).contains($0.value)

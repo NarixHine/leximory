@@ -277,7 +277,7 @@ struct TextBrowserScreen: View {
                     HStack(spacing: 8) {
                         if browser.loading { ProgressView().controlSize(.small) }
                         else { Image(systemName: "globe").foregroundStyle(.secondary) }
-                        Text(LeximoryTypography.scaledChineseText(browser.url?.host ?? "输入网址或搜索", size: addressTextSize)).lineLimit(1)
+                        Text(LeximoryTypography.scaledEditorialTitle(browser.url?.host ?? "输入网址或搜索", size: addressTextSize)).lineLimit(1)
                     }.frame(maxWidth: .infinity, minHeight: 48).contentShape(Capsule())
                 }.buttonStyle(.plain).accessibilityLabel("地址").accessibilityIdentifier("browser-address")
             }
@@ -428,7 +428,7 @@ final class BrowserURLTextField: UITextField {
         defer { applyingTypography = false }
         let base = UIFontMetrics(forTextStyle: .subheadline).scaledFont(
             for: LeximoryTypography.editorialUI(LeximoryTypography.addressSize), compatibleWith: traitCollection)
-        let styled = LeximoryTypography.scaledChineseInput(text ?? "", size: base.pointSize)
+        let styled = LeximoryTypography.addressInput(text ?? "", size: base.pointSize)
         let current = attributedText ?? NSAttributedString(string: "")
         let formatted = NSMutableAttributedString(attributedString: current)
         var changed = false
@@ -436,7 +436,7 @@ final class BrowserURLTextField: UITextField {
             let expected = value as! UIFont
             current.enumerateAttribute(.font, in: range) { value, run, _ in
                 let existing = value as? UIFont
-                if existing?.fontName != expected.fontName || existing?.pointSize != expected.pointSize {
+                if existing?.fontDescriptor != expected.fontDescriptor {
                     formatted.addAttribute(.font, value: expected, range: run)
                     changed = true
                 }
@@ -449,7 +449,7 @@ final class BrowserURLTextField: UITextField {
         }
         if let placeholder {
             let styledPlaceholder = NSMutableAttributedString(attributedString:
-                LeximoryTypography.scaledChineseInput(placeholder, size: base.pointSize))
+                LeximoryTypography.addressInput(placeholder, size: base.pointSize))
             styledPlaceholder.addAttribute(.foregroundColor, value: UIColor.placeholderText,
                                            range: NSRange(location: 0, length: styledPlaceholder.length))
             attributedPlaceholder = styledPlaceholder

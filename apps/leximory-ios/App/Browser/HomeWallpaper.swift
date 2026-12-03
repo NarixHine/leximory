@@ -278,11 +278,11 @@ private struct WallpaperInk: ViewModifier {
         if let context {
             let light = context.wallpaper.usesLightInk(in: frame, canvas: context.bounds)
             content.foregroundStyle(light ? Color.white : Color.black)
-                .shadow(color: (light ? Color.black : Color.white).opacity(shadow ? 0.28 : 0), radius: 1.5, y: 1)
+                .shadow(color: (light ? Color.black : Color.white).opacity(shadow ? 0.52 : 0), radius: 2)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(context.coordinateSpace)) } action: { frame = $0 }
         } else {
             content.foregroundStyle(secondary ? Color.secondary : Color.primary)
-                .shadow(color: (colorScheme == .dark ? Color.black : Color.white).opacity(shadow ? 0.18 : 0), radius: 1.5, y: 1)
+                .shadow(color: (colorScheme == .dark ? Color.black : Color.white).opacity(shadow ? 0.36 : 0), radius: 2)
         }
     }
 }

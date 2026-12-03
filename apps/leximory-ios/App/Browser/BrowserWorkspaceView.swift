@@ -460,7 +460,7 @@ struct BrowserWorkspaceView: View {
                             else if let id = webBookmarkID, let text = workspace.documents[id]?.text { BrowserTextIcon(text: text) }
                             else { Image(systemName: workspace.current.symbol) }
                         }.foregroundStyle(.secondary)
-                        Text(LeximoryTypography.scaledChineseText(workspace.addressLabel, size: addressTextSize))
+                        Text(LeximoryTypography.scaledEditorialTitle(workspace.addressLabel, size: addressTextSize))
                             .lineLimit(1).truncationMode(.middle)
                     }.frame(maxWidth: .infinity, minHeight: 48).contentShape(Capsule())
                 }.buttonStyle(.plain).accessibilityLabel("地址").accessibilityIdentifier("browser-address")
