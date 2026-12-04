@@ -85,7 +85,7 @@ struct EbookThemePicker: View {
 }
 
 @MainActor enum EbookLearningMenu {
-    static func insert(into builder: UIMenuBuilder, reader: EbookReaderState, source: UIView) {
+    static func insert(into builder: UIMenuBuilder, reader: EbookReaderState, source: LearningPDFView) {
         guard builder.system == .context else { return }
         ReadingSelectionMenu.removeUnrelatedActions(from: builder)
         ReadingSelectionMenu.insertLearningActions(actions(reader: reader, includeSearch: false), into: builder,
@@ -98,9 +98,7 @@ struct EbookThemePicker: View {
             return
         }
         builder.replaceChildren(ofMenu: .root) { _ in [] }
-        if let selection = reader.selection ?? reader.menuSelection {
-            ReadingGlassMenu.present(from: source, rect: source.convert(selection.rect, from: nil), elements: elements)
-        }
+        source.presentSelectionMenu(elements: elements)
     }
     static func actions(reader: EbookReaderState, includeBookmark: Bool = true, includeSearch: Bool = true) -> [UIMenuElement] {
         let selection = reader.selection ?? reader.menuSelection
@@ -331,9 +329,11 @@ final class EbookPDFHighlight: PDFAnnotation {
 
 final class EbookPDFPreannotation: PDFAnnotation {
     let prepared: PreparedEbookAnnotation
+    let vertical: Bool
     @MainActor private var underline: CAShapeLayer?
-    init(bounds: CGRect, prepared: PreparedEbookAnnotation) {
+    init(bounds: CGRect, prepared: PreparedEbookAnnotation, vertical: Bool) {
         self.prepared = prepared
+        self.vertical = vertical
         super.init(bounds: bounds, forType: .ink, withProperties: nil)
         color = UIColor.black.withAlphaComponent(0.22)
         shouldDisplay = false; shouldPrint = false
@@ -351,9 +351,16 @@ final class EbookPDFPreannotation: PDFAnnotation {
     @MainActor func updateUnderline(in view: PDFView, page: PDFPage) {
         guard let surface = view.documentView else { return }
         func convert(_ point: CGPoint) -> CGPoint { surface.convert(view.convert(point, from: page), from: view) }
-        let start = convert(CGPoint(x: bounds.minX + 1, y: bounds.minY + 1.5))
-        let end = convert(CGPoint(x: max(bounds.minX + 2, bounds.maxX - 1), y: bounds.minY + 1.5))
-        let thickness = convert(CGPoint(x: bounds.minX + 1, y: bounds.minY + 3.3))
+        let start: CGPoint, end: CGPoint, thickness: CGPoint
+        if vertical {
+            start = convert(CGPoint(x: bounds.maxX + 1.5, y: bounds.minY + 1))
+            end = convert(CGPoint(x: bounds.maxX + 1.5, y: max(bounds.minY + 2, bounds.maxY - 1)))
+            thickness = convert(CGPoint(x: bounds.maxX + 3.3, y: bounds.minY + 1))
+        } else {
+            start = convert(CGPoint(x: bounds.minX + 1, y: bounds.minY + 1.5))
+            end = convert(CGPoint(x: max(bounds.minX + 2, bounds.maxX - 1), y: bounds.minY + 1.5))
+            thickness = convert(CGPoint(x: bounds.minX + 1, y: bounds.minY + 3.3))
+        }
         let width = hypot(thickness.x - start.x, thickness.y - start.y)
         let frame = CGRect(x: min(start.x, end.x), y: min(start.y, end.y), width: abs(end.x - start.x), height: abs(end.y - start.y)).insetBy(dx: -width, dy: -width)
         let path = CGMutablePath()
@@ -382,7 +389,11 @@ final class LearningPDFView: PDFView, @MainActor UIEditMenuInteractionDelegate {
     private var pressedAnnotation: UIView?
     func preannotation(at point: CGPoint) -> EbookPDFPreannotation? {
         guard reader?.drawingEnabled != true, let page = page(for: point, nearest: false) else { return nil }
-        return page.annotations.compactMap { $0 as? EbookPDFPreannotation }.first { $0.bounds.contains(convert(point, to: page)) }
+        let pagePoint = convert(point, to: page)
+        let strokes = page.annotations.compactMap { $0 as? EbookPDFPreannotation }
+        return strokes.first { $0.bounds.contains(pagePoint) } ?? strokes.first {
+            $0.vertical && $0.bounds.offsetBy(dx: 2.5, dy: 0).contains(pagePoint)
+        }
     }
     func pressPreannotation(at point: CGPoint) {
         clearPressedPreannotation()
@@ -483,6 +494,24 @@ final class LearningPDFView: PDFView, @MainActor UIEditMenuInteractionDelegate {
         resignFirstResponder()
         return true
     }
+    func presentSelectionMenu(elements: [UIMenuElement]) {
+        guard let reader, let selection = reader.selection ?? reader.menuSelection else { return }
+        var actions = elements
+        var rect = convert(selection.rect, from: nil)
+        if let native = currentSelection, let page = native.pages.first, let text = page.string,
+           let expanded = PDFTextLayout(page: page, text: text as NSString).expandedSelection(native) {
+            let expand = UIAction(title: "扩选", image: UIImage(systemName: "text.append")) { [weak self] _ in
+                guard let self, let reader = self.reader, reader.selection == selection else { return }
+                self.setCurrentSelection(expanded, animate: false)
+                let nativeActions = ReadingSelectionMenu.copyAndLookupActions(elements)
+                self.presentSelectionMenu(elements: EbookLearningMenu.actions(reader: reader, includeSearch: false)
+                    + nativeActions + [EbookLearningMenu.searchAction(reader: reader)])
+            }
+            actions.insert(expand, at: 0)
+            rect = rect.insetBy(dx: 0, dy: -12)
+        }
+        ReadingGlassMenu.present(from: self, rect: rect, elements: actions)
+    }
     override func buildMenu(with builder: UIMenuBuilder) {
         super.buildMenu(with: builder)
         if let reader { EbookLearningMenu.insert(into: builder, reader: reader, source: self) }
@@ -552,10 +581,11 @@ final class LearningPDFView: PDFView, @MainActor UIEditMenuInteractionDelegate {
         if let pdf = gestureRecognizer.view as? LearningPDFView {
             let point = touch.location(in: pdf)
             let annotation = pdf.preannotation(at: point) != nil
-            pdf.highlightAtTouchDown = annotation ? nil : pdf.highlight(at: point)
-            if gestureRecognizer is UILongPressGestureRecognizer { return annotation }
-            if annotation { return false }
-            pdfSelectionActiveAtTouchDown = pdf.currentSelection != nil || reader.selection != nil || reader.menuSelection != nil
+            let selecting = pdf.currentSelection != nil
+            pdf.highlightAtTouchDown = annotation || selecting ? nil : pdf.highlight(at: point)
+            if gestureRecognizer is UILongPressGestureRecognizer { return annotation && !selecting }
+            if annotation && !selecting { return false }
+            pdfSelectionActiveAtTouchDown = selecting || reader.selection != nil || reader.menuSelection != nil
             gestureRecognizer.cancelsTouchesInView = pdf.highlightAtTouchDown != nil
         }
         return true

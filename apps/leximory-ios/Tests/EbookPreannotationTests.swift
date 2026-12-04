@@ -78,6 +78,8 @@ import LeximoryCore
         let surface = try #require(view.documentView)
         let line = try #require(surface.layer.sublayers?.compactMap { $0 as? CAShapeLayer }.first)
         let original = line.frame
+        let path = try #require(line.path)
+        #expect(path.boundingBox.height < 0.1)
         try await Task.sleep(for: .milliseconds(200))
         #expect(line.superlayer === surface.layer)
         #expect(!stroke.shouldDisplay)
@@ -126,6 +128,57 @@ import LeximoryCore
         #expect(page.annotations.compactMap { $0 as? EbookPDFHighlight }.count == 1)
         #expect(line.superlayer == nil)
         model.stop()
+    }
+    @Test func verticalPDFDrawsOneRightSideUnderlineAndExpandsTheNativeRange() async throws {
+        let bounds = CGRect(x: 0, y: 0, width: 390, height: 620)
+        let data = UIGraphicsPDFRenderer(bounds: bounds).pdfData { context in
+            context.beginPage()
+            let attributes: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 20)]
+            for (index, glyph) in "東京の美術館。".enumerated() {
+                (String(glyph) as NSString).draw(at: CGPoint(x: 300, y: 70 + index * 22), withAttributes: attributes)
+            }
+            ("Horizontal heading" as NSString).draw(at: CGPoint(x: 30, y: 40), withAttributes: attributes)
+        }
+        let document = try #require(PDFDocument(data: data)), page = try #require(document.page(at: 0))
+        let text = try #require(page.string) as NSString
+        let start = text.range(of: "東"), end = text.range(of: "京")
+        try #require(start.location != NSNotFound && end.location != NSNotFound)
+        let word = text.substring(with: NSUnionRange(start, end))
+        let character = try #require(page.selection(for: start))
+        let transport = AnnotationTransport(quote: word)
+        let client = MobileClient(baseURL: URL(string: "https://annotation.example")!, transport: transport, token: { _ in "test" })
+        let model = EbookPreannotationModel(textID: "book", sourceVersion: "v1", client: client, settleDelay: .zero)
+        let reader = EbookReaderState(); reader.preannotations = model
+        model.setWindow(EbookAnnotationUnit.pdfPage(1, text: text as String))
+        defer { model.stop() }
+        try await wait { model.annotations.count == 1 }
+
+        let view = LearningPDFView(frame: bounds); view.reader = reader; view.document = document
+        view.layoutDocumentView()
+        let coordinator = PDFReaderView(data: data, reader: reader, command: nil).makeCoordinator()
+        coordinator.observe(view)
+        coordinator.updateAnnotations(in: view)
+        let marks = page.annotations.compactMap { $0 as? EbookPDFPreannotation }
+        #expect(marks.count == 1)
+        let mark = try #require(marks.first)
+        let surface = try #require(view.documentView)
+        let stroke = try #require(surface.layer.sublayers?.compactMap { $0 as? CAShapeLayer }.first)
+        let path = try #require(stroke.path).boundingBox
+        #expect(path.width < 0.1)
+        let rightEdge = view.convert(CGPoint(x: mark.bounds.maxX, y: mark.bounds.midY), from: page)
+        #expect(stroke.frame.minX + path.midX > surface.convert(rightEdge, from: view).x)
+        let strokePoint = surface.convert(CGPoint(x: stroke.frame.minX + path.midX, y: stroke.frame.minY + path.midY), to: view)
+        #expect(view.preannotation(at: strokePoint) === mark)
+
+        let layout = PDFTextLayout(page: page, text: text)
+        let expanded = try #require(layout.expandedSelection(character))
+        view.setCurrentSelection(expanded, animate: false)
+        #expect(view.currentSelection?.string == word)
+        #expect(reader.selection?.quote == word)
+        let phrase = try #require(layout.expandedSelection(expanded))
+        #expect(PDFHighlightExcerpt.reflow(phrase.string ?? "", language: "Japanese") == "東京の")
+        let heading = try #require(page.selection(for: text.range(of: "Horizontal")))
+        #expect(layout.expandedSelection(heading) == nil)
     }
     @Test(.timeLimit(.minutes(2)), arguments: [false, true], [false, true])
     func epubUnderlinesPreserveRubySourceAndPosition(japanese: Bool, longParagraph: Bool) async throws {
@@ -342,10 +395,11 @@ private actor AnnotationTransport: ClientTransport {
     var count = 0
     var locations: [String] = []
     let holdFirst: Bool
+    let quote: String
     private var held: AsyncThrowingStream<ArraySlice<UInt8>, Error>.Continuation?
     private var heldText = ""
     private var heldID = ""
-    init(holdFirst: Bool = false) { self.holdFirst = holdFirst }
+    init(holdFirst: Bool = false, quote: String = "bank") { self.holdFirst = holdFirst; self.quote = quote }
     func send(_ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String) async throws -> (HTTPResponse, HTTPBody?) {
         guard operationID == "ebookAnnotations", let body else { throw URLError(.unsupportedURL) }
         count += 1
@@ -359,9 +413,9 @@ private actor AnnotationTransport: ClientTransport {
             heldText = input.text; heldID = input.location.replacingOccurrences(of: ":", with: "-")
             return (.init(status: .ok, headerFields: [.contentType:"application/x-ndjson"]), HTTPBody(stream, length: .unknown, iterationBehavior: .single))
         }
-        let range = (input.text as NSString).range(of: "bank", options: .backwards)
+        let range = (input.text as NSString).range(of: quote, options: .backwards)
         let id = input.location.replacingOccurrences(of: ":", with: "-")
-        let annotation = EbookAnnotation(id: id, quote: "bank", start: range.location, length: 4, definition: Definition(lemma: "bank", definition: "河岸"))
+        let annotation = EbookAnnotation(id: id, quote: quote, start: range.location, length: range.length, definition: Definition(lemma: quote, definition: "河岸"))
         let value: [String: Any] = ["kind":"annotation", "unitId":id, "annotation":try JSONSerialization.jsonObject(with: JSONEncoder().encode(annotation))]
         let data = try JSONSerialization.data(withJSONObject: value) + Data("\n{\"kind\":\"complete\",\"unitId\":\"\(id)\"}\n".utf8)
         return (.init(status: .ok, headerFields: [.contentType:"application/x-ndjson"]), HTTPBody(data))

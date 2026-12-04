@@ -1108,8 +1108,8 @@ struct PDFReaderView: UIViewRepresentable {
                 let range = NSRange(location: offset + item.annotation.start, length: item.annotation.length)
                 guard range.location >= 0, NSMaxRange(range) <= source.length,
                       source.substring(with: range) == item.annotation.quote, let selection = page.selection(for: range) else { continue }
-                for line in selection.selectionsByLine() {
-                    let stroke = EbookPDFPreannotation(bounds: line.bounds(for: page), prepared: item)
+                for segment in PDFTextLayout(page: page, text: source).segments(for: selection) {
+                    let stroke = EbookPDFPreannotation(bounds: segment.bounds, prepared: item, vertical: segment.vertical)
                     page.addAnnotation(stroke); annotationStrokes.append((page, stroke))
                     stroke.reveal(in: view, page: page)
                 }
