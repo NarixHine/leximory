@@ -22,4 +22,4 @@ Check phone and iPad widths, portrait/landscape, dark appearance, long titles an
 
 Exercise native selection with real long presses and handle drags on the first and a later page. Check that the selection survives lifting your finger and that actions use the visible range. Use the installed platform control as the reference for gesture behavior.
 
-For changes to article pre-annotation or audio continuity, run `scripts/check-article-continuity.sh <iPhone simulator UDID>`. The fixture changes prose, cover metadata, and block IDs when annotations arrive. The tests check TextKit storage edits and glyph position, and require the playback clock to advance after reopening the article.
+For changes to article pre-annotation or audio continuity, run `scripts/check-article-continuity.sh <iPhone simulator UDID>`. The fixture changes prose, cover metadata, and block IDs when annotations arrive. The tests check that TextKit edits the changed prose in place and preserves glyph position, and require the playback clock to advance after reopening the article.

@@ -1,4 +1,5 @@
 import { nanoAI } from '../ai/config'
+import { commentSyntaxRegex } from '@repo/utils/comment'
 
 export const topicsPrompt = (input: string) => ({
     instructions: `
@@ -112,4 +113,47 @@ export const chunkText = (text: string, maxLength: number): string[] => {
     }
 
     return chunks.filter((chunk) => chunk)
+}
+
+/** Split reviewed Markdown without dropping or inserting source characters. */
+export function splitArticleSource(source: string, maxLength: number): string[] {
+    const chunks: string[] = []
+    const limit = Math.max(2, maxLength)
+    let start = 0
+    for (const { index, segment } of new Intl.Segmenter(undefined, { granularity: 'sentence' }).segment(source)) {
+        const end = index + segment.length
+        if (end - start <= limit) continue
+        while (end - start > limit) {
+            let boundary = index > start ? index : start + limit
+            if (/[\uDC00-\uDFFF]/u.test(source.charAt(boundary))) boundary--
+            chunks.push(source.slice(start, boundary))
+            start = boundary
+        }
+    }
+    if (start < source.length) chunks.push(source.slice(start))
+    return chunks
+}
+
+/** Apply only complete annotations whose generated prefix still matches the reviewed source. */
+export function annotateArticleSource(source: string, generated: string): string {
+    const output = generated.trimStart()
+    let cursor = source.length - source.trimStart().length
+    let outputOffset = 0
+    let annotated = source.slice(0, cursor)
+    for (const match of output.matchAll(commentSyntaxRegex)) {
+        const [marker, quote, ...fields] = match
+        const prefix = output.slice(outputOffset, match.index)
+        if (!source.startsWith(prefix + quote, cursor)) break
+        const definitionFields = fields.filter((field) => field !== undefined)
+        const valid =
+            definitionFields.length >= 2 &&
+            definitionFields.length <= 4 &&
+            definitionFields.every((field) => field.trim()) &&
+            !/[\r\n]/u.test(marker) &&
+            !marker.includes('{{', 2)
+        annotated += prefix + (valid ? marker : quote)
+        cursor += prefix.length + quote.length
+        outputOffset = match.index + marker.length
+    }
+    return annotated + source.slice(cursor)
 }

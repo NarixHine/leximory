@@ -103,7 +103,6 @@ import os
 @MainActor
 struct ReadingTextView: UIViewRepresentable {
     let document: ReadingDocument
-    var prose: ReadingDocument? = nil
     var article: FixtureArticle? = nil
     var language = "English"
     let textID: TextID
@@ -182,53 +181,46 @@ struct ReadingTextView: UIViewRepresentable {
         view.fixtureScrollsToEnd = jumpToEnd
         let format = Coordinator.TextFormat(language: language, typeSize: context.environment.dynamicTypeSize,
             colorScheme: context.environment.colorScheme, bodySize: context.environment.horizontalSizeClass == .regular ? 20 : 18)
-        let layoutInput = Coordinator.LayoutInput(document: document, prose: prose ?? document, textID: textID, title: article?.title)
-        let formatChanged = coordinator.format != format
+        let layoutInput = Coordinator.LayoutInput(document: document, textID: textID, title: article?.title)
         let layoutChanged = coordinator.layoutInput != layoutInput
-        var needsText = formatChanged
-        if layoutChanged {
-            let previous = coordinator.layout
-            let layout = coordinator.layoutInput?.prose == layoutInput.prose && coordinator.layoutInput?.title == layoutInput.title
-                ? previous : ReaderLayout(document: layoutInput.prose, openingTitleInHeader: layoutInput.title, showsNotices: false)
-            needsText = needsText || !ReaderAttributes.hasSameRendering(previous, layout)
-            if coordinator.layoutInput?.document.revision != document.revision {
-                coordinator.dismissAnnotation(animated: false)
-            }
-            let canonical = layoutInput.prose == document ? layout
-                : ReaderLayout(document: document, openingTitleInHeader: layoutInput.title, showsNotices: false)
-            let projection = ReaderAnnotationProjection(display: layout, canonical: canonical)
-            let annotations = projection.annotations(textID: textID, revision: document.revision)
-            let oldRanges = Set(view.annotations.map(\.range))
-            let newRanges = Set(annotations.map(\.range))
-            if needsText || view.readingLayout == nil { view.readingLayout = layout }
-            view.annotations = annotations
-            if !needsText, resourceActive, scenePhase == .active {
-                view.queueAnnotationReveal(newRanges.subtracting(oldRanges))
-            }
-            coordinator.layout = layout
-            coordinator.layoutInput = layoutInput
-            coordinator.projection = projection
-        }
+        let firstRender = coordinator.format == nil
+        let previous = coordinator.layout
+        let layout = layoutChanged && !firstRender
+            ? ReaderLayout(document: document, openingTitleInHeader: article?.title, showsNotices: false) : previous
+        let proseChanged = layoutChanged && !previous.text.utf16.elementsEqual(layout.text.utf16)
+        let changes = proseChanged ? ReaderTextChanges(previous: previous.text, current: layout.text) : nil
+        let needsText = coordinator.format != format || proseChanged || (layoutChanged && !ReaderAttributes.hasSameFormatting(previous, layout))
         if needsText {
-            let selection = view.selectedRange
-            let offset = view.contentOffset
-            coordinator.format = format
             let start = ContinuousClock.now
-            coordinator.imageTasks.forEach { $0.cancel() }
-            coordinator.imageTasks.removeAll()
-            view.attributedText = ReaderAttributes.build(layout: coordinator.layout, language: language, bodySize: format.bodySize)
+            let images = firstRender ? [:] : ReaderAttributes.retainedImages(in: view.textStorage, layout: previous, changes: changes)
+            let text = ReaderAttributes.build(layout: layout, language: language, bodySize: format.bodySize, retainedImages: images)
+            if firstRender { view.attributedText = text }
+            else { view.applyText(text, changes: changes) }
             view.invalidateReaderGeometry()
-            coordinator.loadImages(in: view)
-            view.rubySpans = coordinator.layout.entries.flatMap { entry in
+            view.rubySpans = layout.entries.flatMap { entry in
                 entry.block.spans.compactMap { span in
                     guard case .ruby(let pronunciation) = span.style else { return nil }
                     return RubyTextView.Ruby(range: NSRange(location: entry.documentRange.location + span.range.location, length: span.range.length), pronunciation: pronunciation)
                 }
             }
-            if NSMaxRange(selection) <= view.textStorage.length { view.selectedRange = selection }
-            view.setContentOffset(offset, animated: false)
-            Logger(subsystem: "com.leximory.reader", category: "render").info("Attributed reader build: \(document.blocks.count) blocks, \(coordinator.layout.text.utf16.count) UTF-16 units, \(String(describing: start.duration(to: .now)), privacy: .public)")
+            coordinator.format = format
+            Logger(subsystem: "com.leximory.reader", category: "render").info("Attributed reader update: \(document.blocks.count) blocks, \(String(describing: start.duration(to: .now)), privacy: .public)")
         }
+        if layoutChanged {
+            if coordinator.layoutInput?.document.revision != document.revision { coordinator.dismissAnnotation(animated: false) }
+            let annotations = layout.annotations(textID: textID, revision: document.revision)
+            if !firstRender, resourceActive, scenePhase == .active {
+                let retainedRanges = Set(view.annotations.compactMap { annotation in
+                    changes == nil ? annotation.range : changes?.retaining(annotation.range)
+                })
+                view.queueAnnotationReveal(Set(annotations.map(\.range)).subtracting(retainedRanges))
+            }
+            view.updateReadingLayout(layout, changes: changes)
+            view.annotations = annotations
+            coordinator.layout = layout
+            coordinator.layoutInput = layoutInput
+        }
+        if needsText { coordinator.loadImages(in: view) }
         if coordinator.lastJump != jumpToEnd {
             coordinator.lastJump = jumpToEnd
             if jumpToEnd { view.pendingFinalScroll = true; view.setNeedsLayout() }
@@ -236,7 +228,7 @@ struct ReadingTextView: UIViewRepresentable {
     }
 
     static func dismantleUIView(_ view: RubyTextView, coordinator: Coordinator) {
-        coordinator.imageTasks.forEach { $0.cancel() }
+        coordinator.imageTasks.values.forEach { $0.cancel() }
         coordinator.popover?.afterDismiss = nil
         coordinator.popover?.dismiss(animated: false)
         view.openAnnotation = nil
@@ -252,7 +244,6 @@ struct ReadingTextView: UIViewRepresentable {
         }
         struct LayoutInput: Equatable {
             let document: ReadingDocument
-            let prose: ReadingDocument
             let textID: TextID
             let title: String?
         }
@@ -260,18 +251,14 @@ struct ReadingTextView: UIViewRepresentable {
         var layout: ReaderLayout
         var format: TextFormat?
         var layoutInput: LayoutInput?
-        var projection: ReaderAnnotationProjection
         var lastJump = false
-        var imageTasks: [Task<Void, Never>] = []
+        var imageTasks: [ObjectIdentifier: Task<Void, Never>] = [:]
         var header: UIHostingController<ArticleReadingHeader>?
         weak var popover: AnnotationPopoverController?
         private var popoverOffset: CGPoint?
         init(_ parent: ReadingTextView) {
             self.parent = parent
-            layout = ReaderLayout(document: parent.prose ?? parent.document, openingTitleInHeader: parent.article?.title, showsNotices: false)
-            let canonical = parent.prose == nil || parent.prose == parent.document ? layout
-                : ReaderLayout(document: parent.document, openingTitleInHeader: parent.article?.title, showsNotices: false)
-            projection = ReaderAnnotationProjection(display: layout, canonical: canonical)
+            layout = ReaderLayout(document: parent.document, openingTitleInHeader: parent.article?.title, showsNotices: false)
         }
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
             guard let view = gestureRecognizer.view as? RubyTextView else { return false }
@@ -323,20 +310,25 @@ struct ReadingTextView: UIViewRepresentable {
             if existing == nil { controller.show(from: presenter) }
         }
         func loadImages(in view: RubyTextView) {
+            var current = Set<ObjectIdentifier>()
             for entry in layout.entries {
                 for span in entry.block.spans {
                     guard case .image(let url, _) = span.style,
                           let attachment = view.textStorage.attribute(.attachment, at: entry.documentRange.location + span.range.location, effectiveRange: nil) as? NSTextAttachment else { continue }
-                    imageTasks.append(Task { [weak self, weak view] in
+                    let identity = ObjectIdentifier(attachment)
+                    current.insert(identity)
+                    guard imageTasks[identity] == nil else { continue }
+                    imageTasks[identity] = Task { [weak self, weak view] in
                         guard let image = try? await ReaderImage.load(url, store: self?.parent.localStore), !Task.isCancelled,
                               let self, let view else { return }
                         attachment.image = image
                         if self.parent.jumpToEnd { view.pendingFinalScroll = true }
                         view.invalidateReaderGeometry()
                         view.setNeedsDisplay()
-                    })
+                    }
                 }
             }
+            for removed in Set(imageTasks.keys).subtracting(current) { imageTasks.removeValue(forKey: removed)?.cancel() }
         }
         var lastTitleVisible: Bool?
         func updateTitleVisibility(_ view: RubyTextView) {
@@ -357,7 +349,7 @@ struct ReadingTextView: UIViewRepresentable {
         }
         func textView(_ textView: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? {
             let native = ReadingSelectionMenu.copyAndLookupActions(suggestedActions)
-            guard let selection = try? projection.selection(range, document: parent.document, textID: parent.textID) else {
+            guard let selection = try? layout.selection(range, document: parent.document, textID: parent.textID) else {
                 return ReadingSelectionMenu.menu(children: native)
             }
             let search = ReadingSelectionMenu.searchAction(query: selection.text, perform: parent.workspace.map { workspace in
@@ -377,8 +369,8 @@ struct ReadingTextView: UIViewRepresentable {
 }
 
 @MainActor enum ReaderAttributes {
-    static func hasSameRendering(_ previous: ReaderLayout, _ current: ReaderLayout) -> Bool {
-        previous.text == current.text && previous.entries.elementsEqual(current.entries) { first, second in
+    static func hasSameFormatting(_ previous: ReaderLayout, _ current: ReaderLayout) -> Bool {
+        previous.entries.elementsEqual(current.entries) { first, second in
             first.documentRange == second.documentRange && first.block.kind == second.block.kind &&
                 formattingSpans(first.block) == formattingSpans(second.block)
         }
@@ -391,7 +383,27 @@ struct ReadingTextView: UIViewRepresentable {
         }
     }
 
-    static func build(layout: ReaderLayout, language: String = "English", bodySize: CGFloat = 18) -> NSAttributedString {
+    struct RetainedImage {
+        let style: RenderSpan.Style
+        let attachment: NSTextAttachment
+    }
+
+    static func retainedImages(in storage: NSTextStorage, layout: ReaderLayout, changes: ReaderTextChanges?) -> [Int: RetainedImage] {
+        var images: [Int: RetainedImage] = [:]
+        for entry in layout.entries {
+            for span in entry.block.spans {
+                guard case .image = span.style else { continue }
+                let range = NSRange(location: entry.documentRange.location + span.range.location, length: span.range.length)
+                let next = changes == nil ? range : changes?.retaining(range)
+                guard let next, let image = storage.attribute(.attachment, at: range.location, effectiveRange: nil) as? NSTextAttachment else { continue }
+                images[next.location] = RetainedImage(style: span.style, attachment: image)
+            }
+        }
+        return images
+    }
+
+    static func build(layout: ReaderLayout, language: String = "English", bodySize: CGFloat = 18,
+                      retainedImages: [Int: RetainedImage] = [:]) -> NSAttributedString {
         let output = NSMutableAttributedString(string: layout.text)
         let body = UIFontMetrics(forTextStyle: .body).scaledFont(for: LeximoryTypography.proseUI(bodySize, language: language))
         let paragraph = NSMutableParagraphStyle()
@@ -418,7 +430,10 @@ struct ReadingTextView: UIViewRepresentable {
             if block.kind == .divider || block.kind == .heading1 { style.alignment = .center }
             if block.kind == .heading1 { style.paragraphSpacing = body.pointSize * 1.2 }
             if block.kind.rawValue.hasPrefix("heading"), block.kind != .heading1 { style.paragraphSpacingBefore = body.pointSize * 0.6 }
-            output.addAttributes([.font: font, .paragraphStyle: style], range: range)
+            // TextKit normalizes paragraph style through the terminating newline.
+            let paragraphRange = NSRange(location: range.location, length: range.length + (NSMaxRange(range) < output.length ? 1 : 0))
+            output.addAttribute(.paragraphStyle, value: style, range: paragraphRange)
+            output.addAttribute(.font, value: font, range: range)
             if block.kind == .quote || block.kind == .divider { output.addAttribute(.foregroundColor, value: UIColor.secondaryLabel, range: range) }
             for span in block.spans {
                 let target = NSRange(location: range.location + span.range.location, length: span.range.length)
@@ -437,6 +452,10 @@ struct ReadingTextView: UIViewRepresentable {
                 case .link(let url): output.addAttribute(.link, value: url, range: target)
                 case .definition, .ruby: break
                 case .image(_, let alt):
+                    if let image = retainedImages[target.location], image.style == span.style {
+                        output.addAttribute(.attachment, value: image.attachment, range: target)
+                        continue
+                    }
                     let attachment = NSTextAttachment()
                     attachment.image = UIImage(systemName: "photo")
                     attachment.accessibilityLabel = alt
@@ -513,9 +532,26 @@ struct ReadingTextView: UIViewRepresentable {
     private var headerWidth: CGFloat?
     private var attachmentWidth: CGFloat?
     private var attachments: [NSTextAttachment] = []
+    private struct ViewportAnchor {
+        let offset: CGPoint
+        let character: Int?
+        let distance: CGFloat
+    }
+    private var viewportAnchor: ViewportAnchor?
     private var updatingPronunciations = false
     private var paragraphElements: [String: UIAccessibilityElement] = [:]
-    var readingLayout: ReaderLayout? { didSet { paragraphElements.removeAll() } }
+    var readingLayout: ReaderLayout?
+    func updateReadingLayout(_ layout: ReaderLayout, changes: ReaderTextChanges?) {
+        if let previous = readingLayout, !paragraphElements.isEmpty {
+            let blockIDs = Dictionary(layout.entries.map { ($0.documentRange, $0.block.id) }, uniquingKeysWith: { first, _ in first })
+            paragraphElements = Dictionary(uniqueKeysWithValues: previous.entries.compactMap { entry in
+                let range = changes == nil ? entry.documentRange : changes?.retaining(entry.documentRange)
+                guard let range, let id = blockIDs[range], let element = paragraphElements[entry.block.id] else { return nil }
+                return (id, element)
+            })
+        }
+        readingLayout = layout
+    }
     var accessibleDefine: ((ReadingSelection, Definition, NSRange) -> Void)?
     override var accessibilityElements: [Any]? {
         get {
@@ -601,7 +637,19 @@ struct ReadingTextView: UIViewRepresentable {
             attachmentWidth = bounds.width
         }
         super.layoutSubviews()
-        if let offsetAfterHeaderResize {
+        if let anchor = viewportAnchor {
+            viewportAnchor = nil
+            // Resolve the text canvas height before restoring the visible passage.
+            textLayoutManager?.textViewportLayoutController.layoutViewport()
+            var offset = anchor.offset
+            if let index = anchor.character, let position = position(from: beginningOfDocument, offset: index) {
+                offset.y = caretRect(for: position).minY - anchor.distance
+            }
+            let top = -adjustedContentInset.top
+            let bottom = max(top, contentSize.height - bounds.height + adjustedContentInset.bottom)
+            offset.y = min(bottom, max(top, offset.y))
+            setContentOffset(offset, animated: false)
+        } else if let offsetAfterHeaderResize {
             setContentOffset(offsetAfterHeaderResize, animated: false)
         }
         if pendingFinalScroll, bounds.width > 0, bounds.height > 0, textStorage.length > 0 {
@@ -724,6 +772,63 @@ struct ReadingTextView: UIViewRepresentable {
     }
     func invalidateHeaderSize() {
         headerWidth = nil
+        setNeedsLayout()
+    }
+    private func viewportPosition(changes: ReaderTextChanges?) -> UITextPosition? {
+        let visibleTop = contentOffset.y + adjustedContentInset.top
+        guard visibleTop >= textContainerInset.top,
+              let top = closestPosition(to: CGPoint(x: textContainerInset.left + 1, y: visibleTop)) else { return nil }
+        guard let changes, let readingLayout else { return top }
+        let index = offset(from: beginningOfDocument, to: top)
+        guard let retained = readingLayout.entries.first(where: {
+            NSMaxRange($0.documentRange) > index && changes.retaining($0.documentRange) != nil
+        }), retained.documentRange.location > index,
+              let position = position(from: beginningOfDocument, offset: retained.documentRange.location),
+              caretRect(for: position).minY < bounds.maxY - adjustedContentInset.bottom else { return top }
+        return position
+    }
+    func applyText(_ text: NSAttributedString, changes: ReaderTextChanges?) {
+        let storage = textStorage
+        let offset = contentOffset
+        let topPosition = viewportPosition(changes: changes)
+        let character = topPosition.map { self.offset(from: beginningOfDocument, to: $0) }
+        let anchor = ViewportAnchor(offset: offset, character: character.map { changes?.position(afterUpdating: $0) ?? $0 },
+                                    distance: topPosition.map { caretRect(for: $0).minY - offset.y } ?? 0)
+        let selection = selectedRange
+        let update = {
+            storage.beginEditing()
+            for edit in (changes?.edits ?? []).reversed() {
+                storage.replaceCharacters(in: edit.previous, with: text.attributedSubstring(from: edit.current))
+            }
+            let full = NSRange(location: 0, length: text.length)
+            text.enumerateAttributes(in: full) { attributes, range, _ in
+                var position = range.location
+                while position < NSMaxRange(range) {
+                    var existing = NSRange()
+                    let current = storage.attributes(at: position, longestEffectiveRange: &existing, in: range)
+                    let length = NSMaxRange(existing) - position
+                    if !NSDictionary(dictionary: attributes).isEqual(to: current) {
+                        storage.setAttributes(attributes, range: NSRange(location: position, length: length))
+                    }
+                    position += length
+                }
+            }
+            storage.endEditing()
+        }
+        if let content = textLayoutManager?.textContentManager { content.performEditingTransaction(update) }
+        else { update() }
+        if let changes, selection.location != NSNotFound, selection.length > 0 || isFirstResponder {
+            let target: NSRange
+            if let retained = changes.retaining(selection) {
+                target = retained
+            } else {
+                let start = changes.position(afterUpdating: selection.location)
+                let end = changes.position(afterUpdating: NSMaxRange(selection))
+                target = NSRange(location: start, length: max(0, end - start))
+            }
+            if selectedRange != target { selectedRange = target }
+        }
+        viewportAnchor = anchor
         setNeedsLayout()
     }
     func invalidateReaderGeometry() {

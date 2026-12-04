@@ -11,7 +11,7 @@ if [ ! -f Leximory.xcodeproj/project.pbxproj ]; then
     scripts/generate-project.sh
 fi
 
-swift test --package-path Core --filter 'ReaderAnnotationProjectionTests|ReadingTests|ArticleAudioTests'
+swift test --package-path Core --filter 'ReaderTextChangesTests|ReadingTests|ArticleAudioTests'
 xcodebuild test -project Leximory.xcodeproj -scheme Leximory \
     -destination "platform=iOS Simulator,id=$1" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO \
     -only-testing:LeximoryTests/AnnotationPopoverInteractionTests \

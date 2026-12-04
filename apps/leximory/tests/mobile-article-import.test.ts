@@ -8,6 +8,44 @@ import { createAuthoringOperations, type AuthoringStore } from '../server/mobile
 import { textRowSchema, type CatalogStore, type LibraryRow, type TextRow } from '../server/mobile/catalog'
 import { testMobileHandler } from './helpers/mobile'
 import { createMutationEffects } from '../server/mobile/mutation-effects'
+import { annotateArticleSource, splitArticleSource } from '../server/articles/annotation'
+import { renderDocument } from '../server/mobile/render-document'
+
+test('article chunking keeps the unfinished tail of a long multilingual paragraph', () => {
+    const source = 'Une phrase complète. '.repeat(9) + 'Une fin sans ponctuation 🙂'
+    const markdown = '# Titre\n\n' + source + '\n\n' + '日本語🙂'.repeat(23) + '\n\n'
+    const chunks = splitArticleSource(markdown, 37)
+    assert.equal(chunks.join(''), markdown)
+    assert.ok(chunks.every((chunk) => chunk.length <= 37 && chunk === chunk.toWellFormed()))
+})
+
+test('partial generated article annotations cannot remove text or leave broken markup', () => {
+    const source = '  The first train arrived. The second train departed. Keep the last sentence.'
+    const opening = 'The first {{train||train||火车}} arrived. The second '
+    assert.equal(
+        annotateArticleSource(source, opening + '{{train||train||'),
+        '  The first {{train||train||火车}} arrived. The second train departed. Keep the last sentence.',
+    )
+    assert.equal(annotateArticleSource(source, opening), annotateArticleSource(source, opening + '{{train||train||'))
+    assert.equal(annotateArticleSource(source, ''), source)
+    assert.equal(annotateArticleSource(source, '{{train||train||火车}} arrived.'), source)
+})
+
+test('a clipped annotation response preserves all paragraphs through the reader document', () => {
+    const source = '# Titre\n\nUne **phrase** complète. Une fin sans ponctuation\n\nDernier paragraphe.'
+    const chunks = splitArticleSource(source, 48)
+    const responses = ['# Titre\n\nUne **{{phrase||phrase||句子}}** complète. Une {{fin||', '']
+    const saved = chunks.map((chunk, index) => annotateArticleSource(chunk, responses[index] ?? '')).join('')
+    const document = renderDocument(saved)
+    assert.deepEqual(
+        document.blocks.map((block) => block.displayText),
+        ['Titre', 'Une phrase complète. Une fin sans ponctuation', 'Dernier paragraphe.'],
+    )
+    assert.deepEqual(
+        document.blocks[1]?.spans.map((span) => span.kind),
+        ['definition', 'strong'],
+    )
+})
 
 const subject = mobileSubjectSchema.parse({ userId: 'reader' })
 const library: LibraryRow = {

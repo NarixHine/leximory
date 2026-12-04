@@ -8,14 +8,14 @@ import { revalidateTag } from 'next/cache'
 import { getLanguageStrategy } from '@/lib/languages'
 import { articleAnnotationPrompt } from '../ai/annotate'
 import { emojiPrompt } from '../ai/text-metadata'
-import { chunkText, topicsPrompt, titlePrompt } from '../articles/annotation'
+import { annotateArticleSource, chunkText, splitArticleSource, topicsPrompt, titlePrompt } from '../articles/annotation'
 import { getLibIdAndLangOfText, setTextAnnotationProgress, updateText } from '../db/text'
 import { mobileMiniAI, mobileNanoAI } from '../mobile/ai-config'
 import { notifyArticleImported } from './notify'
 import type { articleImportEventSchema } from './contracts'
 
 export async function annotateArticle(context: WorkflowContext<z.infer<typeof articleImportEventSchema>>) {
-    const { article, textId, userId, onlyComments, generateTitle } = context.requestPayload
+    const { article, textId, userId, onlyComments, generateTitle, source } = context.requestPayload
     const library = await context.run('prepare-annotation', async () => {
         if (!(await isUserActive(userId))) return null
         await setTextAnnotationProgress({ id: textId, progress: 'annotating' })
@@ -23,7 +23,9 @@ export async function annotateArticle(context: WorkflowContext<z.infer<typeof ar
     })
     if (!library) return
     const { libId, lang } = library
-    const chunks = chunkText(article, getLanguageStrategy(lang).maxChunkSize)
+    const preserveSource = source === 'ios' && !onlyComments
+    const maxChunkSize = getLanguageStrategy(lang).maxChunkSize
+    const chunks = preserveSource ? splitArticleSource(article, maxChunkSize) : chunkText(article, maxChunkSize)
     // Build AI configs inside their steps: model objects and credentials are never step output.
     const [topics, emoji, title, ...annotations] = await Promise.all([
         context.run('topics', async () => (await generateText({ ...topicsPrompt(article), ...mobileNanoAI })).text),
@@ -34,8 +36,11 @@ export async function annotateArticle(context: WorkflowContext<z.infer<typeof ar
         ...chunks.map((chunk, index) =>
             context.run(`annotation-${index}`, async () => {
                 if (!(await isUserActive(userId))) return ''
-                const config = await articleAnnotationPrompt(lang, chunk, onlyComments, userId, true)
-                return (await generateText({ ...config, ...mobileMiniAI })).text
+                const config = await articleAnnotationPrompt(lang, chunk, onlyComments, userId, !preserveSource)
+                const result = await generateText({ ...config, ...mobileMiniAI })
+                return preserveSource && result.finishReason !== 'stop' && result.finishReason !== 'length'
+                    ? ''
+                    : result.text
             }),
         ),
     ])
@@ -44,7 +49,9 @@ export async function annotateArticle(context: WorkflowContext<z.infer<typeof ar
         await setTextAnnotationProgress({ id: textId, progress: 'saving' })
         await updateText({
             id: textId,
-            content: fixDumbPunctuation(annotations.join('\n\n')),
+            content: preserveSource
+                ? chunks.map((chunk, index) => annotateArticleSource(chunk, annotations[index] ?? '')).join('')
+                : fixDumbPunctuation(annotations.join('\n\n')),
             topics: (topics ?? '').split('||'),
             emoji: emoji?.trim() || undefined,
             title: title?.trim().replace(/^["'“”‘’《》]+|["'“”‘’《》]+$/g, '') || undefined,

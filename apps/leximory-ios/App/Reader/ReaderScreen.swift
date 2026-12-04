@@ -21,25 +21,13 @@ private enum DocumentState {
 
 private struct OpenArticle: Equatable {
     let document: ReadingDocument
-    let prose: ReadingDocument
     let header: FixtureArticle
     let annotationProgress: String?
-    let retainsProse: Bool
 
-    init(document: ReadingDocument, header: FixtureArticle, annotationProgress: String? = nil, previous: Self? = nil) {
+    init(document: ReadingDocument, header: FixtureArticle, annotationProgress: String? = nil) {
         self.document = document
+        self.header = header
         self.annotationProgress = annotationProgress
-        if let previous, previous.awaitsAnnotations ||
-            (annotationProgress == "completed" && previous.annotationProgress != "completed") ||
-            (previous.retainsProse && previous.document.revision == document.revision) {
-            prose = previous.prose
-            self.header = previous.header
-            retainsProse = true
-        } else {
-            prose = document
-            self.header = header
-            retainsProse = false
-        }
     }
 
     var awaitsAnnotations: Bool { ["annotating", "saving"].contains(annotationProgress ?? "") }
@@ -95,7 +83,7 @@ struct ReaderScreen: View {
             case .failed(let message):
                 LeximoryUnavailableView("暂时无法打开文章", systemImage: "doc.text", message: message) { Button("重试") { loadAttempt += 1 } }
             case .loaded(let snapshot):
-                ReadingTextView(document: snapshot.document, prose: snapshot.prose, article: snapshot.header,
+                ReadingTextView(document: snapshot.document, article: snapshot.header,
                     language: language, textID: article.id, jumpToEnd: jumpToEnd,
                     bottomObstruction: browserChromeHeight + (playback.textID == article.id ? playbackHeight + 24 : 0), localStore: client?.localStore, client: client, sync: sync, readOnly: !online, resourceActive: resourceActive,
                     articleAudio: ArticleAudioButton(textID: article.id, title: currentArticle.title, online: online, model: audio, playback: playback),
@@ -171,10 +159,12 @@ struct ReaderScreen: View {
     private func apply(_ details: RemoteDocument) {
         guard let document = details.document else { return }
         let previous = state.article
-        let next = OpenArticle(document: document, header: details.text.preview, annotationProgress: details.annotationProgress, previous: previous)
+        let next = OpenArticle(document: document, header: details.text.preview, annotationProgress: details.annotationProgress)
+        let annotationRefresh = previous?.awaitsAnnotations == true ||
+            (next.annotationProgress == "completed" && previous?.annotationProgress != "completed")
         audio.update(document: document, audioID: details.fullArticleAudioId,
                      canGenerate: client != nil && details.library.owned && !details.library.shadow,
-                     awaitsAnnotations: next.awaitsAnnotations, annotationRefresh: next.retainsProse)
+                     awaitsAnnotations: next.awaitsAnnotations, annotationRefresh: annotationRefresh)
         if previous != next { state = .loaded(next) }
     }
 

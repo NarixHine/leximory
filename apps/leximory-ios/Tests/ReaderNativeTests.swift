@@ -31,8 +31,16 @@ import LeximoryCore
         #expect(closing.isClosing)
     }
 
-    @Test(arguments: [false, true]) func annotationSnapshotKeepsTheViewportAndRevealsEachNewRangeOnce(rewritten: Bool) async throws {
+    enum SnapshotChange: CaseIterable { case annotations, prose, proseAndHeader }
+
+    @Test(arguments: SnapshotChange.allCases) func annotationSnapshotKeepsTheViewportAndRevealsEachNewRangeOnce(change: SnapshotChange) async throws {
         let article = FixtureArticle.samples[0], annotated = try article.document()
+        let rewritten = change != .annotations
+        let originalHeader = change == .proseAndHeader ? article : nil
+        let updatedHeader = originalHeader.map { article in
+            FixtureArticle(id: article.id, title: "Noticing the small things", subtitle: article.subtitle,
+                           resource: article.resource, topics: ["观察", "语言"])
+        }
         var plain = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(annotated)) as? [String: Any])
         let blocks = try #require(plain["blocks"] as? [[String: Any]])
         plain["revision"] = String(repeating: "1", count: 64)
@@ -46,56 +54,73 @@ import LeximoryCore
             return block
         }
         let pending = try JSONDecoder().decode(ReadingDocument.self, from: JSONSerialization.data(withJSONObject: plain))
-        func root(_ document: ReadingDocument, bottomObstruction: CGFloat = 0) -> some View {
-            ReadingTextView(document: document, prose: pending, textID: article.id, jumpToEnd: false,
+        func root(_ document: ReadingDocument, header: FixtureArticle?, bottomObstruction: CGFloat = 0) -> some View {
+            ReadingTextView(document: document, article: header, textID: article.id, jumpToEnd: false,
                             bottomObstruction: bottomObstruction, onDefine: { _, _, _ in })
                 .environment(\.scenePhase, .active)
         }
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let previous = scene.windows.first { $0.isKeyWindow }, window = UIWindow(windowScene: scene)
-        let host = UIHostingController(rootView: root(pending))
+        let host = UIHostingController(rootView: root(pending, header: originalHeader))
         window.frame = CGRect(x: 0, y: 0, width: 390, height: 560)
         window.rootViewController = host; window.makeKeyAndVisible()
         defer { window.isHidden = true; previous?.makeKey() }
         try await wait { (reader(in: host.view)?.textStorage.length ?? 0) > 0 }
         let view = try #require(reader(in: host.view))
-        view.setContentOffset(CGPoint(x: 0, y: 100), animated: false)
-        view.selectedRange = NSRange(location: 20, length: 3)
+        let bank = (view.text as NSString).range(of: "bank")
+        view.selectedRange = bank
+        let bankRect = try #require(view.segments(for: bank).first)
+        view.setContentOffset(CGPoint(x: 0, y: bankRect.minY), animated: false)
         let offset = view.contentOffset
         let originalText = view.attributedText.copy() as? NSAttributedString
-        let bank = (view.text as NSString).range(of: "bank")
-        let bankRect = try #require(view.segments(for: bank).first)
-        let edits = TextStorageEditProbe()
+        let edits = TextStorageEditProbe(view: view)
         let observation = NotificationCenter.default.addObserver(forName: NSTextStorage.didProcessEditingNotification,
                                                                   object: view.textStorage, queue: .main) { _ in
-            MainActor.assumeIsolated { edits.count += 1 }
+            MainActor.assumeIsolated { edits.record() }
         }
         defer { NotificationCenter.default.removeObserver(observation) }
 
-        host.rootView = root(annotated)
+        host.rootView = root(annotated, header: updatedHeader)
         try await wait { !view.annotations.isEmpty }
         view.layoutIfNeeded()
         #expect(reader(in: host.view) === view)
-        #expect(view.contentOffset == offset)
-        #expect(view.selectedRange == NSRange(location: 20, length: 3))
-        #expect(view.attributedText == originalText)
-        #expect(edits.count == 0)
-        let hit = try #require(view.annotation(at: CGPoint(x: bankRect.midX, y: bankRect.midY)))
-        #expect(hit.occurrence.range == bank)
+        let expected = ReaderLayout(document: annotated, openingTitleInHeader: updatedHeader?.title, showsNotices: false).text
+        let updatedBank = (expected as NSString).range(of: "bank")
+        #expect(view.text == expected)
+        #expect(view.selectedRange == updatedBank)
+        if rewritten {
+            #expect(!edits.ranges.isEmpty)
+            #expect(edits.ranges.allSatisfy { NSMaxRange($0) <= updatedBank.location })
+        } else {
+            #expect(view.attributedText == originalText)
+            #expect(edits.ranges.isEmpty)
+        }
+        let rect = try #require(view.segments(for: updatedBank).first)
+        #expect(abs((rect.minY - view.contentOffset.y) - (bankRect.minY - offset.y)) < 2)
+        let hit = try #require(view.annotation(at: CGPoint(x: rect.midX, y: rect.midY)))
+        #expect(hit.occurrence.range == updatedBank)
         #expect(hit.occurrence.selection.revision == annotated.revision)
         #expect(hit.occurrence.definition.definition == "The land beside a river.")
-        #expect(hit.rect == bankRect)
+        #expect(hit.rect == rect)
+        let updatedOffset = view.contentOffset
         let firstReveal = view.layer.sublayers?.filter { $0.animation(forKey: "reveal") != nil } ?? []
         if !UIAccessibility.isReduceMotionEnabled { #expect(!firstReveal.isEmpty) }
 
-        host.rootView = root(annotated, bottomObstruction: 40)
+        host.rootView = root(annotated, header: updatedHeader, bottomObstruction: 40)
         try await wait { view.contentInset.bottom == 40 }
         #expect(view.layer.sublayers?.filter { $0.animation(forKey: "reveal") != nil } == firstReveal)
-        #expect(view.contentOffset == offset)
+        #expect(view.contentOffset == updatedOffset)
     }
 
     @MainActor private final class TextStorageEditProbe {
-        var count = 0
+        weak var view: RubyTextView?
+        var ranges: [NSRange] = []
+
+        init(view: RubyTextView) { self.view = view }
+
+        func record() {
+            if let view { ranges.append(view.textStorage.editedRange) }
+        }
     }
 
     private func reader(in view: UIView) -> RubyTextView? {

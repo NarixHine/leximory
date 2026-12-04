@@ -98,13 +98,14 @@ final class ArticleAudioUITests: XCTestCase {
         XCTAssertTrue((reader.value as? String)?.contains(original) == true)
         readAloud.tap()
         XCTAssertTrue(app.staticTexts["正在准备朗读"].waitForExistence(timeout: 5))
-        reader.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
-            .press(forDuration: 0.05, thenDragTo: reader.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)))
+        reader.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.80))
+            .press(forDuration: 0.1, thenDragTo: reader.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.32)), withVelocity: .slow, thenHoldForDuration: 0.2)
         let paragraph = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "We walked along the bank")).firstMatch
         XCTAssertTrue(paragraph.exists)
         let y = paragraph.frame.minY
         XCTAssertTrue(app.staticTexts["预注释已完成"].waitForExistence(timeout: 22))
-        XCTAssertTrue((reader.value as? String)?.contains(original) == true)
+        XCTAssertTrue((reader.value as? String)?.contains("A quiet page, a little time, and a word that stays with you.") == true)
+        XCTAssertFalse((reader.value as? String)?.contains(original) == true)
         XCTAssertEqual(paragraph.frame.minY, y, accuracy: 2)
         XCTAssertTrue(app.buttons["暂停"].waitForExistence(timeout: 10))
 
