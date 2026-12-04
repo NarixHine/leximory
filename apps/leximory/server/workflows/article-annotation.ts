@@ -7,6 +7,7 @@ import { fixDumbPunctuation } from '@repo/utils'
 import { revalidateTag } from 'next/cache'
 import { getLanguageStrategy } from '@/lib/languages'
 import getLanguageServerStrategy from '@/lib/languages/strategies.server'
+import { FRENCH_ETYMOLOGY_GUIDE } from '@/lib/prompt/fr-word.prompt'
 import { articleAnnotationPrompt } from '../ai/annotate'
 import { emojiPrompt } from '../ai/text-metadata'
 import {
@@ -89,7 +90,11 @@ export async function annotateArticle(context: WorkflowContext<z.infer<typeof ar
                               userId,
                               !preserveSource,
                           )
-                          const result = await generateText({ ...config, ...mobileMiniAI })
+                          const instructions =
+                              source === 'ios' && lang === 'fr'
+                                  ? `${config.instructions}\n${FRENCH_ETYMOLOGY_GUIDE}`
+                                  : config.instructions
+                          const result = await generateText({ ...config, ...mobileMiniAI, instructions })
                           return preserveSource && result.finishReason !== 'stop' && result.finishReason !== 'length'
                               ? ''
                               : result.text

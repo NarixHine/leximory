@@ -52,7 +52,7 @@ test('mobile NL guide examples preserve language-specific lemmas in the real def
 })
 
 for (const { language, lemmas, fieldCounts } of [
-    { language: 'fr', lemmas: ['entériner', 'se prévaloir de', 'illusoire'], fieldCounts: [3, 3, 5] },
+    { language: 'fr', lemmas: ['entériner', 'se prévaloir de', 'illusoire'], fieldCounts: [3, 5, 5] },
     {
         language: 'ja',
         lemmas: ['瓜実顔', '可哀想', '逃げだす', '腑に落ちない', '怒り狂う'],
