@@ -23,15 +23,19 @@ export const instruction: {
 
 const PASSAGE_REFERENCE_WORDS = {
     en: ['transpires', 'obsessed', 'bridge the gap', 'capable'],
-    fr: ['illusoire', 'se prévaloir de'],
+    fr: ['illusoire', 's’est prévalue de'],
     ja: ['可哀想', '逃げだし', '怒り狂う'],
     zh: ['乘', '秋'],
     nl: ['beschönigte', 'çekincelerinden', 'ذرائع'],
 } satisfies Record<Lang, string[]>
 
 /** Reuse the definition rules and references; the caller owns page selection and output. */
-export function passageAnnotationGuide(lang: Lang): string {
+export function passageAnnotationGuide(lang: Lang, onlyComments = false): string {
     const guide = MOBILE_WORD_GUIDES[lang]
+    const selection =
+        lang === 'fr'
+            ? '优先注解常用搭配、易误解的词义、影响句意的语法结构和理解文意所需的文化专名。跳过基本义显而易见的单词。\n\n'
+            : ''
     const examplesAt = guide.indexOf('## 示例')
     const rules = guide
         .slice(0, examplesAt)
@@ -39,8 +43,14 @@ export function passageAnnotationGuide(lang: Lang): string {
         .slice(2)
         .join('\n\n')
         .split('\n')
-        .filter((line) => !/^- 只注解确定后的目标/u.test(line))
-        .map((line) => (/^只输出一行/u.test(line) ? (line.includes('{{') ? line.slice(line.indexOf('{{')) : '') : line))
+        .filter((line) => !/^- 只注解确定后的目标/u.test(line) && !(onlyComments && line.startsWith('- 原文形式')))
+        .map((line) => {
+            if (!line.startsWith('只输出一行')) return line
+            const markerStart = line.indexOf('{{')
+            if (markerStart === -1) return ''
+            const format = line.slice(markerStart)
+            return onlyComments ? format.replace('{{原文形式||', '{{原形||') : format
+        })
         .join('\n')
         .replace(/或任何注解外文字|或其他文字/gu, '')
         .replace(/\n{3,}/gu, '\n\n')
@@ -50,19 +60,26 @@ export function passageAnnotationGuide(lang: Lang): string {
         const pair = paired.find((match) => match[2] === word)
         if (pair) {
             const context = (pair[1] ?? '').replace(/ 的输出示例[：:]$/u, '')
-            return `输入：${context.replace('[[', '').replace(']]', '')}\n输出：${context.replace(`[[${word}]]`, pair[3] ?? '')}`
+            const annotation = pair[3] ?? ''
+            const [, lemma, ...fields] = parseWord(annotation)
+            const output = onlyComments
+                ? `{{${[lemma, lemma, ...fields].join('||')}}}`
+                : context.replace(`[[${word}]]`, annotation)
+            return `输入：${context.replace('[[', '').replace(']]', '')}\n输出：${output}`
         }
         // This canonical phrase reference is standalone; supply a short context for page output.
         if (lang === 'en' && word === 'bridge the gap') {
             const annotation = Array.from(guide.matchAll(commentSyntaxRegex)).find(
                 (match) => parseWord(match[0])[0] === word,
             )?.[0]
-            if (annotation)
-                return `输入：We need better schools to bridge the gap.\n输出：We need better schools to ${annotation}.`
+            if (annotation) {
+                const output = onlyComments ? annotation : `We need better schools to ${annotation}.`
+                return `输入：We need better schools to bridge the gap.\n输出：${output}`
+            }
         }
         throw new Error(`Missing ${lang} annotation reference: ${word}`)
     })
-    return `${rules}\n\n# 格式与语境示例\n${references.join('\n\n')}`
+    return `${selection}${rules}\n\n# 格式与语境示例\n${references.join('\n\n')}`
 }
 
 /** Example that teaches the model to annotate a whole chunk, not just its head. */

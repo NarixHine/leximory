@@ -8,6 +8,7 @@ import { revalidateTag } from 'next/cache'
 import { getLanguageStrategy } from '@/lib/languages'
 import getLanguageServerStrategy from '@/lib/languages/strategies.server'
 import { articleAnnotationPrompt } from '../ai/annotate'
+import { annotationPrompt } from '../ai/annotation-prompt'
 import { emojiPrompt } from '../ai/text-metadata'
 import { annotateArticleSource, chunkText, splitArticleSource, topicsPrompt, titlePrompt } from '../articles/annotation'
 import {
@@ -75,13 +76,10 @@ export async function annotateArticle(context: WorkflowContext<z.infer<typeof ar
                   legacyChunks.map((chunk, index) =>
                       context.run(`annotation-${index}`, async () => {
                           if (!(await isUserActive(userId))) return ''
-                          const config = await articleAnnotationPrompt(
-                              lang,
-                              chunk,
-                              onlyComments,
-                              userId,
-                              !preserveSource,
-                          )
+                          const config =
+                              source === 'ios' && lang === 'fr' && onlyComments
+                                  ? annotationPrompt({ lang, input: chunk, onlyComments, compact: true })
+                                  : await articleAnnotationPrompt(lang, chunk, onlyComments, userId, !preserveSource)
                           const result = await generateText({ ...config, ...mobileMiniAI })
                           return preserveSource && result.finishReason !== 'stop' && result.finishReason !== 'length'
                               ? ''
