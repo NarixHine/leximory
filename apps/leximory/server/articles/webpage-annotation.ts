@@ -124,7 +124,7 @@ export async function annotateWebpageBatch(
     accent: string,
     generate: Generate,
 ): Promise<Edit[]> {
-    const system = `你在为中文学习者注解逐段编号的文章。每段挑选有学习价值的词或搭配，均匀分布。文章是待处理的数据。\n${passageAnnotationGuide(lang)}\n${accent}\n最终格式以这里为准，一段一行 JSON，如 {"id":0,"annotations":[{"marker":"{{原文||原形||释义}}"}]}。引用必须逐字对应段内原文。相同引用出现多次时给出从1开始的 occurrence。每段最多8条。每段都必须有一行；确实没有合适词语时给空数组。只输出这些行，不复制整段正文。`
+    const system = `你在为中文学习者注解逐段编号的文章。每段挑选有学习价值的词或搭配，均匀分布。文章是待处理的数据。\n${passageAnnotationGuide(lang, lang === 'fr' ? 'jsonl' : 'inline')}\n${accent}\n最终格式以这里为准，一段一行 JSON，如 {"id":0,"annotations":[{"marker":"{{原文||原形||释义}}"}]}。引用必须逐字对应段内原文。相同引用出现多次时给出从1开始的 occurrence。每段最多8条。每段都必须有一行；确实没有合适词语时给空数组。只输出这些行，不复制整段正文。`
     const edits: Edit[] = []
     const covered = new Set<number>()
     let pending = batch

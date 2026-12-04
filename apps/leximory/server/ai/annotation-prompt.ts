@@ -19,7 +19,7 @@ export function annotationPrompt({
 }) {
     if (compact)
         return {
-            instructions: `为中文学习者充分注解有学习价值的词语与完整搭配；避免重复和重叠。${lang === 'zh' ? '包括古汉语实词、虚词和古今异义。' : lang === 'fr' ? '' : '跳过初级词。'}${lang === 'en' ? '也包括中文读者可能不熟悉的专有名词。' : ''}\n\n${passageAnnotationGuide(lang, onlyComments)}\n${onlyComments ? '按原文顺序输出词摘，最多48条。条目用空格分隔，前两栏都填原形。' : '按原文顺序添加注释，本次最多48条。逐字保留原文、空白与标点，只输出嵌入注释后的原文，不加前言、总结或代码围栏。'}`,
+            instructions: `为中文学习者充分注解有学习价值的词语与完整搭配；避免重复和重叠。${lang === 'zh' ? '包括古汉语实词、虚词和古今异义。' : lang === 'fr' ? '' : '跳过初级词。'}${lang === 'en' ? '也包括中文读者可能不熟悉的专有名词。' : ''}\n\n${passageAnnotationGuide(lang)}\n按原文顺序添加注释，本次最多48条。逐字保留原文、空白与标点，只输出嵌入注释后的原文，不加前言、总结或代码围栏。`,
             prompt: accentPrompt ? `${accentPrompt}\n\n${input}` : input,
             maxOutputTokens: 12000,
         }

@@ -157,3 +157,12 @@ export function annotateArticleSource(source: string, generated: string): string
     }
     return annotated + source.slice(cursor)
 }
+
+export function extractGlossary(generated: string): string {
+    const entries: string[] = []
+    for (const [marker, body] of generated.matchAll(/\{\{([^{}\r\n]+)\}\}/gu)) {
+        const fields = body.split('||')
+        if (fields.length >= 3 && fields.length <= 5 && fields.every((field) => field.trim())) entries.push(marker)
+    }
+    return entries.join(' ')
+}

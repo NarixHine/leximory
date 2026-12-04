@@ -8,9 +8,15 @@ import { revalidateTag } from 'next/cache'
 import { getLanguageStrategy } from '@/lib/languages'
 import getLanguageServerStrategy from '@/lib/languages/strategies.server'
 import { articleAnnotationPrompt } from '../ai/annotate'
-import { annotationPrompt } from '../ai/annotation-prompt'
 import { emojiPrompt } from '../ai/text-metadata'
-import { annotateArticleSource, chunkText, splitArticleSource, topicsPrompt, titlePrompt } from '../articles/annotation'
+import {
+    annotateArticleSource,
+    chunkText,
+    extractGlossary,
+    splitArticleSource,
+    topicsPrompt,
+    titlePrompt,
+} from '../articles/annotation'
 import {
     annotateWebpageBatch,
     applyWebpageEdits,
@@ -76,23 +82,28 @@ export async function annotateArticle(context: WorkflowContext<z.infer<typeof ar
                   legacyChunks.map((chunk, index) =>
                       context.run(`annotation-${index}`, async () => {
                           if (!(await isUserActive(userId))) return ''
-                          const config =
-                              source === 'ios' && lang === 'fr' && onlyComments
-                                  ? annotationPrompt({ lang, input: chunk, onlyComments, compact: true })
-                                  : await articleAnnotationPrompt(lang, chunk, onlyComments, userId, !preserveSource)
+                          const config = await articleAnnotationPrompt(
+                              lang,
+                              chunk,
+                              onlyComments,
+                              userId,
+                              !preserveSource,
+                          )
                           const result = await generateText({ ...config, ...mobileMiniAI })
                           return preserveSource && result.finishReason !== 'stop' && result.finishReason !== 'length'
                               ? ''
                               : result.text
                       }),
                   ),
-              ).then((annotations) =>
-                  preserveSource
-                      ? legacyChunks
-                            .map((chunk, index) => annotateArticleSource(chunk, annotations[index] ?? ''))
-                            .join('')
-                      : fixDumbPunctuation(annotations.join('\n\n')),
-              ),
+              ).then((annotations) => {
+                  if (preserveSource)
+                      return legacyChunks
+                          .map((chunk, index) => annotateArticleSource(chunk, annotations[index] ?? ''))
+                          .join('')
+                  if (source === 'ios' && lang === 'fr' && onlyComments)
+                      return annotations.map(extractGlossary).filter(Boolean).join('\n\n') || article
+                  return fixDumbPunctuation(annotations.join('\n\n'))
+              }),
     ])
     await context.run('save-article', async () => {
         if (!(await isUserActive(userId))) return
