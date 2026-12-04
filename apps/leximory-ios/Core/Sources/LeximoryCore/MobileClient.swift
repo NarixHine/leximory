@@ -117,12 +117,22 @@ public struct TextEdit: Codable, Equatable, Sendable {
         title = source.text.title; topics = source.text.topics; emoji = source.text.emoji; content = source.content
     }
 }
-public struct RemoteDocument: Codable, Sendable {
+public struct RemoteDocument: Codable, Equatable, Sendable {
     public let text: CatalogText
     public let library: CatalogLibrary
     public let document: ReadingDocument?
     public let annotationProgress: String?
     public var fullArticleAudioId: String? = nil
+
+    public func preservingArticleAudio(from previous: RemoteDocument?) -> Self {
+        guard fullArticleAudioId == nil, let previous, previous.text.id == text.id,
+              previous.library.language == library.language,
+              let audioID = previous.fullArticleAudioId, let document, let original = previous.document,
+              document.hasSameArticleText(as: original) else { return self }
+        var details = self
+        details.fullArticleAudioId = audioID
+        return details
+    }
 }
 public typealias EbookHighlightColor = Components.Schemas.EbookHighlightColor
 
@@ -640,13 +650,12 @@ public struct MobileClient: Sendable {
         return document
     }
     public func generateArticleAudio(textID: String, revision: String) async throws -> String {
+        let original = await cachedDocument(textID: textID)?.document
         let id = try await MutationRetry.run {
             try await client.generateArticleAudio(path: .init(textId: textID), body: .json(.init(revision: revision))).ok.body.json.audioId
         }
-        if var details = await cachedDocument(textID: textID), details.document?.revision == revision {
-            details.fullArticleAudioId = id
-            await localStore?.save(details, for: "document/\(textID)")
-        }
+        await localStore?.recordArticleAudio(id, textID: textID, revision: revision,
+                                            original: original?.revision == revision ? original : nil)
         return id
     }
     public func audio(textID: String, audioID: String) async throws -> AudioDescriptor {

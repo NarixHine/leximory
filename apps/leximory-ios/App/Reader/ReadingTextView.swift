@@ -112,9 +112,10 @@ struct ReadingTextView: UIViewRepresentable {
     var client: MobileClient? = nil
     var sync: NativeSync? = nil
     var readOnly = false
-    var annotationReveal: UUID? = nil
+    var resourceActive = true
     var articleAudio: ArticleAudioButton? = nil
     @Environment(\.browserWorkspace) private var workspace
+    @Environment(\.scenePhase) private var scenePhase
     var onTitleVisibilityChange: ((Bool) -> Void)? = nil
     let onDefine: (ReadingSelection, Definition?, CGRect) -> Void
 
@@ -133,7 +134,7 @@ struct ReadingTextView: UIViewRepresentable {
             let header = UIHostingController(rootView: ArticleReadingHeader(article: article, language: language, audio: articleAudio, onTitleFrame: { [weak view, weak coordinator = context.coordinator] rect in
                 view?.headerTitleFrame = rect
                 if let view { coordinator?.updateTitleVisibility(view) }
-            }, onHeightChange: { [weak view] in view?.invalidateReaderGeometry() }))
+            }, onHeightChange: { [weak view] in view?.invalidateHeaderSize() }))
             header.sizingOptions = .intrinsicContentSize
             header.view.backgroundColor = .clear
             header.safeAreaRegions = []
@@ -165,31 +166,51 @@ struct ReadingTextView: UIViewRepresentable {
         let coordinator = context.coordinator
         coordinator.parent = self
         if let article, let header = coordinator.header,
-           header.rootView.article != article || header.rootView.language != language || header.rootView.audio?.presentationID != articleAudio?.presentationID {
+           header.rootView.article != article || header.rootView.language != language || header.rootView.audio?.online != articleAudio?.online {
             header.rootView = ArticleReadingHeader(article: article, language: language, audio: articleAudio,
                                                   onTitleFrame: header.rootView.onTitleFrame, onHeightChange: header.rootView.onHeightChange)
             header.view.invalidateIntrinsicContentSize()
-            view.invalidateReaderGeometry()
+            view.invalidateHeaderSize()
         }
+        if !resourceActive { coordinator.dismissAnnotation(animated: false) }
         if view.learningReadOnly != readOnly {
             view.learningReadOnly = readOnly
             UIMenuSystem.context.setNeedsRebuild()
         }
-        view.contentInset.bottom = bottomObstruction
+        if view.contentInset.bottom != bottomObstruction { view.contentInset.bottom = bottomObstruction }
         view.fixtureScrollsToEnd = jumpToEnd
-        let bodySize: CGFloat = context.environment.horizontalSizeClass == .regular ? 20 : 18
-        let signature = "\(document.hashValue):\(article?.title ?? ""):\(language):\(context.environment.dynamicTypeSize):\(context.environment.colorScheme):\(bodySize)"
-        if coordinator.signature != signature {
+        let format = Coordinator.TextFormat(language: language, typeSize: context.environment.dynamicTypeSize,
+            colorScheme: context.environment.colorScheme, bodySize: context.environment.horizontalSizeClass == .regular ? 20 : 18)
+        let layoutInput = Coordinator.LayoutInput(document: document, textID: textID, title: article?.title)
+        let formatChanged = coordinator.format != format
+        let layoutChanged = coordinator.layoutInput != layoutInput
+        var needsText = formatChanged
+        if layoutChanged {
+            let previous = coordinator.layout
+            let layout = ReaderLayout(document: document, openingTitleInHeader: article?.title, showsNotices: false)
+            needsText = needsText || !ReaderAttributes.hasSameRendering(previous, layout)
+            if coordinator.layoutInput?.document.revision != document.revision {
+                coordinator.dismissAnnotation(animated: false)
+            }
+            let annotations = layout.annotations(textID: textID, revision: document.revision)
+            let oldRanges = Set(view.annotations.map(\.range))
+            let newRanges = Set(annotations.map(\.range))
+            view.readingLayout = layout
+            view.annotations = annotations
+            if !needsText, resourceActive, scenePhase == .active {
+                view.queueAnnotationReveal(newRanges.subtracting(oldRanges))
+            }
+            coordinator.layout = layout
+            coordinator.layoutInput = layoutInput
+        }
+        if needsText {
             let selection = view.selectedRange
             let offset = view.contentOffset
-            coordinator.signature = signature
-            coordinator.layout = ReaderLayout(document: document, openingTitleInHeader: article?.title, showsNotices: false)
-            view.readingLayout = coordinator.layout
-            view.annotations = coordinator.layout.annotations(textID: textID, revision: document.revision)
+            coordinator.format = format
             let start = ContinuousClock.now
             coordinator.imageTasks.forEach { $0.cancel() }
             coordinator.imageTasks.removeAll()
-            view.attributedText = ReaderAttributes.build(layout: coordinator.layout, language: language, bodySize: bodySize)
+            view.attributedText = ReaderAttributes.build(layout: coordinator.layout, language: language, bodySize: format.bodySize)
             view.invalidateReaderGeometry()
             coordinator.loadImages(in: view)
             view.rubySpans = coordinator.layout.entries.flatMap { entry in
@@ -206,11 +227,6 @@ struct ReadingTextView: UIViewRepresentable {
             coordinator.lastJump = jumpToEnd
             if jumpToEnd { view.pendingFinalScroll = true; view.setNeedsLayout() }
         }
-        if let annotationReveal, coordinator.lastReveal != annotationReveal {
-            coordinator.lastReveal = annotationReveal
-            view.layoutIfNeeded()
-            view.revealAnnotations()
-        }
     }
 
     static func dismantleUIView(_ view: RubyTextView, coordinator: Coordinator) {
@@ -222,14 +238,26 @@ struct ReadingTextView: UIViewRepresentable {
     }
 
     @MainActor final class Coordinator: NSObject, UITextViewDelegate, UIGestureRecognizerDelegate {
+        struct TextFormat: Equatable {
+            let language: String
+            let typeSize: DynamicTypeSize
+            let colorScheme: ColorScheme
+            let bodySize: CGFloat
+        }
+        struct LayoutInput: Equatable {
+            let document: ReadingDocument
+            let textID: TextID
+            let title: String?
+        }
         var parent: ReadingTextView
         var layout: ReaderLayout
-        var signature = ""
+        var format: TextFormat?
+        var layoutInput: LayoutInput?
         var lastJump = false
-        var lastReveal: UUID?
         var imageTasks: [Task<Void, Never>] = []
         var header: UIHostingController<ArticleReadingHeader>?
         weak var popover: AnnotationPopoverController?
+        private var popoverOffset: CGPoint?
         init(_ parent: ReadingTextView) { self.parent = parent; layout = ReaderLayout(document: parent.document, openingTitleInHeader: parent.article?.title, showsNotices: false) }
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
             guard let view = gestureRecognizer.view as? RubyTextView else { return false }
@@ -238,13 +266,18 @@ struct ReadingTextView: UIViewRepresentable {
         @objc func annotationTapped(_ gesture: AnnotationTapRecognizer) {
             guard gesture.state == .ended, let view = gesture.reader else { return }
             guard view.annotation(at: gesture.location(in: view)) != nil else {
-                popover?.afterDismiss = nil
-                if popover?.isClosing == false { popover?.dismiss(animated: true) }
+                dismissAnnotation()
                 return
             }
             view.activateAnnotation(at: gesture.location(in: view))
         }
+        func dismissAnnotation(animated: Bool = true) {
+            guard let popover else { return }
+            popover.afterDismiss = nil
+            if !popover.isClosing { popover.dismiss(animated: animated && !UIAccessibility.isReduceMotionEnabled) }
+        }
         func present(_ occurrence: ReaderLayout.Annotation, at rect: CGRect, in view: RubyTextView) {
+            popoverOffset = view.contentOffset
             view.highlightAnnotation(occurrence.tag)
             if let closing = popover, closing.isClosing {
                 closing.afterDismiss = { [weak self, weak view] in
@@ -268,6 +301,7 @@ struct ReadingTextView: UIViewRepresentable {
             controller.onDismiss = { [weak self, weak controller, weak view] in
                 guard self?.popover === controller else { return }
                 self?.popover = nil
+                self?.popoverOffset = nil
                 view?.highlightAnnotation(nil)
             }
             controller.popoverPresentationController?.passthroughViews = [view]
@@ -275,14 +309,13 @@ struct ReadingTextView: UIViewRepresentable {
             if existing == nil { controller.show(from: presenter) }
         }
         func loadImages(in view: RubyTextView) {
-            let revision = parent.document.revision
             for entry in layout.entries {
                 for span in entry.block.spans {
                     guard case .image(let url, _) = span.style,
                           let attachment = view.textStorage.attribute(.attachment, at: entry.documentRange.location + span.range.location, effectiveRange: nil) as? NSTextAttachment else { continue }
                     imageTasks.append(Task { [weak self, weak view] in
                         guard let image = try? await ReaderImage.load(url, store: self?.parent.localStore), !Task.isCancelled,
-                              let self, let view, self.parent.document.revision == revision else { return }
+                              let self, let view else { return }
                         attachment.image = image
                         if self.parent.jumpToEnd { view.pendingFinalScroll = true }
                         view.invalidateReaderGeometry()
@@ -301,6 +334,7 @@ struct ReadingTextView: UIViewRepresentable {
         }
         func scrollViewDidScroll(_ scrollView: UIScrollView) {
             if let view = scrollView as? RubyTextView { updateTitleVisibility(view) }
+            if let popoverOffset, scrollView.contentOffset != popoverOffset { dismissAnnotation() }
         }
         func textView(_ textView: UITextView, primaryActionFor textItem: UITextItem, defaultAction: UIAction) -> UIAction? {
             guard case .link(let url) = textItem.content, parent.workspace != nil,
@@ -327,6 +361,20 @@ struct ReadingTextView: UIViewRepresentable {
 }
 
 @MainActor enum ReaderAttributes {
+    static func hasSameRendering(_ previous: ReaderLayout, _ current: ReaderLayout) -> Bool {
+        previous.text == current.text && previous.entries.elementsEqual(current.entries) { first, second in
+            first.documentRange == second.documentRange && first.block.kind == second.block.kind &&
+                formattingSpans(first.block) == formattingSpans(second.block)
+        }
+    }
+
+    private static func formattingSpans(_ block: RenderBlock) -> [RenderSpan] {
+        block.spans.filter { span in
+            if case .definition = span.style { return false }
+            return true
+        }
+    }
+
     static func build(layout: ReaderLayout, language: String = "English", bodySize: CGFloat = 18) -> NSAttributedString {
         let output = NSMutableAttributedString(string: layout.text)
         let body = UIFontMetrics(forTextStyle: .body).scaledFont(for: LeximoryTypography.proseUI(bodySize, language: language))
@@ -422,13 +470,16 @@ struct ReadingTextView: UIViewRepresentable {
     private var pronunciationLabels: [Int: UILabel] = [:]
     private let markerLayer = CAShapeLayer()
     private var revealLayers: [CAShapeLayer] = []
-    private var revealID: UUID?
+    private var pendingReveal = Set<NSRange>()
+    private var revealingRanges = Set<NSRange>()
     private let pressedAnnotationLayer = CAShapeLayer()
     var openAnnotation: ((ReaderLayout.Annotation, CGRect) -> Void)?
     var annotations: [ReaderLayout.Annotation] = [] {
         didSet {
             annotationsByTag = Dictionary(annotations.map { ($0.tag, $0) }, uniquingKeysWith: { first, _ in first })
             annotationSegments.removeAll(); markerViewport = nil
+            pendingReveal.formIntersection(annotations.map(\.range))
+            setNeedsLayout()
         }
     }
     private var annotationsByTag: [String: ReaderLayout.Annotation] = [:]
@@ -490,6 +541,7 @@ struct ReadingTextView: UIViewRepresentable {
     }
 
     override func layoutSubviews() {
+        var offsetAfterHeaderResize: CGPoint?
         if attachmentWidth != bounds.width {
             annotationSegments.removeAll(); markerViewport = nil
             if fixtureScrollsToEnd { pendingFinalScroll = true }
@@ -497,8 +549,16 @@ struct ReadingTextView: UIViewRepresentable {
         if let headerView, bounds.width > 0, headerWidth != bounds.width {
             let size = headerView.systemLayoutSizeFitting(CGSize(width: bounds.width, height: UIView.layoutFittingCompressedSize.height),
                 withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel)
+            let previousHeight = headerView.bounds.height
+            if previousHeight > 0, contentOffset.y + adjustedContentInset.top >= previousHeight,
+               previousHeight != size.height {
+                offsetAfterHeaderResize = CGPoint(x: contentOffset.x, y: contentOffset.y + size.height - previousHeight)
+            }
             headerView.frame = CGRect(x: 0, y: 0, width: bounds.width, height: size.height)
-            if textContainerInset.top != size.height + 28 { textContainerInset.top = size.height + 28 }
+            if textContainerInset.top != size.height + 28 {
+                textContainerInset.top = size.height + 28
+                annotationSegments.removeAll(); markerViewport = nil
+            }
             headerWidth = bounds.width
         }
         let side = max(22, (bounds.width - LeximoryLayout.readingMeasure) / 2)
@@ -518,6 +578,9 @@ struct ReadingTextView: UIViewRepresentable {
             attachmentWidth = bounds.width
         }
         super.layoutSubviews()
+        if let offsetAfterHeaderResize {
+            setContentOffset(offsetAfterHeaderResize, animated: false)
+        }
         if pendingFinalScroll, bounds.width > 0, bounds.height > 0, textStorage.length > 0 {
             pendingFinalScroll = false
             scrollRangeToVisible(NSRange(location: textStorage.length - 1, length: 1))
@@ -540,6 +603,9 @@ struct ReadingTextView: UIViewRepresentable {
         if markerLayer.superlayer == nil { layer.insertSublayer(markerLayer, at: 0) }
         let path = UIBezierPath()
         var visibleTags = Set<String>()
+        var revealBands: [CGRect] = []
+        let newRanges = window != nil && !UIAccessibility.isReduceMotionEnabled ? pendingReveal : []
+        pendingReveal.removeAll()
         for entry in layout.entries(intersecting: visible) {
             for span in entry.block.spans {
                 let tag = "definition:\(entry.block.id):\(span.range.location)"
@@ -550,7 +616,12 @@ struct ReadingTextView: UIViewRepresentable {
                 for rect in segments {
                     let height = max(3, rect.height * 0.28)
                     let band = CGRect(x: rect.minX - 0.5, y: rect.maxY - height - rect.height * 0.08, width: rect.width + 1, height: height)
-                    path.append(UIBezierPath(roundedRect: band, cornerRadius: height * 0.18))
+                    if newRanges.contains(occurrence.range), bounds.intersects(rect) {
+                        revealingRanges.insert(occurrence.range)
+                        revealBands.append(band)
+                    } else if !revealingRanges.contains(occurrence.range) {
+                        path.append(UIBezierPath(roundedRect: band, cornerRadius: height * 0.18))
+                    }
                 }
             }
         }
@@ -558,31 +629,21 @@ struct ReadingTextView: UIViewRepresentable {
         CATransaction.begin(); CATransaction.setDisableActions(true)
         markerLayer.path = path.cgPath
         CATransaction.commit()
+        if !revealBands.isEmpty { revealAnnotations(revealBands) }
     }
-    func revealAnnotations() {
-        guard !UIAccessibility.isReduceMotionEnabled, window != nil else { return }
-        revealLayers.forEach { $0.removeFromSuperlayer() }
-        revealLayers.removeAll()
-        let id = UUID(); revealID = id
-        var bands: [CGRect] = []
-        for segments in annotationSegments.values {
-            for rect in segments where bounds.intersects(rect) {
-                bands.append(rect)
-            }
-        }
-        bands.sort { (left: CGRect, right: CGRect) -> Bool in
+    func queueAnnotationReveal(_ ranges: Set<NSRange>) {
+        pendingReveal.formUnion(ranges)
+    }
+    private func revealAnnotations(_ newBands: [CGRect]) {
+        let bands = newBands.sorted { (left: CGRect, right: CGRect) -> Bool in
             if left.minY == right.minY { return left.minX < right.minX }
             return left.minY < right.minY
         }
-        guard !bands.isEmpty else { return }
-        markerLayer.opacity = 0
-        for (index, rect) in bands.enumerated() {
-            let height = max(3, rect.height * 0.28)
-            let band = CGRect(x: rect.minX - 0.5, y: rect.maxY - height - rect.height * 0.08, width: rect.width + 1, height: height)
+        for (index, band) in bands.enumerated() {
             let marker = CAShapeLayer()
             marker.bounds = CGRect(origin: .zero, size: band.size)
             marker.anchorPoint = .zero; marker.position = band.origin
-            marker.path = UIBezierPath(roundedRect: marker.bounds, cornerRadius: height * 0.18).cgPath
+            marker.path = UIBezierPath(roundedRect: marker.bounds, cornerRadius: band.height * 0.18).cgPath
             marker.fillColor = markerLayer.fillColor
             layer.insertSublayer(marker, at: 0); revealLayers.append(marker)
             let animation = CABasicAnimation(keyPath: "transform.scale.x")
@@ -591,10 +652,13 @@ struct ReadingTextView: UIViewRepresentable {
             animation.fillMode = .backwards; animation.timingFunction = CAMediaTimingFunction(name: .easeOut)
             marker.add(animation, forKey: "reveal")
         }
+        let lastLayer = revealLayers.last
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
-            guard let self, revealID == id else { return }
-            markerLayer.opacity = 1
+            guard let self, revealLayers.last === lastLayer else { return }
+            revealingRanges.removeAll()
+            markerViewport = nil
             revealLayers.forEach { $0.removeFromSuperlayer() }; revealLayers.removeAll()
+            updateMarkers()
         }
     }
     func annotation(tag: String) -> ReaderLayout.Annotation? { annotationsByTag[tag] }
@@ -636,13 +700,17 @@ struct ReadingTextView: UIViewRepresentable {
         pressedAnnotationLayer.path = path.cgPath
         CATransaction.commit()
     }
+    func invalidateHeaderSize() {
+        headerWidth = nil
+        setNeedsLayout()
+    }
     func invalidateReaderGeometry() {
-        headerWidth = nil; attachmentWidth = nil; markerViewport = nil
+        invalidateHeaderSize()
+        attachmentWidth = nil; markerViewport = nil
         annotationSegments.removeAll(); attachments.removeAll()
         textStorage.enumerateAttribute(.attachment, in: NSRange(location: 0, length: textStorage.length)) { value, _, _ in
             if let attachment = value as? NSTextAttachment { attachments.append(attachment) }
         }
-        setNeedsLayout()
     }
     func segments(for range: NSRange) -> [CGRect] {
         guard let manager = textLayoutManager, let storage = manager.textContentManager,

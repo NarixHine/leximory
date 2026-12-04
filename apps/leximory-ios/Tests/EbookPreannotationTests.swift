@@ -190,13 +190,29 @@ import LeximoryCore
             const survivesHighlightRemoval = layer.firstElementChild === stroke;
             readerBookmarks([bookmark]); await painted();
             readerAnnotationMarks([{id:'word',location:unit.location,start,length:quote.length,quote}]);
-            return {units:units.length,strokes:layer.children.length,ruby:body.querySelectorAll('ruby').length,
+            const result = {units:units.length,strokes:layer.children.length,ruby:body.querySelectorAll('ruby').length,
               clean:!unit.text.includes('とうきょう'),position:JSON.stringify(origin)===JSON.stringify(readerPreloadState()),
               text:unit.text,tapped,highlightTapped,stableStroke,immediateFeedback,neutral:color[0]===color[1]&&color[1]===color[2]&&color[3]>0&&color[3]<0.4,
               darkColor,darkPress,survivesHighlightRemoval,appearancePreservesStroke:stroke===layer.firstElementChild,
               restoredColor:getComputedStyle(stroke).backgroundColor.match(/[0-9.]+/g).map(Number),
               visible:rect.right>0&&rect.left<innerWidth&&rect.bottom>0&&rect.top<innerHeight,
               characters:units.reduce((sum, unit)=>sum+unit.text.length,0)};
+            if (longParagraph) {
+                await readerPreloadStep(true);
+                const neighbor = readerAnnotationViewport().find(unit => unit.text.includes(japanese ? '庭' : 'Another'));
+                if (!neighbor || neighbor.location === unit.location) throw Error('Missing distinct neighboring passage');
+                const word = japanese ? '庭' : 'Another';
+                const cached = {id:'neighbor', location:neighbor.location, start:neighbor.text.indexOf(word), length:word.length, quote:word};
+                const marker = () => document.querySelector(`[aria-label="${word}，查看释义"]`);
+                await readerPreloadRestore(origin);
+                readerAnnotationMarks([{id:'word',location:unit.location,start,length:quote.length,quote},cached]);
+                result.neighborHidden = !marker();
+                await readerPreloadStep(true);
+                result.neighborVisible = !!marker();
+                await readerPreloadRestore(origin);
+                result.neighborHiddenOnReturn = !marker();
+            }
+            return result;
             """, arguments: ["bytes": try Data(contentsOf: fixture).base64EncodedString(), "japanese": japanese, "longParagraph":longParagraph,
                 "darkColors": LeximoryPalette.ebookAnnotationTheme(dark: true),
                 "theme": ["paper":"#ffffff","ink":"#192024","size":"20","leading":"1.6","weight":"400","writing":japanese ? "vertical-rl" : "horizontal-tb"]
@@ -221,6 +237,11 @@ import LeximoryCore
         #expect(result["stableStroke"] as? Bool == true, "Later updates must preserve existing strokes and their in-flight fades.")
         #expect(result["ruby"] as? Int == (japanese ? (longParagraph ? 1200 : 2) : 0))
         #expect((result["characters"] as? Int ?? 24000) < 1600, "Only the visible page should be submitted, including within a long paragraph.")
+        if longParagraph {
+            #expect(result["neighborHidden"] as? Bool == true)
+            #expect(result["neighborVisible"] as? Bool == true)
+            #expect(result["neighborHiddenOnReturn"] as? Bool == true)
+        }
     }
 
     @Test func leavingAPageCancelsItsStreamBeforePreparingTheNewWindow() async throws {

@@ -204,7 +204,6 @@ struct AnnotationActivity: Identifiable, Codable {
     var loading = true
     var opening = false
     var completionID: String?
-    var revision = 0
     var ebookReader: EbookReaderState?
     var ebookTextID: String?
     @ObservationIgnored private var restoringWeb = false
@@ -770,7 +769,10 @@ struct AnnotationActivity: Identifiable, Codable {
         page.offset = browser.scrollPosition
         var entry = current; entry.resource = .web(page); history.replaceCurrent(entry)
     }
-    func recordDocument(_ details: RemoteDocument) {
+    func recordDocument(_ incoming: RemoteDocument) {
+        let previous = documents[incoming.text.id]
+        let details = incoming.preservingArticleAudio(from: previous)
+        guard details != previous else { return }
         documents[details.text.id] = details
         let text = details.text
         if texts[text.libraryId]?.first(where: { $0.id == text.id }) != text {
@@ -803,11 +805,19 @@ struct AnnotationActivity: Identifiable, Codable {
         }
         for pin in changedPins { savePin(pin) }
     }
-    func recordArticleAudio(textID: String, revision documentRevision: String, audioID: String) {
-        guard var details = documents[textID], details.document?.revision == documentRevision else { return }
+    func recordArticleAudio(textID: String, original: ReadingDocument, audioID: String) {
+        guard var details = documents[textID], details.document?.hasSameArticleText(as: original) == true else { return }
         details.fullArticleAudioId = audioID
         documents[textID] = details
-        revision += 1
+    }
+    func refreshArticle(_ id: String) async throws {
+        let previous = documents[id]?.document
+        let details = try await client.documentDetails(textID: id)
+        try Task.checkCancellation()
+        guard documents[id]?.document == previous else { return }
+        guard details.document != nil else { throw URLError(.cannotParseResponse) }
+        recordDocument(details)
+        track(details)
     }
     func open(_ text: CatalogText) async {
         if localOnly {
@@ -818,7 +828,8 @@ struct AnnotationActivity: Identifiable, Codable {
         defer { if openRequest == request { opening = false } }
         do {
             let details: RemoteDocument
-            if let cached = await client.cachedDocument(textID: text.id) { details = cached }
+            if let current = documents[text.id] { details = current }
+            else if let cached = await client.cachedDocument(textID: text.id) { details = cached }
             else { details = try await client.documentDetails(textID: text.id) }
             guard openRequest == request, !Task.isCancelled else { return }
             recordDocument(details)
@@ -845,7 +856,6 @@ struct AnnotationActivity: Identifiable, Codable {
             persistActivities()
         }
         await open(text)
-        revision += 1
     }
     func contentChanged(_ text: CatalogText, reloadReader: Bool = true) async {
         catalogMutation += 1
@@ -880,7 +890,6 @@ struct AnnotationActivity: Identifiable, Codable {
         } catch {
             history.removeAll { $0.textID == text.id }
         }
-        revision += 1
     }
     func contentRemoved(_ text: CatalogText) {
         catalogMutation += 1; openRequest = UUID(); opening = false
@@ -898,7 +907,6 @@ struct AnnotationActivity: Identifiable, Codable {
         }
         history.removeAll { $0.textID == text.id }
         if ebookTextID == text.id { ebookReader = nil; ebookTextID = nil }
-        revision += 1
     }
     private func persistRecentlyOpened() {
         if let data = try? JSONEncoder().encode(recentlyOpened) { UserDefaults.standard.set(data, forKey: "recent-access." + namespace) }
@@ -980,15 +988,16 @@ struct AnnotationActivity: Identifiable, Codable {
             guard !Task.isCancelled else { return }
             do {
                 let mutation = catalogMutation
+                let previous = documents[activity.id]?.document
                 let details = try await client.documentDetails(textID: activity.id)
-                guard !Task.isCancelled, catalogMutation == mutation, activities.contains(where: { $0.id == activity.id }) else { continue }
+                guard !Task.isCancelled, catalogMutation == mutation, documents[activity.id]?.document == previous,
+                      activities.contains(where: { $0.id == activity.id && $0.state == .pending }) else { continue }
                 recordDocument(details)
                 track(details)
                 pollAttempts[activity.id, default: 0] += 1
                 if pollAttempts[activity.id, default: 0] >= 150, let index = activities.firstIndex(where: { $0.id == activity.id && $0.state == .pending }) {
                     activities[index].state = .failed
                 }
-                revision += 1
             } catch {
                 guard !Task.isCancelled else { return }
                 if MutationRetry.isRetryable(error) { continue }

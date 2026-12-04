@@ -15,3 +15,9 @@
 - Size the cat and lawn together to the available page space. Text galleries have no progressive top scroll blur.
 - URL import placeholders use muted text, including URL-shaped strings; never inherit system link blue.
 - Japanese EPUB changes must consult the web EPUB wrapper, theme, language strategy, selection and bookmark helpers. Preserve publisher paragraph structure, ruby, indentation, and nested contents. Do not re-display a reported CFI during resize; epub.js owns relocation. Test supplied real books as well as synthetic fixtures.
+
+## UI verification
+
+Check phone and iPad widths, portrait/landscape, dark appearance, long titles and Dynamic Type. Verify selection, bookmarks, real horizontal and Japanese books, and supported offline actions. Mac Catalyst also needs keyboard, resizing and lifecycle checks. Fixtures are for automated verification; hand off the real app in normal account mode. Database mutations and device installation require authorization.
+
+Exercise native selection with real long presses and handle drags on the first and a later page. Check that the selection survives lifting your finger and that actions use the visible range. Use the installed platform control as the reference for gesture behavior.

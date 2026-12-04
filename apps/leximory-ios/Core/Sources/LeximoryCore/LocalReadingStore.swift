@@ -224,6 +224,13 @@ public actor LocalReadingStore {
         if let index = texts.firstIndex(where: { $0.id == text.id }) { texts[index] = text }
         else { texts.insert(text, at: 0) }
         save(texts, for: "texts/\(text.libraryId)")
+        save(details.preservingArticleAudio(from: value(RemoteDocument.self, for: key)), for: key)
+    }
+    func recordArticleAudio(_ audioID: String, textID: String, revision: String, original: ReadingDocument?) {
+        let key = "document/\(textID)"
+        guard var details = value(RemoteDocument.self, for: key), let document = details.document,
+              document.revision == revision || original.map({ document.hasSameArticleText(as: $0) }) == true else { return }
+        details.fullArticleAudioId = audioID
         save(details, for: key)
     }
     public func upsertWord(_ word: SavedWord, ifUnchanged version: Int? = nil) {

@@ -10,6 +10,76 @@ import LeximoryCore
 @testable import Leximory
 
 @MainActor @Suite(.serialized) struct AnnotationPopoverInteractionTests {
+    @Test func articleScrollDismissesTheAnchoredDefinition() async throws {
+        let article = FixtureArticle.samples[0], document = try article.document()
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let previous = scene.windows.first { $0.isKeyWindow }, window = UIWindow(windowScene: scene)
+        let host = UIHostingController(rootView: ReadingTextView(document: document, textID: article.id, jumpToEnd: false, onDefine: { _, _, _ in }))
+        window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
+        window.rootViewController = host; window.makeKeyAndVisible()
+        defer { window.isHidden = true; previous?.makeKey() }
+        try await wait { reader(in: host.view)?.annotations.isEmpty == false }
+        let view = try #require(reader(in: host.view))
+        let word = try #require(view.annotations.first)
+        let segment = try #require(view.segments(for: word.range).first)
+        view.activateAnnotation(at: CGPoint(x: segment.midX, y: segment.midY))
+        try await wait { host.presentedViewController?.isBeingPresented == false }
+        let closing = try #require(host.presentedViewController as? AnnotationPopoverController)
+
+        #expect(view.accessibilityScroll(.down))
+        try await wait { host.presentedViewController == nil }
+        #expect(closing.isClosing)
+    }
+
+    @Test func annotationSnapshotKeepsTheViewportAndRevealsEachNewRangeOnce() async throws {
+        let article = FixtureArticle.samples[0], annotated = try article.document()
+        var plain = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(annotated)) as? [String: Any])
+        let blocks = try #require(plain["blocks"] as? [[String: Any]])
+        plain["revision"] = String(repeating: "1", count: 64)
+        plain["blocks"] = blocks.map { block in
+            var block = block
+            block["spans"] = (block["spans"] as? [[String: Any]])?.filter { $0["kind"] as? String != "definition" }
+            return block
+        }
+        let pending = try JSONDecoder().decode(ReadingDocument.self, from: JSONSerialization.data(withJSONObject: plain))
+        func root(_ document: ReadingDocument, bottomObstruction: CGFloat = 0) -> some View {
+            ReadingTextView(document: document, textID: article.id, jumpToEnd: false,
+                            bottomObstruction: bottomObstruction, onDefine: { _, _, _ in })
+                .environment(\.scenePhase, .active)
+        }
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let previous = scene.windows.first { $0.isKeyWindow }, window = UIWindow(windowScene: scene)
+        let host = UIHostingController(rootView: root(pending))
+        window.frame = CGRect(x: 0, y: 0, width: 390, height: 560)
+        window.rootViewController = host; window.makeKeyAndVisible()
+        defer { window.isHidden = true; previous?.makeKey() }
+        try await wait { (reader(in: host.view)?.textStorage.length ?? 0) > 0 }
+        let view = try #require(reader(in: host.view))
+        view.setContentOffset(CGPoint(x: 0, y: 100), animated: false)
+        view.selectedRange = NSRange(location: 20, length: 3)
+        let offset = view.contentOffset
+        let originalText = view.attributedText.copy() as? NSAttributedString
+
+        host.rootView = root(annotated)
+        try await wait { !view.annotations.isEmpty }
+        view.layoutIfNeeded()
+        #expect(reader(in: host.view) === view)
+        #expect(view.contentOffset == offset)
+        #expect(view.selectedRange == NSRange(location: 20, length: 3))
+        #expect(view.attributedText == originalText)
+        let firstReveal = view.layer.sublayers?.filter { $0.animation(forKey: "reveal") != nil } ?? []
+        if !UIAccessibility.isReduceMotionEnabled { #expect(!firstReveal.isEmpty) }
+
+        host.rootView = root(annotated, bottomObstruction: 40)
+        try await wait { view.contentInset.bottom == 40 }
+        #expect(view.layer.sublayers?.filter { $0.animation(forKey: "reveal") != nil } == firstReveal)
+        #expect(view.contentOffset == offset)
+    }
+
+    private func reader(in view: UIView) -> RubyTextView? {
+        (view as? RubyTextView) ?? view.subviews.lazy.compactMap { reader(in: $0) }.first
+    }
+
     @Test func clearingEbookSelectionAnimatesTheDismissal() async throws {
         let article = FixtureArticle.samples[0], document = try article.document()
         let selection = try ReaderLayout(document: document).selection(NSRange(location: 0, length: 4), document: document, textID: article.id)

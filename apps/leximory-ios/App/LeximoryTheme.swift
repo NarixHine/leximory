@@ -54,8 +54,11 @@ enum LeximoryLayout {
 }
 
 struct LeximoryLoadingLabel: View {
+    enum Typography { case inline, display }
+
     let title: String
     let tint: Color
+    let typography: Typography
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -69,9 +72,13 @@ struct LeximoryLoadingLabel: View {
             }
             .accessibilityHidden(true)
 
-            Text(title)
-                .displayFont(19, relativeTo: .headline)
-                .fixedSize(horizontal: false, vertical: true)
+            Group {
+                switch typography {
+                case .inline: Text(title).interfaceFont(15, style: .subheadline)
+                case .display: Text(title).displayFont(19, relativeTo: .headline)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
         }
         .foregroundStyle(tint)
     }

@@ -10,12 +10,10 @@
     }
     const layers = new WeakMap()
     const passageAnchors = new WeakMap()
-    const surface = document.createElement('div')
-    surface.style.cssText = 'position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:2;'
-    document.body.appendChild(surface)
+    const bookElement = document.getElementById('book')
     window.readerAnnotationTheme = theme => {
-        surface.style.setProperty('--annotation-underline', theme.annotationUnderline)
-        surface.style.setProperty('--annotation-press', theme.annotationPress)
+        bookElement.style.setProperty('--annotation-underline', theme.annotationUnderline)
+        bookElement.style.setProperty('--annotation-press', theme.annotationPress)
     }
     const excluded = 'rt,rp,script,style,svg,nav,[data-leximory-annotation-layer]'
     function textNodes(doc) {
@@ -147,22 +145,22 @@
         return result
     }
 
-    function draw(contents) {
+    function draw(view, viewport) {
+        const contents = view.contents
         const doc = contents.document
-        const view = rendition.manager.views.all().find((view) => view.contents === contents)
-        if (!view) return
         const frame = view.iframe.getBoundingClientRect()
         let state = layers.get(doc)
         if (!state) {
             const layer = document.createElement('div')
             layer.dataset.leximoryAnnotationLayer = 'true'
             layer.style.cssText =
-                'position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;overflow:visible;z-index:10;writing-mode:horizontal-tb;direction:ltr;'
+                'position:absolute;inset:0;pointer-events:none;z-index:2;'
             state = { layer, hits: [], strokes: new Map() }
             layers.set(doc, state)
             doc.addEventListener(
                 'pointerdown',
                 (event) => {
+                    if (!contents.window.getSelection()?.isCollapsed) return
                     const hit = state.hits.find(
                         (hit) =>
                             event.clientX >= hit.rect.left &&
@@ -173,9 +171,8 @@
                     if (hit) {
                         state.pressed = { hit, x: event.clientX, y: event.clientY, time: performance.now() }
                         const feedback = document.createElement('div')
-                        const currentFrame = view.iframe.getBoundingClientRect()
                         feedback.dataset.leximoryPress = 'true'
-                        feedback.style.cssText = `position:absolute;pointer-events:none;border-radius:4px;left:${hit.rect.left + currentFrame.left}px;top:${hit.rect.top + currentFrame.top}px;width:${hit.rect.width}px;height:${hit.rect.height}px;background:var(--annotation-press)`
+                        feedback.style.cssText = `position:absolute;pointer-events:none;border-radius:4px;left:${hit.x}px;top:${hit.y}px;width:${hit.rect.width}px;height:${hit.rect.height}px;background:var(--annotation-press)`
                         state.feedback = feedback
                         state.layer.appendChild(feedback)
                     }
@@ -191,13 +188,15 @@
             doc.addEventListener('pointerup', event => {
                 const pressed = state.pressed
                 release()
-                    if (pressed && performance.now() - pressed.time < 350 &&
-                        !epubTouchSelection.active && contents.window.getSelection()?.isCollapsed !== false)
+                if (pressed && performance.now() - pressed.time < 350 && contents.window.getSelection()?.isCollapsed)
                     openAnnotation(pressed.hit.mark, pressed.hit.rect, view.iframe.getBoundingClientRect())
             }, { passive: true })
             doc.addEventListener('pointercancel', release, { passive: true })
         }
-        surface.appendChild(state.layer)
+        // The page view shares the iframe's scroll and the stage's clipping.
+        if (state.layer.parentNode !== view.element) view.element.appendChild(state.layer)
+        const layerBounds = state.layer.getBoundingClientRect()
+        const left = frame.left - layerBounds.left, top = frame.top - layerBounds.top
         const previous = state.strokes
         state.strokes = new Map()
         for (const button of state.layer.querySelectorAll('button')) button.remove()
@@ -239,15 +238,14 @@
                 const part = doc.createRange()
                 part.setStart(run.node, run.start + start - run.offset)
                 part.setEnd(run.node, run.start + end - run.offset)
-                for (const rect of part.getClientRects()) if (rect.width > 0 && rect.height > 0) rectangles.push(rect)
+                for (const rect of part.getClientRects()) if (intersects(rect, viewport, frame)) rectangles.push(rect)
             }
             for (const [index, rect] of rectangles.entries()) {
                 const key = `${mark.id}:${index}`
                 const stroke = previous.get(key) ?? document.createElement('div')
                 stroke.setAttribute('aria-hidden', 'true')
                 stroke.style.cssText = 'position:absolute;pointer-events:none;border-radius:999px;background:var(--annotation-underline);'
-                const x = rect.left + frame.left,
-                    y = rect.top + frame.top
+                const x = rect.left + left, y = rect.top + top
                 Object.assign(
                     stroke.style,
                     vertical
@@ -268,38 +266,51 @@
                 state.strokes.set(key, stroke)
                 if (!previous.has(key) && entering.has(mark.id) && !matchMedia('(prefers-reduced-motion: reduce)').matches)
                     stroke.animate([{opacity:0.35},{opacity:1}], {duration:160,easing:'cubic-bezier(0.23,1,0.32,1)'})
-                state.hits.push({ rect, mark, stroke })
+                state.hits.push({ rect, mark, x, y, stroke })
             }
             const anchor = rectangles[0]
             if (anchor) {
                 const action = document.createElement('button')
                 action.type = 'button'
                 action.setAttribute('aria-label', `${mark.quote}，查看释义`)
-                action.style.cssText = `appearance:none;position:absolute;left:${anchor.left + frame.left}px;top:${anchor.top + frame.top}px;width:${anchor.width}px;height:${anchor.height}px;border:0;padding:0;margin:0;background:transparent;pointer-events:none;`
-                action.addEventListener('click', () => openAnnotation(mark, anchor, frame))
+                action.style.cssText = `appearance:none;position:absolute;left:${anchor.left + left}px;top:${anchor.top + top}px;width:${anchor.width}px;height:${anchor.height}px;border:0;padding:0;margin:0;background:transparent;pointer-events:none;`
+                action.addEventListener('click', () => openAnnotation(mark, anchor, view.iframe.getBoundingClientRect()))
                 state.layer.appendChild(action)
             }
         }
         for (const [key, stroke] of previous) if (!state.strokes.has(key)) stroke.remove()
     }
+    window.readerRefreshAnnotationPage = () => {
+        if (!rendition?.manager?.container) return
+        const viewport = rendition.manager.container.getBoundingClientRect()
+        const visible = new Set(rendition.manager.visible())
+        for (const view of rendition.manager.views.all()) {
+            const doc = view.contents?.document
+            if (!doc) continue
+            if (visible.has(view) && marks.length) draw(view, viewport)
+            else {
+                const state = layers.get(doc)
+                if (!state) continue
+                state.hits = []
+                state.layer.remove()
+            }
+        }
+    }
     window.readerAnnotationMarks = (values) => {
         const known = new Set(marks.map(mark => mark.id))
         entering = new Set(values.filter(mark => !known.has(mark.id)).map(mark => mark.id))
         marks = values
-        const active = new Set()
-        if (rendition) for (const contents of rendition.getContents()) {
-            draw(contents)
-            const layer = layers.get(contents.document)?.layer
-            if (layer) active.add(layer)
-        }
-        for (const layer of [...surface.children]) if (!active.has(layer)) layer.remove()
+        window.readerRefreshAnnotationPage()
     }
     window.readerTapAnnotation = (fractionX, fractionY) => {
         if (!ready || pageTurn || reflowing) return false
         if (fractionX < 0 || fractionX > 1 || fractionY < 0 || fractionY > 1) return false
         const x = fractionX * innerWidth,
             y = fractionY * innerHeight
+        const viewport = rendition.manager.container.getBoundingClientRect()
+        if (x < viewport.left || x >= viewport.right || y < viewport.top || y >= viewport.bottom) return false
         for (const view of rendition.manager.visible()) {
+            if (!view.contents.window.getSelection()?.isCollapsed) continue
             const frame = view.iframe.getBoundingClientRect(),
                 state = layers.get(view.contents.document)
             const hit = state?.hits.find(

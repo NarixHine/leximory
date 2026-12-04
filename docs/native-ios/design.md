@@ -1,9 +1,10 @@
-# Leximory native design direction
+# Leximory native design
 
-The maintained specification is [DESIGN.md](../../apps/leximory-ios/DESIGN.md). It defines the canonical web colors, bundled font roles, card spacing, native Liquid Glass navigation, wrapping reader headers, annotation trays, and ebook behavior for iPhone, iPad, and Mac Catalyst.
+[DESIGN.md](../../apps/leximory-ios/DESIGN.md) defines Leximory's native design language and shared tokens.
 
-The web app remains canonical. Inspect its signed-in interface and source when a layout or action is uncertain. The earlier Family-style custom tab bar has been replaced by native navigation at the user's request.
-
-Onboarding retains the original cat icon, wordmark with built-in small caps, gradient AI accent, original Chinese copy, watercolor lawn, word pills, and directional cat movement. Do not introduce alternate marketing copy.
-
-Current test evidence and remaining device/distribution gates are in [verification.md](verification.md).
+- [Visual style](design/visual-style.md)
+- [Browser and navigation](design/browser.md)
+- [Reading and ebooks](design/reading.md)
+- [Import, vocabulary, and account](design/import-and-account.md)
+- [Review and widgets](design/review-and-widgets.md)
+- [Agent instructions](../../apps/leximory-ios/AGENTS.md) and [verification](verification.md)

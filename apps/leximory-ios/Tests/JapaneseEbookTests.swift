@@ -160,8 +160,7 @@ import WebKit
         #expect(tap["bookmarkID"] as? String == "-9223372036854775807")
     }
 
-    #if !targetEnvironment(macCatalyst)
-    @Test func verticalTouchSelectsTheVisibleOccurrenceOnALaterPage() async throws {
+    @Test func laterPageReportsTheWebKitSelectionAndItsLocation() async throws {
         let page = try #require(Bundle.main.url(forResource: "ebook-reader", withExtension: "html"))
         let book = try #require(Bundle.main.url(forResource: "japanese-fixture", withExtension: "epub"))
         let configuration = WKWebViewConfiguration()
@@ -198,25 +197,22 @@ import WebKit
               expected = c.cfiFromRange(range, bookmarkIgnoreClass); position = index; point = {x, y}; break;
             }
             if (!point) throw Error('No visible repeated word on the later page');
-            const dispatch = type => doc.dispatchEvent(new c.window.PointerEvent(type, {
-              pointerType:'touch', pointerId:1, isPrimary:true, button:0, clientX:point.x, clientY:point.y
-            }));
-            dispatch('pointerdown');
-            await new Promise(resolve => setTimeout(resolve, 520));
-            dispatch('pointerup');
+            const selectedRange = c.range(expected, bookmarkIgnoreClass);
+            const selection = c.window.getSelection();
+            selection.removeAllRanges();
+            selection.addRange(selectedRange);
             await painted();
             return {expected, position, x:point.x + frame.x, y:point.y + frame.y,
               scrollTop:rendition.manager.container.scrollTop, columnCount:css.columnCount, columnWidth:css.columnWidth};
             """, arguments: [
                 "bytes": try Data(contentsOf: book).base64EncodedString(),
                 "theme": ["paper":"#ffffff", "ink":"#192024", "size":"20", "leading":"1.6",
-                          "weight":"400", "writing":"vertical-rl", "touchSelection":"true"]
+                          "weight":"400", "writing":"vertical-rl"]
             ], in: nil, contentWorld: .page) as? [String: Any])
         #expect((result["scrollTop"] as? Double ?? 0) > 0)
         #expect(result["columnCount"] as? String == "1")
         #expect(result["columnWidth"] as? String == "auto")
         let selected = try #require(probe.selection)
-        #expect(selected["touch"] as? String == "committed")
         #expect(selected["quote"] as? String == "猫")
         #expect(selected["location"] as? String == result["expected"] as? String)
         #expect(selected["offset"] as? Int == result["position"] as? Int)
@@ -225,11 +221,9 @@ import WebKit
         let y = try #require(result["y"] as? Double)
         #expect(CGRect(x: rect["x"] ?? 0, y: rect["y"] ?? 0, width: rect["width"] ?? 0, height: rect["height"] ?? 0)
             .contains(CGPoint(x: x, y: y)))
-        _ = try await web.callAsyncJavaScript("await readerCommand('next'); await painted()", arguments: [:], in: nil, contentWorld: .page)
+        _ = try await web.callAsyncJavaScript("window.readerClearSelection(); await painted()", arguments: [:], in: nil, contentWorld: .page)
         #expect(probe.selection == nil)
     }
-    #endif
-
     @Test(arguments: ["turn", "displayFailure", "turnFailure", "reflow", "highlightedBookmark", "legacyBookmark"], [false, true])
     func bookmarkJumpDoesNotDiscardNavigationOrBlockLaterTurns(scenario: String, japanese: Bool) async throws {
         let page = try #require(Bundle.main.url(forResource: "ebook-reader", withExtension: "html"))

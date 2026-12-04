@@ -1,6 +1,13 @@
 import SwiftUI
 import LeximoryCore
 
+private struct ReaderLoadRequest: Equatable {
+    let textID: TextID
+    let active: Bool
+    let online: Bool
+    let attempt: Int
+}
+
 private enum DocumentState {
     case loading
     case loaded(ReadingDocument)
@@ -28,7 +35,6 @@ struct ReaderScreen: View {
     var client: MobileClient? = nil
     var loadDocument: (@Sendable (TextID) async throws -> ReadingDocument)? = nil
     @Environment(\.nativeSync) private var sync
-    @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.browserWorkspace) private var workspace
     @Environment(\.browserChromeHeight) private var browserChromeHeight
@@ -38,9 +44,10 @@ struct ReaderScreen: View {
     @State private var titlePastViewport = false
     @State private var playbackHeight: CGFloat = 76
     @State private var refreshedArticle: FixtureArticle?
-    @State private var annotationReveal: UUID?
-    @State private var fullArticleAudioID: String?
-    @State private var canGenerateAudio = false
+    @State private var audio = ArticleAudioModel()
+    @State private var loadAttempt = 0
+    private var online: Bool { sync?.online != false }
+    private var workspaceDocument: RemoteDocument? { workspace?.documents[article.id.rawValue] }
     private var currentArticle: FixtureArticle { refreshedArticle ?? article }
     private var jumpToEnd: Bool {
         #if DEBUG
@@ -51,14 +58,16 @@ struct ReaderScreen: View {
     }
 
     var body: some View {
+        let audioRequest = audio.request
         ZStack {
             switch state {
             case .loading: ReadingLoadingIndicator("正在打开文章")
             case .failed(let message):
-                LeximoryUnavailableView("暂时无法打开文章", systemImage: "doc.text", message: message) { Button("重试") { Task { await load() } } }
+                LeximoryUnavailableView("暂时无法打开文章", systemImage: "doc.text", message: message) { Button("重试") { loadAttempt += 1 } }
             case .loaded(let document):
                 ReadingTextView(document: document, article: currentArticle, language: language, textID: article.id, jumpToEnd: jumpToEnd,
-                    bottomObstruction: browserChromeHeight + (playback.textID == article.id ? playbackHeight + 24 : 0), localStore: client?.localStore, client: client, sync: sync, readOnly: sync?.online == false, annotationReveal: annotationReveal, articleAudio: articleAudioButton(document: document),
+                    bottomObstruction: browserChromeHeight + (playback.textID == article.id ? playbackHeight + 24 : 0), localStore: client?.localStore, client: client, sync: sync, readOnly: !online, resourceActive: resourceActive,
+                    articleAudio: ArticleAudioButton(textID: article.id, title: currentArticle.title, online: online, model: audio, playback: playback),
                     onTitleVisibilityChange: { titlePastViewport = !$0 }, onDefine: { selection, embedded, _ in
                         definition = DefinitionPresentation(source: .article(selection), definition: embedded, sourceTitle: article.title)
                     })
@@ -111,87 +120,103 @@ struct ReaderScreen: View {
                 }
             }
         }
-        .task(id: article.id) { definition = nil; await load() }
-        .onChange(of: workspace?.revision) { _, _ in
-            guard let details = workspace?.documents[article.id.rawValue], let document = details.document else { return }
-            refreshedArticle = details.text.preview
-            updateAudio(details)
-            if case .loaded(let previous) = state, previous == document { return }
-            if resourceActive, workspace?.completionID == article.id.rawValue { annotationReveal = UUID() }
-            state = .loaded(document); refreshedArticle = details.text.preview
+        .onChange(of: workspaceDocument, initial: true) { _, details in
+            if let details { apply(details) }
+        }
+        .task(id: ReaderLoadRequest(textID: article.id, active: resourceActive, online: online, attempt: loadAttempt)) {
+            guard resourceActive else { return }
+            await load()
+        }
+        .task(id: audioRequest?.id) {
+            if let audioRequest, let client, !Task.isCancelled { await generateAudio(audioRequest, client: client) }
         }
         .onChange(of: resourceActive) { _, active in
-            if active { Task { await load() } }
-            else { definition = nil }
+            if !active { definition = nil }
         }
     }
-    private func articleAudioButton(document: ReadingDocument) -> ArticleAudioButton {
-        ArticleAudioButton(textID: article.id, title: currentArticle.title, document: document,
-            fullAudioID: fullArticleAudioID, canGenerate: canGenerateAudio, online: sync?.online != false,
-            client: client, playback: playback, onGenerated: { id in
-                fullArticleAudioID = id
-                workspace?.recordArticleAudio(textID: article.id.rawValue, revision: document.revision, audioID: id)
-            })
+
+    private func apply(_ details: RemoteDocument) {
+        guard let document = details.document else { return }
+        refreshedArticle = details.text.preview
+        audio.update(document: document, audioID: details.fullArticleAudioId,
+                     canGenerate: client != nil && details.library.owned && !details.library.shadow)
+        if case .loaded(let previous) = state, previous == document { return }
+        state = .loaded(document)
     }
-    private func updateAudio(_ details: RemoteDocument) {
-        fullArticleAudioID = details.fullArticleAudioId
-        canGenerateAudio = details.library.owned && !details.library.shadow
+
+    private func generateAudio(_ request: ArticleAudioModel.Request, client: MobileClient) async {
+        let textID = article.id
+        do {
+            let id = try await recording(for: request.document, textID: textID, client: client)
+            try Task.checkCancellation()
+            if let workspace {
+                guard let latest = workspace.documents[textID.rawValue]?.document,
+                      latest.hasSameArticleText(as: request.document) else { return }
+            }
+            guard audio.finish(request, with: .success(id)) else { return }
+            workspace?.recordArticleAudio(textID: textID.rawValue, original: request.document, audioID: id)
+            if workspace == nil || workspace?.current.textID == textID.rawValue {
+                let title = workspace?.documents[textID.rawValue]?.text.title ?? currentArticle.title
+                playback.play(textID: textID, audioID: id, title: title)
+            }
+        } catch {
+            if !Task.isCancelled { audio.finish(request, with: .failure(error)) }
+        }
     }
+
+    private func recording(for document: ReadingDocument, textID: TextID, client: MobileClient) async throws -> String {
+        do {
+            return try await client.generateArticleAudio(textID: textID.rawValue, revision: document.revision)
+        } catch let error where (MobileClient.cause(of: error) as? MobileFailure)?.error.code == "stale_revision" {
+            try Task.checkCancellation()
+            let latest = try await client.documentDetails(textID: textID.rawValue)
+            try Task.checkCancellation()
+            // The endpoint rejects stale markup before generation. Retry only if it would read the same text.
+            guard let current = latest.document, latest.library.owned, !latest.library.shadow,
+                  current.hasSameArticleText(as: document) else { throw error }
+            if let id = latest.fullArticleAudioId { return id }
+            return try await client.generateArticleAudio(textID: textID.rawValue, revision: current.revision)
+        }
+    }
+
     private func load() async {
-        if let cached = await client?.cachedDocument(textID: article.id.rawValue), let document = cached.document {
-            if case .loaded(let previous) = state, previous == document { }
-            else { state = .loaded(document) }
-            refreshedArticle = cached.text.preview
-            updateAudio(cached)
+        if workspace == nil, let cached = await client?.cachedDocument(textID: article.id.rawValue), !Task.isCancelled {
+            apply(cached)
         }
-        if sync?.online == false {
+        guard !Task.isCancelled else { return }
+        if !online {
+            if workspaceDocument?.document != nil { return }
             if case .loaded = state { return }
             state = .failed("无法打开文章，请连接网络后重试。")
             return
         }
         do {
-            if let workspace {
-                let revision = workspace.revision
-                let details: RemoteDocument
-                if let client { details = try await client.documentDetails(textID: article.id.rawValue) }
-                else if let existing = workspace.documents[article.id.rawValue] { details = existing }
-                else { throw URLError(.cannotParseResponse) }
-                try Task.checkCancellation()
-                guard workspace.revision == revision else { return }
-                guard let document = details.document else { throw URLError(.cannotParseResponse) }
-                workspace.recordDocument(details)
-                state = .loaded(document); refreshedArticle = details.text.preview
-                updateAudio(details)
-                return
-            }
-            if let client {
+            if let workspace, client != nil {
+                try await workspace.refreshArticle(article.id.rawValue)
+            } else if let client {
                 for _ in 0..<90 {
                     let details = try await client.documentDetails(textID: article.id.rawValue)
                     try Task.checkCancellation()
-                    guard let document = details.document else { throw URLError(.cannotParseResponse) }
-                    refreshedArticle = details.text.preview
-                    updateAudio(details)
-                    if case .loaded(let previous) = state, previous == document { }
-                    else { state = .loaded(document) }
+                    guard details.document != nil else { throw URLError(.cannotParseResponse) }
+                    apply(details)
                     guard ["annotating", "saving"].contains(details.annotationProgress ?? "") else { return }
                     try await Task.sleep(for: .seconds(2))
                 }
-            } else {
+            } else if workspaceDocument == nil {
                 let document = try await loadDocument?(article.id) ?? article.document()
-                guard !Task.isCancelled else { return }
+                try Task.checkCancellation()
                 state = .loaded(document)
             }
-        }
-        catch {
-            if !Task.isCancelled {
-                if let failure = MobileClient.cause(of: error) as? MobileFailure,
-                   ["inaccessible", "unauthenticated"].contains(failure.error.code) {
-                    state = .failed("暂时无法访问这篇文章。")
-                    return
-                }
-                if case .loaded = state { return }
-                state = .failed("无法打开文章，请检查网络后重试。")
+        } catch {
+            guard !Task.isCancelled else { return }
+            if MobileClient.isAccessFailure(error) {
+                audio.update(document: nil, audioID: nil, canGenerate: false)
+                state = .failed("暂时无法访问这篇文章。")
+                return
             }
+            if workspaceDocument?.document != nil { return }
+            if case .loaded = state { return }
+            state = .failed("无法打开文章，请检查网络后重试。")
         }
     }
 }
@@ -336,7 +361,7 @@ struct DefinitionView: View {
                             .interfaceFont(17).buttonStyle(.borderedProminent).tint(LeximoryPalette.ink)
                             .foregroundStyle(LeximoryPalette.paper)
                     } else if waiting {
-                        LeximoryLoadingLabel(title: "正在理解语境", tint: LeximoryPalette.muted)
+                        LeximoryLoadingLabel(title: "正在理解语境", tint: LeximoryPalette.muted, typography: .inline)
                             .frame(maxWidth: .infinity, minHeight: topTrayHeight != nil ? 32 : 24)
                     } else if client == nil && guest == nil { Text("示例模式暂不支持生成语境释义。").foregroundStyle(LeximoryPalette.muted) }
                 case .failed(let message, _):

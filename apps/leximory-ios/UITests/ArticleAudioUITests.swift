@@ -77,6 +77,33 @@ final class ArticleAudioUITests: XCTestCase {
         XCTAssertTrue(app.buttons["play-article-audio"].waitForExistence(timeout: 10))
         XCTAssertFalse(generate.exists)
     }
+    @MainActor func testReadAloudSurvivesAnnotationsReplacingItsSourceRevision() {
+        let app = XCUIApplication()
+        defer { restore(app) }
+        app.launchArguments = ["--browser-workspace-fixtures", "--workspace-audio-fixtures", "--workspace-audio-annotation-race"]
+        app.launch()
+        XCTAssertTrue(app.buttons["我的书签"].waitForExistence(timeout: 15))
+        open("fixture-reader", in: app)
+
+        let readAloud = app.buttons["generate-article-audio"]
+        XCTAssertTrue(readAloud.waitForExistence(timeout: 10))
+        XCTAssertEqual(readAloud.label, "朗读全文")
+        readAloud.tap()
+        XCTAssertTrue(app.staticTexts["正在准备朗读"].waitForExistence(timeout: 5))
+        app.textViews["reading-document"].swipeUp()
+        XCTAssertTrue(app.staticTexts["预注释已完成"].waitForExistence(timeout: 22))
+        XCTAssertTrue(app.buttons["暂停"].waitForExistence(timeout: 10))
+
+        app.buttons["后退"].tap()
+        app.buttons["browser-resource-fixture-reader"].firstMatch.tap()
+        let play = app.buttons["play-article-audio"]
+        for _ in 0..<5 {
+            if play.isHittable { break }
+            app.textViews["reading-document"].swipeDown()
+        }
+        XCTAssertTrue(play.isHittable)
+        XCTAssertFalse(readAloud.exists)
+    }
     @MainActor func testAudioHeaderAdaptsToDarkLandscapeAndLargeText() {
         let app = XCUIApplication()
         defer { XCUIDevice.shared.orientation = .portrait; restore(app) }

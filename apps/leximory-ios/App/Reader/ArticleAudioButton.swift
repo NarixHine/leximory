@@ -1,69 +1,109 @@
 import SwiftUI
 import LeximoryCore
 
+@MainActor @Observable final class ArticleAudioModel {
+    struct Request {
+        let id = UUID()
+        let document: ReadingDocument
+    }
+    enum State {
+        case idle
+        case generating(Request)
+        case ready(String)
+        case failed(String)
+    }
+
+    private(set) var state: State = .idle
+    private(set) var canGenerate = false
+    @ObservationIgnored private var document: ReadingDocument?
+    @ObservationIgnored private var confirmedAudioID: String?
+
+    var request: Request? {
+        if case .generating(let request) = state { return request }
+        return nil
+    }
+    var audioID: String? {
+        if case .ready(let id) = state { return id }
+        return nil
+    }
+    var failure: String? {
+        if case .failed(let message) = state { return message }
+        return nil
+    }
+
+    func update(document: ReadingDocument?, audioID: String?, canGenerate: Bool) {
+        let sameText = self.document.map { document?.hasSameArticleText(as: $0) == true } ?? false
+        self.document = document
+        self.canGenerate = canGenerate
+        confirmedAudioID = audioID ?? (sameText ? confirmedAudioID : nil)
+        if sameText, canGenerate, request != nil { return }
+        if let confirmedAudioID { state = .ready(confirmedAudioID) }
+        else if !sameText || !canGenerate { state = .idle }
+    }
+
+    func start() {
+        guard canGenerate, audioID == nil, request == nil, let document else { return }
+        state = .generating(Request(document: document))
+    }
+
+    @discardableResult
+    func finish(_ request: Request, with result: Result<String, Error>) -> Bool {
+        guard self.request?.id == request.id else { return false }
+        switch result {
+        case .success(let id):
+            confirmedAudioID = id
+            state = .ready(id)
+        case .failure(let error):
+            if let confirmedAudioID { state = .ready(confirmedAudioID) }
+            else if let failure = MobileClient.cause(of: error) as? MobileFailure {
+                state = .failed(failure.error.code == "quota_exceeded" ? "本期 AI 朗读额度不足。" : failure.error.message)
+            } else {
+                state = .failed("全文录音暂未生成，请重试。")
+            }
+        }
+        return true
+    }
+}
+
 struct ArticleAudioButton: View {
     let textID: TextID
     let title: String
-    let document: ReadingDocument
-    let fullAudioID: String?
-    let canGenerate: Bool
     let online: Bool
-    let client: MobileClient?
+    let model: ArticleAudioModel
     let playback: PlaybackController
-    var onGenerated: (String) -> Void = { _ in }
-    @State private var requestID: UUID?
-    @State private var generating = false
-    @State private var failure: String?
 
-    var presentationID: String { "\(document.revision):\(fullAudioID ?? ""):\(canGenerate):\(online)" }
     var body: some View {
-        if fullAudioID != nil || canGenerate && client != nil {
+        let audioID = model.audioID
+        let generating = model.request != nil
+        if audioID != nil || model.canGenerate {
             VStack(alignment: .leading, spacing: 8) {
                 Button {
-                    if let fullAudioID {
-                        playback.play(textID: textID, audioID: fullAudioID, title: title)
+                    if let audioID {
+                        playback.play(textID: textID, audioID: audioID, title: title)
                     } else {
-                        failure = nil; generating = true; requestID = UUID()
+                        model.start()
                     }
                 } label: {
                     HStack(spacing: 8) {
                         if generating {
                             ProgressView().controlSize(.small).accessibilityHidden(true)
                         } else {
-                            Image(systemName: fullAudioID == nil ? "waveform.badge.plus" : "play.fill")
+                            Image(systemName: audioID == nil ? "waveform.badge.plus" : "play.fill")
                                 .foregroundStyle(online ? LeximoryPalette.sage : Color.secondary)
                                 .accessibilityHidden(true)
                         }
-                        Text(fullAudioID != nil ? "朗读全文" : generating ? "正在生成全文录音" : "生成全文录音")
+                        Text(generating ? "正在准备朗读" : "朗读全文")
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .interfaceFont(15, style: .subheadline)
                 }
                 .buttonStyle(ArticleAudioActionStyle())
                 .disabled(generating || !online)
-                .accessibilityIdentifier(fullAudioID == nil ? "generate-article-audio" : "play-article-audio")
-                if let failure {
+                .accessibilityIdentifier(audioID == nil ? "generate-article-audio" : "play-article-audio")
+                if let failure = model.failure {
                     Text(failure).interfaceFont(14).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-            }
-            .task(id: requestID) {
-                guard requestID != nil, let client else { return }
-                defer { generating = false }
-                do {
-                    let id = try await client.generateArticleAudio(textID: textID.rawValue, revision: document.revision)
-                    try Task.checkCancellation()
-                    onGenerated(id)
-                    playback.play(textID: textID, audioID: id, title: title)
-                } catch {
-                    guard !Task.isCancelled else { return }
-                    if let error = MobileClient.cause(of: error) as? MobileFailure {
-                        failure = error.error.code == "quota_exceeded" ? "本期 AI 朗读额度不足。" : error.error.message
-                    } else { failure = "全文录音暂未生成，请重试。" }
-                }
-            }
-            .onChange(of: document.revision) { _, _ in
-                requestID = nil; generating = false; failure = nil
             }
         }
     }

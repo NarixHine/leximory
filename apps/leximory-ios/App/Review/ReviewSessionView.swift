@@ -134,7 +134,7 @@ private struct ReviewLoadingPill: View {
     let title: String
 
     var body: some View {
-        LeximoryLoadingLabel(title: title, tint: LeximoryPalette.paper)
+        LeximoryLoadingLabel(title: title, tint: LeximoryPalette.paper, typography: .display)
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
             .frame(minHeight: 44)

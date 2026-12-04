@@ -144,9 +144,11 @@ struct BrowserWorkspacePreview: View {
             "browserRules": try encode(["items": []]), "vocabularyList": try encode(["items": [], "nextCursor": NSNull()])]
         for (index, article) in samples.enumerated() {
             guard let url = Bundle.main.url(forResource: article.resource, withExtension: "json") else { throw CocoaError(.fileNoSuchFile) }
+            let hasAudio = index == 0 && ProcessInfo.processInfo.arguments.contains("--workspace-audio-fixtures")
+                && !ProcessInfo.processInfo.arguments.contains("--workspace-audio-annotation-race")
             payloads["document/" + article.id.rawValue] = try encode(["text": rows[index], "library": folder,
                 "document": try JSONSerialization.jsonObject(with: Data(contentsOf: url)), "annotationProgress": NSNull(),
-                "fullArticleAudioId": index == 0 && ProcessInfo.processInfo.arguments.contains("--workspace-audio-fixtures") ? "fixture_recording" : NSNull()])
+                "fullArticleAudioId": hasAudio ? "fixture_recording" : NSNull()])
         }
         for (text, library, format) in [(epub, folder, "epub"), (pdf, folder, "pdf"), (ja, japanese, "epub")] {
             guard let id = text["id"] as? String else { continue }
@@ -165,6 +167,9 @@ private actor BrowserWorkspaceFixtureTransport: ClientTransport {
     private var definitionAttempts = 0
     private var importFailures = Int(ProcessInfo.processInfo.environment["LEXIMORY_FIXTURE_IMPORT_FAILURES"] ?? "0") ?? 0
     private var completionGate: (@MainActor @Sendable () -> Bool)?
+    private let audioAnnotationRace = ProcessInfo.processInfo.arguments.contains("--workspace-audio-annotation-race")
+    private var audioRequested = false
+    private var servedAnnotations = false
     private let store: LocalReadingStore
     init(payloads: [String: Data], store: LocalReadingStore) { self.payloads = payloads; self.store = store }
     func setCompletionGate(_ gate: @escaping @MainActor @Sendable () -> Bool) { completionGate = gate }
@@ -221,6 +226,15 @@ private actor BrowserWorkspaceFixtureTransport: ClientTransport {
         }
         if operationID == "generateArticleAudio", path.count >= 2 {
             let key = "document/" + path[path.count - 2]
+            if audioAnnotationRace, key == "document/fixture-reader", !audioRequested {
+                audioRequested = true
+                let deadline = ContinuousClock.now.advanced(by: .seconds(22))
+                while !servedAnnotations && ContinuousClock.now < deadline {
+                    try await Task.sleep(for: .milliseconds(100))
+                }
+                return (.init(status: .conflict, headerFields: [.contentType: "application/json"]),
+                    HTTPBody(#"{"error":{"code":"stale_revision","message":"文章已更新，请重新打开。","retryable":false}}"#))
+            }
             if let data = payloads[key], var document = try JSONSerialization.jsonObject(with: data) as? [String: Any] {
                 document["fullArticleAudioId"] = "fixture_recording"
                 payloads[key] = try JSONSerialization.data(withJSONObject: document)
@@ -252,6 +266,26 @@ private actor BrowserWorkspaceFixtureTransport: ClientTransport {
         }
         if operationID == "browserRule" || operationID == "ebookPosition" { return (HTTPResponse(status: .ok, headerFields: [.contentType: "application/json"]), HTTPBody("{\"saved\":true}")) }
         guard let data = payloads[key] else { throw URLError(.unsupportedURL) }
+        if audioAnnotationRace, key == "document/fixture-reader",
+           var payload = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+           var document = payload["document"] as? [String: Any],
+           let blocks = document["blocks"] as? [[String: Any]] {
+            if audioRequested {
+                payload["annotationProgress"] = "completed"
+                servedAnnotations = true
+            } else {
+                payload["annotationProgress"] = "annotating"
+                payload["fullArticleAudioId"] = NSNull()
+                document["revision"] = String(repeating: "1", count: 64)
+                document["blocks"] = blocks.map { block in
+                    var block = block
+                    block["spans"] = (block["spans"] as? [[String: Any]])?.filter { $0["kind"] as? String != "definition" }
+                    return block
+                }
+                payload["document"] = document
+            }
+            return (.init(status: .ok), HTTPBody(try JSONSerialization.data(withJSONObject: payload)))
+        }
         return (HTTPResponse(status: .ok, headerFields: [.contentType: "application/json"]), HTTPBody(data))
     }
     private static func definitionResponse(recovering: Bool) -> (HTTPResponse, HTTPBody) {

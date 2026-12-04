@@ -704,7 +704,6 @@ private struct NativeEPUBReader: UIViewRepresentable {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.browserWorkspace) private var workspace
-    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
     func makeCoordinator() -> Coordinator { Coordinator(self) }
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
@@ -833,16 +832,10 @@ private struct NativeEPUBReader: UIViewRepresentable {
             let safeTop = web.window?.safeAreaInsets.top ?? 0
             let safeBottom = (web.window?.safeAreaInsets.bottom ?? 0) + parent.bottomChromeHeight
             var theme = LeximoryPalette.ebookAnnotationTheme(dark: dark)
-            #if targetEnvironment(macCatalyst)
-            let touchSelection = false
-            #else
-            let touchSelection = !parent.voiceOverEnabled
-            #endif
             theme.merge([
                 "paper": colors.paper, "ink": colors.ink, "mode": dark ? "dark" : "light",
                 "size": String(Double(size)), "leading": String(parent.lineHeight), "weight": "400",
                 "writing": parent.language == "Japanese" ? "vertical-rl" : "horizontal-tb",
-                "touchSelection": String(touchSelection),
                 "top": String(Double(safeTop) + 52), "bottom": String(Double(safeBottom) + 12),
                 "highlightOpacity": String(Double(EbookHighlightColor.opacity(dark: dark)))
             ]) { _, value in value }
@@ -934,21 +927,12 @@ private struct NativeEPUBReader: UIViewRepresentable {
                 guard let quote = body["quote"] as? String, let context = body["context"] as? String,
                       let offset = body["offset"] as? Int, let anchor = body["rect"] as? [String: Double],
                       let web = web as? LearningWebView else { return }
-                let phase = body["touch"] as? String
                 let rect = web.convert(CGRect(x: anchor["x"] ?? 0, y: anchor["y"] ?? 0,
                     width: anchor["width"] ?? 0, height: anchor["height"] ?? 0), to: nil)
                 let selection = EbookSelection(quote: quote, context: context, offset: offset, location: body["location"] as? String,
-                                               rect: rect, isTouchSelection: phase != nil)
-                if phase != nil {
-                    web.dismissHighlightMenu()
-                    parent.reader.annotationSelection = nil
-                    ReadingGlassMenu.dismiss(from: web)
-                }
+                                               rect: rect)
                 parent.reader.selection = selection
                 parent.reader.menuSelection = selection
-                if phase == "committed" { web.presentTouchSelection(selection) }
-            case "selectionAdjusting":
-                if let web { ReadingGlassMenu.dismiss(from: web) }
             case "highlightTapped":
                 guard let value = body["bookmarkID"] as? String, let id = Int(value),
                       let bookmark = parent.reader.bookmarks.first(where: { $0.id == id }),
@@ -959,8 +943,8 @@ private struct NativeEPUBReader: UIViewRepresentable {
                     offset: body["offset"] as? Int ?? 0, location: bookmark.location, bookmarkID: id, rect: rect)
                 web.presentHighlightMenu(selection: selection)
             case "selectionCleared":
+                if parent.reader.menuSelection == parent.reader.selection { parent.reader.menuSelection = nil }
                 parent.reader.selection = nil
-                if parent.reader.menuSelection?.isTouchSelection == true { parent.reader.menuSelection = nil }
                 if let web { ReadingGlassMenu.dismiss(from: web) }
             case "location":
                 parent.reader.location = body["location"] as? String

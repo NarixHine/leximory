@@ -118,6 +118,13 @@ public struct ReadingDocument: Codable, Hashable, Sendable {
     public let source: String
     public let blocks: [RenderBlock]
 
+    /// Annotation markup changes source revisions and block IDs without changing the article text.
+    public func hasSameArticleText(as other: ReadingDocument) -> Bool {
+        blocks.count == other.blocks.count && zip(blocks, other.blocks).allSatisfy {
+            $0.kind == $1.kind && $0.displayText == $1.displayText
+        }
+    }
+
     public func validate() throws {
         guard version == 1, revision.count == 64,
               revision.allSatisfy({ "0123456789abcdef".contains($0) }),
@@ -182,7 +189,8 @@ public struct ReaderLayout: Sendable {
         for (index, original) in document.blocks.enumerated() {
             let block = original.recoverRubyDefinitions(in: document.source)
             if index == 0, block.kind == .heading1, block.displayText == openingTitleInHeader,
-               block.spans.isEmpty, block.notice == nil { continue }
+               block.spans.allSatisfy({ if case .definition = $0.style { true } else { false } }),
+               (block.notice == nil || !showsNotices) { continue }
             if !text.isEmpty { text += "\n" }
             if showsNotices, let notice = block.notice {
                 notices.append(Notice(range: NSRange(location: text.utf16.count, length: notice.utf16.count), text: notice))

@@ -1,9 +1,20 @@
 import Foundation
+import SwiftUI
 import Testing
 import LeximoryCore
 @testable import Leximory
 
 @MainActor struct DefinitionMutationTests {
+    @Test func inlineLoadingFitsSupportingTextAndScalesForAccessibility() {
+        let label = LeximoryLoadingLabel(title: "正在理解语境", tint: .secondary, typography: .inline)
+        let viewport = CGSize(width: 320, height: 200)
+        let normal = UIHostingController(rootView: label.dynamicTypeSize(.large)).sizeThatFits(in: viewport)
+        let accessible = UIHostingController(rootView: label.dynamicTypeSize(.accessibility2)).sizeThatFits(in: viewport)
+        #expect(normal.height > 0)
+        #expect(normal.height <= 24)
+        #expect(accessible.height > normal.height)
+    }
+
     @Test func elaborationStreamsSeparatelyAndNeverEntersSavedVocabulary() async throws {
         let model = DefinitionModel(embedded: definition)
         let channel = AsyncThrowingStream<DefinitionEvent, Error>.makeStream()

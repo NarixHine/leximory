@@ -84,7 +84,7 @@ Use the lawn and cat together for spacious loading scenes, at 80% width up to 56
 
 ## Reading and learning
 
-Selection menus put 猫忆查 and ebook 🖍️荧光笔 first, preserve only native Define and Copy, and offer 搜索 for the selected text. 搜索 uses the chosen search engine inside the Leximory browser and participates in workspace history; never open Safari for this action. Remove 查找所选内容, 翻译, 搜索网页, sharing, replacement, find, Select All, and other unrequested system actions. Remove Apple's lookup menu container entirely and retain the original native Define action in a Leximory-owned menu; retaining the system lookup identifier allows Search Web to return after menu construction. Keep actions beside the selection with native icons. Capture ebook context and location before dismissal.
+EPUB selection uses WebKit gestures, handles, and the system edit menu. Leximory adds learning actions and reads the selected range. See [Reading and ebooks](../../docs/native-ios/design/reading.md) for selection, typography, and annotation details.
 
 Static annotations highlight on touch-down and open on touch-up, anchored to the selected line. Use a fitted popover on iPad and tray on phone, with a comfortable 400 pt measure and 24 pt insets. Keep actions below the definition. Article highlights are short sage-yellow strokes behind the lower glyph area, separately fitted to each line.
 
@@ -104,7 +104,7 @@ A center tap toggles controls without reflow. Running titles are centered and fa
 
 Empty outer gutter taps turn one page in reading order without animation. Swipes use flat, interruptible slides that track the finger and ease into completion or cancellation. Forward turns move the current page away; backward turns bring the previous page over it. The underneath page moves a short distance with proportional shading. Visible text stays stable throughout motion. Preserve the left-edge back gesture and Reduce Motion.
 
-Horizontal EPUB prose defaults to 18 pt phone/20 pt wide with 1.6 leading, a 560 pt maximum column measure and at least 44 pt outer gutters. Use two columns only in landscape windows at least 760 pt wide. Japanese always uses one spread, vertical pagination, bundled Japanese serif, ruby, publisher indentation and paragraph spacing. Its separately remembered defaults are 24 pt and 1.7 leading. Preserve emphasis, poetry, images and tables. Resizing and reading settings retain reading position. Selection excludes ruby pronunciation and stays within its paragraph or line.
+See the [EPUB layout reference](../../docs/native-ios/design/reading.md#ebooks) for responsive typography, vertical Japanese pages, and reading-position behavior.
 
 PDFs scroll vertically and offer fit-page/fit-width. Reserve 24 pt below EPUB and 36 pt below PDF, with 8 pt beneath page labels. Contents, bookmarks and settings use paper popovers on iPad and fitted sheets on phone. Short lists fit their content; long lists scroll. Dismiss outside or with the system gesture.
 

@@ -241,9 +241,8 @@ final class ReaderUITests: XCTestCase {
         let passage = app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "We walked along the bank")).firstMatch
         XCTAssertTrue(passage.waitForExistence(timeout: 20))
         passage.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).press(forDuration: 1.2)
-        let dictionary = app.buttons["reading-selection-辞典"]
+        let dictionary = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "辞典")).firstMatch
         XCTAssertTrue(dictionary.waitForExistence(timeout: 5))
-        if !dictionary.isHittable { app.buttons["reading-selection-更多"].tap() }
         dictionary.tap()
         let dictionarySettings = app.otherElements["ebook-dictionary"]
         XCTAssertTrue(dictionarySettings.waitForExistence(timeout: 5), app.debugDescription)
@@ -262,11 +261,10 @@ final class ReaderUITests: XCTestCase {
         XCTAssertFalse(app.buttons["ebook-contents"].exists)
         capture(app, name: "EPUB quiet prose")
         passage.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).press(forDuration: 1.2)
-        let lookup = app.buttons["猫忆查"]
+        let lookup = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "猫忆查")).firstMatch
         XCTAssertTrue(lookup.waitForExistence(timeout: 5), app.debugDescription)
-        XCTAssertTrue(app.buttons["reading-selection-荧光笔"].exists)
+        XCTAssertFalse(app.otherElements["reading-selection-compact"].exists)
         capture(app, name: "EPUB contextual learning menu")
-        assertNativeDefineAfterLeximory(in: app, actions: ["猫忆查", "荧光笔"])
         lookup.tap()
         let tray = app.descendants(matching: .any).matching(identifier: "definition-tray").firstMatch
         XCTAssertTrue(tray.waitForExistence(timeout: 5))
@@ -274,6 +272,25 @@ final class ReaderUITests: XCTestCase {
         XCTAssertLessThanOrEqual(tray.frame.height, app.frame.height * 0.8)
         XCTAssertTrue(app.otherElements["Popover"].exists == false)
         capture(app, name: "EPUB contextual annotation")
+    }
+
+    @MainActor func testJapaneseEPUBSelectionSurvivesFingerLift() {
+        let app = XCUIApplication()
+        defer { app.terminate(); app.launchArguments = []; app.launch() }
+        app.launchArguments = ["--fixtures", "--ebook-fixtures"]
+        app.launch()
+        let library = app.buttons["library-fixture-japanese-ebooks"]
+        XCTAssertTrue(library.waitForExistence(timeout: 10))
+        library.tap()
+        app.buttons["text-fixture-japanese-epub"].tap()
+        let passage = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "窓の向こうに、")).firstMatch
+        XCTAssertTrue(passage.waitForExistence(timeout: 20))
+        passage.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)).press(forDuration: 0.9)
+        let copy = app.descendants(matching: .any).matching(NSPredicate(format: "label IN %@", ["复制", "Copy"])).firstMatch
+        XCTAssertTrue(copy.waitForExistence(timeout: 5))
+        XCTAssertTrue(copy.isEnabled)
+        XCTAssertFalse(app.otherElements["reading-selection-compact"].exists)
+        capture(app, name: "Japanese EPUB native selection after finger lift")
     }
     @MainActor func testEPUBPageTurnsAndChromeToggle() {
         let app = XCUIApplication()
