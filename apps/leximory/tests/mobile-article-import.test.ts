@@ -8,7 +8,13 @@ import { createAuthoringOperations, type AuthoringStore } from '../server/mobile
 import { textRowSchema, type CatalogStore, type LibraryRow, type TextRow } from '../server/mobile/catalog'
 import { testMobileHandler } from './helpers/mobile'
 import { createMutationEffects } from '../server/mobile/mutation-effects'
-import { annotateArticleSource, splitArticleSource } from '../server/articles/annotation'
+import { splitArticleSource } from '../server/articles/annotation'
+import {
+    annotateWebpageBatch,
+    applyWebpageEdits,
+    cleanWebpage,
+    webpageAnnotationBatches,
+} from '../server/articles/webpage-annotation'
 import { renderDocument } from '../server/mobile/render-document'
 
 test('article chunking keeps the unfinished tail of a long multilingual paragraph', () => {
@@ -19,31 +25,80 @@ test('article chunking keeps the unfinished tail of a long multilingual paragrap
     assert.ok(chunks.every((chunk) => chunk.length <= 37 && chunk === chunk.toWellFormed()))
 })
 
-test('partial generated article annotations cannot remove text or leave broken markup', () => {
-    const source = '  The first train arrived. The second train departed. Keep the last sentence.'
-    const opening = 'The first {{train||train||火车}} arrived. The second '
-    assert.equal(
-        annotateArticleSource(source, opening + '{{train||train||'),
-        '  The first {{train||train||火车}} arrived. The second train departed. Keep the last sentence.',
+test('webpage pre-annotation removes standalone ads and recovers skipped paragraphs without losing the ending', async () => {
+    const source =
+        '# Titre\n\nUne **phrase** complète.\n\nPublicité. Abonnez-vous ici.\n\nLa digue a tenu.\n\nDernier paragraphe sans ponctuation'
+    const cleaned = await cleanWebpage(source, async ({ prompt }) => {
+        assert.deepEqual(
+            JSON.parse(prompt).map((block: { text: string }) => block.text),
+            [
+                '# Titre',
+                'Une **phrase** complète.',
+                'Publicité. Abonnez-vous ici.',
+                'La digue a tenu.',
+                'Dernier paragraphe sans ponctuation',
+            ],
+        )
+        return '```json\n{"remove":[2]}\n```'
+    })
+    const batches = webpageAnnotationBatches(cleaned, 5000)
+    const edits = await Promise.all(
+        batches.map((batch) =>
+            annotateWebpageBatch(batch, 'fr', '', async ({ prompt }) => {
+                const requested: unknown = JSON.parse(prompt)
+                if (Array.isArray(requested) && requested.length === 4) {
+                    return [
+                        '{"id":0,"annotations":[{"marker":"{{Titre||titre||标题}}"}]}',
+                        '{"id":1,"annotations":[{"marker":"{{phrase||phrase||句子}}"}]}',
+                        '{"id":2,"annotations":[]}',
+                        '{"id":3,"annotations":[{"marker":"{{paragraphe||',
+                    ].join('\n')
+                }
+                assert.deepEqual(requested, [
+                    { id: 2, text: 'La digue a tenu.' },
+                    { id: 3, text: 'Dernier paragraphe sans ponctuation' },
+                ])
+                return [
+                    '{"id":2,"annotations":[{"marker":"{{digue||digue||堤坝}}"}]}',
+                    '{"id":3,"annotations":[{"marker":"{{paragraphe||paragraphe||段落}}"}]}',
+                ].join('\n')
+            }),
+        ),
     )
-    assert.equal(annotateArticleSource(source, opening), annotateArticleSource(source, opening + '{{train||train||'))
-    assert.equal(annotateArticleSource(source, ''), source)
-    assert.equal(annotateArticleSource(source, '{{train||train||火车}} arrived.'), source)
+    const document = renderDocument(applyWebpageEdits(cleaned, edits.flat()))
+    assert.deepEqual(
+        document.blocks.map((block) => ({ text: block.displayText, spans: block.spans.map((span) => span.kind) })),
+        [
+            { text: 'Titre', spans: ['definition'] },
+            { text: 'Une phrase complète.', spans: ['definition', 'strong'] },
+            { text: 'La digue a tenu.', spans: ['definition'] },
+            { text: 'Dernier paragraphe sans ponctuation', spans: ['definition'] },
+        ],
+    )
 })
 
-test('a clipped annotation response preserves all paragraphs through the reader document', () => {
-    const source = '# Titre\n\nUne **phrase** complète. Une fin sans ponctuation\n\nDernier paragraphe.'
-    const chunks = splitArticleSource(source, 48)
-    const responses = ['# Titre\n\nUne **{{phrase||phrase||句子}}** complète. Une {{fin||', '']
-    const saved = chunks.map((chunk, index) => annotateArticleSource(chunk, responses[index] ?? '')).join('')
-    const document = renderDocument(saved)
-    assert.deepEqual(
-        document.blocks.map((block) => block.displayText),
-        ['Titre', 'Une phrase complète. Une fin sans ponctuation', 'Dernier paragraphe.'],
+test('webpage cleanup retains the article if the removal list is incomplete or removes the whole body', async () => {
+    const source = '# Titre\n\nPublicité.\n\nUne phrase complète sans ponctuation'
+    for (const reply of ['{"remove":[1,', '{"remove":[1,2]}']) {
+        assert.equal(await cleanWebpage(source, async () => reply), source)
+    }
+})
+
+test('an earlier invalid match does not suppress a later annotation or overwrite the source', async () => {
+    const source = 'The river rose — rapidly.\n\nThe **levee** held. The levee survived. `levee` was in the log.'
+    const edits = await Promise.all(
+        webpageAnnotationBatches(source, 5000).map((batch) =>
+            annotateWebpageBatch(batch, 'en', '', async () =>
+                [
+                    '{"id":0,"annotations":[{"marker":"{{rose rapidly||rise rapidly||迅速上涨}}"}]}',
+                    '{"id":1,"annotations":[{"marker":null},{"marker":"{{levee||levee||堤坝}}","occurrence":2},{"marker":"{{levee||levee||堤坝}}","occurrence":3}]}',
+                ].join('\n'),
+            ),
+        ),
     )
-    assert.deepEqual(
-        document.blocks[1]?.spans.map((span) => span.kind),
-        ['definition', 'strong'],
+    assert.equal(
+        applyWebpageEdits(source, edits.flat()),
+        'The river rose — rapidly.\n\nThe **levee** held. The {{levee||levee||堤坝}} survived. `levee` was in the log.',
     )
 })
 

@@ -6,9 +6,16 @@ import { isUserActive } from '@repo/supabase/user'
 import { fixDumbPunctuation } from '@repo/utils'
 import { revalidateTag } from 'next/cache'
 import { getLanguageStrategy } from '@/lib/languages'
+import getLanguageServerStrategy from '@/lib/languages/strategies.server'
 import { articleAnnotationPrompt } from '../ai/annotate'
 import { emojiPrompt } from '../ai/text-metadata'
 import { annotateArticleSource, chunkText, splitArticleSource, topicsPrompt, titlePrompt } from '../articles/annotation'
+import {
+    annotateWebpageBatch,
+    applyWebpageEdits,
+    cleanWebpage,
+    webpageAnnotationBatches,
+} from '../articles/webpage-annotation'
 import { getLibIdAndLangOfText, setTextAnnotationProgress, updateText } from '../db/text'
 import { mobileMiniAI, mobileNanoAI } from '../mobile/ai-config'
 import { notifyArticleImported } from './notify'
@@ -16,42 +23,85 @@ import type { articleImportEventSchema } from './contracts'
 
 export async function annotateArticle(context: WorkflowContext<z.infer<typeof articleImportEventSchema>>) {
     const { article, textId, userId, onlyComments, generateTitle, source } = context.requestPayload
+    const preserveSource = source === 'ios' && !onlyComments
     const library = await context.run('prepare-annotation', async () => {
         if (!(await isUserActive(userId))) return null
         await setTextAnnotationProgress({ id: textId, progress: 'annotating' })
-        return getLibIdAndLangOfText({ id: textId })
+        const library = await getLibIdAndLangOfText({ id: textId })
+        return { ...library, webpage: preserveSource }
     })
     if (!library) return
     const { libId, lang } = library
-    const preserveSource = source === 'ios' && !onlyComments
+    // Workflow replays must follow the step names and results recorded before this deployment.
+    const webpage = library.webpage === true
+    const prose = webpage
+        ? await context.run('clean-webpage', async () => {
+              if (!(await isUserActive(userId))) return article
+              return cleanWebpage(article, async (request) => {
+                  const result = await generateText({ ...request, ...mobileNanoAI, maxOutputTokens: 4000 })
+                  return result.finishReason === 'stop' ? result.text : ''
+              })
+          })
+        : article
     const maxChunkSize = getLanguageStrategy(lang).maxChunkSize
-    const chunks = preserveSource ? splitArticleSource(article, maxChunkSize) : chunkText(article, maxChunkSize)
+    const legacyChunks = webpage
+        ? []
+        : preserveSource
+          ? splitArticleSource(article, maxChunkSize)
+          : chunkText(article, maxChunkSize)
     // Build AI configs inside their steps: model objects and credentials are never step output.
-    const [topics, emoji, title, ...annotations] = await Promise.all([
-        context.run('topics', async () => (await generateText({ ...topicsPrompt(article), ...mobileNanoAI })).text),
-        context.run('emoji', async () => (await generateText({ ...emojiPrompt(article), ...mobileNanoAI })).text),
+    const [topics, emoji, title, content] = await Promise.all([
+        context.run('topics', async () => (await generateText({ ...topicsPrompt(prose), ...mobileNanoAI })).text),
+        context.run('emoji', async () => (await generateText({ ...emojiPrompt(prose), ...mobileNanoAI })).text),
         context.run('title', async () =>
-            generateTitle ? (await generateText({ ...titlePrompt(article), ...mobileNanoAI })).text : null,
+            generateTitle ? (await generateText({ ...titlePrompt(prose), ...mobileNanoAI })).text : null,
         ),
-        ...chunks.map((chunk, index) =>
-            context.run(`annotation-${index}`, async () => {
-                if (!(await isUserActive(userId))) return ''
-                const config = await articleAnnotationPrompt(lang, chunk, onlyComments, userId, !preserveSource)
-                const result = await generateText({ ...config, ...mobileMiniAI })
-                return preserveSource && result.finishReason !== 'stop' && result.finishReason !== 'length'
-                    ? ''
-                    : result.text
-            }),
-        ),
+        webpage
+            ? Promise.all(
+                  webpageAnnotationBatches(prose, maxChunkSize).map((batch, index) =>
+                      context.run(`webpage-annotation-${index}`, async () => {
+                          if (!(await isUserActive(userId))) return []
+                          const accent = await getLanguageServerStrategy(lang).getAccentPrompt(userId)
+                          return annotateWebpageBatch(batch, lang, accent, async (request) => {
+                              const result = await generateText({ ...request, ...mobileMiniAI, maxOutputTokens: 12000 })
+                              return result.finishReason === 'stop' || result.finishReason === 'length'
+                                  ? result.text
+                                  : ''
+                          })
+                      }),
+                  ),
+              ).then((batches) => applyWebpageEdits(prose, batches.flat()))
+            : Promise.all(
+                  legacyChunks.map((chunk, index) =>
+                      context.run(`annotation-${index}`, async () => {
+                          if (!(await isUserActive(userId))) return ''
+                          const config = await articleAnnotationPrompt(
+                              lang,
+                              chunk,
+                              onlyComments,
+                              userId,
+                              !preserveSource,
+                          )
+                          const result = await generateText({ ...config, ...mobileMiniAI })
+                          return preserveSource && result.finishReason !== 'stop' && result.finishReason !== 'length'
+                              ? ''
+                              : result.text
+                      }),
+                  ),
+              ).then((annotations) =>
+                  preserveSource
+                      ? legacyChunks
+                            .map((chunk, index) => annotateArticleSource(chunk, annotations[index] ?? ''))
+                            .join('')
+                      : fixDumbPunctuation(annotations.join('\n\n')),
+              ),
     ])
     await context.run('save-article', async () => {
         if (!(await isUserActive(userId))) return
         await setTextAnnotationProgress({ id: textId, progress: 'saving' })
         await updateText({
             id: textId,
-            content: preserveSource
-                ? chunks.map((chunk, index) => annotateArticleSource(chunk, annotations[index] ?? '')).join('')
-                : fixDumbPunctuation(annotations.join('\n\n')),
+            content,
             topics: (topics ?? '').split('||'),
             emoji: emoji?.trim() || undefined,
             title: title?.trim().replace(/^["'“”‘’《》]+|["'“”‘’《》]+$/g, '') || undefined,
