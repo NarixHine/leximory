@@ -320,6 +320,7 @@ struct EbookScreen: View {
             if let notes { sync?.activePDF = notes.document; sync?.scheduleNotes() }
         } else {
             reader.search = nil; definition = nil; tray = nil
+            if reader.format == "epub" { reader.dismissSelection?() }
             positionSaver?.flush(); notes?.deactivate()
         }
     }
@@ -718,7 +719,7 @@ private struct NativeEPUBReader: UIViewRepresentable {
         }
         reader.dismissSelection = { [weak web] in
             guard let web else { return }
-            ReadingGlassMenu.dismiss(from: web)
+            web.dismissSelectionMenu()
             Task { _ = try? await web.callAsyncJavaScript("window.readerClearSelection()", arguments: [:], in: nil, contentWorld: .page) }
         }
         context.coordinator.pageTurn = EPUBPageTurn(web: web, reader: reader)
@@ -778,6 +779,7 @@ private struct NativeEPUBReader: UIViewRepresentable {
         }
     }
     static func dismantleUIView(_ web: WKWebView, coordinator: Coordinator) {
+        (web as? LearningWebView)?.dismissSelectionMenu()
         coordinator.pageTurn?.stop()
         web.configuration.userContentController.removeScriptMessageHandler(forName: "reader")
         web.navigationDelegate = nil
@@ -931,8 +933,7 @@ private struct NativeEPUBReader: UIViewRepresentable {
                     width: anchor["width"] ?? 0, height: anchor["height"] ?? 0), to: nil)
                 let selection = EbookSelection(quote: quote, context: context, offset: offset, location: body["location"] as? String,
                                                rect: rect)
-                parent.reader.selection = selection
-                parent.reader.menuSelection = selection
+                web.updateSelectionMenu(selection)
             case "highlightTapped":
                 guard let value = body["bookmarkID"] as? String, let id = Int(value),
                       let bookmark = parent.reader.bookmarks.first(where: { $0.id == id }),
@@ -945,7 +946,7 @@ private struct NativeEPUBReader: UIViewRepresentable {
             case "selectionCleared":
                 if parent.reader.menuSelection == parent.reader.selection { parent.reader.menuSelection = nil }
                 parent.reader.selection = nil
-                if let web { ReadingGlassMenu.dismiss(from: web) }
+                (web as? LearningWebView)?.dismissSelectionMenu()
             case "location":
                 parent.reader.location = body["location"] as? String
                 parent.reader.chapterPage = body["page"] as? Int ?? 1

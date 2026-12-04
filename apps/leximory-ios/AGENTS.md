@@ -21,3 +21,5 @@
 Check phone and iPad widths, portrait/landscape, dark appearance, long titles and Dynamic Type. Verify selection, bookmarks, real horizontal and Japanese books, and supported offline actions. Mac Catalyst also needs keyboard, resizing and lifecycle checks. Fixtures are for automated verification; hand off the real app in normal account mode. Database mutations and device installation require authorization.
 
 Exercise native selection with real long presses and handle drags on the first and a later page. Check that the selection survives lifting your finger and that actions use the visible range. Use the installed platform control as the reference for gesture behavior.
+
+For changes to article pre-annotation or audio continuity, run `scripts/check-article-continuity.sh <iPhone simulator UDID>`. The fixture changes prose, cover metadata, and block IDs when annotations arrive. The tests check TextKit storage edits and glyph position, and require the playback clock to advance after reopening the article.

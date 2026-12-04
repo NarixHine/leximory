@@ -17,10 +17,10 @@ struct PlaybackBar: View {
             case .unavailable:
                 Label("录音暂不可用", systemImage: "speaker.slash")
                     .interfaceFont(14).frame(maxWidth: .infinity)
-            case .failed(_, let message):
+            case .failed(let message):
                 Text(message).interfaceFont(14)
                     .frame(maxWidth: .infinity)
-            case .ready(_, let elapsed, let duration, let playing):
+            case .ready(let elapsed, let duration, let playing):
                 Button {
                     if playing { playback.pause() } else { playback.resume() }
                 } label: {
@@ -41,7 +41,7 @@ struct PlaybackBar: View {
         .frame(maxWidth: 420)
         .glassEffect(.regular, in: .rect(cornerRadius: 28))
         .accessibilityIdentifier("playback-bar")
-        .onChange(of: playback.state.source) { scrubPosition = nil }
+        .onChange(of: playback.source) { scrubPosition = nil }
         .onChange(of: scenePhase) { scrubPosition = nil }
         .onDisappear { scrubPosition = nil }
     }

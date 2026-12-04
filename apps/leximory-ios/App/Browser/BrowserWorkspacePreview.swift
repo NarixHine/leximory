@@ -168,7 +168,9 @@ private actor BrowserWorkspaceFixtureTransport: ClientTransport {
     private var importFailures = Int(ProcessInfo.processInfo.environment["LEXIMORY_FIXTURE_IMPORT_FAILURES"] ?? "0") ?? 0
     private var completionGate: (@MainActor @Sendable () -> Bool)?
     private let audioAnnotationRace = ProcessInfo.processInfo.arguments.contains("--workspace-audio-annotation-race")
+    private let completesAfterAudioStarts = ProcessInfo.processInfo.arguments.contains("--workspace-annotations-after-audio")
     private var audioRequested = false
+    private var completionTime: ContinuousClock.Instant?
     private var servedAnnotations = false
     private let store: LocalReadingStore
     init(payloads: [String: Data], store: LocalReadingStore) { self.payloads = payloads; self.store = store }
@@ -228,12 +230,16 @@ private actor BrowserWorkspaceFixtureTransport: ClientTransport {
             let key = "document/" + path[path.count - 2]
             if audioAnnotationRace, key == "document/fixture-reader", !audioRequested {
                 audioRequested = true
-                let deadline = ContinuousClock.now.advanced(by: .seconds(22))
-                while !servedAnnotations && ContinuousClock.now < deadline {
-                    try await Task.sleep(for: .milliseconds(100))
+                if completesAfterAudioStarts {
+                    completionTime = ContinuousClock.now.advanced(by: .seconds(3))
+                } else {
+                    let deadline = ContinuousClock.now.advanced(by: .seconds(22))
+                    while !servedAnnotations && ContinuousClock.now < deadline {
+                        try await Task.sleep(for: .milliseconds(100))
+                    }
+                    return (.init(status: .conflict, headerFields: [.contentType: "application/json"]),
+                        HTTPBody(#"{"error":{"code":"stale_revision","message":"文章已更新，请重新打开。","retryable":false}}"#))
                 }
-                return (.init(status: .conflict, headerFields: [.contentType: "application/json"]),
-                    HTTPBody(#"{"error":{"code":"stale_revision","message":"文章已更新，请重新打开。","retryable":false}}"#))
             }
             if let data = payloads[key], var document = try JSONSerialization.jsonObject(with: data) as? [String: Any] {
                 document["fullArticleAudioId"] = "fixture_recording"
@@ -270,15 +276,37 @@ private actor BrowserWorkspaceFixtureTransport: ClientTransport {
            var payload = try JSONSerialization.jsonObject(with: data) as? [String: Any],
            var document = payload["document"] as? [String: Any],
            let blocks = document["blocks"] as? [[String: Any]] {
-            if audioRequested {
+            if audioRequested, completionTime.map({ ContinuousClock.now >= $0 }) != false {
                 payload["annotationProgress"] = "completed"
                 servedAnnotations = true
+                if completesAfterAudioStarts { payload["fullArticleAudioId"] = NSNull() }
+                if var text = payload["text"] as? [String: Any] {
+                    text["title"] = "Noticing the small things"
+                    text["topics"] = ["观察", "语言"]
+                    payload["text"] = text
+                }
             } else {
                 payload["annotationProgress"] = "annotating"
-                payload["fullArticleAudioId"] = NSNull()
                 document["revision"] = String(repeating: "1", count: 64)
+                let completed = "A quiet page, a little time, and a word that stays with you."
+                let pending = "A quiet page — a little time, and a word that stays with you."
+                let delta = pending.utf16.count - completed.utf16.count
+                if let source = document["source"] as? String {
+                    document["source"] = source.replacingOccurrences(of: completed, with: pending)
+                }
+                var pastOpening = false
                 document["blocks"] = blocks.map { block in
                     var block = block
+                    if var range = block["sourceRange"] as? [String: Int] {
+                        if pastOpening { range["location", default: 0] += delta }
+                        if block["displayText"] as? String == completed {
+                            block["displayText"] = pending
+                            range["length", default: 0] += delta
+                            pastOpening = true
+                        }
+                        block["sourceRange"] = range
+                    }
+                    if let id = block["id"] as? String { block["id"] = "pending-" + id }
                     block["spans"] = (block["spans"] as? [[String: Any]])?.filter { $0["kind"] as? String != "definition" }
                     return block
                 }

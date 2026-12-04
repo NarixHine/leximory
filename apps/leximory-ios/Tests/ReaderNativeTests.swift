@@ -31,19 +31,23 @@ import LeximoryCore
         #expect(closing.isClosing)
     }
 
-    @Test func annotationSnapshotKeepsTheViewportAndRevealsEachNewRangeOnce() async throws {
+    @Test(arguments: [false, true]) func annotationSnapshotKeepsTheViewportAndRevealsEachNewRangeOnce(rewritten: Bool) async throws {
         let article = FixtureArticle.samples[0], annotated = try article.document()
         var plain = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(annotated)) as? [String: Any])
         let blocks = try #require(plain["blocks"] as? [[String: Any]])
         plain["revision"] = String(repeating: "1", count: 64)
-        plain["blocks"] = blocks.map { block in
-            var block = block
+        plain["blocks"] = blocks.map { row in
+            var block = row
+            if rewritten, block["displayText"] as? String == "A quiet page, a little time, and a word that stays with you." {
+                block["displayText"] = "A quiet page — a little time, and a word that stays with you."
+            }
+            if let id = block["id"] as? String { block["id"] = "pending-" + id }
             block["spans"] = (block["spans"] as? [[String: Any]])?.filter { $0["kind"] as? String != "definition" }
             return block
         }
         let pending = try JSONDecoder().decode(ReadingDocument.self, from: JSONSerialization.data(withJSONObject: plain))
         func root(_ document: ReadingDocument, bottomObstruction: CGFloat = 0) -> some View {
-            ReadingTextView(document: document, textID: article.id, jumpToEnd: false,
+            ReadingTextView(document: document, prose: pending, textID: article.id, jumpToEnd: false,
                             bottomObstruction: bottomObstruction, onDefine: { _, _, _ in })
                 .environment(\.scenePhase, .active)
         }
@@ -59,6 +63,14 @@ import LeximoryCore
         view.selectedRange = NSRange(location: 20, length: 3)
         let offset = view.contentOffset
         let originalText = view.attributedText.copy() as? NSAttributedString
+        let bank = (view.text as NSString).range(of: "bank")
+        let bankRect = try #require(view.segments(for: bank).first)
+        let edits = TextStorageEditProbe()
+        let observation = NotificationCenter.default.addObserver(forName: NSTextStorage.didProcessEditingNotification,
+                                                                  object: view.textStorage, queue: .main) { _ in
+            MainActor.assumeIsolated { edits.count += 1 }
+        }
+        defer { NotificationCenter.default.removeObserver(observation) }
 
         host.rootView = root(annotated)
         try await wait { !view.annotations.isEmpty }
@@ -67,6 +79,12 @@ import LeximoryCore
         #expect(view.contentOffset == offset)
         #expect(view.selectedRange == NSRange(location: 20, length: 3))
         #expect(view.attributedText == originalText)
+        #expect(edits.count == 0)
+        let hit = try #require(view.annotation(at: CGPoint(x: bankRect.midX, y: bankRect.midY)))
+        #expect(hit.occurrence.range == bank)
+        #expect(hit.occurrence.selection.revision == annotated.revision)
+        #expect(hit.occurrence.definition.definition == "The land beside a river.")
+        #expect(hit.rect == bankRect)
         let firstReveal = view.layer.sublayers?.filter { $0.animation(forKey: "reveal") != nil } ?? []
         if !UIAccessibility.isReduceMotionEnabled { #expect(!firstReveal.isEmpty) }
 
@@ -74,6 +92,10 @@ import LeximoryCore
         try await wait { view.contentInset.bottom == 40 }
         #expect(view.layer.sublayers?.filter { $0.animation(forKey: "reveal") != nil } == firstReveal)
         #expect(view.contentOffset == offset)
+    }
+
+    @MainActor private final class TextStorageEditProbe {
+        var count = 0
     }
 
     private func reader(in view: UIView) -> RubyTextView? {
@@ -1158,7 +1180,7 @@ private struct AnnotationPopoverProbeView: View {
         #expect(abs(adjustedPosition - 5) < 0.1)
         playback.resume()
         try await Task.sleep(for: .seconds(2))
-        guard case .ready(_, let elapsed, let duration, let playing) = playback.state else {
+        guard case .ready(let elapsed, let duration, let playing) = playback.state else {
             Issue.record("The recording did not become ready.")
             return
         }
@@ -1170,10 +1192,10 @@ private struct AnnotationPopoverProbeView: View {
         playback.pause()
         playback.seek(to: 12)
         for _ in 0..<50 {
-            if case .ready(_, let position, _, false) = playback.state, abs(position - 12) < 0.1 { break }
+            if case .ready(let position, _, false) = playback.state, abs(position - 12) < 0.1 { break }
             try await Task.sleep(for: .milliseconds(100))
         }
-        guard case .ready(_, let position, _, let resumed) = playback.state else {
+        guard case .ready(let position, _, let resumed) = playback.state else {
             Issue.record("Seeking lost the recording.")
             return
         }
@@ -1185,7 +1207,8 @@ private struct AnnotationPopoverProbeView: View {
         let playback = PlaybackController(resolve: { _ in nil })
         playback.toggle(textID: TextID(rawValue: "first"), audioID: "missing", title: "First")
         await playback.waitForResolution()
-        #expect(playback.state == .unavailable(PlaybackSource(textID: TextID(rawValue: "first"), audioID: "missing", title: "First")))
+        #expect(playback.state == .unavailable)
+        #expect(playback.source == PlaybackSource(textID: TextID(rawValue: "first"), audioID: "missing", title: "First"))
         playback.leaveReader(unless: TextID(rawValue: "second"))
         #expect(playback.state == .idle)
     }

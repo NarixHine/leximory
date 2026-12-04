@@ -241,8 +241,9 @@ final class ReaderUITests: XCTestCase {
         let passage = app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "We walked along the bank")).firstMatch
         XCTAssertTrue(passage.waitForExistence(timeout: 20))
         passage.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).press(forDuration: 1.2)
-        let dictionary = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "辞典")).firstMatch
+        let dictionary = app.buttons["reading-selection-辞典"]
         XCTAssertTrue(dictionary.waitForExistence(timeout: 5))
+        if !dictionary.isHittable { app.buttons["reading-selection-更多"].tap() }
         dictionary.tap()
         let dictionarySettings = app.otherElements["ebook-dictionary"]
         XCTAssertTrue(dictionarySettings.waitForExistence(timeout: 5), app.debugDescription)
@@ -261,9 +262,10 @@ final class ReaderUITests: XCTestCase {
         XCTAssertFalse(app.buttons["ebook-contents"].exists)
         capture(app, name: "EPUB quiet prose")
         passage.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).press(forDuration: 1.2)
-        let lookup = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "猫忆查")).firstMatch
+        let lookup = app.buttons["reading-selection-猫忆查"]
         XCTAssertTrue(lookup.waitForExistence(timeout: 5), app.debugDescription)
-        XCTAssertFalse(app.otherElements["reading-selection-compact"].exists)
+        XCTAssertTrue(app.buttons["reading-selection-荧光笔"].exists)
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == %@", "猫忆查")).count, 1)
         capture(app, name: "EPUB contextual learning menu")
         lookup.tap()
         let tray = app.descendants(matching: .any).matching(identifier: "definition-tray").firstMatch
@@ -286,11 +288,12 @@ final class ReaderUITests: XCTestCase {
         let passage = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "窓の向こうに、")).firstMatch
         XCTAssertTrue(passage.waitForExistence(timeout: 20))
         passage.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)).press(forDuration: 0.9)
-        let copy = app.descendants(matching: .any).matching(NSPredicate(format: "label IN %@", ["复制", "Copy"])).firstMatch
-        XCTAssertTrue(copy.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["reading-selection-猫忆查"].waitForExistence(timeout: 5))
+        let copy = app.buttons["reading-selection-复制"]
+        if !copy.isHittable { app.buttons["reading-selection-更多"].tap() }
+        XCTAssertTrue(copy.isHittable)
         XCTAssertTrue(copy.isEnabled)
-        XCTAssertFalse(app.otherElements["reading-selection-compact"].exists)
-        capture(app, name: "Japanese EPUB native selection after finger lift")
+        capture(app, name: "Japanese EPUB selection menu after finger lift")
     }
     @MainActor func testEPUBPageTurnsAndChromeToggle() {
         let app = XCUIApplication()
@@ -1095,7 +1098,7 @@ final class ReaderUITests: XCTestCase {
         dismissDefinitionTray(app)
         XCTAssertTrue(paragraph.exists)
     }
-    @MainActor func testDefinitionSheetPreservesAudioAndBackStopsIt() throws {
+    @MainActor func testDefinitionSheetAndReturningToArticlePreserveAudio() throws {
         guard UIDevice.current.userInterfaceIdiom == .phone else { throw XCTSkip("iPhone fixture coordinate") }
         let app = XCUIApplication()
         defer { app.terminate(); app.launchArguments = []; app.launch() }
@@ -1117,8 +1120,8 @@ final class ReaderUITests: XCTestCase {
         app.buttons["后退"].tap()
         XCTAssertTrue(app.buttons["browser-resource-fixture-reader"].firstMatch.waitForExistence(timeout: 5))
         app.buttons["browser-resource-fixture-reader"].firstMatch.tap()
-        XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "playback-bar").firstMatch.exists)
-        XCTAssertFalse(app.buttons["暂停"].exists)
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "playback-bar").firstMatch.exists)
+        XCTAssertTrue(app.buttons["暂停"].exists)
     }
     @MainActor func testRubyPassageRemainsReadable() throws {
         let app = XCUIApplication()

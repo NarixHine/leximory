@@ -15,21 +15,16 @@ struct PlaybackDescriptor: Sendable {
 }
 enum PlaybackState: Equatable {
     case idle
-    case loading(PlaybackSource)
-    case ready(PlaybackSource, elapsed: Double, duration: Double, playing: Bool)
-    case unavailable(PlaybackSource)
-    case failed(PlaybackSource, String)
-    var source: PlaybackSource? {
-        switch self {
-        case .idle: nil
-        case .loading(let source), .unavailable(let source), .failed(let source, _), .ready(let source, _, _, _): source
-        }
-    }
+    case loading
+    case ready(elapsed: Double, duration: Double, playing: Bool)
+    case unavailable
+    case failed(String)
 }
 
 @MainActor @Observable final class PlaybackController {
     private(set) var state: PlaybackState = .idle
-    var textID: TextID? { state.source?.textID }
+    private(set) var source: PlaybackSource?
+    var textID: TextID? { source?.textID }
     @ObservationIgnored private let resolve: @Sendable (PlaybackSource) async throws -> PlaybackDescriptor?
     @ObservationIgnored private let now: @Sendable () -> Date
     @ObservationIgnored private let audioSession = AudioSessionCoordinator()
@@ -55,29 +50,29 @@ enum PlaybackState: Equatable {
     }
     func play(textID: TextID, audioID: String, title: String) {
         let source = PlaybackSource(textID: textID, audioID: audioID, title: title)
-        if state.source == source, player != nil { resume() }
-        else { start(source) }
-    }
-    func toggle(textID: TextID, audioID: String, title: String) {
-        let source = PlaybackSource(textID: textID, audioID: audioID, title: title)
-        if state.source == source, player != nil {
-            if wantsPlayback { pause() } else { resume() }
-            return
+        if self.source?.textID == textID, self.source?.audioID == audioID {
+            if case .ready = state { resume(); return }
+            if state == .loading { wantsPlayback = true; return }
         }
         start(source)
+    }
+    func toggle(textID: TextID, audioID: String, title: String) {
+        if source?.textID == textID, source?.audioID == audioID, wantsPlayback { pause() }
+        else { play(textID: textID, audioID: audioID, title: title) }
     }
     private func start(_ source: PlaybackSource, seekTo: Double = 0, autoPlay: Bool = true) {
         stop()
         generation += 1
         let request = generation
         wantsPlayback = autoPlay
-        state = .loading(source)
+        self.source = source
+        state = .loading
         task = Task { [weak self, resolve] in
             do {
                 let descriptor = try await resolve(source)
                 guard let self, !Task.isCancelled, self.generation == request else { return }
                 guard let descriptor, descriptor.expiresAt > self.now() else {
-                    self.wantsPlayback = false; self.state = .unavailable(source); return
+                    self.wantsPlayback = false; self.state = .unavailable; return
                 }
                 try await self.audioSession.activate(generation: request)
                 guard !Task.isCancelled, self.generation == request else {
@@ -87,12 +82,12 @@ enum PlaybackState: Equatable {
                 self.descriptor = descriptor
                 let player = AVPlayer(url: descriptor.url)
                 self.player = player
-                self.installObservers(player: player, source: source, generation: request, seekTo: seekTo)
+                self.installObservers(player: player, generation: request, seekTo: seekTo)
                 self.installRemoteCommands()
             } catch {
                 guard let self, !Task.isCancelled, self.generation == request else { return }
                 self.wantsPlayback = false
-                self.state = .failed(source, "无法播放录音，请重新打开。")
+                self.state = .failed("无法播放录音，请重新打开。")
             }
         }
     }
@@ -103,7 +98,7 @@ enum PlaybackState: Equatable {
         publishProgress()
     }
     func resume() {
-        guard let source = state.source else { return }
+        guard let source = source else { return }
         if let descriptor, descriptor.expiresAt <= now() {
             start(source, seekTo: player?.currentTime().seconds ?? 0)
             return
@@ -123,12 +118,12 @@ enum PlaybackState: Equatable {
                 self.player?.play(); self.publishProgress()
             } catch {
                 guard self.generation == request else { return }
-                self.wantsPlayback = false; self.state = .failed(source, "音频输出暂不可用。")
+                self.wantsPlayback = false; self.state = .failed("音频输出暂不可用。")
             }
         }
     }
     func seek(to seconds: Double) {
-        guard seconds.isFinite, let source = state.source, let player else { return }
+        guard seconds.isFinite, let source = source, let player else { return }
         if let descriptor, descriptor.expiresAt <= now() { start(source, seekTo: max(0, seconds), autoPlay: wantsPlayback); return }
         let duration = player.currentItem?.duration.seconds ?? 0
         guard duration.isFinite, duration > 0 else { return }
@@ -142,7 +137,7 @@ enum PlaybackState: Equatable {
         }
     }
     func leaveReader(unless textID: TextID?) {
-        if state.source?.textID != textID { stop() }
+        if source?.textID != textID { stop() }
     }
     func stop() {
         generation += 1
@@ -159,9 +154,10 @@ enum PlaybackState: Equatable {
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
         let stoppedGeneration = generation
         Task { [audioSession] in await audioSession.deactivate(generation: stoppedGeneration) }
+        source = nil
         state = .idle
     }
-    private func installObservers(player: AVPlayer, source: PlaybackSource, generation request: Int, seekTo: Double) {
+    private func installObservers(player: AVPlayer, generation request: Int, seekTo: Double) {
         statusObserver = player.currentItem?.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
             let status = item.status
             Task { @MainActor [weak self] in
@@ -173,7 +169,7 @@ enum PlaybackState: Equatable {
                     self.publishProgress()
                 case .failed:
                     self.wantsPlayback = false
-                    self.state = .failed(source, "录音不存在或播放链接已过期。")
+                    self.state = .failed("录音不存在或播放链接已过期。")
                     self.clearNowPlaying()
                 default: break
                 }
@@ -228,13 +224,13 @@ enum PlaybackState: Equatable {
     }
     private func clearNowPlaying() { MPNowPlayingInfoCenter.default().nowPlayingInfo = nil }
     private func publishProgress() {
-        guard let source = state.source, let player, player.currentItem?.status == .readyToPlay else { return }
+        guard let source = source, let player, player.currentItem?.status == .readyToPlay else { return }
         let rawDuration = player.currentItem?.duration.seconds ?? 0
         let duration = rawDuration.isFinite ? max(0, rawDuration) : 0
         let rawElapsed = player.currentTime().seconds
         let elapsed = rawElapsed.isFinite ? min(max(0, rawElapsed), duration) : 0
         let playing = player.rate > 0
-        state = .ready(source, elapsed: elapsed, duration: duration, playing: playing)
+        state = .ready(elapsed: elapsed, duration: duration, playing: playing)
         MPNowPlayingInfoCenter.default().nowPlayingInfo = [
             MPMediaItemPropertyTitle: source.title,
             MPMediaItemPropertyPlaybackDuration: duration,

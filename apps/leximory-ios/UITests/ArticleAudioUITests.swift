@@ -72,10 +72,15 @@ final class ArticleAudioUITests: XCTestCase {
         XCTAssertTrue(app.buttons["暂停"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["play-article-audio"].exists)
         XCTAssertFalse(generate.exists)
+        let slider = app.sliders["播放进度"]
+        let departure = seekAwayFromStart(slider)
         app.buttons["后退"].tap()
         app.buttons["browser-resource-fixture-forest"].firstMatch.tap()
         XCTAssertTrue(app.buttons["play-article-audio"].waitForExistence(timeout: 10))
         XCTAssertFalse(generate.exists)
+        XCTAssertTrue(app.buttons["暂停"].exists)
+        XCTAssertGreaterThanOrEqual(elapsed(slider), departure)
+        assertProgressAdvances(slider)
     }
     @MainActor func testReadAloudSurvivesAnnotationsReplacingItsSourceRevision() {
         let app = XCUIApplication()
@@ -88,10 +93,19 @@ final class ArticleAudioUITests: XCTestCase {
         let readAloud = app.buttons["generate-article-audio"]
         XCTAssertTrue(readAloud.waitForExistence(timeout: 10))
         XCTAssertEqual(readAloud.label, "朗读全文")
+        let reader = app.textViews["reading-document"]
+        let original = "A quiet page — a little time, and a word that stays with you."
+        XCTAssertTrue((reader.value as? String)?.contains(original) == true)
         readAloud.tap()
         XCTAssertTrue(app.staticTexts["正在准备朗读"].waitForExistence(timeout: 5))
-        app.textViews["reading-document"].swipeUp()
+        reader.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+            .press(forDuration: 0.05, thenDragTo: reader.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)))
+        let paragraph = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "We walked along the bank")).firstMatch
+        XCTAssertTrue(paragraph.exists)
+        let y = paragraph.frame.minY
         XCTAssertTrue(app.staticTexts["预注释已完成"].waitForExistence(timeout: 22))
+        XCTAssertTrue((reader.value as? String)?.contains(original) == true)
+        XCTAssertEqual(paragraph.frame.minY, y, accuracy: 2)
         XCTAssertTrue(app.buttons["暂停"].waitForExistence(timeout: 10))
 
         app.buttons["后退"].tap()
@@ -103,6 +117,50 @@ final class ArticleAudioUITests: XCTestCase {
         }
         XCTAssertTrue(play.isHittable)
         XCTAssertFalse(readAloud.exists)
+        XCTAssertTrue(app.buttons["暂停"].exists)
+    }
+    @MainActor func testPlayingAudioSurvivesRewrittenAnnotationsAndReturningToArticle() {
+        let app = XCUIApplication()
+        defer { restore(app) }
+        app.launchArguments = ["--browser-workspace-fixtures", "--workspace-audio-fixtures",
+                               "--workspace-audio-annotation-race", "--workspace-annotations-after-audio"]
+        app.launch()
+        XCTAssertTrue(app.buttons["我的书签"].waitForExistence(timeout: 15))
+        open("fixture-reader", in: app)
+
+        let generate = app.buttons["generate-article-audio"]
+        XCTAssertTrue(generate.waitForExistence(timeout: 10))
+        generate.tap()
+        let pause = app.buttons["暂停"]
+        XCTAssertTrue(pause.waitForExistence(timeout: 10))
+        let completion = app.staticTexts["预注释已完成"]
+        XCTAssertFalse(completion.exists)
+        XCTAssertTrue(completion.waitForExistence(timeout: 22))
+        XCTAssertTrue(pause.exists)
+        XCTAssertFalse(generate.exists)
+
+        let slider = app.sliders["播放进度"]
+        let departure = seekAwayFromStart(slider)
+        app.buttons["后退"].tap()
+        app.buttons["browser-resource-fixture-reader"].firstMatch.tap()
+        XCTAssertTrue(pause.exists)
+        XCTAssertFalse(generate.exists)
+        XCTAssertGreaterThanOrEqual(elapsed(slider), departure)
+        assertProgressAdvances(slider)
+    }
+    @MainActor private func seekAwayFromStart(_ slider: XCUIElement, file: StaticString = #filePath, line: UInt = #line) -> Int {
+        slider.adjust(toNormalizedSliderPosition: 0.25)
+        let moved = NSPredicate { [self] _, _ in elapsed(slider) >= 4 }
+        let result = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: moved, object: nil)], timeout: 5)
+        XCTAssertEqual(result, .completed, "Playback must advance before navigating away.", file: file, line: line)
+        return elapsed(slider)
+    }
+    @MainActor private func elapsed(_ slider: XCUIElement) -> Int {
+        guard slider.exists, let value = slider.value as? String,
+              let time = value.split(separator: " ").dropFirst().first?.split(separator: "，").first else { return -1 }
+        let parts = time.split(separator: ":").compactMap { Int($0) }
+        guard parts.count == 2 else { return -1 }
+        return parts[0] * 60 + parts[1]
     }
     @MainActor func testAudioHeaderAdaptsToDarkLandscapeAndLargeText() {
         let app = XCUIApplication()

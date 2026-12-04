@@ -239,7 +239,12 @@ public struct ReaderLayout: Sendable {
 
 private extension RenderBlock {
     func recoverRubyDefinitions(in source: String) -> RenderBlock {
-        guard let indices = try? sourceRange.validated(in: source),
+        guard spans.contains(where: { span in
+            guard case .definition(let definition) = span.style else { return false }
+            return [definition.definition, definition.etymology, definition.cognates].compactMap { $0 }.contains { value in
+                value.unicodeScalars.contains { (0xE000...0xF8FF).contains($0.value) }
+            }
+        }), let indices = Range(sourceRange.nsRange, in: source),
               let regex = try? NSRegularExpression(pattern: #"\{\{([^}\n]*)\}\}"#) else { return self }
         let fragment = String(source[indices]) as NSString
         var markers = regex.matches(in: fragment as String, range: NSRange(location: 0, length: fragment.length))

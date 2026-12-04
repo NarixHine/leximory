@@ -103,6 +103,7 @@ import os
 @MainActor
 struct ReadingTextView: UIViewRepresentable {
     let document: ReadingDocument
+    var prose: ReadingDocument? = nil
     var article: FixtureArticle? = nil
     var language = "English"
     let textID: TextID
@@ -181,27 +182,32 @@ struct ReadingTextView: UIViewRepresentable {
         view.fixtureScrollsToEnd = jumpToEnd
         let format = Coordinator.TextFormat(language: language, typeSize: context.environment.dynamicTypeSize,
             colorScheme: context.environment.colorScheme, bodySize: context.environment.horizontalSizeClass == .regular ? 20 : 18)
-        let layoutInput = Coordinator.LayoutInput(document: document, textID: textID, title: article?.title)
+        let layoutInput = Coordinator.LayoutInput(document: document, prose: prose ?? document, textID: textID, title: article?.title)
         let formatChanged = coordinator.format != format
         let layoutChanged = coordinator.layoutInput != layoutInput
         var needsText = formatChanged
         if layoutChanged {
             let previous = coordinator.layout
-            let layout = ReaderLayout(document: document, openingTitleInHeader: article?.title, showsNotices: false)
+            let layout = coordinator.layoutInput?.prose == layoutInput.prose && coordinator.layoutInput?.title == layoutInput.title
+                ? previous : ReaderLayout(document: layoutInput.prose, openingTitleInHeader: layoutInput.title, showsNotices: false)
             needsText = needsText || !ReaderAttributes.hasSameRendering(previous, layout)
             if coordinator.layoutInput?.document.revision != document.revision {
                 coordinator.dismissAnnotation(animated: false)
             }
-            let annotations = layout.annotations(textID: textID, revision: document.revision)
+            let canonical = layoutInput.prose == document ? layout
+                : ReaderLayout(document: document, openingTitleInHeader: layoutInput.title, showsNotices: false)
+            let projection = ReaderAnnotationProjection(display: layout, canonical: canonical)
+            let annotations = projection.annotations(textID: textID, revision: document.revision)
             let oldRanges = Set(view.annotations.map(\.range))
             let newRanges = Set(annotations.map(\.range))
-            view.readingLayout = layout
+            if needsText || view.readingLayout == nil { view.readingLayout = layout }
             view.annotations = annotations
             if !needsText, resourceActive, scenePhase == .active {
                 view.queueAnnotationReveal(newRanges.subtracting(oldRanges))
             }
             coordinator.layout = layout
             coordinator.layoutInput = layoutInput
+            coordinator.projection = projection
         }
         if needsText {
             let selection = view.selectedRange
@@ -246,6 +252,7 @@ struct ReadingTextView: UIViewRepresentable {
         }
         struct LayoutInput: Equatable {
             let document: ReadingDocument
+            let prose: ReadingDocument
             let textID: TextID
             let title: String?
         }
@@ -253,12 +260,19 @@ struct ReadingTextView: UIViewRepresentable {
         var layout: ReaderLayout
         var format: TextFormat?
         var layoutInput: LayoutInput?
+        var projection: ReaderAnnotationProjection
         var lastJump = false
         var imageTasks: [Task<Void, Never>] = []
         var header: UIHostingController<ArticleReadingHeader>?
         weak var popover: AnnotationPopoverController?
         private var popoverOffset: CGPoint?
-        init(_ parent: ReadingTextView) { self.parent = parent; layout = ReaderLayout(document: parent.document, openingTitleInHeader: parent.article?.title, showsNotices: false) }
+        init(_ parent: ReadingTextView) {
+            self.parent = parent
+            layout = ReaderLayout(document: parent.prose ?? parent.document, openingTitleInHeader: parent.article?.title, showsNotices: false)
+            let canonical = parent.prose == nil || parent.prose == parent.document ? layout
+                : ReaderLayout(document: parent.document, openingTitleInHeader: parent.article?.title, showsNotices: false)
+            projection = ReaderAnnotationProjection(display: layout, canonical: canonical)
+        }
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
             guard let view = gestureRecognizer.view as? RubyTextView else { return false }
             return popover != nil || view.annotation(at: touch.location(in: view)) != nil
@@ -343,7 +357,9 @@ struct ReadingTextView: UIViewRepresentable {
         }
         func textView(_ textView: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? {
             let native = ReadingSelectionMenu.copyAndLookupActions(suggestedActions)
-            guard let selection = try? layout.selection(range, document: parent.document, textID: parent.textID) else { return ReadingSelectionMenu.menu(children: native) }
+            guard let selection = try? projection.selection(range, document: parent.document, textID: parent.textID) else {
+                return ReadingSelectionMenu.menu(children: native)
+            }
             let search = ReadingSelectionMenu.searchAction(query: selection.text, perform: parent.workspace.map { workspace in
                 { [weak workspace] query in workspace?.search(query) }
             })
@@ -477,12 +493,21 @@ struct ReadingTextView: UIViewRepresentable {
     var annotations: [ReaderLayout.Annotation] = [] {
         didSet {
             annotationsByTag = Dictionary(annotations.map { ($0.tag, $0) }, uniquingKeysWith: { first, _ in first })
+            annotationsByBlock.removeAll(keepingCapacity: true)
+            if let readingLayout {
+                for annotation in annotations {
+                    for entry in readingLayout.entries(intersecting: annotation.range) {
+                        annotationsByBlock[entry.block.id, default: []].append(annotation)
+                    }
+                }
+            }
             annotationSegments.removeAll(); markerViewport = nil
             pendingReveal.formIntersection(annotations.map(\.range))
             setNeedsLayout()
         }
     }
     private var annotationsByTag: [String: ReaderLayout.Annotation] = [:]
+    private var annotationsByBlock: [String: [ReaderLayout.Annotation]] = [:]
     private var annotationSegments: [String: [CGRect]] = [:]
     private var markerViewport: NSRange?
     private var headerWidth: CGFloat?
@@ -510,9 +535,7 @@ struct ReadingTextView: UIViewRepresentable {
                 }
                 element.accessibilityTraits = entry.block.kind.rawValue.hasPrefix("heading") ? [.header, .staticText] : .staticText
                 element.accessibilityFrameInContainerSpace = self.boundingRect(for: entry.documentRange)
-                element.accessibilityCustomActions = entry.block.spans.compactMap { span in
-                    guard case .definition = span.style,
-                          let occurrence = annotationsByTag["definition:\(entry.block.id):\(span.range.location)"] else { return nil }
+                element.accessibilityCustomActions = annotationsByBlock[entry.block.id]?.map { occurrence in
                     let selection = occurrence.selection
                     return UIAccessibilityCustomAction(name: "查看释义 \(selection.text)") { [weak self] _ in
                         self?.accessibleDefine?(selection, occurrence.definition, occurrence.range)
@@ -607,9 +630,9 @@ struct ReadingTextView: UIViewRepresentable {
         let newRanges = window != nil && !UIAccessibility.isReduceMotionEnabled ? pendingReveal : []
         pendingReveal.removeAll()
         for entry in layout.entries(intersecting: visible) {
-            for span in entry.block.spans {
-                let tag = "definition:\(entry.block.id):\(span.range.location)"
-                guard let occurrence = annotationsByTag[tag], NSIntersectionRange(occurrence.range, visible).length > 0 else { continue }
+            for occurrence in annotationsByBlock[entry.block.id] ?? [] {
+                let tag = occurrence.tag
+                guard NSIntersectionRange(occurrence.range, visible).length > 0, !visibleTags.contains(tag) else { continue }
                 visibleTags.insert(tag)
                 let segments = annotationSegments[tag] ?? segments(for: occurrence.range)
                 annotationSegments[tag] = segments
@@ -672,11 +695,10 @@ struct ReadingTextView: UIViewRepresentable {
         guard let position = closestPosition(to: point), let layout = readingLayout else { return nil }
         let offset = offset(from: beginningOfDocument, to: position)
         for entry in layout.entries(intersecting: NSRange(location: offset, length: 1)) {
-            for span in entry.block.spans {
-                let tag = "definition:\(entry.block.id):\(span.range.location)"
-                guard let occurrence = annotationsByTag[tag], NSLocationInRange(offset, occurrence.range) else { continue }
+            for occurrence in annotationsByBlock[entry.block.id] ?? [] {
+                guard NSLocationInRange(offset, occurrence.range) else { continue }
                 let rectangles = segments(for: occurrence.range)
-                annotationSegments[tag] = rectangles
+                annotationSegments[occurrence.tag] = rectangles
                 if let rect = rectangles.first(where: { $0.insetBy(dx: -2, dy: -2).contains(point) }) { return (occurrence, rect) }
             }
         }

@@ -5,6 +5,7 @@ import LeximoryCore
     struct Request {
         let id = UUID()
         let document: ReadingDocument
+        let awaitsAnnotations: Bool
     }
     enum State {
         case idle
@@ -17,6 +18,7 @@ import LeximoryCore
     private(set) var canGenerate = false
     @ObservationIgnored private var document: ReadingDocument?
     @ObservationIgnored private var confirmedAudioID: String?
+    @ObservationIgnored private var awaitsAnnotations = false
 
     var request: Request? {
         if case .generating(let request) = state { return request }
@@ -31,19 +33,21 @@ import LeximoryCore
         return nil
     }
 
-    func update(document: ReadingDocument?, audioID: String?, canGenerate: Bool) {
+    func update(document: ReadingDocument?, audioID: String?, canGenerate: Bool,
+                awaitsAnnotations: Bool = false, annotationRefresh: Bool = false) {
         let sameText = self.document.map { document?.hasSameArticleText(as: $0) == true } ?? false
         self.document = document
+        self.awaitsAnnotations = awaitsAnnotations
         self.canGenerate = canGenerate
         confirmedAudioID = audioID ?? (sameText ? confirmedAudioID : nil)
-        if sameText, canGenerate, request != nil { return }
+        if canGenerate, let request, sameText || (annotationRefresh && request.awaitsAnnotations) { return }
         if let confirmedAudioID { state = .ready(confirmedAudioID) }
         else if !sameText || !canGenerate { state = .idle }
     }
 
     func start() {
         guard canGenerate, audioID == nil, request == nil, let document else { return }
-        state = .generating(Request(document: document))
+        state = .generating(Request(document: document, awaitsAnnotations: awaitsAnnotations))
     }
 
     @discardableResult
@@ -73,7 +77,8 @@ struct ArticleAudioButton: View {
     let playback: PlaybackController
 
     var body: some View {
-        let audioID = model.audioID
+        let active = playback.source.flatMap { $0.textID == textID ? $0.audioID : nil }
+        let audioID = active ?? model.audioID
         let generating = model.request != nil
         if audioID != nil || model.canGenerate {
             VStack(alignment: .leading, spacing: 8) {

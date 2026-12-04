@@ -10,8 +10,39 @@ private struct ReaderLoadRequest: Equatable {
 
 private enum DocumentState {
     case loading
-    case loaded(ReadingDocument)
+    case loaded(OpenArticle)
     case failed(String)
+
+    var article: OpenArticle? {
+        if case .loaded(let article) = self { return article }
+        return nil
+    }
+}
+
+private struct OpenArticle: Equatable {
+    let document: ReadingDocument
+    let prose: ReadingDocument
+    let header: FixtureArticle
+    let annotationProgress: String?
+    let retainsProse: Bool
+
+    init(document: ReadingDocument, header: FixtureArticle, annotationProgress: String? = nil, previous: Self? = nil) {
+        self.document = document
+        self.annotationProgress = annotationProgress
+        if let previous, previous.awaitsAnnotations ||
+            (annotationProgress == "completed" && previous.annotationProgress != "completed") ||
+            (previous.retainsProse && previous.document.revision == document.revision) {
+            prose = previous.prose
+            self.header = previous.header
+            retainsProse = true
+        } else {
+            prose = document
+            self.header = header
+            retainsProse = false
+        }
+    }
+
+    var awaitsAnnotations: Bool { ["annotating", "saving"].contains(annotationProgress ?? "") }
 }
 
 struct DefinitionPresentation: Identifiable {
@@ -43,12 +74,11 @@ struct ReaderScreen: View {
     @State private var definition: DefinitionPresentation?
     @State private var titlePastViewport = false
     @State private var playbackHeight: CGFloat = 76
-    @State private var refreshedArticle: FixtureArticle?
     @State private var audio = ArticleAudioModel()
     @State private var loadAttempt = 0
     private var online: Bool { sync?.online != false }
     private var workspaceDocument: RemoteDocument? { workspace?.documents[article.id.rawValue] }
-    private var currentArticle: FixtureArticle { refreshedArticle ?? article }
+    private var currentArticle: FixtureArticle { state.article?.header ?? article }
     private var jumpToEnd: Bool {
         #if DEBUG
         ProcessInfo.processInfo.arguments.contains("--reader-end")
@@ -64,8 +94,9 @@ struct ReaderScreen: View {
             case .loading: ReadingLoadingIndicator("正在打开文章")
             case .failed(let message):
                 LeximoryUnavailableView("暂时无法打开文章", systemImage: "doc.text", message: message) { Button("重试") { loadAttempt += 1 } }
-            case .loaded(let document):
-                ReadingTextView(document: document, article: currentArticle, language: language, textID: article.id, jumpToEnd: jumpToEnd,
+            case .loaded(let snapshot):
+                ReadingTextView(document: snapshot.document, prose: snapshot.prose, article: snapshot.header,
+                    language: language, textID: article.id, jumpToEnd: jumpToEnd,
                     bottomObstruction: browserChromeHeight + (playback.textID == article.id ? playbackHeight + 24 : 0), localStore: client?.localStore, client: client, sync: sync, readOnly: !online, resourceActive: resourceActive,
                     articleAudio: ArticleAudioButton(textID: article.id, title: currentArticle.title, online: online, model: audio, playback: playback),
                     onTitleVisibilityChange: { titlePastViewport = !$0 }, onDefine: { selection, embedded, _ in
@@ -78,14 +109,16 @@ struct ReaderScreen: View {
         }
         .background(LeximoryPalette.paper.ignoresSafeArea())
         .overlay(alignment: .bottom) {
-            if playback.textID == article.id {
-                PlaybackBar(playback: playback)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { playbackHeight = $0 }
-                    .padding(.horizontal, LeximoryLayout.pageInset).padding(.bottom, 12 + browserChromeHeight)
-                    .transition(reduceMotion ? .opacity : .offset(y: 8).combined(with: .opacity))
+            ZStack {
+                if playback.textID == article.id {
+                    PlaybackBar(playback: playback)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { playbackHeight = $0 }
+                        .padding(.horizontal, LeximoryLayout.pageInset).padding(.bottom, 12 + browserChromeHeight)
+                        .transition(reduceMotion ? .opacity : .offset(y: 8).combined(with: .opacity))
+                }
             }
+            .animation(reduceMotion ? nil : .timingCurve(0.25, 1, 0.5, 1, duration: 0.24), value: playback.textID == article.id)
         }
-        .animation(reduceMotion ? nil : .timingCurve(0.25, 1, 0.5, 1, duration: 0.24), value: playback.textID == article.id)
         .overlay(alignment: .top) {
             if let item = definition, item.isDynamic {
                 DefinitionTopTray(item: item, client: client, language: language) { definition = nil }
@@ -137,24 +170,29 @@ struct ReaderScreen: View {
 
     private func apply(_ details: RemoteDocument) {
         guard let document = details.document else { return }
-        refreshedArticle = details.text.preview
+        let previous = state.article
+        let next = OpenArticle(document: document, header: details.text.preview, annotationProgress: details.annotationProgress, previous: previous)
         audio.update(document: document, audioID: details.fullArticleAudioId,
-                     canGenerate: client != nil && details.library.owned && !details.library.shadow)
-        if case .loaded(let previous) = state, previous == document { return }
-        state = .loaded(document)
+                     canGenerate: client != nil && details.library.owned && !details.library.shadow,
+                     awaitsAnnotations: next.awaitsAnnotations, annotationRefresh: next.retainsProse)
+        if previous != next { state = .loaded(next) }
     }
 
     private func generateAudio(_ request: ArticleAudioModel.Request, client: MobileClient) async {
         let textID = article.id
         do {
-            let id = try await recording(for: request.document, textID: textID, client: client)
+            let (id, recordedDocument) = try await recording(for: request, textID: textID, client: client)
             try Task.checkCancellation()
             if let workspace {
                 guard let latest = workspace.documents[textID.rawValue]?.document,
-                      latest.hasSameArticleText(as: request.document) else { return }
+                      latest.hasSameArticleText(as: recordedDocument) ||
+                      (request.awaitsAnnotations && latest.revision == request.document.revision) else {
+                    audio.finish(request, with: .failure(SelectionError.staleRevision))
+                    return
+                }
             }
             guard audio.finish(request, with: .success(id)) else { return }
-            workspace?.recordArticleAudio(textID: textID.rawValue, original: request.document, audioID: id)
+            workspace?.recordArticleAudio(textID: textID.rawValue, original: recordedDocument, audioID: id)
             if workspace == nil || workspace?.current.textID == textID.rawValue {
                 let title = workspace?.documents[textID.rawValue]?.text.title ?? currentArticle.title
                 playback.play(textID: textID, audioID: id, title: title)
@@ -164,18 +202,22 @@ struct ReaderScreen: View {
         }
     }
 
-    private func recording(for document: ReadingDocument, textID: TextID, client: MobileClient) async throws -> String {
+    private func recording(for request: ArticleAudioModel.Request, textID: TextID, client: MobileClient) async throws -> (String, ReadingDocument) {
+        let document = request.document
         do {
-            return try await client.generateArticleAudio(textID: textID.rawValue, revision: document.revision)
+            let id = try await client.generateArticleAudio(textID: textID.rawValue, revision: document.revision)
+            return (id, document)
         } catch let error where (MobileClient.cause(of: error) as? MobileFailure)?.error.code == "stale_revision" {
             try Task.checkCancellation()
             let latest = try await client.documentDetails(textID: textID.rawValue)
             try Task.checkCancellation()
-            // The endpoint rejects stale markup before generation. Retry only if it would read the same text.
+            // A stale revision is rejected before the server generates audio.
             guard let current = latest.document, latest.library.owned, !latest.library.shadow,
-                  current.hasSameArticleText(as: document) else { throw error }
-            if let id = latest.fullArticleAudioId { return id }
-            return try await client.generateArticleAudio(textID: textID.rawValue, revision: current.revision)
+                  current.hasSameArticleText(as: document) ||
+                  (request.awaitsAnnotations && ["saving", "completed"].contains(latest.annotationProgress ?? "")) else { throw error }
+            if let id = latest.fullArticleAudioId { return (id, current) }
+            let id = try await client.generateArticleAudio(textID: textID.rawValue, revision: current.revision)
+            return (id, current)
         }
     }
 
@@ -205,11 +247,12 @@ struct ReaderScreen: View {
             } else if workspaceDocument == nil {
                 let document = try await loadDocument?(article.id) ?? article.document()
                 try Task.checkCancellation()
-                state = .loaded(document)
+                state = .loaded(OpenArticle(document: document, header: article))
             }
         } catch {
             guard !Task.isCancelled else { return }
             if MobileClient.isAccessFailure(error) {
+                if playback.textID == article.id { playback.stop() }
                 audio.update(document: nil, audioID: nil, canGenerate: false)
                 state = .failed("暂时无法访问这篇文章。")
                 return

@@ -90,19 +90,7 @@ struct EbookThemePicker: View {
         ReadingSelectionMenu.removeUnrelatedActions(from: builder)
         ReadingSelectionMenu.insertLearningActions(actions(reader: reader, includeSearch: false), into: builder,
             nativeLookupBeforeCopy: true, trailingActions: [searchAction(reader: reader)])
-        var elements = builder.menu(for: .root)?.children ?? []
-        if let web = source as? LearningWebView, let selection = reader.selection ?? reader.menuSelection {
-            let native = ReadingSelectionMenu.nativeLookupActions(in: elements)
-            func replaceDictionary(_ element: UIMenuElement) -> UIMenuElement {
-                if let menu = element as? UIMenu { return menu.replacingChildren(menu.children.map(replaceDictionary)) }
-                return native.contains { $0 === element } ? web.dictionaryAction(for: selection) : element
-            }
-            elements = elements.map(replaceDictionary)
-        }
-        if source is LearningWebView {
-            builder.replaceChildren(ofMenu: .root) { _ in elements }
-            return
-        }
+        let elements = builder.menu(for: .root)?.children ?? []
         if let selection = reader.selection ?? reader.menuSelection,
            bookmark(reader: reader, selection: selection) != nil {
             builder.replaceChildren(ofMenu: .root) { _ in elements }
@@ -162,7 +150,7 @@ struct EbookThemePicker: View {
         }
         return [palette] + (includeSearch ? [searchAction(reader: reader)] : []) + [remove]
     }
-    private static func searchAction(reader: EbookReaderState) -> UIAction {
+    fileprivate static func searchAction(reader: EbookReaderState) -> UIAction {
         let selected = reader.selection ?? reader.menuSelection
         return UIAction(title: BrowserSearchEngine.selected().name, image: UIImage(systemName: "magnifyingglass"), identifier: ReadingSelectionMenu.searchIdentifier, attributes: reader.search == nil ? .disabled : []) { _ in
             guard let selection = selected ?? reader.menuSelection ?? reader.selection else { return }
@@ -175,6 +163,30 @@ final class LearningWebView: WKWebView, @MainActor UIEditMenuInteractionDelegate
     var reader: EbookReaderState?
     private lazy var highlightMenu = UIEditMenuInteraction(delegate: self)
     private var activeHighlight: (id: UUID, selection: EbookSelection, rect: CGRect)?
+    private var selectionMenuTask: Task<Void, Never>?
+
+    func updateSelectionMenu(_ selection: EbookSelection) {
+        guard let reader, reader.selection != selection else { return }
+        dismissHighlightMenu()
+        dismissSelectionMenu()
+        reader.selection = selection
+        reader.menuSelection = selection
+        selectionMenuTask = Task { [weak self] in
+            // Let WebKit finish moving the selection handles before anchoring the menu.
+            try? await Task.sleep(for: .milliseconds(100))
+            guard !Task.isCancelled, let self, let reader = self.reader, reader.selection == selection else { return }
+            let copy = UIAction(title: "复制") { _ in UIPasteboard.general.string = selection.quote }
+            let actions = EbookLearningMenu.actions(reader: reader, includeBookmark: true, includeSearch: false)
+                + [self.dictionaryAction(for: selection), copy, EbookLearningMenu.searchAction(reader: reader)]
+            ReadingGlassMenu.present(from: self, rect: self.convert(selection.rect, from: nil), elements: actions)
+        }
+    }
+
+    func dismissSelectionMenu() {
+        selectionMenuTask?.cancel()
+        selectionMenuTask = nil
+        ReadingGlassMenu.dismiss(from: self)
+    }
 
     func dictionaryAction(for selection: EbookSelection) -> UIAction {
         // Use the captured EPUB selection for the dictionary fallback.
@@ -198,7 +210,7 @@ final class LearningWebView: WKWebView, @MainActor UIEditMenuInteractionDelegate
     func presentHighlightMenu(selection: EbookSelection) {
         guard let reader, EbookLearningMenu.bookmark(reader: reader, selection: selection) != nil else { return }
         reader.annotationSelection = nil
-        ReadingGlassMenu.dismiss(from: self)
+        dismissSelectionMenu()
         reader.selection = nil; reader.menuSelection = selection
         let rect = convert(selection.rect, from: nil), id = UUID()
         activeHighlight = (id, selection, rect)
@@ -238,7 +250,8 @@ final class LearningWebView: WKWebView, @MainActor UIEditMenuInteractionDelegate
     @objc private func nextKey() { reader?.navigate(reader?.rightToLeft == true ? "previous" : "next") }
     override func buildMenu(with builder: UIMenuBuilder) {
         super.buildMenu(with: builder)
-        if let reader { EbookLearningMenu.insert(into: builder, reader: reader, source: self) }
+        // WebKit owns the range and handles. The range message supplies the glass menu's anchor.
+        if builder.system == .context { builder.replaceChildren(ofMenu: .root) { _ in [] } }
     }
 }
 

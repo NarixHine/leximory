@@ -237,7 +237,7 @@ struct TextManagementSheet: View {
         do {
             let updated = try await workspace.client.editText(id: text.id, revision: source.revision, fields: fields)
             let changedContent = fields.content != source.content
-            if changedContent { playback.stop() }
+            if changedContent, playback.textID?.rawValue == text.id { playback.stop() }
             await workspace.contentChanged(updated, reloadReader: changedContent)
             dismiss()
         } catch {
@@ -252,7 +252,6 @@ struct TextManagementSheet: View {
         defer { busy = false; saver?.resume() }
         do {
             let updated = try await workspace.client.replaceEbook(id: text.id, filename: file.name, data: file.data, requestID: fileRequestID, requestedAt: fileRequestDate)
-            playback.stop()
             await workspace.contentChanged(updated)
             do {
                 let refreshed = try await workspace.client.editableText(id: text.id)
@@ -276,7 +275,8 @@ struct TextManagementSheet: View {
         defer { busy = false }
         do {
             try await workspace.client.removeText(text)
-            playback.stop(); workspace.contentRemoved(text); dismiss()
+            if playback.textID?.rawValue == text.id { playback.stop() }
+            workspace.contentRemoved(text); dismiss()
         } catch { removalFailed = true }
     }
 }

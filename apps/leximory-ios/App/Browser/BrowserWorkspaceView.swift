@@ -122,13 +122,16 @@ struct BrowserWorkspaceView: View {
             .ignoresSafeArea(keepsReadingViewport || (workspace.current.isReviewLawn && !editingAddress) ? .keyboard : [], edges: .bottom)
             .background(LeximoryPalette.paper)
             .overlay(alignment: .top) {
-                if completionNotice || clipboardNotice != nil {
-                    Label(clipboardNotice != nil ? "不是有效网页链接" : "预注释已完成", systemImage: clipboardNotice != nil ? "link" : "sparkles")
-                        .interfaceFont(15, style: .subheadline).padding(.horizontal, 18).padding(.vertical, 12)
-                        .glassEffect(.regular, in: .capsule).padding(.top, 16)
-                        .transition(.opacity.combined(with: .scale(scale: reduceMotion ? 1 : 0.94)))
-                        .allowsHitTesting(false).accessibilityAddTraits(.updatesFrequently)
+                ZStack {
+                    if completionNotice || clipboardNotice != nil {
+                        Label(clipboardNotice != nil ? "不是有效网页链接" : "预注释已完成", systemImage: clipboardNotice != nil ? "link" : "sparkles")
+                            .interfaceFont(15, style: .subheadline).padding(.horizontal, 18).padding(.vertical, 12)
+                            .glassEffect(.regular, in: .capsule).padding(.top, 16)
+                            .transition(.opacity.combined(with: .scale(scale: reduceMotion ? 1 : 0.94)))
+                            .allowsHitTesting(false).accessibilityAddTraits(.updatesFrequently)
+                    }
                 }
+                .animation(motion, value: completionNotice)
             }
             .toolbar(.hidden, for: .navigationBar)
             .toolbar(.hidden, for: .tabBar)
@@ -303,9 +306,9 @@ struct BrowserWorkspaceView: View {
         workspaceFind
         .task(id: workspace.completionID) {
             guard workspace.completionID != nil else { return }
-            withAnimation(motion) { completionNotice = true }
+            completionNotice = true
             do { try await Task.sleep(for: .seconds(2)) } catch { return }
-            withAnimation(motion) { completionNotice = false }
+            completionNotice = false
         }
 
         .task(id: clipboardNotice) {
@@ -332,7 +335,6 @@ struct BrowserWorkspaceView: View {
             workspace.browser.web.findInteraction?.dismissFindNavigator()
             findInteraction?.dismissFindNavigator()
             findRequest = nil; finding = false; findInteraction = nil
-            if playback.textID?.rawValue != workspace.current.textID { playback.stop() }
         }
         .onChange(of: workspace.browser.navigationID) { if case .savePDF = workspace.error { workspace.error = nil } }
     }
