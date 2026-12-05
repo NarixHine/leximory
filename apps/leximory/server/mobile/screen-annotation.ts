@@ -1,7 +1,7 @@
 import { shortcutSelectionInputSchema, shortcutSelectionMaxBytes, shortcutSelectionResultSchema } from '@repo/api'
 import type { Lang } from '@repo/schema/library'
 import { checkedResponse, jsonBody, query, type MobileOperation } from './http'
-import { MobileError } from './errors'
+import { MobileError, mobileDependency } from './errors'
 import { prepareDefinition, type DefinitionGenerationServices } from './definition-generation'
 
 export function createScreenAnnotationOperations(dependencies: {
@@ -34,15 +34,17 @@ export function createScreenAnnotationOperations(dependencies: {
             if (!selection) return { annotation: null }
 
             const { quote, context, language } = selection
-            const generate = await prepareDefinition(dependencies.definitions, {
-                subject,
-                language,
-                context,
-                cacheVersion: 'browser-definition-v1',
-                signal,
-                prepaid: true,
+            const annotation = await mobileDependency('screen.definition', async () => {
+                const generate = await prepareDefinition(dependencies.definitions, {
+                    subject,
+                    language,
+                    context,
+                    cacheVersion: 'browser-definition-v1',
+                    signal,
+                    prepaid: true,
+                })
+                return generate(signal)
             })
-            const annotation = await generate(signal)
             return checkedResponse(shortcutSelectionResultSchema, {
                 annotation: {
                     selection: quote,

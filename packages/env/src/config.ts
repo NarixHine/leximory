@@ -66,7 +66,7 @@ export const PLAN_DAILY_LEXICOIN: Record<Plan, number> = {
 export const ACTION_QUOTA_COST = {
     articleAnnotation: 1,
     wordAnnotation: 0.25,
-    screenAnnotation: 0.3,
+    screenAnnotation: 0.6,
     ebookAnnotation: EBOOK_ANNOTATION_COST_PER_THOUSAND,
     wordList: 1,
     story: 2,

@@ -1,7 +1,7 @@
 import { createGateway } from '@ai-sdk/gateway'
 import { z } from 'zod'
 import { locationAI, wordAI } from '../server/ai/config'
-import { VISION_EVALUATION_MODEL } from '../server/ai/evaluate'
+import { EVALUATION_MODEL } from '../server/ai/evaluate'
 
 const catalogSchema = z.object({
     data: z.array(z.object({ id: z.string(), type: z.string().optional(), tags: z.array(z.string()).optional() })),
@@ -25,9 +25,8 @@ async function check() {
     const reader = catalog.data.find(({ id }) => id === locationAI.model)
     if (reader?.type !== 'language' || !reader.tags?.includes('vision') || !reader.tags.includes('structured-output'))
         throw new Error(`${locationAI.model} must support image input and structured output.`)
-    const decision = catalog.data.find(({ id }) => id === VISION_EVALUATION_MODEL)
-    if (decision?.type !== 'evaluation' || !decision.tags?.includes('vision'))
-        throw new Error(`${VISION_EVALUATION_MODEL} must support image evaluation.`)
+    if (!catalog.data.some(({ id, type }) => id === EVALUATION_MODEL && type === 'evaluation'))
+        throw new Error(`${EVALUATION_MODEL} must be available for language detection.`)
     if (!catalog.data.some(({ id, type }) => id === wordAI.model && type === 'language'))
         throw new Error(`${wordAI.model} must be available for 猫忆查.`)
     console.info('Verified AI Gateway access and model capabilities for screen annotation.')

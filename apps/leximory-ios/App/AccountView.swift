@@ -57,7 +57,7 @@ struct AccountView: View {
                         preferences
                         #if !targetEnvironment(macCatalyst)
                         Button { showsScreenAnnotation = true } label: {
-                            AccountSettingsRow("语境注释", symbol: "text.viewfinder")
+                            AccountSettingsRow(ReadingSelectionMenu.lookupTitle, symbol: "pawprint.fill")
                         }
                         .buttonStyle(.plain)
                         .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 24))

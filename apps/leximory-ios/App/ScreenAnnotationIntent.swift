@@ -6,8 +6,8 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct ScreenAnnotationIntent: AppIntent, ProgressReportingIntent {
-    static let title: LocalizedStringResource = "注释屏幕选区"
-    static let description = IntentDescription("结合屏幕上的上下文解释选中的词句。", resultValueName: "语境注释")
+    static let title: LocalizedStringResource = "猫忆查"
+    static let description = IntentDescription("查询屏幕上选中的词句。", resultValueName: "释义")
     static let supportedModes: IntentModes = .background
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let permissionKey = "screenAnnotation.allowsSharingScreenshot"
@@ -21,7 +21,7 @@ struct ScreenAnnotationIntent: AppIntent, ProgressReportingIntent {
     var screenshot: IntentFile
 
     static var parameterSummary: some ParameterSummary {
-        Summary("注释 \(\.$screenshot) 中选中的文字")
+        Summary("用猫忆查查询 \(\.$screenshot) 中选中的文字")
     }
 
     func perform() async throws -> some IntentResult & ReturnsValue<String> & ShowsSnippetView {
@@ -31,7 +31,7 @@ struct ScreenAnnotationIntent: AppIntent, ProgressReportingIntent {
         }
 
         progress.totalUnitCount = -1
-        progress.localizedDescription = "正在理解语境"
+        progress.localizedDescription = "正在查词"
         defer {
             progress.totalUnitCount = 1
             progress.completedUnitCount = 1
@@ -97,14 +97,14 @@ struct ScreenAnnotationIntent: AppIntent, ProgressReportingIntent {
 
         var errorDescription: String? {
             switch self {
-            case .permission: "请在 Leximory 的「账号 → 语境注释」中打开「允许发送截图」。"
+            case .permission: "请在 Leximory 的「账号 → 猫忆查」中打开「允许发送截图」。"
             case .signIn: "请登录 Leximory 后再试。"
             case .invalidScreenshot: "这次没能获取截图。请回到要查询的页面，再运行一次。"
             case .noSelection: "请选中要查询的词句，再运行一次快捷指令。"
             case .language: "这次没能识别所选文字的语言。请多选几个字后再试。"
             case .quota: "本月的注释额度已用完。你可以在 Leximory 的「账号」中查看额度。"
             case .connection: "连接中断，请检查网络后再试。"
-            case .unavailable: "暂时无法生成语境注释，请稍后再试。"
+            case .unavailable: "猫忆查暂时无法使用，请稍后再试。"
             }
         }
     }

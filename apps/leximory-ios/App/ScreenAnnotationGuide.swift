@@ -46,7 +46,7 @@ struct ScreenAnnotationGuide: View {
             }
             .listSectionSpacing(.compact)
             .contentMargins(.top, 16, for: .scrollContent)
-            .navigationTitle("语境注释")
+            .navigationTitle(ReadingSelectionMenu.lookupTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { LeximorySheetCloseButton { dismiss() } }
@@ -73,7 +73,7 @@ private struct ScreenAnnotationIllustrations: View {
             }
             if showsPhoneSetup {
                 Section {
-                    Text("在「设置 → 辅助功能 → 触控 → 轻点背面」中选择「注释屏幕选区」。也可在支持的机型上设为操作按钮的动作。")
+                    Text("前往「设置 → 辅助功能 → 触控 → 轻点背面」，选择刚添加的快捷指令。也可在支持的机型上用操作按钮运行。")
                 } header: {
                     LeximorySectionHeader("iPhone")
                 }

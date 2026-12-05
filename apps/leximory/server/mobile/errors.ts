@@ -57,6 +57,9 @@ type MobileDependencyStep =
     | 'ebook.staging.download'
     | 'annotation.quota'
     | 'annotation.enqueue'
+    | 'screen.selection'
+    | 'screen.language'
+    | 'screen.definition'
 export class MobileDependencyError extends MobileError {
     constructor(
         readonly step: MobileDependencyStep,

@@ -40,8 +40,47 @@ void test('production mobile stores reject paid work when quota is exhausted and
     const pages = ['Chapter one']
     const entries = [{ title: 'Chapter one', page: 1, depth: 0 }]
     const texts = new Map<string, Record<string, unknown>>()
+    const screenModelCalls: string[] = []
     t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = new URL(input instanceof Request ? input.url : String(input))
+        if (url.hostname === 'ai-gateway.vercel.sh') {
+            const body = JSON.parse(String(init?.body))
+            if (url.pathname.endsWith('/ai/evaluation-model')) {
+                screenModelCalls.push('language')
+                assert.deepEqual(body.state, {
+                    selectedText: 'banks',
+                    context: 'They camped on the [[banks]] of the river.',
+                })
+                return Response.json({ answers: { language: { type: 'choice', choice: 'en' } } })
+            }
+            assert.ok(url.pathname.endsWith('/ai/language-model'))
+            const headers = new Headers(init?.headers)
+            if (headers.get('ai-language-model-streaming') === 'false') {
+                screenModelCalls.push('screenshot')
+                assert.equal(body.prompt.at(-1).content[0].type, 'file')
+                return Response.json({
+                    content: [
+                        {
+                            type: 'text',
+                            text: JSON.stringify({
+                                selection: {
+                                    quote: 'banks',
+                                    before: 'They camped on the ',
+                                    after: ' of the river.',
+                                },
+                            }),
+                        },
+                    ],
+                    finishReason: { unified: 'stop', raw: 'stop' },
+                    usage: { inputTokens: { total: 836 }, outputTokens: { total: 41 } },
+                })
+            }
+            screenModelCalls.push('definition')
+            assert.deepEqual(body.prompt.at(-1).content, [
+                { type: 'text', text: 'They camped on the [[banks]] of the river.' },
+            ])
+            return definitionStream('{{banks||bank||河岸}}')
+        }
         if (url.hostname === 'bookmark.test')
             return new Response('<title>Saved page</title>', {
                 headers: { 'content-type': 'text/html' },
@@ -121,7 +160,7 @@ void test('production mobile stores reject paid work when quota is exhausted and
     const charges = () => commands.filter((c) => c[0] === 'eval' && String(c[1]).includes('INCRBYFLOAT'))
     assert.deepEqual(
         charges().map((c) => c.at(-2)),
-        [1, 1, 0.01, 0.01, 0.3],
+        [1, 1, 0.01, 0.01, 0.6],
     )
     cachedOutline = true
     cachedLanguage = true
@@ -138,7 +177,54 @@ void test('production mobile stores reject paid work when quota is exhausted and
     allow = true
     await requireCommentaryQuota('reader', 0.01, signal)
     assert.equal(charges().length, 6)
+    cachedLanguage = false
+    const jpeg = Buffer.alloc(90_000)
+    jpeg.writeUInt16BE(0xffd8)
+    jpeg.writeUInt16BE(0xffd9, jpeg.length - 2)
+    const annotation = await annotateScreen(
+        new Request(screenRequest.url, {
+            method: 'POST',
+            headers: screenRequest.headers,
+            body: JSON.stringify({ image: jpeg.toString('base64'), format: 'definition' }),
+        }),
+        { params: Promise.resolve({}) },
+    )
+    assert.equal(annotation.status, 200)
+    assert.deepEqual(await annotation.json(), {
+        annotation: {
+            selection: 'banks',
+            explanation: '河岸',
+            lookup: {
+                language: 'en',
+                annotation: { lemma: 'bank', definition: '河岸', etymology: null, cognates: null },
+            },
+        },
+    })
+    assert.deepEqual(screenModelCalls, ['screenshot', 'language', 'definition'])
+    assert.deepEqual(
+        charges()
+            .slice(6)
+            .map((c) => c.at(-2)),
+        [0.6],
+    )
 })
+
+function definitionStream(output: string) {
+    const parts = [
+        { type: 'stream-start', warnings: [] },
+        { type: 'text-start', id: 'annotation' },
+        { type: 'text-delta', id: 'annotation', delta: output },
+        { type: 'text-end', id: 'annotation' },
+        {
+            type: 'finish',
+            finishReason: { unified: 'stop', raw: 'stop' },
+            usage: { inputTokens: { total: 100 }, outputTokens: { total: 30 } },
+        },
+    ]
+    return new Response(parts.map((part) => `data: ${JSON.stringify(part)}\n\n`).join(''), {
+        headers: { 'content-type': 'text/event-stream' },
+    })
+}
 
 test('production annotation generation leaves room for long selections and calls the provider once', async (t) => {
     const calls: number[] = []
@@ -148,23 +234,7 @@ test('production annotation generation leaves room for long selections and calls
         assert.ok(url.pathname.endsWith('/ai/language-model'))
         const options = z.object({ maxOutputTokens: z.number() }).parse(JSON.parse(String(init?.body)))
         calls.push(options.maxOutputTokens)
-        const parts = [
-            { type: 'stream-start', warnings: [] },
-            { type: 'text-start', id: 'annotation' },
-            { type: 'text-delta', id: 'annotation', delta: output },
-            { type: 'text-end', id: 'annotation' },
-            {
-                type: 'finish',
-                finishReason: { unified: 'stop', raw: 'stop' },
-                usage: {
-                    inputTokens: { total: 100 },
-                    outputTokens: { total: 30 },
-                },
-            },
-        ]
-        return new Response(parts.map((part) => `data: ${JSON.stringify(part)}\n\n`).join(''), {
-            headers: { 'content-type': 'text/event-stream' },
-        })
+        return definitionStream(output)
     })
     const { definitionServices } = await import('../server/mobile/definition-services')
     const quote = '字'.repeat(1024)
