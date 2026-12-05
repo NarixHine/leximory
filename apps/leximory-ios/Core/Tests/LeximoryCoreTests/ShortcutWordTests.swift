@@ -33,8 +33,10 @@ struct ShortcutWordTests {
         let origin = try #require(URL(string: "http://127.0.0.1:\(port)"))
         let client = MobileClient(baseURL: origin, token: { _ in "fixture" })
         let result = try await client.annotateShortcutSelection(jpeg: jpeg)
-        #expect(result?.selection == (hasSelection ? "bank" : nil))
-        #expect(result?.explanation == (hasSelection ? "这里指河岸。" : nil))
+        #expect(result?.language == (hasSelection ? "en" : nil))
+        #expect(result?.annotation.lemma == (hasSelection ? "bank" : nil))
+        #expect(result?.annotation.definition == (hasSelection ? "这里指河岸。" : nil))
+        #expect(result?.annotation.etymology == (hasSelection ? "来自古诺尔斯语。" : nil))
     }
 
     private static func respondToScreenAnnotation(on connection: NWConnection, hasSelection: Bool, buffered: Data = Data()) {
@@ -53,9 +55,9 @@ struct ShortcutWordTests {
             }
             let payload = try? JSONDecoder().decode([String: String].self, from: Data(fields[1].utf8))
             let valid = headers.first == "post /api/mobile/v1/shortcuts/screen-annotation http/1.1"
-                && headers.contains("authorization: bearer fixture") && payload == ["image": "/9j/2Q=="]
+                && headers.contains("authorization: bearer fixture") && payload == ["image": "/9j/2Q==", "format": "definition"]
             let body = hasSelection
-                ? #"{"annotation":{"selection":"bank","explanation":"这里指河岸。"}}"#
+                ? #"{"annotation":{"selection":"banks","explanation":"这里指河岸。","lookup":{"language":"en","annotation":{"lemma":"bank","definition":"这里指河岸。","etymology":"来自古诺尔斯语。","cognates":null}}}}"#
                 : #"{"annotation":null}"#
             let status = valid ? "200 OK" : "400 Bad Request"
             connection.send(content: Data("HTTP/1.1 \(status)\r\nContent-Type: application/json\r\nContent-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n\(body)".utf8), completion: .contentProcessed { _ in connection.cancel() })

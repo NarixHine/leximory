@@ -483,10 +483,10 @@ struct ReadingTextView: UIViewRepresentable {
         }
     }
     private func updateAnnotationColors() {
-        let highlight = LeximoryPalette.wordHighlightUI.resolvedColor(with: traitCollection).cgColor
+        let underline = LeximoryPalette.annotationUnderlineUI.resolvedColor(with: traitCollection).cgColor
         CATransaction.begin(); CATransaction.setDisableActions(true)
-        markerLayer.fillColor = highlight
-        revealLayers.forEach { $0.fillColor = highlight }
+        markerLayer.fillColor = underline
+        revealLayers.forEach { $0.fillColor = underline }
         pressedAnnotationLayer.fillColor = LeximoryPalette.annotationPressUI.resolvedColor(with: traitCollection).cgColor
         CATransaction.commit()
     }
@@ -674,7 +674,7 @@ struct ReadingTextView: UIViewRepresentable {
         if markerLayer.superlayer == nil { layer.insertSublayer(markerLayer, at: 0) }
         let path = UIBezierPath()
         var visibleTags = Set<String>()
-        var revealBands: [CGRect] = []
+        var revealUnderlines: [CGRect] = []
         let newRanges = window != nil && !UIAccessibility.isReduceMotionEnabled ? pendingReveal : []
         pendingReveal.removeAll()
         for entry in layout.entries(intersecting: visible) {
@@ -685,13 +685,12 @@ struct ReadingTextView: UIViewRepresentable {
                 let segments = annotationSegments[tag] ?? segments(for: occurrence.range)
                 annotationSegments[tag] = segments
                 for rect in segments {
-                    let height = max(3, rect.height * 0.28)
-                    let band = CGRect(x: rect.minX - 0.5, y: rect.maxY - height - rect.height * 0.08, width: rect.width + 1, height: height)
+                    let underline = CGRect(x: rect.minX + 1, y: rect.maxY - 1, width: max(1, rect.width - 2), height: 2)
                     if newRanges.contains(occurrence.range), bounds.intersects(rect) {
                         revealingRanges.insert(occurrence.range)
-                        revealBands.append(band)
+                        revealUnderlines.append(underline)
                     } else if !revealingRanges.contains(occurrence.range) {
-                        path.append(UIBezierPath(roundedRect: band, cornerRadius: height * 0.18))
+                        path.append(UIBezierPath(roundedRect: underline, cornerRadius: underline.height / 2))
                     }
                 }
             }
@@ -700,26 +699,26 @@ struct ReadingTextView: UIViewRepresentable {
         CATransaction.begin(); CATransaction.setDisableActions(true)
         markerLayer.path = path.cgPath
         CATransaction.commit()
-        if !revealBands.isEmpty { revealAnnotations(revealBands) }
+        if !revealUnderlines.isEmpty { revealAnnotations(revealUnderlines) }
     }
     func queueAnnotationReveal(_ ranges: Set<NSRange>) {
         pendingReveal.formUnion(ranges)
     }
-    private func revealAnnotations(_ newBands: [CGRect]) {
-        let bands = newBands.sorted { (left: CGRect, right: CGRect) -> Bool in
+    private func revealAnnotations(_ newUnderlines: [CGRect]) {
+        let underlines = newUnderlines.sorted { (left: CGRect, right: CGRect) -> Bool in
             if left.minY == right.minY { return left.minX < right.minX }
             return left.minY < right.minY
         }
-        for (index, band) in bands.enumerated() {
+        for (index, underline) in underlines.enumerated() {
             let marker = CAShapeLayer()
-            marker.bounds = CGRect(origin: .zero, size: band.size)
-            marker.anchorPoint = .zero; marker.position = band.origin
-            marker.path = UIBezierPath(roundedRect: marker.bounds, cornerRadius: band.height * 0.18).cgPath
+            marker.bounds = CGRect(origin: .zero, size: underline.size)
+            marker.anchorPoint = .zero; marker.position = underline.origin
+            marker.path = UIBezierPath(roundedRect: marker.bounds, cornerRadius: underline.height / 2).cgPath
             marker.fillColor = markerLayer.fillColor
             layer.insertSublayer(marker, at: 0); revealLayers.append(marker)
             let animation = CABasicAnimation(keyPath: "transform.scale.x")
             animation.fromValue = 0; animation.toValue = 1; animation.duration = 0.24
-            animation.beginTime = CACurrentMediaTime() + Double(index) / Double(max(1, bands.count)) * 0.3
+            animation.beginTime = CACurrentMediaTime() + Double(index) / Double(max(1, underlines.count)) * 0.3
             animation.fillMode = .backwards; animation.timingFunction = CAMediaTimingFunction(name: .easeOut)
             marker.add(animation, forKey: "reveal")
         }

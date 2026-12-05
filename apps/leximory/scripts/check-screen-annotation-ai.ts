@@ -1,8 +1,11 @@
 import { createGateway } from '@ai-sdk/gateway'
 import { z } from 'zod'
-import { mobileNanoAI } from '../server/mobile/ai-config'
+import { locationAI, wordAI } from '../server/ai/config'
+import { VISION_EVALUATION_MODEL } from '../server/ai/evaluate'
 
-const catalogSchema = z.object({ data: z.array(z.object({ id: z.string(), tags: z.array(z.string()).optional() })) })
+const catalogSchema = z.object({
+    data: z.array(z.object({ id: z.string(), type: z.string().optional(), tags: z.array(z.string()).optional() })),
+})
 
 async function check() {
     if (process.argv.includes('--deployment') && process.env.VERCEL !== '1' && !process.env.VERCEL_ENV) return
@@ -19,11 +22,15 @@ async function check() {
     ])
     if (!response.ok) throw new Error('Could not read the Vercel AI Gateway model catalog.')
     const catalog = catalogSchema.parse(await response.json())
-    const model = catalog.data.find(({ id }) => id === mobileNanoAI.model)
-    if (!model?.tags?.includes('vision') || !model.tags.includes('structured-output')) {
-        throw new Error(`${mobileNanoAI.model} must support image input and structured output.`)
-    }
-    console.info(`Verified AI Gateway access and ${model.id} capabilities for screen annotation.`)
+    const reader = catalog.data.find(({ id }) => id === locationAI.model)
+    if (reader?.type !== 'language' || !reader.tags?.includes('vision') || !reader.tags.includes('structured-output'))
+        throw new Error(`${locationAI.model} must support image input and structured output.`)
+    const decision = catalog.data.find(({ id }) => id === VISION_EVALUATION_MODEL)
+    if (decision?.type !== 'evaluation' || !decision.tags?.includes('vision'))
+        throw new Error(`${VISION_EVALUATION_MODEL} must support image evaluation.`)
+    if (!catalog.data.some(({ id, type }) => id === wordAI.model && type === 'language'))
+        throw new Error(`${wordAI.model} must be available for 猫忆查.`)
+    console.info('Verified AI Gateway access and model capabilities for screen annotation.')
 }
 
 check().catch((error: unknown) => {

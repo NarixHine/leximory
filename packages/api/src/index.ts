@@ -351,6 +351,12 @@ export const browserTargetSchema = z
     })
     .strict()
 export const shortcutWordSchema = z.object({ word: z.string().trim().min(1).max(1024), requestId: resourceID }).strict()
+export const shortcutWordResultSchema = z
+    .object({
+        language: LangSchema,
+        annotation: definitionSchema,
+    })
+    .strict()
 export const shortcutSelectionMaxBytes = 2_000_000
 export const shortcutSelectionInputSchema = z
     .object({
@@ -358,20 +364,19 @@ export const shortcutSelectionInputSchema = z
             .base64()
             .min(4)
             .max(Math.ceil(shortcutSelectionMaxBytes / 3) * 4),
+        format: z.literal('definition').optional(),
     })
     .strict()
 export const shortcutSelectionResultSchema = z
     .object({
         annotation: z
-            .object({ selection: z.string().trim().min(1).max(1024), explanation: z.string().trim().min(1).max(3000) })
+            .object({
+                selection: z.string().trim().min(1).max(1024),
+                explanation: z.string().trim().min(1).max(3000),
+                lookup: shortcutWordResultSchema.optional(),
+            })
             .strict()
             .nullable(),
-    })
-    .strict()
-export const shortcutWordResultSchema = z
-    .object({
-        language: LangSchema,
-        annotation: definitionSchema,
     })
     .strict()
 export const domainRuleSchema = z.object({ domain: z.string().min(1).max(253), libraryId: resourceID }).strict()

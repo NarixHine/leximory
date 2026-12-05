@@ -104,7 +104,11 @@ import LeximoryCore
         #expect(hit.rect == rect)
         let updatedOffset = view.contentOffset
         let firstReveal = view.layer.sublayers?.filter { $0.animation(forKey: "reveal") != nil } ?? []
-        if !UIAccessibility.isReduceMotionEnabled { #expect(!firstReveal.isEmpty) }
+        if !UIAccessibility.isReduceMotionEnabled {
+            #expect(!firstReveal.isEmpty)
+            let color = LeximoryPalette.annotationUnderlineUI.resolvedColor(with: view.traitCollection).cgColor
+            #expect(firstReveal.allSatisfy { $0.bounds.height == 2 && ($0 as? CAShapeLayer)?.fillColor == color })
+        }
 
         host.rootView = root(annotated, header: updatedHeader, bottomObstruction: 40)
         try await wait { view.contentInset.bottom == 40 }
@@ -387,19 +391,25 @@ private struct AnnotationPopoverProbeView: View {
         let view = try #require(reader(in: host.view))
         let marker = try #require(view.layer.sublayers?.compactMap { $0 as? CAShapeLayer }.first { $0.path != nil })
         let light = try #require(marker.fillColor), path = marker.path?.boundingBox, offset = view.contentOffset
+        #expect(light == LeximoryPalette.annotationUnderlineUI.resolvedColor(with: UITraitCollection(userInterfaceStyle: .light)).cgColor)
         window.overrideUserInterfaceStyle = .dark
         let deadline = ContinuousClock.now.advanced(by: .seconds(2))
         while marker.fillColor == light, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(20)) }
         let dark = UIColor(cgColor: try #require(marker.fillColor))
         var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
         #expect(dark.getRed(&red, green: &green, blue: &blue, alpha: &alpha))
-        #expect(abs(red - 161.0 / 255) < 0.001)
-        #expect(abs(green - 161.0 / 255) < 0.001)
-        #expect(abs(blue - 170.0 / 255) < 0.001)
-        #expect(abs(alpha - 0.65) < 0.001)
+        #expect(abs(red - 189.0 / 255) < 0.001)
+        #expect(abs(green - 207.0 / 255) < 0.001)
+        #expect(abs(blue - 180.0 / 255) < 0.001)
+        #expect(abs(alpha - 0.55) < 0.001)
         #expect(marker.path?.boundingBox == path)
         #expect(view.contentOffset == offset)
         let word = try #require(view.annotations.first)
+        let segment = try #require(view.segments(for: word.range).first)
+        let outline = try #require(marker.path)
+        #expect(outline.contains(CGPoint(x: segment.midX, y: segment.maxY)))
+        #expect(!outline.contains(CGPoint(x: segment.midX, y: segment.maxY - 1.5)))
+        #expect(!outline.contains(CGPoint(x: segment.midX, y: segment.maxY + 1.5)))
         view.highlightAnnotation(word.tag)
         let press = view.layer.sublayers?.compactMap { $0 as? CAShapeLayer }.first { $0 !== marker && $0.path != nil }
         #expect(abs((press?.fillColor?.alpha ?? 0) - 0.24) < 0.001)

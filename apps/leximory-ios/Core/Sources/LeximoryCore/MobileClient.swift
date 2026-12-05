@@ -55,7 +55,6 @@ public struct ShortcutWordResult: Decodable, Sendable {
         return sections.joined(separator: "\n\n")
     }
 }
-public typealias ShortcutSelectionAnnotation = Operations.annotateShortcutSelection.Output.Ok.Body.jsonPayload.annotationPayload
 public struct BrowserTarget: Codable, Sendable {
     public let selectionId: String
     public let language: String
@@ -524,8 +523,18 @@ public struct MobileClient: Sendable {
             try mapped(try await client.saveShortcutWord(body: .json(.init(word: word, requestId: requestID))).ok.body.json, to: ShortcutWordResult.self)
         }
     }
-    public func annotateShortcutSelection(jpeg: Data) async throws -> ShortcutSelectionAnnotation? {
-        try await client.annotateShortcutSelection(body: .json(.init(image: Base64EncodedData(jpeg)))).ok.body.json.annotation
+    public func annotateShortcutSelection(jpeg: Data) async throws -> ShortcutWordResult? {
+        let response = try await client.annotateShortcutSelection(
+            body: .json(.init(image: Base64EncodedData(jpeg), format: .definition))
+        ).ok.body.json
+        guard let result = response.annotation else { return nil }
+        guard let lookup = result.lookup else { throw URLError(.cannotParseResponse) }
+        let definition = lookup.annotation
+        return ShortcutWordResult(
+            language: lookup.language.rawValue,
+            annotation: Definition(lemma: definition.lemma, definition: definition.definition,
+                                   etymology: definition.etymology, cognates: definition.cognates)
+        )
     }
     public func saveBrowserVocabulary(completionID: String) async throws -> SavedVocabulary {
         let requestID = UUID().uuidString

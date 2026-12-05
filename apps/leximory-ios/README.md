@@ -28,18 +28,18 @@ The web app defines copy, colors, typography and product actions. Use native nav
 
 ## Set up contextual screen annotations
 
-In Leximory, open **账号 → 语境注释** and allow screenshot sharing. Shortcuts captures the screen and passes it to Leximory. The action explains the visible selection in Chinese, shows the result in a native snippet, and returns Markdown to the shortcut. Each lookup uses 0.3 word points. Leximory requests zero-data-retention routing through Vercel AI Gateway and keeps the screenshot and annotation out of the vocabulary store.
+In Leximory, open **账号 → 语境注释** and allow screenshot sharing. Shortcuts captures the screen and passes it to Leximory. 猫忆查 explains the visible selection using the surrounding text. The action displays the headword and annotation in a native snippet and returns Markdown to the shortcut. Each lookup uses 0.3 word points. Leximory requests zero-data-retention routing for the screenshot and keeps the screenshot and annotation out of the vocabulary store.
 
 ### Publish the shortcut
 
 1. On a device with the new Leximory build, create a shortcut named **注释屏幕选区**.
 2. Add **Take Screenshot**, then add Leximory's **注释屏幕选区** action. If the **截图** parameter is empty, touch and hold it and choose the first action's screenshot output.
 3. When publishing a replacement, choose **Copy iCloud Link** in Shortcuts. Update `LEXIMORY_SCREEN_ANNOTATION_SHORTCUT_URL` in the Leximory target's base settings in `project.yml`. With an empty setting, the account sheet links to the manual setup in Shortcuts. [Share shortcuts on iPhone or iPad](https://support.apple.com/guide/shortcuts/share-shortcuts-apdf01f8c054/ios)
-4. On iPad, add the shortcut to the Home Screen and drag its icon to the Dock. On iPhone, assign it to Back Tap or the Action button. Try it with active text selection in Safari and a second app. Check that the original selection appears above its contextual explanation. The system decides whether to show a progress indicator. [iPad Dock gestures](https://support.apple.com/en-gb/guide/ipad/ipad619935ea/27/ipados/27) · [Back Tap setup](https://support.apple.com/guide/shortcuts/run-shortcuts-tapping-iphone-apd897693606/ios)
+4. On iPad, add the shortcut to the Home Screen and drag its icon to the Dock. On iPhone, assign it to Back Tap or the Action button. Try it with active text selection in Safari and a second app. Check that the headword and its contextual definition match 猫忆查. The system decides whether to show a progress indicator. [iPad Dock gestures](https://support.apple.com/en-gb/guide/ipad/ipad619935ea/27/ipados/27) · [Back Tap setup](https://support.apple.com/guide/shortcuts/run-shortcuts-tapping-iphone-apd897693606/ios)
 
 ### Verify the deployment
 
-Deploy the mobile API with `POST /api/mobile/v1/shortcuts/screen-annotation` before distributing the iOS update. Set `AI_GATEWAY_API_KEY` in the Leximory Vercel project's target environment and allow `deepseek/deepseek-v4.1-flash-1017` if the team uses a model allowlist. The API requests image input, structured output, and zero-data-retention routing. [AI Gateway model capabilities](https://vercel.com/ai-gateway/models/deepseek/deepseek-v4.1-flash-1017)
+Deploy the mobile API with `POST /api/mobile/v1/shortcuts/screen-annotation` before distributing the iOS update. Set `AI_GATEWAY_API_KEY` in the Leximory Vercel project's target environment. If the project uses a model allowlist, allow `google/gemini-3.5-flash-lite` for transcription, `typesafe-ai/jev-1.14.0` for selection and language decisions, and `deepseek/deepseek-v4.1-flash-1017` for 猫忆查. [Jev image evaluation](https://vercel.com/changelog/typesafe-ais-jev-1-14-is-now-available-on-ai-gateway)
 
 Run `pnpm --dir apps/leximory run check:screen-annotation-ai` with the target key to read the model catalog and verify gateway credentials. Vercel builds run this check outside Turbo caching. To verify live inference and the quota charge together, run the shortcut against an authorized staging account with a synthetic selection. Check that the selected text and explanation are correct and that the account's word-point allowance decreases by 0.3.
 
@@ -103,7 +103,7 @@ Use the lawn and cat together for spacious loading scenes, at 80% width up to 56
 
 EPUB selection uses WebKit gestures, handles, and the system edit menu. Leximory adds learning actions and reads the selected range. See [Reading and ebooks](../../docs/native-ios/design/reading.md) for selection, typography, and annotation details.
 
-Static annotations highlight on touch-down and open on touch-up, anchored to the selected line. Use a fitted popover on iPad and tray on phone, with a comfortable 400 pt measure and 24 pt insets. Keep actions below the definition. Article highlights are short sage-yellow strokes behind the lower glyph area, separately fitted to each line.
+Static annotations highlight on touch-down and open on touch-up, anchored to the selected line. Use a fitted popover on iPad and tray on phone, with a comfortable 400 pt measure and 24 pt insets. Keep actions below the definition. Annotated words in articles and ebooks use thin, translucent sage underlines fitted to each line.
 
 Dynamic definitions overlay the reader in a top-anchored card. Content determines height, capped at 78% of the viewport. Use 36 pt corners and the web's drawer easing. Drag upward or tap outside to dismiss; downward dragging resists. Streaming must preserve the reading viewport and offset.
 

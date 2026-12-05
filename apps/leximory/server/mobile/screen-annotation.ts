@@ -1,15 +1,21 @@
 import { shortcutSelectionInputSchema, shortcutSelectionMaxBytes, shortcutSelectionResultSchema } from '@repo/api'
+import type { Lang } from '@repo/schema/library'
 import { checkedResponse, jsonBody, query, type MobileOperation } from './http'
 import { MobileError } from './errors'
+import { prepareDefinition, type DefinitionGenerationServices } from './definition-generation'
 
 export function createScreenAnnotationOperations(dependencies: {
     charge(userId: string, signal: AbortSignal): Promise<void>
-    generate(image: Uint8Array, signal: AbortSignal): Promise<unknown>
+    readSelection(
+        image: Uint8Array,
+        signal: AbortSignal,
+    ): Promise<{ quote: string; context: string; language: Lang } | null>
+    definitions: DefinitionGenerationServices
 }) {
     return {
         annotateShortcutSelection: async ({ request, subject, signal }) => {
             query(request, [])
-            const { image } = shortcutSelectionInputSchema.parse(await jsonBody(request, 2_670_000, signal))
+            const { image, format } = shortcutSelectionInputSchema.parse(await jsonBody(request, 2_670_000, signal))
             const jpeg = Buffer.from(image, 'base64')
             if (
                 jpeg.length < 4 ||
@@ -23,7 +29,27 @@ export function createScreenAnnotationOperations(dependencies: {
             }
             await dependencies.charge(subject.userId, signal)
             signal.throwIfAborted()
-            return checkedResponse(shortcutSelectionResultSchema, await dependencies.generate(jpeg, signal))
+            const selection = await dependencies.readSelection(jpeg, signal)
+            signal.throwIfAborted()
+            if (!selection) return { annotation: null }
+
+            const { quote, context, language } = selection
+            const generate = await prepareDefinition(dependencies.definitions, {
+                subject,
+                language,
+                context,
+                cacheVersion: 'browser-definition-v1',
+                signal,
+                prepaid: true,
+            })
+            const annotation = await generate(signal)
+            return checkedResponse(shortcutSelectionResultSchema, {
+                annotation: {
+                    selection: quote,
+                    explanation: annotation.definition.slice(0, 3000).toWellFormed(),
+                    ...(format === 'definition' ? { lookup: { language, annotation } } : {}),
+                },
+            })
         },
     } satisfies Record<string, MobileOperation>
 }

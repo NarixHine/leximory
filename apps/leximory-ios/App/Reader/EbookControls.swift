@@ -339,7 +339,6 @@ final class EbookPDFPreannotation: PDFAnnotation {
         self.prepared = prepared
         self.vertical = vertical
         super.init(bounds: bounds, forType: .ink, withProperties: nil)
-        color = UIColor.black.withAlphaComponent(0.22)
         shouldDisplay = false; shouldPrint = false
     }
     required init?(coder: NSCoder) { return nil }
@@ -371,8 +370,17 @@ final class EbookPDFPreannotation: PDFAnnotation {
         path.move(to: CGPoint(x: start.x - frame.minX, y: start.y - frame.minY))
         path.addLine(to: CGPoint(x: end.x - frame.minX, y: end.y - frame.minY))
         let stroke = underline ?? CAShapeLayer()
-        // PDF's dark-mode filter inverts the page and these strokes together.
-        color = UIColor.black.withAlphaComponent(LeximoryPalette.annotationUnderlineUI.resolvedColor(with: view.traitCollection).cgColor.alpha)
+        let traits = view.traitCollection
+        let tint = LeximoryPalette.annotationUnderlineUI.resolvedColor(with: traits)
+        if traits.userInterfaceStyle == .dark {
+            // Undo the page's inversion and hue rotation while preserving the stroke's opacity.
+            var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
+            tint.getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+            let offset = 1 - 2 * (0.213 * red + 0.715 * green + 0.072 * blue)
+            color = UIColor(red: red + offset, green: green + offset, blue: blue + offset, alpha: alpha)
+        } else {
+            color = tint
+        }
         let origin = surface.convert(CGPoint.zero, to: view)
         let unit = surface.convert(CGPoint(x: 1, y: 0), to: view)
         CATransaction.begin(); CATransaction.setDisableActions(true)

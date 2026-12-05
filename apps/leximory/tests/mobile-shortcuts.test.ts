@@ -10,45 +10,67 @@ import { testMobileHandler } from './helpers/mobile'
 
 const subject = mobileSubjectSchema.parse({ userId: 'reader' })
 
-test('Screen annotation sends the JPEG for contextual lookup only after authentication and quota authorization', async () => {
+test('Screen annotation passes verified text, context and language to the shared definition generator', async () => {
     const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xd9])
-    const annotation = { selection: 'bank', explanation: '这里指河岸。' }
+    const selection = { quote: 'banks', context: 'They camped on the [[banks]] of the river.', language: 'en' } as const
+    const definition = { lemma: 'bank', definition: '河岸', etymology: '来自古诺尔斯语。', cognates: null }
+    const annotation = { selection: 'banks', explanation: definition.definition }
     const charges: string[] = []
     let generated = 0
     let hasQuota = true
+    let hasSelection = true
     const operations = createScreenAnnotationOperations({
         async charge(userId) {
             charges.push(userId)
             if (!hasQuota) throw new MobileError('quota_exceeded')
         },
-        async generate(image) {
-            assert.equal(charges.length, 1)
+        async readSelection(image) {
+            assert.ok(charges.length > generated)
             assert.deepEqual(image, jpeg)
-            generated++
-            return { annotation }
+            return hasSelection ? selection : null
+        },
+        definitions: {
+            preferences: async () => ({ accent: 'British', limit: 10 }),
+            cached: async () => null,
+            cache: async () => {},
+            charge: async () => assert.fail('Screen lookups are already charged'),
+            async *generate(context, language, accent) {
+                assert.equal(context, selection.context)
+                assert.equal(language, selection.language)
+                assert.equal(accent, 'British')
+                generated++
+                yield `{{banks||${definition.lemma}||${definition.definition}||${definition.etymology}}}`
+            },
         },
     })
     const handle = testMobileHandler(operations, async () => ({ kind: 'authenticated', subject }))
-    const lookup = (image: string, signedIn = true) =>
+    const lookup = (image: string, signedIn = true, format?: 'definition') =>
         handle(
             new Request('https://leximory.test/api/mobile/v1/shortcuts/screen-annotation', {
                 method: 'POST',
                 headers: signedIn ? { authorization: 'Bearer verified' } : {},
-                body: JSON.stringify({ image }),
+                body: JSON.stringify({ image, format }),
             }),
         )
 
     assert.equal((await lookup(jpeg.toString('base64'), false)).status, 401)
     assert.equal((await lookup('aGVsbG8=')).status, 400)
     assert.deepEqual(charges, [])
-    const response = await lookup(jpeg.toString('base64'))
+    const response = await lookup(jpeg.toString('base64'), true, 'definition')
     assert.equal(response.status, 200)
     assert.equal(response.headers.get('cache-control'), 'private, no-store')
-    assert.deepEqual(await response.json(), { annotation })
+    assert.deepEqual(await response.json(), {
+        annotation: { ...annotation, lookup: { language: 'en', annotation: definition } },
+    })
     assert.deepEqual(charges, ['reader'])
+    const legacy = await lookup(jpeg.toString('base64'))
+    assert.deepEqual(await legacy.json(), { annotation })
+    hasSelection = false
+    const empty = await lookup(jpeg.toString('base64'), true, 'definition')
+    assert.deepEqual(await empty.json(), { annotation: null })
     hasQuota = false
     assert.equal((await lookup(jpeg.toString('base64'))).status, 429)
-    assert.equal(generated, 1)
+    assert.equal(generated, 2)
 })
 
 function harness(

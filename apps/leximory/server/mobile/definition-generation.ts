@@ -6,9 +6,13 @@ import { parseGeneratedDefinition } from './definitions'
 import { MobileError } from './errors'
 
 type GenerateDefinition = (signal: AbortSignal, delta?: (text: string) => void) => Promise<CompletedDefinition>
+export type DefinitionGenerationServices = Pick<
+    DefinitionServices,
+    'preferences' | 'cached' | 'cache' | 'charge' | 'generate'
+>
 
 export async function prepareDefinition(
-    services: DefinitionServices,
+    services: DefinitionGenerationServices,
     input: {
         subject: MobileSubject
         language: Lang
@@ -16,6 +20,7 @@ export async function prepareDefinition(
         cacheVersion: string
         signal: AbortSignal
         requestId?: string
+        prepaid?: true
     },
 ): Promise<GenerateDefinition> {
     const { accent, limit } = await services.preferences(input.subject)
@@ -24,7 +29,7 @@ export async function prepareDefinition(
         .digest('hex')
     const cached = await services.cached(key)
     input.signal.throwIfAborted()
-    if (!cached && !(await services.charge(input.subject, limit, input.requestId)))
+    if (!cached && !input.prepaid && !(await services.charge(input.subject, limit, input.requestId)))
         throw new MobileError('quota_exceeded')
     return async (signal, delta) => {
         signal.throwIfAborted()

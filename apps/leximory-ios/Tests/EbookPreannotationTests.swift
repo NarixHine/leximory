@@ -63,6 +63,7 @@ import LeximoryCore
         let view = LearningPDFView(frame: CGRect(x: 0, y: 0, width: 390, height: 844)); view.reader = reader
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let previous = scene.windows.first { $0.isKeyWindow }, window = UIWindow(windowScene: scene)
+        window.overrideUserInterfaceStyle = .light
         window.frame = view.frame; window.rootViewController = UIViewController(); window.rootViewController?.view.addSubview(view); window.makeKeyAndVisible()
         defer { window.isHidden = true; previous?.makeKey() }
         view.autoScales = true; view.document = document; view.layoutDocumentView()
@@ -86,12 +87,20 @@ import LeximoryCore
         #expect(!line.shouldRasterize)
         #expect(line.contentsScale >= view.traitCollection.displayScale)
         #expect(line.lineCap == .round)
+        let lightColor = LeximoryPalette.annotationUnderlineUI.resolvedColor(with: UITraitCollection(userInterfaceStyle: .light)).cgColor
+        #expect(line.strokeColor == lightColor)
         window.overrideUserInterfaceStyle = .dark
         try await wait { (line.strokeColor?.alpha ?? 0) > 0.4 }
-        #expect(abs((line.strokeColor?.alpha ?? 0) - 0.42) < 0.001)
+        let darkColor = UIColor(cgColor: try #require(line.strokeColor))
+        var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
+        #expect(darkColor.getRed(&red, green: &green, blue: &blue, alpha: &alpha))
+        #expect(abs(red * 255 - 42) < 1)
+        #expect(abs(green * 255 - 60) < 1)
+        #expect(abs(blue * 255 - 33) < 1)
+        #expect(abs(alpha - 0.55) < 0.001)
         #expect(line.superlayer === surface.layer)
         window.overrideUserInterfaceStyle = .light
-        try await wait { abs((line.strokeColor?.alpha ?? 0) - 0.22) < 0.001 }
+        try await wait { line.strokeColor == lightColor }
         let format = UIGraphicsImageRendererFormat(); format.scale = 3; format.preferredRange = .standard
         let image = UIGraphicsImageRenderer(size: line.bounds.size, format: format).image { context in
             line.render(in: context.cgContext)
@@ -233,7 +242,7 @@ import LeximoryCore
             readerAnnotationMarks([{id:'word',location:unit.location,start,length:quote.length,quote}]);
             const result = {units:units.length,strokes:layer.children.length,ruby:body.querySelectorAll('ruby').length,
               clean:!unit.text.includes('とうきょう'),position:JSON.stringify(origin)===JSON.stringify(readerPreloadState()),
-              text:unit.text,tapped,highlightTapped,stableStroke,immediateFeedback,neutral:color[0]===color[1]&&color[1]===color[2]&&color[3]>0&&color[3]<0.4,
+              text:unit.text,tapped,highlightTapped,stableStroke,immediateFeedback,lightColor:color,
               darkColor,darkPress,survivesHighlightRemoval,appearancePreservesStroke:stroke===layer.firstElementChild,
               restoredColor:getComputedStyle(stroke).backgroundColor.match(/[0-9.]+/g).map(Number),
               visible:rect.right>0&&rect.left<innerWidth&&rect.bottom>0&&rect.top<innerHeight,
@@ -265,10 +274,10 @@ import LeximoryCore
         #expect(result["tapped"] as? Bool == true)
         #expect(result["highlightTapped"] as? Bool == true)
         #expect(result["immediateFeedback"] as? Bool == true)
-        #expect(result["neutral"] as? Bool == true)
-        #expect(result["darkColor"] as? [Double] == [255, 255, 255, 0.42])
+        #expect(result["lightColor"] as? [Double] == [90, 113, 90, 0.37])
+        #expect(result["darkColor"] as? [Double] == [189, 207, 180, 0.55])
         #expect(result["darkPress"] as? [Double] == [161, 161, 170, 0.24])
-        #expect(result["restoredColor"] as? [Double] == [0, 0, 0, 0.22])
+        #expect(result["restoredColor"] as? [Double] == [90, 113, 90, 0.37])
         #expect(result["appearancePreservesStroke"] as? Bool == true)
         #expect(result["survivesHighlightRemoval"] as? Bool == true)
         #expect(result["visible"] as? Bool == true)

@@ -101,10 +101,16 @@ struct ShortcutAnnotationView: View {
 
 struct ShortcutMarkdownText: View {
     let content: String
-    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 17
+    var language: String? = nil
+    var baseSize: CGFloat = 17
+    @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1
 
     var body: some View {
-        let document = ArticleMarkdownDocument(content: content, size: size, language: "", typography: .system, bracketsInlineCode: true)
+        let source = language == nil ? content : content
+            .replacingOccurrences(of: #"<rp\b[^>]*>[\s\S]*?</rp>"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"<rt\b[^>]*>([\s\S]*?)</rt>"#, with: "（$1）", options: .regularExpression)
+        let document = ArticleMarkdownDocument(content: source, size: baseSize * scale, language: language ?? "",
+                                               typography: language == nil ? .system : .editorial, bracketsInlineCode: true)
         VStack(alignment: .leading, spacing: 6) {
             ForEach(document.blocks) { block in
                 HStack(alignment: .top, spacing: 8) {

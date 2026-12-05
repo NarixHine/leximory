@@ -6,6 +6,7 @@ import {
 } from 'ai'
 
 export const EVALUATION_MODEL = 'typesafe-ai/jev'
+export const VISION_EVALUATION_MODEL = 'typesafe-ai/jev-1.14.0'
 
 export const EVALUATION_STATE_CONTENT_LIMIT = 12000
 
@@ -18,11 +19,27 @@ export async function runEvaluation<const QUESTIONS extends Record<string, Exper
     state,
     questions,
     abortSignal,
+    image,
 }: {
     state: EvaluationState
     questions: QUESTIONS
     abortSignal?: AbortSignal
+    image?: { mediaType: 'image/jpeg'; data: string }
 }): Promise<{ answers: EvaluationAnswers<QUESTIONS> }> {
-    const { answers } = await evaluate({ model: EVALUATION_MODEL, state, questions, abortSignal })
+    const { answers } = await evaluate(
+        image
+            ? {
+                  model: VISION_EVALUATION_MODEL,
+                  state: [
+                      { type: 'text', text: JSON.stringify(state) },
+                      { type: 'file', ...image },
+                  ],
+                  questions,
+                  abortSignal,
+                  maxRetries: 0,
+                  providerOptions: { gateway: { zeroDataRetention: true } },
+              }
+            : { model: EVALUATION_MODEL, state, questions, abortSignal },
+    )
     return { answers }
 }

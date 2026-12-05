@@ -31,7 +31,7 @@ struct ScreenAnnotationIntent: AppIntent, ProgressReportingIntent {
         }
 
         progress.totalUnitCount = -1
-        progress.localizedDescription = "正在生成语境注释"
+        progress.localizedDescription = "正在理解语境"
         defer {
             progress.totalUnitCount = 1
             progress.completedUnitCount = 1
@@ -41,9 +41,9 @@ struct ScreenAnnotationIntent: AppIntent, ProgressReportingIntent {
         let client = MobileClient(baseURL: configuration.apiURL, token: { rejected in
             try await tokens.token(rejected: rejected)
         })
-        let annotation: ShortcutSelectionAnnotation?
+        let result: ShortcutWordResult?
         do {
-            annotation = try await client.annotateShortcutSelection(jpeg: jpeg)
+            result = try await client.annotateShortcutSelection(jpeg: jpeg)
         } catch {
             let cause = MobileClient.cause(of: error)
             if cause is CancellationError { throw cause }
@@ -52,17 +52,15 @@ struct ScreenAnnotationIntent: AppIntent, ProgressReportingIntent {
                 throw Failure.signIn
             }
             if service?.error.code == "quota_exceeded" { throw Failure.quota }
+            if service?.error.code == "language_unresolved" { throw Failure.language }
             if let connection = cause as? URLError,
                [.notConnectedToInternet, .networkConnectionLost].contains(connection.code) {
                 throw Failure.connection
             }
             throw Failure.unavailable
         }
-        guard let annotation else { throw Failure.noSelection }
-        return .result(
-            value: annotation.selection + "\n\n" + annotation.explanation,
-            view: ScreenAnnotationSnippet(selection: annotation.selection, explanation: annotation.explanation)
-        )
+        guard let result else { throw Failure.noSelection }
+        return .result(value: result.markdown, view: ScreenAnnotationSnippet(result: result))
     }
 
     private static func prepareScreenshot(_ file: IntentFile) async throws -> Data {
@@ -95,7 +93,7 @@ struct ScreenAnnotationIntent: AppIntent, ProgressReportingIntent {
     }
 
     private enum Failure: LocalizedError {
-        case permission, signIn, invalidScreenshot, noSelection, quota, connection, unavailable
+        case permission, signIn, invalidScreenshot, noSelection, language, quota, connection, unavailable
 
         var errorDescription: String? {
             switch self {
@@ -103,6 +101,7 @@ struct ScreenAnnotationIntent: AppIntent, ProgressReportingIntent {
             case .signIn: "请登录 Leximory 后再试。"
             case .invalidScreenshot: "这次没能获取截图。请回到要查询的页面，再运行一次。"
             case .noSelection: "请选中要查询的词句，再运行一次快捷指令。"
+            case .language: "这次没能识别所选文字的语言。请多选几个字后再试。"
             case .quota: "本月的注释额度已用完。你可以在 Leximory 的「账号」中查看额度。"
             case .connection: "连接中断，请检查网络后再试。"
             case .unavailable: "暂时无法生成语境注释，请稍后再试。"
@@ -112,20 +111,34 @@ struct ScreenAnnotationIntent: AppIntent, ProgressReportingIntent {
 }
 
 private struct ScreenAnnotationSnippet: View {
-    let selection: String
-    let explanation: String
+    let result: ShortcutWordResult
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @ScaledMetric(relativeTo: .title3) private var titleScale: CGFloat = 1
+
+    private var language: String { learningLanguageName(result.language) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(selection)
-                .font(.title3.weight(.semibold))
+            Text(result.annotation.lemma)
+                .font(LeximoryTypography.prose((sizeClass == .regular ? 22 : 20) * titleScale, language: language, bold: true))
                 .accessibilityAddTraits(.isHeader)
-            ShortcutMarkdownText(content: explanation)
+            section("释义", content: result.annotation.definition)
+            if let etymology = result.annotation.etymology, !etymology.isEmpty { section("语源", content: etymology) }
+            if let cognates = result.annotation.cognates, !cognates.isEmpty { section("同源词", content: cognates) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 16)
         .padding(.top, 4)
+        .foregroundStyle(LeximoryPalette.ink)
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func section(_ title: String, content: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).interfaceFont(14).foregroundStyle(.secondary)
+                .accessibilityAddTraits(.isHeader)
+            ShortcutMarkdownText(content: content, language: language, baseSize: sizeClass == .regular ? 17 : 16)
+        }
     }
 }
 #endif
