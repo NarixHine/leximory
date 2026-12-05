@@ -129,7 +129,7 @@ import LeximoryCore
         #expect(line.superlayer == nil)
         model.stop()
     }
-    @Test func verticalPDFDrawsOneRightSideUnderlineAndExpandsTheNativeRange() async throws {
+    @Test func verticalPDFDrawsOneRightSideUnderline() async throws {
         let bounds = CGRect(x: 0, y: 0, width: 390, height: 620)
         let data = UIGraphicsPDFRenderer(bounds: bounds).pdfData { context in
             context.beginPage()
@@ -137,14 +137,12 @@ import LeximoryCore
             for (index, glyph) in "東京の美術館。".enumerated() {
                 (String(glyph) as NSString).draw(at: CGPoint(x: 300, y: 70 + index * 22), withAttributes: attributes)
             }
-            ("Horizontal heading" as NSString).draw(at: CGPoint(x: 30, y: 40), withAttributes: attributes)
         }
         let document = try #require(PDFDocument(data: data)), page = try #require(document.page(at: 0))
         let text = try #require(page.string) as NSString
         let start = text.range(of: "東"), end = text.range(of: "京")
         try #require(start.location != NSNotFound && end.location != NSNotFound)
         let word = text.substring(with: NSUnionRange(start, end))
-        let character = try #require(page.selection(for: start))
         let transport = AnnotationTransport(quote: word)
         let client = MobileClient(baseURL: URL(string: "https://annotation.example")!, transport: transport, token: { _ in "test" })
         let model = EbookPreannotationModel(textID: "book", sourceVersion: "v1", client: client, settleDelay: .zero)
@@ -169,16 +167,6 @@ import LeximoryCore
         #expect(stroke.frame.minX + path.midX > surface.convert(rightEdge, from: view).x)
         let strokePoint = surface.convert(CGPoint(x: stroke.frame.minX + path.midX, y: stroke.frame.minY + path.midY), to: view)
         #expect(view.preannotation(at: strokePoint) === mark)
-
-        let layout = PDFTextLayout(page: page, text: text)
-        let expanded = try #require(layout.expandedSelection(character))
-        view.setCurrentSelection(expanded, animate: false)
-        #expect(view.currentSelection?.string == word)
-        #expect(reader.selection?.quote == word)
-        let phrase = try #require(layout.expandedSelection(expanded))
-        #expect(PDFHighlightExcerpt.reflow(phrase.string ?? "", language: "Japanese") == "東京の")
-        let heading = try #require(page.selection(for: text.range(of: "Horizontal")))
-        #expect(layout.expandedSelection(heading) == nil)
     }
     @Test(.timeLimit(.minutes(2)), arguments: [false, true], [false, true])
     func epubUnderlinesPreserveRubySourceAndPosition(japanese: Bool, longParagraph: Bool) async throws {

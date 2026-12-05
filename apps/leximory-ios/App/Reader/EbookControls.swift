@@ -98,7 +98,11 @@ struct EbookThemePicker: View {
             return
         }
         builder.replaceChildren(ofMenu: .root) { _ in [] }
-        source.presentSelectionMenu(elements: elements)
+        if let selection = reader.selection ?? reader.menuSelection {
+            // Keep the menu clear of PDFKit's handles above and below the range.
+            let anchor = source.convert(selection.rect, from: nil).insetBy(dx: 0, dy: -12)
+            ReadingGlassMenu.present(from: source, rect: anchor, elements: elements)
+        }
     }
     static func actions(reader: EbookReaderState, includeBookmark: Bool = true, includeSearch: Bool = true) -> [UIMenuElement] {
         let selection = reader.selection ?? reader.menuSelection
@@ -494,24 +498,6 @@ final class LearningPDFView: PDFView, @MainActor UIEditMenuInteractionDelegate {
         resignFirstResponder()
         return true
     }
-    func presentSelectionMenu(elements: [UIMenuElement]) {
-        guard let reader, let selection = reader.selection ?? reader.menuSelection else { return }
-        var actions = elements
-        var rect = convert(selection.rect, from: nil)
-        if let native = currentSelection, let page = native.pages.first, let text = page.string,
-           let expanded = PDFTextLayout(page: page, text: text as NSString).expandedSelection(native) {
-            let expand = UIAction(title: "扩选", image: UIImage(systemName: "text.append")) { [weak self] _ in
-                guard let self, let reader = self.reader, reader.selection == selection else { return }
-                self.setCurrentSelection(expanded, animate: false)
-                let nativeActions = ReadingSelectionMenu.copyAndLookupActions(elements)
-                self.presentSelectionMenu(elements: EbookLearningMenu.actions(reader: reader, includeSearch: false)
-                    + nativeActions + [EbookLearningMenu.searchAction(reader: reader)])
-            }
-            actions.insert(expand, at: 0)
-            rect = rect.insetBy(dx: 0, dy: -12)
-        }
-        ReadingGlassMenu.present(from: self, rect: rect, elements: actions)
-    }
     override func buildMenu(with builder: UIMenuBuilder) {
         super.buildMenu(with: builder)
         if let reader { EbookLearningMenu.insert(into: builder, reader: reader, source: self) }
@@ -580,12 +566,19 @@ final class LearningPDFView: PDFView, @MainActor UIEditMenuInteractionDelegate {
         if reader.drawingEnabled { return false }
         if let pdf = gestureRecognizer.view as? LearningPDFView {
             let point = touch.location(in: pdf)
+            let selection = pdf.currentSelection
+            if let selection, let page = pdf.page(for: point, nearest: false) {
+                let bounds = pdf.convert(selection.bounds(for: page), from: page)
+                if !bounds.isEmpty && bounds.insetBy(dx: -22, dy: -22).contains(point) {
+                    pdf.highlightAtTouchDown = nil
+                    return false
+                }
+            }
             let annotation = pdf.preannotation(at: point) != nil
-            let selecting = pdf.currentSelection != nil
-            pdf.highlightAtTouchDown = annotation || selecting ? nil : pdf.highlight(at: point)
-            if gestureRecognizer is UILongPressGestureRecognizer { return annotation && !selecting }
-            if annotation && !selecting { return false }
-            pdfSelectionActiveAtTouchDown = selecting || reader.selection != nil || reader.menuSelection != nil
+            pdf.highlightAtTouchDown = annotation ? nil : pdf.highlight(at: point)
+            if gestureRecognizer is UILongPressGestureRecognizer { return annotation }
+            if annotation { return false }
+            pdfSelectionActiveAtTouchDown = selection != nil || reader.selection != nil || reader.menuSelection != nil
             gestureRecognizer.cancelsTouchesInView = pdf.highlightAtTouchDown != nil
         }
         return true

@@ -86,8 +86,19 @@ actor ReviewFixtureTransport: ClientTransport {
             let words = translations.enumerated().map { index, item in ["id": "review-\(index)", "word": item["keyword"]!, "lang": "en", "lib": "fixture", "fields": ["original": item["keyword"]!, "lemma": item["keyword"]!, "definition": "A word remembered from your reading."]] }
             let completed = translations.filter { $0["status"] as? String == "complete" }.count
             let percentage = conversation["status"] as? String == "complete" ? 100 : completed * 12
-            payload = ["days": [["date": "2026-10-12", "displayDate": "10/12", "dayOfWeek": "Mon", "words": words, "count": 5,
-                                 "progressByLang": ["en": ["percentage": percentage, "conversationCompleted": percentage == 100]], "isToday": false]]]
+            var days: [[String: Any]] = [["date": "2026-10-12", "displayDate": "10/12", "dayOfWeek": "Mon", "words": words, "count": words.count,
+                                         "progressByLang": ["en": ["percentage": percentage, "conversationCompleted": percentage == 100]], "isToday": false]]
+            if ProcessInfo.processInfo.arguments.contains("--review-timeline-chart-fixture") {
+                let history = [("09", "Fri", 2, 100), ("08", "Thu", 4, 60), ("07", "Wed", 1, 0)]
+                for (day, weekday, count, progress) in history {
+                    let archivedWords = words.prefix(count).enumerated().map { index, word in
+                        word.merging(["id": "review-\(day)-\(index)"]) { _, id in id }
+                    }
+                    days.append(["date": "2026-10-\(day)", "displayDate": "10/\(day)", "dayOfWeek": weekday, "words": archivedWords, "count": count,
+                                 "progressByLang": ["en": ["percentage": progress, "conversationCompleted": progress == 100]], "isToday": false])
+                }
+            }
+            payload = ["days": days]
         }
         return (HTTPResponse(status: .ok, headerFields: [.contentType: "application/json"]), HTTPBody(try JSONSerialization.data(withJSONObject: payload)))
     }

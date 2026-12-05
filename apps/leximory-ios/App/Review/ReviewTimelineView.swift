@@ -28,23 +28,41 @@ struct ReviewTimelineView: View {
                         .displayFont(30, relativeTo: .largeTitle)
                         .foregroundStyle(.primary)
                         .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
                     if days.count > 1 {
                         Chart(Array(days.reversed().enumerated()), id: \.element.id) { index, day in
                             AreaMark(x: .value("日期", index), y: .value("词汇", day.count))
-                                .foregroundStyle(LinearGradient(stops: [.init(color: ReviewStyle.chart.opacity(0.3), location: 0.05), .init(color: ReviewStyle.chart.opacity(0), location: 0.95)], startPoint: .top, endPoint: .bottom))
+                                .foregroundStyle(.linearGradient(colors: [LeximoryPalette.ink.opacity(0.14), .clear], startPoint: .top, endPoint: .bottom))
                                 .interpolationMethod(.catmullRom(alpha: 0))
                             LineMark(x: .value("日期", index), y: .value("词汇", day.count))
-                                .foregroundStyle(ReviewStyle.chart).lineStyle(StrokeStyle(lineWidth: 1))
+                                .foregroundStyle(LeximoryPalette.ink)
+                                .lineStyle(StrokeStyle(lineWidth: 1))
                                 .interpolationMethod(.catmullRom(alpha: 0))
-                        }.chartXAxis(.hidden).chartYAxis(.hidden).chartXScale(domain: 0...max(1, days.count - 1), range: .plotDimension(padding: 0)).chartYScale(domain: 0...max(1, days.map(\.count).max() ?? 1))
-                            .frame(height: 112).padding(.vertical, 8)
-                            .accessibilityLabel("每日已存词汇数量")
+                        }
+                        .chartXAxis(.hidden)
+                        .chartYAxis(.hidden)
+                        .chartXScale(domain: 0...(days.count - 1), range: .plotDimension(padding: 0))
+                        .chartYScale(domain: 0...max(1, days.map(\.count).max() ?? 1))
+                        .frame(height: 112)
+                        .padding(.vertical, 8)
+                        .mask {
+                            GeometryReader { geometry in
+                                let inset = min(0.5, 16 / max(1, geometry.size.width))
+                                LinearGradient(stops: [
+                                    .init(color: .clear, location: 0),
+                                    .init(color: .black, location: inset),
+                                    .init(color: .black, location: 1 - inset),
+                                    .init(color: .clear, location: 1)
+                                ], startPoint: .leading, endPoint: .trailing)
+                            }
+                        }
+                        .accessibilityLabel("每日已存词汇数量")
                     }
                     if !hasLoaded { ProgressView().frame(maxWidth: .infinity).padding(60) }
                     if hasLoaded && !loading && days.isEmpty {
-                        LeximoryUnavailableView("还没有可复习的词汇", systemImage: "leaf", message: "阅读时保存词汇，明天在这里回忆旧知。")
+                        LeximoryUnavailableView("还没有可复习的词汇", systemImage: ReviewStyle.symbol, message: "阅读时保存词汇，明天在这里回忆旧知。")
                     }
-                    LazyVStack(alignment: .leading, spacing: 12) {
+                    LazyVStack(alignment: .leading, spacing: 8) {
                         ForEach(days) { day in
                             dayRow(day)
                         }
@@ -54,8 +72,14 @@ struct ReviewTimelineView: View {
                                 .onDisappear { paginationVisible = false }
                         }
                     }
-                }.padding(.horizontal, 24).padding(.top, 20).padding(.bottom, 32).frame(maxWidth: 720).frame(maxWidth: .infinity)
-            }.safeAreaPadding(.bottom, chromeHeight).background(LeximoryPalette.paper).scrollBounceBehavior(.basedOnSize)
+                }
+                .padding(LeximoryLayout.pageInset)
+                .frame(maxWidth: LeximoryLayout.libraryMeasure)
+                .frame(maxWidth: .infinity)
+            }
+                .safeAreaPadding(.bottom, chromeHeight)
+                .background(Color(uiColor: .systemGroupedBackground))
+                .scrollBounceBehavior(.basedOnSize)
                 .refreshable { await load(reset: true) }
                 .onChange(of: progressOverrides) { Task { await cache() } }
                 .onChange(of: loading) { _, value in
@@ -85,16 +109,16 @@ struct ReviewTimelineView: View {
     private var dateWidth: CGFloat { sizeClass == .regular ? 64 : 40 }
 
     private func dayRow(_ day: ReviewDay) -> some View {
-        HStack(alignment: .top, spacing: 24) {
+        HStack(alignment: .top, spacing: 16) {
             VStack(alignment: .trailing, spacing: 5) {
-                Text(day.dayOfWeek).interfaceFont(12)
-                    .foregroundStyle(day.isToday ? LeximoryPalette.ink : ReviewStyle.meta)
+                Text(day.dayOfWeek).interfaceFont(12, style: .caption1)
+                    .foregroundStyle(.secondary)
                 Text(String(day.date.dropFirst(5)).replacingOccurrences(of: "-", with: "/")).interfaceFont(day.isToday ? 20 : 14)
-                    .foregroundStyle(day.isToday ? LeximoryPalette.ink : LeximoryPalette.muted).monospacedDigit()
+                    .foregroundStyle(day.isToday ? .primary : .secondary).monospacedDigit()
             }.frame(width: dateWidth, alignment: .trailing).padding(.top, 4)
-            VStack(alignment: .leading, spacing: day.isToday ? 12 : 8) {
+            VStack(alignment: .leading, spacing: day.isToday ? 12 : 2) {
                 if day.isToday {
-                    Text("今日 \(day.count) 词").interfaceFont(14, style: .subheadline).foregroundStyle(ReviewStyle.word)
+                    LeximorySectionHeader("今日 \(day.count) 词")
                 }
                 ReviewFlowLayout {
                     ForEach(day.words) { word in
@@ -102,36 +126,46 @@ struct ReviewTimelineView: View {
                     }
                 }
                 if !day.isToday {
-                    ReviewFlowLayout(spacing: 12, rowSpacing: 0) {
+                    VStack(spacing: 0) {
                         ForEach(day.progressByLang.keys.sorted(), id: \.self) { lang in
-                            let progress = progressOverrides[ReviewSelection(date: day.date, language: lang).id] ?? day.progressByLang[lang]
-                            Button { open(ReviewSelection(date: day.date, language: lang)) } label: {
-                                ReviewProgressView(value: progress?.percentage ?? 0, language: lang,
-                                                   conversationCompleted: progress?.conversationCompleted ?? false)
-                                    .frame(minHeight: 44, alignment: .top).contentShape(.rect)
-                            }.buttonStyle(.plain)
-                                .accessibilityLabel("\(learningLanguageName(lang))，复习进度 \(progress?.percentage ?? 0)%")
+                            let selection = ReviewSelection(date: day.date, language: lang)
+                            let progress = progressOverrides[selection.id] ?? day.progressByLang[lang]
+                            let row = ReviewProgressRow(value: progress?.percentage ?? 0,
+                                language: LearningLanguageLabels.chineseName(for: lang),
+                                conversationCompleted: progress?.conversationCompleted ?? false)
+                            Button { open(selection) } label: {
+                                row
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(row.spokenLabel)
+                            .accessibilityHint("打开当天的复习练习")
                         }
                     }
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.vertical, day.isToday ? 20 : 4)
-        .padding(.horizontal, day.isToday ? 20 : 0)
+        .padding(.vertical, day.isToday ? 16 : 4)
+        .padding(.horizontal, 16)
         .background {
             if day.isToday {
-                RoundedRectangle(cornerRadius: 16).fill(ReviewStyle.today)
-                    .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(ReviewStyle.todayBorder, lineWidth: 1) }
+                RoundedRectangle(cornerRadius: 24).fill(Color(uiColor: .secondarySystemGroupedBackground))
             }
-        }.padding(.horizontal, day.isToday ? -16 : 0)
+        }
     }
 
     private func wordPill(_ word: ReviewDay.Word, today: Bool) -> some View {
         Button { selectedWord = word } label: {
             Text(word.word).font(LeximoryTypography.prose(today ? 18 : 14, language: learningLanguageName(word.lang)))
-                .foregroundStyle(ReviewStyle.word).fixedSize(horizontal: false, vertical: true)
+                .foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 12).padding(.vertical, 8)
-                .frame(minHeight: 36).background(ReviewStyle.pill, in: .rect(cornerRadius: 16))
+                .frame(minHeight: 36)
+                .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 16))
+                .overlay {
+                    if today {
+                        RoundedRectangle(cornerRadius: 16)
+                            .strokeBorder(Color(uiColor: .separator), lineWidth: 0.5)
+                    }
+                }
                 .frame(minWidth: 44, minHeight: 44).contentShape(.rect)
         }.buttonStyle(.plain).disabled(word.fields == nil).accessibilityIdentifier("review-word-" + word.id)
             .popover(isPresented: Binding(get: { selectedWord?.id == word.id }, set: { if !$0 { selectedWord = nil } })) {
@@ -150,7 +184,9 @@ struct ReviewTimelineView: View {
                                     Task { await cache() }
                                 }
                             }
-                        }.id(word.id).presentationCompactAdaptation(.sheet).presentationDragIndicator(.visible)
+                        }
+                        .id(word.id)
+                        .presentationCompactAdaptation(.sheet)
                 }
             }
     }

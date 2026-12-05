@@ -260,13 +260,14 @@ struct FolderEditorSheet: View {
     @State private var error: String?
     @State private var requestID = UUID().uuidString
     @ScaledMetric(relativeTo: .body) private var compactHeight = 210.0
-    private let languages = [("en", "英语"), ("fr", "法语"), ("ja", "日语"), ("zh", "古汉语"), ("nl", "其他")]
     var body: some View {
         NavigationStack {
             Form {
                 TextField("名称", text: $name).tint(.blue)
                 if library == nil {
-                    Picker("语言", selection: $language) { ForEach(languages, id: \.0) { code, label in Text(label).tag(code) } }
+                    Picker("语言", selection: $language) {
+                        ForEach(LearningLanguageLabels.chineseNames, id: \.code) { code, label in Text(label).tag(code) }
+                    }
                 }
             }
             .navigationTitle(library == nil ? "新建文件夹" : "重新命名").navigationBarTitleDisplayMode(.inline)

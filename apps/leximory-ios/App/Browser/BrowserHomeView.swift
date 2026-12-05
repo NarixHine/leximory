@@ -111,7 +111,7 @@ struct BrowserHomeView: View {
             case .browse: "globe.asia.australia.fill"
             case .bookmarks: "bookmark.fill"
             case .ebook: "book.closed.fill"
-            case .review: "leaf.fill"
+            case .review: ReviewStyle.filledSymbol
             }
         }
 
@@ -129,7 +129,7 @@ struct BrowserHomeView: View {
             case .browse: (0xE0EBDC, 0x222D26)
             case .bookmarks: (0xDFEDE5, 0x1D2D2A)
             case .ebook: (0xDEECEE, 0x202E35)
-            case .review: (0xE3E8F5, 0x272D3B)
+            case .review: (0xE9EDDA, 0x282E21)
             }
         }
 
@@ -138,7 +138,7 @@ struct BrowserHomeView: View {
             case .browse: (0xC0D6BD, 0x3B5141)
             case .bookmarks: (0xBDD8C9, 0x365348)
             case .ebook: (0xBED8DD, 0x3B5560)
-            case .review: (0xC9D3EC, 0x444E68)
+            case .review: (0xCED9B7, 0x48553D)
             }
         }
 
@@ -147,7 +147,7 @@ struct BrowserHomeView: View {
             case .browse: 0x98C9A3
             case .bookmarks: 0xBFD8BD
             case .ebook: dark ? 0xA5D1DA : 0xB5D2D6
-            case .review: dark ? 0xB1C3E5 : 0xB2C4DB
+            case .review: dark ? 0xB9CD9D : 0xB6C69B
             }
         }
 
@@ -155,7 +155,7 @@ struct BrowserHomeView: View {
             switch self {
             case .browse, .bookmarks: 0xDDE7C7
             case .ebook: 0xD2E6EC
-            case .review: 0xD7E1F3
+            case .review: 0xE1E8D0
             }
         }
     }

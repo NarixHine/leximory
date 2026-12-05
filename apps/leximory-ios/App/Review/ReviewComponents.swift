@@ -1,21 +1,15 @@
 import SwiftUI
 
-/// The review page intentionally follows the web's muted vocabulary palette.
 enum ReviewStyle {
+    static let symbol = "text.rectangle"
+    static let filledSymbol = "text.rectangle.fill"
+
+    // Exercises follow the web's muted vocabulary palette.
     static let word = color(0x455745, 0xCECDC3)
-    static let meta = color(0x9CAEA1, 0x878580)
-    static let language = color(0x768C75, 0xA1A1AA)
-    static let pill = color(0xF5F7F5, 0x27272A)
     static let segment = color(0xE7ECE7, 0x3F3F46)
-    static let today = color(0xFCFCFD, 0x18181B)
     static let composer = LeximoryPalette.cover
     static let success = LeximoryPalette.sage
-    static let todayBorder = color(0xF3F4F6, 0x27272A)
-    static let chart = color(0x6B7280, 0xA1A1AA)
 
-    static func mono(_ size: CGFloat) -> Font {
-        .custom("SpaceMono-Regular", size: size, relativeTo: .caption)
-    }
     private static func color(_ light: UInt32, _ dark: UInt32) -> Color {
         Color(uiColor: UIColor { traits in
             let value = traits.userInterfaceStyle == .dark ? dark : light
@@ -56,28 +50,84 @@ struct ReviewFlowLayout: Layout {
     }
 }
 
-struct ReviewProgressView: View {
+struct ReviewProgressRow: View {
     let value: Int
-    var language: String? = nil
-    var conversationCompleted = false
+    let language: String
+    let conversationCompleted: Bool
+
+    private var verb: String { value == 0 ? "开始" : "继续" }
+    var spokenLabel: String { "\(verb)\(language)词汇复习，复习进度 \(value)%" }
 
     var body: some View {
-        let state = value < 1 ? 0 : value < 30 ? 1 : value < 60 ? 2 : 3
-        HStack(spacing: 8) {
-            if let language { Text(language.uppercased()).font(ReviewStyle.mono(14)).foregroundStyle(ReviewStyle.language) }
-            HStack(spacing: 2) {
-                ForEach(1...3, id: \.self) { step in
-                    UnevenRoundedRectangle(topLeadingRadius: step == 1 ? 4 : 0,
-                                           bottomLeadingRadius: step == 1 ? 4 : 0,
-                                           bottomTrailingRadius: step == 3 ? 4 : 0,
-                                           topTrailingRadius: step == 3 ? 4 : 0)
-                        .fill(state >= step ? ReviewStyle.meta : ReviewStyle.segment)
-                        .frame(width: 32, height: 8)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                title.fixedSize(horizontal: true, vertical: false)
+                guide
+                indicators
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                title.fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    guide
+                    indicators
                 }
             }
-            Image(systemName: conversationCompleted ? "star.fill" : state >= 3 ? "star" : "cursorarrow.rays")
-                .font(.system(size: 16, weight: .regular)).foregroundStyle(ReviewStyle.meta)
-        }.accessibilityElement(children: .ignore).accessibilityLabel("复习进度 \(value)%")
+        }
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .contentShape(.rect)
+    }
+
+    private var title: some View {
+        let name = Text(language).foregroundStyle(LeximoryPalette.ink)
+        return Text("\(verb)\(name)词汇复习")
+            .displayFont(15, relativeTo: .subheadline)
+            .foregroundStyle(.secondary)
+    }
+
+    private var guide: some View {
+        GeometryReader { geometry in
+            Path { path in
+                path.move(to: CGPoint(x: 0, y: 0.5))
+                path.addLine(to: CGPoint(x: geometry.size.width, y: 0.5))
+            }
+            .stroke(Color(uiColor: .separator), style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+        }
+        .frame(minWidth: 12, maxWidth: .infinity)
+        .frame(height: 1)
+        .accessibilityHidden(true)
+    }
+
+    private var indicators: some View {
+        let state = value < 1 ? 0 : value < 30 ? 1 : value < 60 ? 2 : 3
+        return HStack(spacing: 8) {
+            HStack(spacing: 2) {
+                ForEach(1...3, id: \.self) { step in
+                    let reached = state >= step
+                    let segment = UnevenRoundedRectangle(topLeadingRadius: step == 1 ? 4 : 0,
+                                                         bottomLeadingRadius: step == 1 ? 4 : 0,
+                                                         bottomTrailingRadius: step == 3 ? 4 : 0,
+                                                         topTrailingRadius: step == 3 ? 4 : 0)
+                    segment.fill(reached ? .white : Color(uiColor: .systemGray3))
+                        .overlay {
+                            if reached {
+                                segment.strokeBorder(Color(uiColor: .separator), lineWidth: 0.5)
+                            }
+                        }
+                        .frame(width: 18, height: 8)
+                }
+            }
+            if state == 3 {
+                Image(systemName: conversationCompleted ? "star.fill" : "star")
+                    .font(.footnote)
+            }
+            Image(systemName: "chevron.forward")
+                .font(.footnote.weight(.semibold))
+                .imageScale(.small)
+                .foregroundStyle(.secondary)
+        }
+        .fixedSize()
+        .accessibilityHidden(true)
     }
 }
 

@@ -1,5 +1,4 @@
 import PDFKit
-import NaturalLanguage
 
 struct PDFTextLayout {
     struct Segment {
@@ -72,55 +71,5 @@ struct PDFTextLayout {
 
     private func glyphBounds(_ range: NSRange) -> CGRect? {
         page.selection(for: range)?.bounds(for: page)
-    }
-
-    func expandedSelection(_ selection: PDFSelection) -> PDFSelection? {
-        guard selection.pages.count == 1, selection.pages.first === page, selection.numberOfTextRanges(on: page) == 1 else { return nil }
-        let range = selection.range(at: 0, on: page)
-        guard range.location != NSNotFound, range.length > 0, range.length < 1024,
-              NSMaxRange(range) <= text.length, let head = glyph(in: range),
-              let tail = glyph(in: range, backwards: true) else { return nil }
-
-        let window = text.rangeOfComposedCharacterSequences(for: NSRange(
-            max(0, head.location - 48)..<min(text.length, NSMaxRange(tail) + 48)))
-        guard let nearby = page.selection(for: window),
-              let column = segments(for: nearby).first(where: {
-                  $0.vertical && NSLocationInRange(tail.location, $0.range)
-              }) else { return nil }
-        // Tokenize the column without PDFKit's line breaks, retaining a mapping back
-        // to its original UTF-16 offsets for the actual PDFSelection.
-        var columnText = ""
-        var offsets: [Int] = []
-        let source = text.substring(with: column.range)
-        var index = column.range.location
-        for character in source {
-            let length = character.utf16.count
-            if !character.isNewline {
-                columnText.append(character)
-                offsets.append(contentsOf: index..<(index + length))
-            }
-            index += length
-        }
-        guard let end = offsets.firstIndex(of: tail.location),
-              let endIndex = Range(NSRange(location: end, length: tail.length), in: columnText)?.lowerBound else { return nil }
-        let tokenizer = NLTokenizer(unit: .word)
-        tokenizer.string = columnText
-        tokenizer.setLanguage(.japanese)
-        let token = NSRange(tokenizer.tokenRange(at: endIndex), in: columnText)
-        if head == tail, token.length > 0, NSLocationInRange(end, token), NSMaxRange(token) <= offsets.count {
-            let word = offsets[token.location]..<(offsets[NSMaxRange(token) - 1] + 1)
-            if word.lowerBound < head.location || word.upperBound > NSMaxRange(tail) {
-                return page.selection(for: NSRange(word))
-            }
-        }
-        let after = NSMaxRange(tail)
-        guard after < NSMaxRange(column.range), let next = glyph(in: NSRange(after..<NSMaxRange(column.range))),
-              let nextOffset = offsets.firstIndex(of: next.location),
-              let nextIndex = Range(NSRange(location: nextOffset, length: next.length), in: columnText)?.lowerBound else { return nil }
-        let nextToken = NSRange(tokenizer.tokenRange(at: nextIndex), in: columnText)
-        let endOfWord = NSLocationInRange(nextOffset, nextToken) && NSMaxRange(nextToken) <= offsets.count
-            ? offsets[NSMaxRange(nextToken) - 1] + 1 : NSMaxRange(next)
-        let expanded = NSRange(head.location..<max(NSMaxRange(next), endOfWord))
-        return expanded.length <= 1024 ? page.selection(for: expanded) : nil
     }
 }

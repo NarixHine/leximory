@@ -152,7 +152,7 @@ struct BrowserEntry: Identifiable {
         case .home: "house"
         case .bookmarks: "bookmark"
         case .account: "person.crop.circle"
-        case .review, .reviewSession: "leaf"
+        case .review, .reviewSession: ReviewStyle.symbol
         case .web: "globe"
         case .document(let document): document.text.format == "ebook" ? "book.closed" : "doc.text"
         }

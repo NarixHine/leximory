@@ -363,11 +363,7 @@ struct DefinitionView: View {
             } else {
                 if !waiting {
                     HStack(alignment: .center, spacing: 10) {
-                        Text(lemma).font(LeximoryTypography.prose(sizeClass == .regular ? 22 : 20, language: language, bold: true))
-                            .foregroundStyle(LeximoryPalette.ink).textSelection(.enabled).tint(.blue)
-                            .lineLimit(item.isDynamic ? 3 : nil)
-                            .accessibilityAddTraits(.isHeader)
-                            .accessibilityIdentifier("definition-headword")
+                        AnnotationHeadword(text: lemma, language: language, lineLimit: item.isDynamic ? 3 : nil)
                         Spacer(minLength: 0)
                         if model.isGenerating, client != nil, !requiresGuestConsent {
                             ProgressView().controlSize(.mini).tint(.secondary)
@@ -415,13 +411,7 @@ struct DefinitionView: View {
     private var trayContent: some View {
         Group {
             if isPopover {
-                ViewThatFits(in: .vertical) {
-                    definitionContents
-                    ScrollView { definitionContents }
-                        .scrollBounceBehavior(.basedOnSize)
-                        .scrollDismissesKeyboard(.interactively)
-                }
-                .frame(idealWidth: 400, maxWidth: 400, alignment: .topLeading)
+                AnnotationPopoverContent(content: definitionContents)
             } else {
                 trayLayout
             }
@@ -630,13 +620,53 @@ struct DefinitionView: View {
         }
     }
     private func section(_ title: String, content: String) -> some View {
+        AnnotationDefinitionSection(title: title, content: content, size: bodyBaseSize, language: language)
+    }
+}
+
+struct AnnotationHeadword: View {
+    let text: String
+    let language: String
+    var lineLimit: Int? = nil
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    var body: some View {
+        Text(text)
+            .font(LeximoryTypography.prose(sizeClass == .regular ? 22 : 20, language: language, bold: true))
+            .foregroundStyle(LeximoryPalette.ink).textSelection(.enabled).tint(.blue)
+            .lineLimit(lineLimit)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("definition-headword")
+    }
+}
+
+struct AnnotationDefinitionSection: View {
+    let title: String
+    let content: String
+    let size: CGFloat
+    let language: String
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title).interfaceFont(14).foregroundStyle(.secondary)
-            AnnotationMarkdownText(content: content, size: bodyBaseSize, language: language)
+            AnnotationMarkdownText(content: content, size: size, language: language)
                 .foregroundStyle(LeximoryPalette.ink)
         }
     }
+}
 
+struct AnnotationPopoverContent<Content: View>: View {
+    let content: Content
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            content
+            ScrollView { content }
+                .scrollBounceBehavior(.basedOnSize)
+                .scrollDismissesKeyboard(.interactively)
+        }
+        .frame(idealWidth: 400, maxWidth: 400, alignment: .topLeading)
+    }
 }
 
 struct DefinitionPrimaryButtonStyle: ButtonStyle {
