@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 
 struct ScreenAnnotationIntent: AppIntent, ProgressReportingIntent {
     static let title: LocalizedStringResource = "注释屏幕选区"
-    static let description = IntentDescription("根据截图中的选区和上下文解释词句。", resultValueName: "语境注释（Markdown）")
+    static let description = IntentDescription("结合屏幕上的上下文解释选中的词句。", resultValueName: "语境注释")
     static let supportedModes: IntentModes = .background
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let permissionKey = "screenAnnotation.allowsSharingScreenshot"
@@ -15,7 +15,7 @@ struct ScreenAnnotationIntent: AppIntent, ProgressReportingIntent {
     @Parameter(
         title: "截图",
         supportedTypeIdentifiers: ["public.image"],
-        requestValueDialog: "请传入截取屏幕操作的截图。",
+        requestValueDialog: "请提供要查询的屏幕截图。",
         inputConnectionBehavior: .connectToPreviousIntentResult
     )
     var screenshot: IntentFile
@@ -31,13 +31,13 @@ struct ScreenAnnotationIntent: AppIntent, ProgressReportingIntent {
         }
 
         progress.totalUnitCount = -1
-        progress.localizedDescription = "正在理解选中文字"
+        progress.localizedDescription = "正在生成语境注释"
         defer {
             progress.totalUnitCount = 1
             progress.completedUnitCount = 1
         }
 
-        let jpeg = try Self.prepareScreenshot(screenshot)
+        let jpeg = try await Self.prepareScreenshot(screenshot)
         let client = MobileClient(baseURL: configuration.apiURL, token: { rejected in
             try await tokens.token(rejected: rejected)
         })
@@ -52,6 +52,10 @@ struct ScreenAnnotationIntent: AppIntent, ProgressReportingIntent {
                 throw Failure.signIn
             }
             if service?.error.code == "quota_exceeded" { throw Failure.quota }
+            if let connection = cause as? URLError,
+               [.notConnectedToInternet, .networkConnectionLost].contains(connection.code) {
+                throw Failure.connection
+            }
             throw Failure.unavailable
         }
         guard let annotation else { throw Failure.noSelection }
@@ -61,20 +65,26 @@ struct ScreenAnnotationIntent: AppIntent, ProgressReportingIntent {
         )
     }
 
-    private static func prepareScreenshot(_ file: IntentFile) throws -> Data {
-        let options = [kCGImageSourceShouldCache: false] as CFDictionary
-        let source = if let url = file.fileURL {
-            CGImageSourceCreateWithURL(url as CFURL, options)
-        } else {
-            CGImageSourceCreateWithData(file.data as CFData, options)
+    private static func prepareScreenshot(_ file: IntentFile) async throws -> Data {
+        let type = file.availableContentTypes.first { $0.conforms(to: .image) } ?? file.type ?? .image
+        let screenshot: Data
+        do {
+            screenshot = try await file.data(contentType: type)
+        } catch {
+            try Task.checkCancellation()
+            throw Failure.invalidScreenshot
         }
-        guard let source, let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: 2300,
-        ] as CFDictionary) else { throw Failure.invalidScreenshot }
+        guard let source = CGImageSourceCreateWithData(
+            screenshot as CFData, [kCGImageSourceShouldCache: false] as CFDictionary
+        ) else { throw Failure.invalidScreenshot }
 
-        for quality in [0.86, 0.65] {
+        for (size, quality) in [(2300, 0.86), (2300, 0.65), (1600, 0.65)] {
+            try Task.checkCancellation()
+            guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: size,
+            ] as CFDictionary) else { throw Failure.invalidScreenshot }
             let data = NSMutableData()
             guard let destination = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil)
             else { throw Failure.invalidScreenshot }
@@ -85,15 +95,16 @@ struct ScreenAnnotationIntent: AppIntent, ProgressReportingIntent {
     }
 
     private enum Failure: LocalizedError {
-        case permission, signIn, invalidScreenshot, noSelection, quota, unavailable
+        case permission, signIn, invalidScreenshot, noSelection, quota, connection, unavailable
 
         var errorDescription: String? {
             switch self {
-            case .permission: "请在 Leximory 的「账号 → 语境注释」中允许发送截图。"
-            case .signIn: "请先登录 Leximory。"
-            case .invalidScreenshot: "无法读取截图，请重新运行快捷指令。"
-            case .noSelection: "截图里没有清晰的选区。请保持文字选中，再运行一次。"
-            case .quota: "本月 AI 注解额度已用完。"
+            case .permission: "请在 Leximory 的「账号 → 语境注释」中打开「允许发送截图」。"
+            case .signIn: "请登录 Leximory 后再试。"
+            case .invalidScreenshot: "这次没能获取截图。请回到要查询的页面，再运行一次。"
+            case .noSelection: "请选中要查询的词句，再运行一次快捷指令。"
+            case .quota: "本月的注释额度已用完。你可以在 Leximory 的「账号」中查看额度。"
+            case .connection: "连接中断，请检查网络后再试。"
             case .unavailable: "暂时无法生成语境注释，请稍后再试。"
             }
         }
