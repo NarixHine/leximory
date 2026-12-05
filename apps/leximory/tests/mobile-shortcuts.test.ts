@@ -3,11 +3,54 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { mobileSubjectSchema } from '@repo/schema/mobile'
 import { createShortcutOperations, type ShortcutStore, type ShortcutWordResult } from '../server/mobile/shortcuts'
+import { createScreenAnnotationOperations } from '../server/mobile/screen-annotation'
 import type { CompletedDefinition, DefinitionServices } from '../server/mobile/definitions'
 import { MobileError } from '../server/mobile/errors'
 import { testMobileHandler } from './helpers/mobile'
 
 const subject = mobileSubjectSchema.parse({ userId: 'reader' })
+
+test('Screen annotation sends the JPEG for contextual lookup only after authentication and quota authorization', async () => {
+    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xd9])
+    const annotation = { selection: 'bank', explanation: '这里指河岸。' }
+    const charges: string[] = []
+    let generated = 0
+    let hasQuota = true
+    const operations = createScreenAnnotationOperations({
+        async charge(userId) {
+            charges.push(userId)
+            if (!hasQuota) throw new MobileError('quota_exceeded')
+        },
+        async generate(image) {
+            assert.equal(charges.length, 1)
+            assert.deepEqual(image, jpeg)
+            generated++
+            return { annotation }
+        },
+    })
+    const handle = testMobileHandler(operations, async () => ({ kind: 'authenticated', subject }))
+    const lookup = (image: string, signedIn = true) =>
+        handle(
+            new Request('https://leximory.test/api/mobile/v1/shortcuts/screen-annotation', {
+                method: 'POST',
+                headers: signedIn ? { authorization: 'Bearer verified' } : {},
+                body: JSON.stringify({ image }),
+            }),
+        )
+
+    assert.equal((await lookup(jpeg.toString('base64'), false)).status, 401)
+    assert.equal((await lookup('aGVsbG8=')).status, 400)
+    assert.deepEqual(charges, [])
+    const response = await lookup(jpeg.toString('base64'))
+    assert.equal(response.status, 200)
+    assert.equal(response.headers.get('cache-control'), 'private, no-store')
+    assert.deepEqual(await response.json(), { annotation })
+    assert.deepEqual(charges, ['reader'])
+    hasQuota = false
+    assert.equal((await lookup(jpeg.toString('base64'))).status, 429)
+    assert.equal(generated, 1)
+})
+
 function harness(
     options: {
         quota?: boolean

@@ -55,6 +55,7 @@ async function main() {
         folders: ['createFolder', 'renameFolder', 'libraryArchive'],
         review: ['reviewTimeline', 'reviewCheck', 'reviewStart', 'reviewTranslation', 'reviewConversation'],
         shortcuts: ['saveShortcutWord'],
+        'screen-annotation': ['annotateShortcutSelection'],
     }
     const files = new Map<string, string[]>()
     const operationSchema = z.object({ operationId: z.string() })

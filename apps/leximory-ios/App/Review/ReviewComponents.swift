@@ -3,6 +3,7 @@ import SwiftUI
 enum ReviewStyle {
     static let symbol = "text.rectangle"
     static let filledSymbol = "text.rectangle.fill"
+    static let timelineGap: CGFloat = 8
 
     // Exercises follow the web's muted vocabulary palette.
     static let word = color(0x455745, 0xCECDC3)
@@ -21,7 +22,7 @@ enum ReviewStyle {
 
 /// Content-sized wrapping, matching the web's flex-wrap rows at any text size.
 struct ReviewFlowLayout: Layout {
-    var spacing: CGFloat = 8
+    var spacing: CGFloat = ReviewStyle.timelineGap
     var rowSpacing: CGFloat = 8
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -73,8 +74,8 @@ struct ReviewProgressRow: View {
                 }
             }
         }
-        .padding(.vertical, 6)
-        .frame(maxWidth: .infinity, minHeight: 44)
+        .padding(.vertical, ReviewStyle.timelineGap / 2)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(.rect)
     }
 

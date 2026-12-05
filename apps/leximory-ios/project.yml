@@ -32,6 +32,7 @@ targets:
             base:
                 PRODUCT_BUNDLE_IDENTIFIER: com.leximory.reader
                 CODE_SIGN_ENTITLEMENTS: Leximory.entitlements
+                LEXIMORY_SCREEN_ANNOTATION_SHORTCUT_URL: 'https://www.icloud.com/shortcuts/9672204145a1443ba52de3af3ca76f31'
                 'PRODUCT_BUNDLE_IDENTIFIER[sdk=macosx*]': com.leximory.reader.mac
                 'CODE_SIGN_ENTITLEMENTS[sdk=macosx*]': LeximoryMac.entitlements
                 MARKETING_VERSION: 0.1.0
@@ -42,6 +43,7 @@ targets:
             path: Info.plist
             properties:
                 CFBundleDisplayName: Leximory
+                LeximoryScreenAnnotationShortcutURL: $(LEXIMORY_SCREEN_ANNOTATION_SHORTCUT_URL)
                 CFBundleDocumentTypes:
                     - CFBundleTypeName: PDF document
                       CFBundleTypeRole: Viewer

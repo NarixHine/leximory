@@ -26,6 +26,23 @@ Only the mobile Shortcuts endpoint defers its library lookup and vocabulary save
 
 The web app defines copy, colors, typography and product actions. Use native navigation, selection menus, sheets and popovers. Keep implementation details out of the interface. App-authored Chinese uses Chinese punctuation; imported text keeps its original punctuation.
 
+## Set up contextual screen annotations
+
+In Leximory, open **账号 → 语境注释** and allow screenshot sharing. Shortcuts captures the screen and passes it to Leximory. The action explains the visible selection in Chinese, shows the result in a native snippet, and returns Markdown to the shortcut. Each lookup uses 0.3 word points. Leximory requests zero-data-retention routing through Vercel AI Gateway and keeps the screenshot and annotation out of the vocabulary store.
+
+### Publish the shortcut
+
+1. On a device with the new Leximory build, create a shortcut named **注释屏幕选区**.
+2. Add **Take Screenshot**, then add Leximory's **注释屏幕选区** action. If the **截图** parameter is empty, touch and hold it and choose the first action's screenshot output.
+3. When publishing a replacement, choose **Copy iCloud Link** in Shortcuts. Update `LEXIMORY_SCREEN_ANNOTATION_SHORTCUT_URL` in the Leximory target's base settings in `project.yml`. With an empty setting, the account sheet links to the manual setup in Shortcuts. [Share shortcuts on iPhone or iPad](https://support.apple.com/guide/shortcuts/share-shortcuts-apdf01f8c054/ios)
+4. On iPad, add the shortcut to the Home Screen and drag its icon to the Dock. On iPhone, assign it to Back Tap or the Action button. Try it with active text selection in Safari and a second app. Check that the original selection appears above its contextual explanation. The system decides whether to show a progress indicator. [iPad Dock gestures](https://support.apple.com/en-gb/guide/ipad/ipad619935ea/27/ipados/27) · [Back Tap setup](https://support.apple.com/guide/shortcuts/run-shortcuts-tapping-iphone-apd897693606/ios)
+
+### Verify the deployment
+
+Deploy the mobile API with `POST /api/mobile/v1/shortcuts/screen-annotation` before distributing the iOS update. Set `AI_GATEWAY_API_KEY` in the Leximory Vercel project's target environment and allow `deepseek/deepseek-v4.1-flash-1017` if the team uses a model allowlist. The API requests image input, structured output, and zero-data-retention routing. [AI Gateway model capabilities](https://vercel.com/ai-gateway/models/deepseek/deepseek-v4.1-flash-1017)
+
+Run `pnpm --dir apps/leximory run check:screen-annotation-ai` with the target key to read the model catalog and verify gateway credentials. Vercel builds run this check outside Turbo caching. To verify live inference and the quota charge together, run the shortcut against an authorized staging account with a synthetic selection. Check that the selected text and explanation are correct and that the account's word-point allowance decreases by 0.3.
+
 ## Appearance
 
 Ordinary app UI uses Apple's semantic colors: system backgrounds, grouped backgrounds and rows, primary/secondary labels, separators, and standard blue actions. This includes My Bookmarks, account settings, forms and sheets. Colors follow light/dark appearance and accessibility contrast. Reserve custom colors for reading themes, highlights, covers, membership artwork and Home cards. Preserve the original paper, shell, cover and border tokens for artwork and reading content. Apply native backgrounds explicitly to ordinary UI screens such as My Bookmarks and Account; never neutralize shared artwork tokens to change a settings screen.

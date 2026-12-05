@@ -2,11 +2,15 @@
     "extends": ["//"],
     "tasks": {
         "build": {
-            "dependsOn": ["^build", "check:ebook-storage:deployment"]
+            "dependsOn": ["^build", "check:ebook-storage:deployment", "check:screen-annotation-ai:deployment"]
         },
         "check:ebook-storage:deployment": {
             "cache": false,
             "passThroughEnv": ["VERCEL", "VERCEL_ENV", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"]
+        },
+        "check:screen-annotation-ai:deployment": {
+            "cache": false,
+            "passThroughEnv": ["VERCEL", "VERCEL_ENV", "AI_GATEWAY_API_KEY"]
         }
     }
 }

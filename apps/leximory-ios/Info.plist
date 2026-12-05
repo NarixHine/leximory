@@ -64,6 +64,8 @@
 	<string>1</string>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
+	<key>LeximoryScreenAnnotationShortcutURL</key>
+	<string>$(LEXIMORY_SCREEN_ANNOTATION_SHORTCUT_URL)</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoadsInWebContent</key>

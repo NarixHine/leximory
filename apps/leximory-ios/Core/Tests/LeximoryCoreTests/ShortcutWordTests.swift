@@ -1,10 +1,67 @@
 import Foundation
+import Network
 import Testing
 import HTTPTypes
 import OpenAPIRuntime
 @testable import LeximoryCore
 
 struct ShortcutWordTests {
+    @Test(.timeLimit(.minutes(1)), arguments: [true, false])
+    func screenAnnotationUploadsJPEGOverURLSession(hasSelection: Bool) async throws {
+        let jpeg = Data([0xff, 0xd8, 0xff, 0xd9])
+        let listener = try NWListener(using: .tcp, on: .any)
+        defer { listener.cancel() }
+        listener.newConnectionHandler = { connection in
+            connection.start(queue: .global())
+            Self.respondToScreenAnnotation(on: connection, hasSelection: hasSelection)
+        }
+        let port: UInt16 = try await withCheckedThrowingContinuation { ready in
+            listener.stateUpdateHandler = { state in
+                switch state {
+                case .ready:
+                    listener.stateUpdateHandler = nil
+                    if let port = listener.port { ready.resume(returning: port.rawValue) }
+                    else { ready.resume(throwing: URLError(.cannotConnectToHost)) }
+                case .failed(let error):
+                    listener.stateUpdateHandler = nil
+                    ready.resume(throwing: error)
+                default: break
+                }
+            }
+            listener.start(queue: .global())
+        }
+        let origin = try #require(URL(string: "http://127.0.0.1:\(port)"))
+        let client = MobileClient(baseURL: origin, token: { _ in "fixture" })
+        let result = try await client.annotateShortcutSelection(jpeg: jpeg)
+        #expect(result?.selection == (hasSelection ? "bank" : nil))
+        #expect(result?.explanation == (hasSelection ? "这里指河岸。" : nil))
+    }
+
+    private static func respondToScreenAnnotation(on connection: NWConnection, hasSelection: Bool, buffered: Data = Data()) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 4096) { received, _, complete, error in
+            guard let received, error == nil else { connection.cancel(); return }
+            let request = buffered + received
+            guard request.count < 4096 else { connection.cancel(); return }
+            let text = String(decoding: request, as: UTF8.self)
+            let fields = text.components(separatedBy: "\r\n\r\n")
+            let headers = fields[0].lowercased().components(separatedBy: "\r\n")
+            let length = headers.first { $0.hasPrefix("content-length: ") }.flatMap { Int($0.dropFirst(16)) }
+            guard fields.count == 2, let length, fields[1].utf8.count >= length else {
+                if complete { connection.cancel() }
+                else { respondToScreenAnnotation(on: connection, hasSelection: hasSelection, buffered: request) }
+                return
+            }
+            let payload = try? JSONDecoder().decode([String: String].self, from: Data(fields[1].utf8))
+            let valid = headers.first == "post /api/mobile/v1/shortcuts/screen-annotation http/1.1"
+                && headers.contains("authorization: bearer fixture") && payload == ["image": "/9j/2Q=="]
+            let body = hasSelection
+                ? #"{"annotation":{"selection":"bank","explanation":"这里指河岸。"}}"#
+                : #"{"annotation":null}"#
+            let status = valid ? "200 OK" : "400 Bad Request"
+            connection.send(content: Data("HTTP/1.1 \(status)\r\nContent-Type: application/json\r\nContent-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n\(body)".utf8), completion: .contentProcessed { _ in connection.cancel() })
+        }
+    }
+
     @Test func savesWithOneEndpointAndKeepsRetryIdentity() async throws {
         let transport = ShortcutTransport()
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)

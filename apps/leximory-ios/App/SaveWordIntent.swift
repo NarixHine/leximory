@@ -99,7 +99,7 @@ struct ShortcutAnnotationView: View {
     }
 }
 
-private struct ShortcutMarkdownText: View {
+struct ShortcutMarkdownText: View {
     let content: String
     @ScaledMetric(relativeTo: .body) private var size: CGFloat = 17
 

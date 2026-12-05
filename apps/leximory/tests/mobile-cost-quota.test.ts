@@ -47,6 +47,7 @@ void test('production mobile stores reject paid work when quota is exhausted and
                 headers: { 'content-type': 'text/html' },
             })
         assert.equal(url.hostname, 'quota-fixture.test', 'Unexpected provider request')
+        if (url.pathname === '/auth/v1/user') return Response.json({ id: 'reader', app_metadata: {} })
         if (url.pathname.endsWith('/users')) return Response.json([{ id: 'reader', plan: 'beginner' }])
         if (url.pathname.endsWith('/apple_subscriptions')) return Response.json([])
         if (url.pathname.endsWith('/texts')) {
@@ -82,6 +83,7 @@ void test('production mobile stores reject paid work when quota is exhausted and
     const { detectLanguage } = await import('../server/mobile/language-detection')
     const { browserStore } = await import('../server/mobile/browser-store')
     const { requireCommentaryQuota } = await import('../server/mobile/quota-store')
+    const { POST: annotateScreen } = await import('../app/api/mobile/v1/shortcuts/screen-annotation/route')
     const { mobileSubjectSchema } = await import('@repo/schema/mobile')
     const signal = new AbortController().signal
     for (const requestId of ['one', 'two']) {
@@ -109,10 +111,17 @@ void test('production mobile stores reject paid work when quota is exhausted and
         { requestId: 'bookmark-one', url: 'https://bookmark.test/page' },
     )
     assert.equal(bookmark.emoji, '🌐')
+    const screenRequest = new Request('https://leximory.test/api/mobile/v1/shortcuts/screen-annotation', {
+        method: 'POST',
+        headers: { authorization: 'Bearer fixture' },
+        body: JSON.stringify({ image: '/9j/2Q==' }),
+    })
+    const screen = await annotateScreen(screenRequest, { params: Promise.resolve({}) })
+    assert.equal(screen.status, 429)
     const charges = () => commands.filter((c) => c[0] === 'eval' && String(c[1]).includes('INCRBYFLOAT'))
     assert.deepEqual(
         charges().map((c) => c.at(-2)),
-        [1, 1, 0.01, 0.01],
+        [1, 1, 0.01, 0.01, 0.3],
     )
     cachedOutline = true
     cachedLanguage = true
@@ -125,10 +134,10 @@ void test('production mobile stores reject paid work when quota is exhausted and
         { entries },
     )
     assert.equal(await detectLanguage('[[hello]]', 'hello', 'reader'), 'en')
-    assert.equal(charges().length, 4)
+    assert.equal(charges().length, 5)
     allow = true
     await requireCommentaryQuota('reader', 0.01, signal)
-    assert.equal(charges().length, 5)
+    assert.equal(charges().length, 6)
 })
 
 test('production annotation generation leaves room for long selections and calls the provider once', async (t) => {

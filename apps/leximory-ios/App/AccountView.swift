@@ -13,6 +13,9 @@ struct AccountView: View {
     @State private var failure: String?
     @State private var editor: AccountEditor.Field?
     @State private var showsPlans = false
+    #if !targetEnvironment(macCatalyst)
+    @State private var showsScreenAnnotation = false
+    #endif
     @State private var previewPurchaseStore = MembershipStore()
     private var purchaseStore: MembershipStore {
         #if DEBUG && targetEnvironment(simulator)
@@ -52,6 +55,14 @@ struct AccountView: View {
                         hero(details)
                         stats(details)
                         preferences
+                        #if !targetEnvironment(macCatalyst)
+                        Button { showsScreenAnnotation = true } label: {
+                            AccountSettingsRow("语境注释", symbol: "text.viewfinder")
+                        }
+                        .buttonStyle(.plain)
+                        .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 24))
+                        .accessibilityIdentifier("account-screen-annotation")
+                        #endif
                         management(details)
                         accountActions(details)
                     } else if loading {
@@ -98,6 +109,11 @@ struct AccountView: View {
             .sheet(isPresented: $showsPlans, onDismiss: { Task { await load() } }) {
                 if let details { MembershipView(details: details, session: session, store: purchaseStore) }
             }
+            #if !targetEnvironment(macCatalyst)
+            .sheet(isPresented: $showsScreenAnnotation) {
+                ScreenAnnotationGuide()
+            }
+            #endif
             .alert("退出登录？", isPresented: $confirmsSignOut) {
                 Button("退出登录", role: .destructive) { playback.stop(); Task { await session.signOut() } }
                 Button("取消", role: .cancel) { }

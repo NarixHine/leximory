@@ -55,6 +55,7 @@ public struct ShortcutWordResult: Decodable, Sendable {
         return sections.joined(separator: "\n\n")
     }
 }
+public typealias ShortcutSelectionAnnotation = Operations.annotateShortcutSelection.Output.Ok.Body.jsonPayload.annotationPayload
 public struct BrowserTarget: Codable, Sendable {
     public let selectionId: String
     public let language: String
@@ -522,6 +523,9 @@ public struct MobileClient: Sendable {
         return try await MutationRetry.run {
             try mapped(try await client.saveShortcutWord(body: .json(.init(word: word, requestId: requestID))).ok.body.json, to: ShortcutWordResult.self)
         }
+    }
+    public func annotateShortcutSelection(jpeg: Data) async throws -> ShortcutSelectionAnnotation? {
+        try await client.annotateShortcutSelection(body: .json(.init(image: Base64EncodedData(jpeg)))).ok.body.json.annotation
     }
     public func saveBrowserVocabulary(completionID: String) async throws -> SavedVocabulary {
         let requestID = UUID().uuidString

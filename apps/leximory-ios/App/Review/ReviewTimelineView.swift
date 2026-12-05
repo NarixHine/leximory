@@ -23,12 +23,13 @@ struct ReviewTimelineView: View {
     var body: some View {
         Group {
             ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: ReviewStyle.timelineGap) {
                     Text("回忆旧知，创造新知")
                         .displayFont(30, relativeTo: .largeTitle)
                         .foregroundStyle(.primary)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
+                        .padding(.bottom, days.count > 1 ? ReviewStyle.timelineGap * 2 : 0)
                     if days.count > 1 {
                         Chart(Array(days.reversed().enumerated()), id: \.element.id) { index, day in
                             AreaMark(x: .value("日期", index), y: .value("词汇", day.count))
@@ -44,7 +45,7 @@ struct ReviewTimelineView: View {
                         .chartXScale(domain: 0...(days.count - 1), range: .plotDimension(padding: 0))
                         .chartYScale(domain: 0...max(1, days.map(\.count).max() ?? 1))
                         .frame(height: 112)
-                        .padding(.vertical, 8)
+                        .padding(.top, ReviewStyle.timelineGap)
                         .mask {
                             GeometryReader { geometry in
                                 let inset = min(0.5, 16 / max(1, geometry.size.width))
@@ -62,7 +63,7 @@ struct ReviewTimelineView: View {
                     if hasLoaded && !loading && days.isEmpty {
                         LeximoryUnavailableView("还没有可复习的词汇", systemImage: ReviewStyle.symbol, message: "阅读时保存词汇，明天在这里回忆旧知。")
                     }
-                    LazyVStack(alignment: .leading, spacing: 8) {
+                    LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(days) { day in
                             dayRow(day)
                         }
@@ -116,11 +117,8 @@ struct ReviewTimelineView: View {
                 Text(String(day.date.dropFirst(5)).replacingOccurrences(of: "-", with: "/")).interfaceFont(day.isToday ? 20 : 14)
                     .foregroundStyle(day.isToday ? .primary : .secondary).monospacedDigit()
             }.frame(width: dateWidth, alignment: .trailing).padding(.top, 4)
-            VStack(alignment: .leading, spacing: day.isToday ? 12 : 2) {
-                if day.isToday {
-                    LeximorySectionHeader("今日 \(day.count) 词")
-                }
-                ReviewFlowLayout {
+            VStack(alignment: .leading, spacing: 0) {
+                ReviewFlowLayout(rowSpacing: 0) {
                     ForEach(day.words) { word in
                         wordPill(word, today: day.isToday)
                     }
@@ -144,13 +142,14 @@ struct ReviewTimelineView: View {
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.vertical, day.isToday ? 16 : 4)
+        .padding(.vertical, day.isToday ? ReviewStyle.timelineGap / 2 : 0)
         .padding(.horizontal, 16)
         .background {
             if day.isToday {
                 RoundedRectangle(cornerRadius: 24).fill(Color(uiColor: .secondarySystemGroupedBackground))
             }
         }
+        .padding(.bottom, day.isToday ? ReviewStyle.timelineGap / 2 : 0)
     }
 
     private func wordPill(_ word: ReviewDay.Word, today: Bool) -> some View {
@@ -166,7 +165,8 @@ struct ReviewTimelineView: View {
                             .strokeBorder(Color(uiColor: .separator), lineWidth: 0.5)
                     }
                 }
-                .frame(minWidth: 44, minHeight: 44).contentShape(.rect)
+                .padding(.vertical, ReviewStyle.timelineGap / 2)
+                .frame(minWidth: 44).contentShape(.rect)
         }.buttonStyle(.plain).disabled(word.fields == nil).accessibilityIdentifier("review-word-" + word.id)
             .popover(isPresented: Binding(get: { selectedWord?.id == word.id }, set: { if !$0 { selectedWord = nil } })) {
                 if let fields = word.fields {
