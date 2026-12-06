@@ -10,12 +10,19 @@ import { testMobileHandler } from './helpers/mobile'
 
 const subject = mobileSubjectSchema.parse({ userId: 'reader' })
 
-test('Screen annotation passes verified text, context and language to the shared definition generator', async () => {
+test('Screen annotation returns the full contextual definition and schedules the same content for saving', async () => {
     const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xd9])
     const selection = { quote: 'banks', context: 'They camped on the [[banks]] of the river.', language: 'en' } as const
-    const definition = { lemma: 'bank', definition: '河岸', etymology: '来自古诺尔斯语。', cognates: null }
+    const definition = {
+        lemma: 'bank',
+        definition: '河岸。'.repeat(1001) + '释义末尾。',
+        etymology: '来自古诺尔斯语。',
+        cognates: null,
+    }
     const annotation = { selection: 'banks', explanation: definition.definition }
     const charges: string[] = []
+    const saved: CompletedDefinition[] = []
+    const pending: (() => Promise<void>)[] = []
     let generated = 0
     let hasQuota = true
     let hasSelection = true
@@ -29,11 +36,19 @@ test('Screen annotation passes verified text, context and language to the shared
             assert.deepEqual(image, jpeg)
             return hasSelection ? selection : null
         },
+        shadowLibrary: async () => 'english-warehouse',
+        after: (work) => {
+            pending.push(work)
+        },
         definitions: {
             preferences: async () => ({ accent: 'British', limit: 10 }),
             cached: async () => null,
             cache: async () => {},
             charge: async () => assert.fail('Screen lookups are already charged'),
+            async save(_subject, libraryId, _language, value) {
+                saved.push(value)
+                return { id: 'word', libraryId }
+            },
             async *generate(context, language, accent) {
                 assert.equal(context, selection.context)
                 assert.equal(language, selection.language)
@@ -71,6 +86,9 @@ test('Screen annotation passes verified text, context and language to the shared
     hasQuota = false
     assert.equal((await lookup(jpeg.toString('base64'))).status, 429)
     assert.equal(generated, 2)
+    assert.equal(saved.length, 0)
+    for (const work of pending) await work()
+    assert.deepEqual(saved, [definition, definition])
 })
 
 function harness(

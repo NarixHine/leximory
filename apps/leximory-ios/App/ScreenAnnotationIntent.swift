@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 
 struct ScreenAnnotationIntent: AppIntent, ProgressReportingIntent {
     static let title: LocalizedStringResource = "猫忆查"
-    static let description = IntentDescription("查询屏幕上选中的词句。", resultValueName: "释义")
+    static let description = IntentDescription("查询屏幕上选中的词句，并保存到词汇仓库。", resultValueName: "释义")
     static let supportedModes: IntentModes = .background
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let permissionKey = "screenAnnotation.allowsSharingScreenshot"
@@ -118,9 +118,13 @@ private struct ScreenAnnotationSnippet: View {
     private var language: String { learningLanguageName(result.language) }
 
     var body: some View {
+        let titleSize = (sizeClass == .regular ? 22.0 : 20.0) * titleScale
         VStack(alignment: .leading, spacing: 12) {
-            Text(result.annotation.lemma)
-                .font(LeximoryTypography.prose((sizeClass == .regular ? 22 : 20) * titleScale, language: language, bold: true))
+            Text(ArticleMarkdownDocument.shortcutText(result.annotation.lemma, size: titleSize, language: language,
+                                                      inline: .stronglyEmphasized))
+                .typesettingLanguage(Locale.Language(identifier: result.language), isEnabled: result.language != "nl")
+                .font(LeximoryTypography.prose(titleSize, language: language, bold: true))
+                .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             section("释义", content: result.annotation.definition)
             if let etymology = result.annotation.etymology, !etymology.isEmpty { section("语源", content: etymology) }
@@ -130,12 +134,13 @@ private struct ScreenAnnotationSnippet: View {
         .padding(.horizontal, 16)
         .padding(.top, 4)
         .foregroundStyle(LeximoryPalette.ink)
+        .lineLimit(nil)
         .fixedSize(horizontal: false, vertical: true)
     }
 
     private func section(_ title: String, content: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).interfaceFont(14).foregroundStyle(.secondary)
+            Text(title).font(.custom("ChillDuanHeiSongRegular", size: 14, relativeTo: .body)).foregroundStyle(.secondary)
                 .accessibilityAddTraits(.isHeader)
             ShortcutMarkdownText(content: content, language: language, baseSize: sizeClass == .regular ? 17 : 16)
         }

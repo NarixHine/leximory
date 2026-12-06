@@ -51,6 +51,8 @@ typography:
 
 Keep size tied to role. Group headings, footers, and inline loading use secondary label color. Apply Dynamic Type through the shared font styles. Let text wrap and containers grow.
 
+Annotation fields must remain readable in full, including in Shortcuts results. Wrap text and provide scrolling or expansion when space runs out. Never truncate fields or replace content with ellipses. Preserve every field in the returned Markdown and saved annotation.
+
 ## Layout
 
 Use a 20 pt page inset for app content. Center long-form reading at up to 640 pt and text galleries at up to 880 pt. Use the available width on compact screens. Token dimensions use the format's `px` syntax and map to points in the native app.

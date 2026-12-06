@@ -100,6 +100,9 @@ struct ShortcutAnnotationView: View {
 }
 
 struct ShortcutMarkdownText: View {
+    // The explanation uses Chinese punctuation and wrapping even when the headword is in another language.
+    private static let explanationLanguage = Locale.Language(identifier: "zh-Hans")
+
     let content: String
     var language: String? = nil
     var baseSize: CGFloat = 17
@@ -110,7 +113,7 @@ struct ShortcutMarkdownText: View {
             .replacingOccurrences(of: #"<rp\b[^>]*>[\s\S]*?</rp>"#, with: "", options: .regularExpression)
             .replacingOccurrences(of: #"<rt\b[^>]*>([\s\S]*?)</rt>"#, with: "（$1）", options: .regularExpression)
         let document = ArticleMarkdownDocument(content: source, size: baseSize * scale, language: language ?? "",
-                                               typography: language == nil ? .system : .editorial, bracketsInlineCode: true)
+                                               typography: language == nil ? .system : .shortcut, bracketsInlineCode: true)
         VStack(alignment: .leading, spacing: 6) {
             ForEach(document.blocks) { block in
                 HStack(alignment: .top, spacing: 8) {
@@ -121,6 +124,9 @@ struct ShortcutMarkdownText: View {
                                 HStack(alignment: .top, spacing: 12) {
                                     ForEach(Array(block.columns.indices), id: \.self) { column in
                                         Text(block.cells[row]?[column] ?? AttributedString())
+                                            .typesettingLanguage(Self.explanationLanguage)
+                                            .lineLimit(nil)
+                                            .fixedSize(horizontal: false, vertical: true)
                                             .frame(maxWidth: .infinity, alignment: .leading)
                                     }
                                 }
@@ -129,7 +135,10 @@ struct ShortcutMarkdownText: View {
                     } else if case .thematicBreak = block.kind {
                         Divider()
                     } else {
-                        Text(block.text).lineSpacing(3)
+                        Text(block.text).typesettingLanguage(Self.explanationLanguage)
+                            .lineSpacing(3)
+                            .lineLimit(nil)
+                            .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }

@@ -372,7 +372,7 @@ export const shortcutSelectionResultSchema = z
         annotation: z
             .object({
                 selection: z.string().trim().min(1).max(1024),
-                explanation: z.string().trim().min(1).max(3000),
+                explanation: definitionSchema.shape.definition,
                 lookup: shortcutWordResultSchema.optional(),
             })
             .strict()

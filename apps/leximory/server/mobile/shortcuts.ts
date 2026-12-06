@@ -10,6 +10,19 @@ import { jsonBody, query, checkedResponse, type MobileOperation } from './http'
 import { MobileError } from './errors'
 
 export type ShortcutWordResult = z.infer<typeof shortcutWordResultSchema>
+
+export async function retryShortcutPersistence(save: () => Promise<void>): Promise<void> {
+    for (let attempt = 0; ; attempt++) {
+        try {
+            await save()
+            return
+        } catch (error) {
+            if (attempt >= 2 || (error instanceof MobileError && !error.body.error.retryable)) throw error
+            await delay(250 * 2 ** attempt)
+        }
+    }
+}
+
 export interface ShortcutStore {
     begin(
         subject: MobileSubject,
@@ -62,18 +75,11 @@ export function createShortcutOperations(dependencies: {
                 })
                 dependencies.after(async () => {
                     try {
-                        for (let attempt = 0; ; attempt++) {
-                            try {
-                                const libraryId = await dependencies.shadowLibrary(subject, language)
-                                await dependencies.definitions.save(subject, libraryId, language, definition, requestId)
-                                await dependencies.shortcuts.complete(subject, requestId, word, result, lease)
-                                break
-                            } catch (error) {
-                                if (attempt >= 2 || (error instanceof MobileError && !error.body.error.retryable))
-                                    throw error
-                                await delay(250 * 2 ** attempt)
-                            }
-                        }
+                        await retryShortcutPersistence(async () => {
+                            const libraryId = await dependencies.shadowLibrary(subject, language)
+                            await dependencies.definitions.save(subject, libraryId, language, definition, requestId)
+                            await dependencies.shortcuts.complete(subject, requestId, word, result, lease)
+                        })
                     } finally {
                         await dependencies.shortcuts.release(subject, requestId, lease)
                     }

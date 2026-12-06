@@ -1,7 +1,11 @@
+import 'next/dist/server/node-environment-baseline.js'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createHash } from 'node:crypto'
+import { workAsyncStorage } from 'next/dist/server/app-render/work-async-storage.external.js'
+import { createWorkStore } from 'next/dist/server/async-storage/work-store.js'
 import { z } from 'zod'
+import { MobileDependencyError } from '../server/mobile/errors'
 
 // Production SDKs use fake external HTTP services, never live credentials or accounts.
 for (const key of [
@@ -33,6 +37,7 @@ for (const key of [
     process.env[key] = 'https://quota-fixture.test'
 
 void test('production mobile stores reject paid work when quota is exhausted and reuse cached results', async (t) => {
+    const userId = '6f4701e4-541b-4003-a1f6-ed8094d221da'
     const commands: unknown[][] = []
     let cachedOutline = false
     let cachedLanguage = false
@@ -40,6 +45,9 @@ void test('production mobile stores reject paid work when quota is exhausted and
     const pages = ['Chapter one']
     const entries = [{ title: 'Chapter one', page: 1, depth: 0 }]
     const texts = new Map<string, Record<string, unknown>>()
+    const vocabulary = new Map<string, { id: string; lib: string; word: string }>()
+    let loseSaveResponse = true
+    let rejectSave = false
     const screenModelCalls: string[] = []
     let screenSelection = 'They camped on the [[banks]] of the river.'
     t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -74,16 +82,36 @@ void test('production mobile stores reject paid work when quota is exhausted and
             assert.deepEqual(body.prompt.at(-1).content, [
                 { type: 'text', text: 'They camped on the [[banks]] of the river.' },
             ])
-            return definitionStream('{{banks||bank||河岸}}')
+            return definitionStream('{{banks||bank||河岸||来自古诺尔斯语。||banking}}')
         }
         if (url.hostname === 'bookmark.test')
             return new Response('<title>Saved page</title>', {
                 headers: { 'content-type': 'text/html' },
             })
         assert.equal(url.hostname, 'quota-fixture.test', 'Unexpected provider request')
-        if (url.pathname === '/auth/v1/user') return Response.json({ id: 'reader', app_metadata: {} })
-        if (url.pathname.endsWith('/users')) return Response.json([{ id: 'reader', plan: 'beginner' }])
+        if (url.pathname === '/auth/v1/user' || url.pathname === `/auth/v1/admin/users/${userId}`)
+            return Response.json({ id: userId, app_metadata: {} })
+        if (url.pathname.endsWith('/users')) return Response.json([{ id: userId, plan: 'beginner' }])
         if (url.pathname.endsWith('/apple_subscriptions')) return Response.json([])
+        if (url.pathname.endsWith('/libraries')) {
+            if (url.searchParams.has('shadow')) assert.equal(url.searchParams.get('lang'), 'eq.en')
+            return Response.json({ id: 'english-warehouse', owner: userId })
+        }
+        if (url.pathname.endsWith('/lexicon')) {
+            if (init?.method === 'POST') {
+                if (rejectSave) return Response.json({ code: 'XX000', message: 'Write rejected' }, { status: 503 })
+                const row = z
+                    .object({ id: z.uuid(), lib: z.string(), word: z.string() })
+                    .parse(JSON.parse(String(init.body)))
+                vocabulary.set(row.id, row)
+                if (loseSaveResponse) {
+                    loseSaveResponse = false
+                    throw new Error('Response lost after vocabulary commit')
+                }
+                return new Response(null, { status: 201 })
+            }
+            return Response.json(vocabulary.get(url.searchParams.get('id')?.slice(3) ?? '') ?? null)
+        }
         if (url.pathname.endsWith('/texts')) {
             if (init?.method === 'POST') {
                 const row = JSON.parse(String(init.body))
@@ -123,21 +151,21 @@ void test('production mobile stores reject paid work when quota is exhausted and
     for (const requestId of ['one', 'two']) {
         await assert.rejects(
             pdfOutlineStore.generate(
-                { userId: 'reader', textId: 'book', sourceVersion: 'v1' },
+                { userId, textId: 'book', sourceVersion: 'v1' },
                 { requestId, pages, sourceVersion: 'v1' },
                 signal,
             ),
             { code: 'quota_exceeded' },
         )
     }
-    await assert.rejects(detectLanguage('[[hello]]', 'hello', 'reader'), { code: 'quota_exceeded' })
+    await assert.rejects(detectLanguage('[[hello]]', 'hello', userId), { code: 'quota_exceeded' })
     const bookmark = await browserStore.bookmark(
-        mobileSubjectSchema.parse({ userId: 'reader' }),
+        mobileSubjectSchema.parse({ userId }),
         {
             id: 'library',
             name: 'Books',
             lang: 'en',
-            owner: 'reader',
+            owner: userId,
             access: 0,
             shadow: false,
             starred_by: null,
@@ -161,31 +189,64 @@ void test('production mobile stores reject paid work when quota is exhausted and
     cachedLanguage = true
     assert.deepEqual(
         await pdfOutlineStore.generate(
-            { userId: 'reader', textId: 'book', sourceVersion: 'v1' },
+            { userId, textId: 'book', sourceVersion: 'v1' },
             { requestId: 'one', pages, sourceVersion: 'v1' },
             signal,
         ),
         { entries },
     )
-    assert.equal(await detectLanguage('[[hello]]', 'hello', 'reader'), 'en')
+    assert.equal(await detectLanguage('[[hello]]', 'hello', userId), 'en')
     assert.equal(charges().length, 5)
     allow = true
-    await requireCommentaryQuota('reader', 0.01, signal)
+    await requireCommentaryQuota(userId, 0.01, signal)
     assert.equal(charges().length, 6)
     cachedLanguage = false
     const jpeg = Buffer.alloc(90_000)
     jpeg.writeUInt16BE(0xffd8)
     jpeg.writeUInt16BE(0xffd9, jpeg.length - 2)
-    const lookupScreen = () =>
-        annotateScreen(
-            new Request(screenRequest.url, {
-                method: 'POST',
-                headers: screenRequest.headers,
-                body: JSON.stringify({ image: jpeg.toString('base64'), format: 'definition' }),
-            }),
-            { params: Promise.resolve({}) },
+    const afterErrors: unknown[] = []
+    const lookupScreen = async () => {
+        const closers: (() => void)[] = []
+        const tasks: Promise<unknown>[] = []
+        const store = createWorkStore({
+            page: '/api/mobile/v1/shortcuts/screen-annotation/route',
+            buildId: 'fixture',
+            previouslyRevalidatedTags: [],
+            renderOpts: {
+                assetPrefix: '',
+                supportsDynamicResponse: true,
+                cacheComponents: false,
+                experimental: { isRoutePPREnabled: false, authInterrupts: false },
+                waitUntil: (task) => {
+                    tasks.push(task)
+                },
+                onClose: (close) => {
+                    closers.push(close)
+                },
+                onAfterTaskError: (error) => {
+                    afterErrors.push(error)
+                },
+            },
+        })
+        const response = await workAsyncStorage.run(store, () =>
+            annotateScreen(
+                new Request(screenRequest.url, {
+                    method: 'POST',
+                    headers: screenRequest.headers,
+                    body: JSON.stringify({ image: jpeg.toString('base64'), format: 'definition' }),
+                }),
+                { params: Promise.resolve({}) },
+            ),
         )
-    const annotation = await lookupScreen()
+        return {
+            response,
+            async finish() {
+                for (const close of closers) close()
+                await Promise.all(tasks)
+            },
+        }
+    }
+    const { response: annotation, finish } = await lookupScreen()
     assert.equal(annotation.status, 200)
     assert.deepEqual(await annotation.json(), {
         annotation: {
@@ -193,23 +254,40 @@ void test('production mobile stores reject paid work when quota is exhausted and
             explanation: '河岸',
             lookup: {
                 language: 'en',
-                annotation: { lemma: 'bank', definition: '河岸', etymology: null, cognates: null },
+                annotation: { lemma: 'bank', definition: '河岸', etymology: '来自古诺尔斯语。', cognates: 'banking' },
             },
         },
     })
     assert.deepEqual(screenModelCalls, ['screenshot', 'language', 'definition'])
+    assert.equal(vocabulary.size, 0)
+    await finish()
+    assert.equal(afterErrors.length, 0)
+    assert.deepEqual(
+        Array.from(vocabulary.values(), ({ lib, word }) => ({ lib, word })),
+        [{ lib: 'english-warehouse', word: '{{bank||bank||河岸||来自古诺尔斯语。||banking}}' }],
+    )
     assert.deepEqual(
         charges()
             .slice(6)
             .map((c) => c.at(-2)),
         [0.6],
     )
+    rejectSave = true
+    const failedSave = await lookupScreen()
+    assert.equal(failedSave.response.status, 200)
+    await failedSave.finish()
+    assert.equal(afterErrors.length, 1)
+    assert.ok(afterErrors[0] instanceof MobileDependencyError)
+    assert.equal(afterErrors[0].step, 'screen.save')
+    assert.equal(vocabulary.size, 1)
     screenSelection = 'They camped on the banks of the river.'
     const beforeUnmarked = screenModelCalls.length
     const unmarked = await lookupScreen()
-    assert.equal(unmarked.status, 200)
-    assert.deepEqual(await unmarked.json(), { annotation: null })
+    assert.equal(unmarked.response.status, 200)
+    assert.deepEqual(await unmarked.response.json(), { annotation: null })
+    await unmarked.finish()
     assert.deepEqual(screenModelCalls.slice(beforeUnmarked), ['screenshot'])
+    assert.equal(vocabulary.size, 1)
 })
 
 function definitionStream(output: string) {

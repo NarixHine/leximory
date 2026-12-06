@@ -60,6 +60,7 @@ type MobileDependencyStep =
     | 'screen.selection'
     | 'screen.language'
     | 'screen.definition'
+    | 'screen.save'
 export class MobileDependencyError extends MobileError {
     constructor(
         readonly step: MobileDependencyStep,

@@ -1,8 +1,12 @@
+import { randomUUID } from 'node:crypto'
 import { shortcutSelectionInputSchema, shortcutSelectionMaxBytes, shortcutSelectionResultSchema } from '@repo/api'
 import type { Lang } from '@repo/schema/library'
+import type { BrowserStore } from './browser'
+import type { DefinitionServices } from './definitions'
 import { checkedResponse, jsonBody, query, type MobileOperation } from './http'
 import { MobileError, mobileDependency } from './errors'
 import { prepareDefinition, type DefinitionGenerationServices } from './definition-generation'
+import { retryShortcutPersistence } from './shortcuts'
 
 export function createScreenAnnotationOperations(dependencies: {
     charge(userId: string, signal: AbortSignal): Promise<void>
@@ -10,7 +14,9 @@ export function createScreenAnnotationOperations(dependencies: {
         image: Uint8Array,
         signal: AbortSignal,
     ): Promise<{ quote: string; context: string; language: Lang } | null>
-    definitions: DefinitionGenerationServices
+    shadowLibrary: BrowserStore['shadowLibrary']
+    definitions: DefinitionGenerationServices & Pick<DefinitionServices, 'save'>
+    after(work: () => Promise<void>): void
 }) {
     return {
         annotateShortcutSelection: async ({ request, subject, signal }) => {
@@ -45,13 +51,24 @@ export function createScreenAnnotationOperations(dependencies: {
                 })
                 return generate(signal)
             })
-            return checkedResponse(shortcutSelectionResultSchema, {
+            const result = checkedResponse(shortcutSelectionResultSchema, {
                 annotation: {
                     selection: quote,
-                    explanation: annotation.definition.slice(0, 3000).toWellFormed(),
+                    explanation: annotation.definition,
                     ...(format === 'definition' ? { lookup: { language, annotation } } : {}),
                 },
             })
+            signal.throwIfAborted()
+            const requestId = randomUUID()
+            dependencies.after(async () => {
+                await mobileDependency('screen.save', () =>
+                    retryShortcutPersistence(async () => {
+                        const library = await dependencies.shadowLibrary(subject, language)
+                        await dependencies.definitions.save(subject, library, language, annotation, requestId)
+                    }),
+                )
+            })
+            return result
         },
     } satisfies Record<string, MobileOperation>
 }

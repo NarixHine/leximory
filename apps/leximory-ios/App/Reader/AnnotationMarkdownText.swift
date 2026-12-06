@@ -94,7 +94,7 @@ struct AnnotationMarkdownText: View {
         self.attributed = output; self.rubies = rubies
     }
 
-    private static func scriptSegments(_ text: String) -> [(text: String, cjk: Bool)] {
+    static func scriptSegments(_ text: String) -> [(text: String, cjk: Bool)] {
         var result: [(text: String, cjk: Bool)] = []
         for character in text {
             let cjk = character.unicodeScalars.contains {

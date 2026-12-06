@@ -2,7 +2,7 @@ import SwiftUI
 import LeximoryCore
 
 @MainActor struct ArticleMarkdownDocument {
-    enum Typography { case editorial, system }
+    enum Typography { case editorial, system, shortcut }
     struct Block: Identifiable {
         let id: Int
         let kind: PresentationIntent.Kind
@@ -50,12 +50,16 @@ import LeximoryCore
             let last = output.count - 1
             if intents.contains(where: { $0.kind == .tableHeaderRow }) { inline.insert(.stronglyEmphasized) }
             let text = String(parsed[run.range].characters)
-            var rendered = AttributedString(bracketsInlineCode && inline.contains(.code) ? "[\(text)]" : text)
+            let displayed = bracketsInlineCode && inline.contains(.code) ? "[\(text)]" : text
+            var rendered = AttributedString(displayed)
             switch typography {
             case .editorial:
                 rendered.font = Font(Self.font(kind: kind, inline: inline, size: size, language: language))
             case .system:
                 rendered.font = Self.systemFont(kind: kind, inline: inline, size: size)
+            case .shortcut:
+                let font = Self.font(kind: kind, inline: inline, size: size, language: language)
+                rendered = Self.shortcutText(displayed, size: font.pointSize, language: language, inline: inline, baseFont: Font(font))
             }
             rendered.inlinePresentationIntent = inline
             // Build new runs without link or image URL attributes. Nothing in this view navigates or fetches remote content.
@@ -73,6 +77,24 @@ import LeximoryCore
             }
         }
         blocks = output
+    }
+
+    // Shortcuts may resolve a UIKit cascade to the system font. Give each CJK text run its own face.
+    static func shortcutText(_ text: String, size: CGFloat, language: String,
+                             inline: InlinePresentationIntent = [], baseFont: Font? = nil) -> AttributedString {
+        let japanese = language == "Japanese"
+        let bold = inline.contains(.stronglyEmphasized)
+        let name = japanese ? "ChillDuanHeiSongProJP_Regular" : bold ? "ChillDuanHeiSongBold" : "ChillDuanHeiSongRegular"
+        var cjkFont = Font.custom(name, fixedSize: size)
+        if japanese && bold { cjkFont = cjkFont.bold() }
+        if inline.contains(.emphasized) { cjkFont = cjkFont.italic() }
+        var result = AttributedString()
+        for segment in AnnotationMarkdownLayout.scriptSegments(text) {
+            var run = AttributedString(segment.text)
+            run.font = segment.cjk ? cjkFont : baseFont
+            result += run
+        }
+        return result
     }
 
     private static func systemFont(kind: PresentationIntent.Kind, inline: InlinePresentationIntent, size: CGFloat) -> Font {

@@ -22,13 +22,13 @@ In Apple's Shortcuts app, open Leximory and choose 保存词汇. Run it to enter
 
 Sign in to Leximory first. The shortcut runs without opening the app and requires an unlocked device and an internet connection. Existing AI quotas apply. Unresolved languages and failed lookups do not save a word. This requires the mobile API containing `/shortcuts/words` to be deployed alongside the app.
 
-Only the mobile Shortcuts endpoint defers its library lookup and vocabulary save with Next.js `after()`. It returns the generated annotation first, retries transient persistence failures up to three times with the same mutation identity, and records completion after saving. Other vocabulary save endpoints still wait for persistence before responding.
+The two Shortcuts endpoints defer the library lookup and vocabulary save with Next.js `after()`. They return the generated annotation first and make up to three save attempts with the same mutation identity. The 保存词汇 endpoint also records a completion receipt after saving.
 
 The web app defines copy, colors, typography and product actions. Use native navigation, selection menus, sheets and popovers. Keep implementation details out of the interface. App-authored Chinese uses Chinese punctuation; imported text keeps its original punctuation.
 
 ## Set up 猫忆查 in Shortcuts
 
-In Leximory, open **账号 → 猫忆查** and allow screenshot sharing. Shortcuts captures the screen and passes it to Leximory. 猫忆查 explains the visible selection using the surrounding text. The action displays the headword and annotation in a native snippet and returns Markdown to the shortcut. Leximory requests zero-data-retention routing for the screenshot and keeps the screenshot and annotation out of the vocabulary store.
+In Leximory, open **账号 → 猫忆查** and allow screenshot sharing. Shortcuts captures the screen and passes it to Leximory. 猫忆查 explains the visible selection using the surrounding text and saves the annotation to the vocabulary store for its language. The action displays the headword and annotation in a native snippet and returns Markdown to the shortcut. Leximory requests zero-data-retention routing for the screenshot and discards it after processing.
 
 ### Publish the shortcut
 

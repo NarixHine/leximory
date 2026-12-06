@@ -5732,7 +5732,7 @@
                         "explanation": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 3000
+                          "maxLength": 16000
                         },
                         "lookup": {
                           "type": "object",
