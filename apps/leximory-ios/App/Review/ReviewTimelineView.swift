@@ -19,6 +19,7 @@ struct ReviewTimelineView: View {
     @State private var selectedWord: ReviewDay.Word?
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.browserChromeHeight) private var chromeHeight
+    @ScaledMetric(relativeTo: .body) private var compactDateWidth: CGFloat = 40
 
     var body: some View {
         Group {
@@ -63,7 +64,7 @@ struct ReviewTimelineView: View {
                     if hasLoaded && !loading && days.isEmpty {
                         LeximoryUnavailableView("还没有可复习的词汇", systemImage: ReviewStyle.symbol, message: "阅读时保存词汇，明天在这里回忆旧知。")
                     }
-                    LazyVStack(alignment: .leading, spacing: 0) {
+                    LazyVStack(alignment: .leading, spacing: 12) {
                         ForEach(days) { day in
                             dayRow(day)
                         }
@@ -107,7 +108,7 @@ struct ReviewTimelineView: View {
         }.tint(.primary)
     }
 
-    private var dateWidth: CGFloat { sizeClass == .regular ? 64 : 40 }
+    private var dateWidth: CGFloat { sizeClass == .regular ? max(64, compactDateWidth) : compactDateWidth }
 
     private func dayRow(_ day: ReviewDay) -> some View {
         HStack(alignment: .top, spacing: 16) {
@@ -116,6 +117,8 @@ struct ReviewTimelineView: View {
                     .foregroundStyle(.secondary)
                 Text(String(day.date.dropFirst(5)).replacingOccurrences(of: "-", with: "/")).interfaceFont(day.isToday ? 20 : 14)
                     .foregroundStyle(day.isToday ? .primary : .secondary).monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }.frame(width: dateWidth, alignment: .trailing).padding(.top, 4)
             VStack(alignment: .leading, spacing: 0) {
                 ReviewFlowLayout(rowSpacing: 0) {
@@ -142,14 +145,13 @@ struct ReviewTimelineView: View {
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.vertical, day.isToday ? ReviewStyle.timelineGap / 2 : 0)
+        .padding(.vertical, day.isToday ? 12 : 0)
         .padding(.horizontal, 16)
         .background {
             if day.isToday {
                 RoundedRectangle(cornerRadius: 24).fill(Color(uiColor: .secondarySystemGroupedBackground))
             }
         }
-        .padding(.bottom, day.isToday ? ReviewStyle.timelineGap / 2 : 0)
     }
 
     private func wordPill(_ word: ReviewDay.Word, today: Bool) -> some View {

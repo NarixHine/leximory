@@ -89,6 +89,9 @@ actor ReviewFixtureTransport: ClientTransport {
             var days: [[String: Any]] = [["date": "2026-10-12", "displayDate": "10/12", "dayOfWeek": "Mon", "words": words, "count": words.count,
                                          "progressByLang": ["en": ["percentage": percentage, "conversationCompleted": percentage == 100]], "isToday": false]]
             if ProcessInfo.processInfo.arguments.contains("--review-timeline-chart-fixture") {
+                let todayWords = words.prefix(1).map { word in word.merging(["id": "review-today-0"]) { _, id in id } }
+                days.insert(["date": "2026-10-13", "displayDate": "10/13", "dayOfWeek": "Tue", "words": todayWords,
+                             "count": todayWords.count, "progressByLang": [String: Any](), "isToday": true], at: 0)
                 let history = [("09", "Fri", 2, 100), ("08", "Thu", 4, 60), ("07", "Wed", 1, 0)]
                 for (day, weekday, count, progress) in history {
                     let archivedWords = words.prefix(count).enumerated().map { index, word in

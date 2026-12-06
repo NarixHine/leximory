@@ -41,6 +41,7 @@ void test('production mobile stores reject paid work when quota is exhausted and
     const entries = [{ title: 'Chapter one', page: 1, depth: 0 }]
     const texts = new Map<string, Record<string, unknown>>()
     const screenModelCalls: string[] = []
+    let screenSelection = 'They camped on the [[banks]] of the river.'
     t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = new URL(input instanceof Request ? input.url : String(input))
         if (url.hostname === 'ai-gateway.vercel.sh') {
@@ -62,13 +63,7 @@ void test('production mobile stores reject paid work when quota is exhausted and
                     content: [
                         {
                             type: 'text',
-                            text: JSON.stringify({
-                                selection: {
-                                    quote: 'banks',
-                                    before: 'They camped on the ',
-                                    after: ' of the river.',
-                                },
-                            }),
+                            text: JSON.stringify({ selection: screenSelection }),
                         },
                     ],
                     finishReason: { unified: 'stop', raw: 'stop' },
@@ -181,14 +176,16 @@ void test('production mobile stores reject paid work when quota is exhausted and
     const jpeg = Buffer.alloc(90_000)
     jpeg.writeUInt16BE(0xffd8)
     jpeg.writeUInt16BE(0xffd9, jpeg.length - 2)
-    const annotation = await annotateScreen(
-        new Request(screenRequest.url, {
-            method: 'POST',
-            headers: screenRequest.headers,
-            body: JSON.stringify({ image: jpeg.toString('base64'), format: 'definition' }),
-        }),
-        { params: Promise.resolve({}) },
-    )
+    const lookupScreen = () =>
+        annotateScreen(
+            new Request(screenRequest.url, {
+                method: 'POST',
+                headers: screenRequest.headers,
+                body: JSON.stringify({ image: jpeg.toString('base64'), format: 'definition' }),
+            }),
+            { params: Promise.resolve({}) },
+        )
+    const annotation = await lookupScreen()
     assert.equal(annotation.status, 200)
     assert.deepEqual(await annotation.json(), {
         annotation: {
@@ -207,6 +204,12 @@ void test('production mobile stores reject paid work when quota is exhausted and
             .map((c) => c.at(-2)),
         [0.6],
     )
+    screenSelection = 'They camped on the banks of the river.'
+    const beforeUnmarked = screenModelCalls.length
+    const unmarked = await lookupScreen()
+    assert.equal(unmarked.status, 200)
+    assert.deepEqual(await unmarked.json(), { annotation: null })
+    assert.deepEqual(screenModelCalls.slice(beforeUnmarked), ['screenshot'])
 })
 
 function definitionStream(output: string) {
