@@ -25,9 +25,17 @@ struct ScreenAnnotationIntent: AppIntent, ProgressReportingIntent {
     }
 
     func perform() async throws -> some IntentResult & ReturnsValue<String> & ShowsSnippetView {
-        guard UserDefaults.standard.bool(forKey: Self.permissionKey) else { throw Failure.permission }
         guard let configuration = AppConfiguration.bundled, let tokens = AccountTokens.bundled else {
             throw Failure.unavailable
+        }
+
+        if !UserDefaults.standard.bool(forKey: Self.permissionKey) {
+            try await requestConfirmation(
+                actionName: .send,
+                dialog: "允许随时随地猫忆查在运行时将整张截图发送给第三方 AI 服务来查词吗？你可以在 Leximory 的「随时随地猫忆查」中撤回许可。"
+            )
+            try Task.checkCancellation()
+            UserDefaults.standard.set(true, forKey: Self.permissionKey)
         }
 
         progress.totalUnitCount = -1
@@ -93,11 +101,10 @@ struct ScreenAnnotationIntent: AppIntent, ProgressReportingIntent {
     }
 
     private enum Failure: LocalizedError {
-        case permission, signIn, invalidScreenshot, noSelection, language, quota, connection, unavailable
+        case signIn, invalidScreenshot, noSelection, language, quota, connection, unavailable
 
         var errorDescription: String? {
             switch self {
-            case .permission: "请在 Leximory 的「账号 → 猫忆查」中打开「允许发送截图」。"
             case .signIn: "请登录 Leximory 后再试。"
             case .invalidScreenshot: "这次没能获取截图。请回到要查询的页面，再运行一次。"
             case .noSelection: "请选中要查询的词句，再运行一次快捷指令。"

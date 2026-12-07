@@ -887,7 +887,9 @@ final class BrowserWorkspaceUITests: XCTestCase {
         defer { restore(app) }
         try XCTSkipIf(app.frame.width >= 650, "Verify this layout on iPhone.")
         let activity = app.otherElements["browser-home-activity"]
-        let pairedWidth = activity.frame.width
+        let recents = app.otherElements["browser-home-recents"]
+        XCTAssertGreaterThan(activity.frame.minY, recents.frame.maxY)
+        XCTAssertEqual(activity.frame.width, recents.frame.width, accuracy: 1)
         let today = activity.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "今天，"))
         XCTAssertEqual(today.count, 1)
 
@@ -908,7 +910,8 @@ final class BrowserWorkspaceUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(shortcuts.firstMatch.waitForExistence(timeout: 5))
         XCTAssertEqual(shortcuts.count, 8)
-        XCTAssertGreaterThan(activity.frame.width, pairedWidth)
+        XCTAssertGreaterThan(activity.frame.minY, recents.frame.maxY)
+        XCTAssertEqual(activity.frame.width, recents.frame.width, accuracy: 1)
         let pins = app.otherElements["browser-home-pins"]
         let panel = pins.frame
         let frames = shortcuts.allElementsBoundByIndex.map(\.frame)

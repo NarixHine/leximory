@@ -5,7 +5,7 @@ import UIKit
 struct ScreenAnnotationGuide: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage(ScreenAnnotationIntent.permissionKey) private var allowsSharingScreenshot = false
-    @State private var detent: PresentationDetent = .medium
+    @State private var openFailed = false
 
     private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
@@ -20,89 +20,102 @@ struct ScreenAnnotationGuide: View {
         NavigationStack {
             Form {
                 Section {
-                    Button(installURL == nil ? "新建快捷指令" : "获取快捷指令") {
-                        UIApplication.shared.open(installURL ?? URL(string: "shortcuts://create-shortcut")!)
-                    }
-                    .tint(.blue)
-                    .accessibilityIdentifier("screen-annotation-install")
-                    Toggle("允许发送截图", isOn: $allowsSharingScreenshot)
-                } footer: {
-                    Text("查询时会将整张截图发给 AI，用于生成释义。")
-                        .interfaceFont(13, style: .footnote)
+                    introduction
                 }
 
                 Section {
-                    Text(isPad
-                         ? "将快捷指令添加到程序坞。选中文字后，从底部轻轻上滑，再轻点快捷指令。"
-                         : "在设置中将快捷指令设为轻点背面或操作按钮。选中文字后运行快捷指令。")
-                    .interfaceFont(15, style: .subheadline)
-                    NavigationLink("查看图解") {
-                        ScreenAnnotationIllustrations(showsInstall: installURL != nil, showsPhoneSetup: !isPad)
-                            .onAppear { detent = .large }
+                    if let installURL {
+                        installButton("添加快捷指令", destination: installURL)
+                    } else {
+                        installButton("打开快捷指令", destination: URL(string: "shortcuts://create-shortcut")!)
                     }
-                } header: {
-                    LeximorySectionHeader("使用方法")
+                    DisclosureGroup("使用方法") { instructions }
+                } footer: {
+                    if openFailed {
+                        Text("打不开快捷指令，请稍后再试。")
+                            .interfaceFont(13, style: .footnote)
+                    }
+                }
+
+                if allowsSharingScreenshot {
+                    Section {
+                        Button("撤回截图发送许可", role: .destructive) {
+                            allowsSharingScreenshot = false
+                        }
+                    }
                 }
             }
             .listSectionSpacing(.compact)
-            .contentMargins(.top, 16, for: .scrollContent)
-            .navigationTitle(ReadingSelectionMenu.lookupTitle)
-            .navigationBarTitleDisplayMode(.inline)
+            .contentMargins(.top, 8, for: .scrollContent)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { LeximorySheetCloseButton { dismiss() } }
+                ToolbarItem(placement: .topBarTrailing) { LeximorySheetCloseButton { dismiss() } }
             }
         }
         .leximorySheetStyle()
-        .presentationBackground(Color(uiColor: .systemGroupedBackground))
-        .presentationDetents([.medium, .large], selection: $detent)
     }
-}
 
-private struct ScreenAnnotationIllustrations: View {
-    let showsInstall: Bool
-    let showsPhoneSetup: Bool
+    private func installButton(_ title: LocalizedStringKey, destination: URL) -> some View {
+        Button {
+            // The browser workspace routes SwiftUI's openURL into its own browser.
+            UIApplication.shared.open(destination) { accepted in openFailed = !accepted }
+        } label: {
+            Text(title).foregroundStyle(Color.blue)
+        }
+        .accessibilityIdentifier("screen-annotation-install")
+    }
 
-    var body: some View {
-        List {
-            if showsInstall {
-                Section {
-                    illustration("ScreenAnnotationGetShortcut", instruction: "按提示添加快捷指令。")
-                } header: {
-                    LeximorySectionHeader("安装")
-                }
-            }
-            if showsPhoneSetup {
-                Section {
-                    Text("前往「设置 → 辅助功能 → 触控 → 轻点背面」，选择刚添加的快捷指令。也可在支持的机型上用操作按钮运行。")
-                } header: {
-                    LeximorySectionHeader("iPhone")
-                }
-            }
-            Section {
-                illustration("ScreenAnnotationAddToHome", instruction: "打开快捷指令的分享菜单，轻点「添加到主屏幕」。")
-                illustration("ScreenAnnotationConfirmHome", instruction: "轻点右上角的勾。")
-                illustration("ScreenAnnotationDock", instruction: "把主屏幕上的图标拖到程序坞。")
-            } header: {
-                LeximorySectionHeader("iPad 程序坞")
+    private var introduction: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Image(systemName: "pawprint.fill")
+                .font(.title2.weight(.semibold))
+                .foregroundStyle(LeximoryPalette.paper)
+                .frame(width: 48, height: 48)
+                .background(LeximoryPalette.ink, in: .rect(cornerRadius: 12))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("随时随地猫忆查")
+                    .interfaceFont(24, semibold: true, style: .title2)
+                    .accessibilityAddTraits(.isHeader)
+                Text("把 Leximory 的智能语境化注释功能带到 iOS 的每个 app 里。选中一个语块，通过点击快捷方式一键查询并保存。")
+                    .interfaceFont(15, style: .subheadline)
+                    .foregroundStyle(.secondary)
             }
         }
-        .listStyle(.insetGrouped)
-        .listSectionSpacing(.compact)
-        .navigationTitle("使用图解")
-        .navigationBarTitleDisplayMode(.inline)
+        .padding(.vertical, 8)
     }
 
-    private func illustration(_ image: String, instruction: LocalizedStringKey) -> some View {
+    private var instructions: some View {
         VStack(alignment: .leading, spacing: 12) {
+            if installURL == nil {
+                Text("新建快捷指令，依次添加「截屏」和 Leximory 的「猫忆查」。")
+            }
+
+            if installURL != nil {
+                illustration("ScreenAnnotationGetShortcut", "在「快捷指令」中确认添加。")
+            }
+            if isPad {
+                illustration("ScreenAnnotationAddToHome", "长按快捷指令，选「共享」，再选「添加到主屏幕」。")
+                illustration("ScreenAnnotationConfirmHome", "自定义外观后点右上角的勾。")
+                illustration("ScreenAnnotationDock", "把图标拖进程序坞。")
+                Text("在任意 app 里选中词语后点击图标即可猫忆查。")
+            } else {
+                illustration("ScreenAnnotationBackTapSearch", "在「设置」中搜索「轻点背面」。")
+                illustration("ScreenAnnotationBackTapShortcut", "为「轻点两下」或「轻点三下」选择刚添加的快捷指令。")
+            }
+        }
+        .interfaceFont(15, style: .subheadline)
+        .padding(.vertical, 6)
+    }
+
+    private func illustration(_ image: String, _ instruction: LocalizedStringKey) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
             Text(instruction)
             Image(decorative: image)
                 .resizable()
                 .scaledToFit()
                 .clipShape(.rect(cornerRadius: 10))
+                .frame(maxWidth: 240)
         }
-        .frame(maxWidth: 360, alignment: .leading)
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 8)
     }
 }
 #endif

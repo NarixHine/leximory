@@ -28,7 +28,7 @@ The web app defines copy, colors, typography and product actions. Use native nav
 
 ## Set up 猫忆查 in Shortcuts
 
-In Leximory, open **账号 → 猫忆查** and allow screenshot sharing. Shortcuts captures the screen and passes it to Leximory. 猫忆查 explains the visible selection using the surrounding text and saves the annotation to the vocabulary store for its language. The action displays the headword and annotation in a native snippet and returns Markdown to the shortcut. Leximory requests zero-data-retention routing for the screenshot and discards it after processing.
+In Leximory, open **账号 → 「随时随地猫忆查」iOS 快捷指令** to get the shortcut and see how to run it. On the first run, Leximory asks for permission before sending the screenshot. You can revoke that permission in the same account sheet. 猫忆查 explains the visible selection using the surrounding text and saves the annotation to the vocabulary store for its language. The action displays the headword and annotation in a native snippet and returns Markdown to the shortcut. Leximory requests zero-data-retention routing for the screenshot and discards it after processing.
 
 ### Publish the shortcut
 
@@ -103,7 +103,7 @@ Use the lawn and cat together for spacious loading scenes, at 80% width up to 56
 
 EPUB selection uses WebKit gestures, handles, and the system edit menu. Leximory adds learning actions and reads the selected range. See [Reading and ebooks](../../docs/native-ios/design/reading.md) for selection, typography, and annotation details.
 
-Static annotations highlight on touch-down and open on touch-up, anchored to the selected line. Use a fitted popover on iPad and tray on phone, with a comfortable 400 pt measure and 24 pt insets. Keep actions below the definition. Annotated words in articles and ebooks use thin, translucent sage underlines fitted to each line.
+Static annotations highlight on touch-down and open on touch-up, anchored to the selected line. Use a fitted popover on iPad and tray on phone, with a comfortable 400 pt measure and 24 pt insets. Keep actions below the definition. Annotated words in articles and ebooks use thin, translucent pale yellow underlines fitted to each line.
 
 Dynamic definitions overlay the reader in a top-anchored card. Content determines height, capped at 78% of the viewport. Use 36 pt corners and the web's drawer easing. Drag upward or tap outside to dismiss; downward dragging resists. Streaming must preserve the reading viewport and offset.
 

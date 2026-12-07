@@ -14,7 +14,6 @@ enum BrowserHomePanelMetrics {
 
 struct BrowserHomeBento<Activity: View, Actions: View, Pins: View, Recents: View>: View {
     let width: CGFloat
-    let pinCount: Int
     @ViewBuilder let activity: (CGFloat) -> Activity
     @ViewBuilder let actions: () -> Actions
     @ViewBuilder let pins: () -> Pins
@@ -27,12 +26,6 @@ struct BrowserHomeBento<Activity: View, Actions: View, Pins: View, Recents: View
         let measure = min(width, BrowserWorkspaceMeasure.maximumWidth)
         let leading = ((measure - gap) * 0.58).rounded(.down)
         let trailing = measure - gap - leading
-        let canPair = width >= 310 && typeSize < .xxLarge
-        let pairedActivityWidth = pinCount == 2 ? ((measure - gap) * 0.52).rounded(.down) : leading
-        let pairedPinsWidth = measure - gap - pairedActivityWidth
-        let pinColumns = BrowserHomeShortcutLayout(accessibility: false)
-            .columnCapacity(for: pairedPinsWidth - 2 * BrowserHomePanelMetrics.inset)
-        let paired = canPair && pinCount <= pinColumns
 
         Group {
             if wide {
@@ -53,41 +46,14 @@ struct BrowserHomeBento<Activity: View, Actions: View, Pins: View, Recents: View
             } else {
                 VStack(spacing: gap) {
                     actions().frame(width: measure)
-                    if paired {
-                        BrowserHomePairedRow(spacing: gap) {
-                            activity(pairedActivityWidth).frame(width: pairedActivityWidth)
-                            pins().frame(width: pairedPinsWidth)
-                        }
-                    } else {
-                        activity(measure).frame(width: measure)
-                        pins().fixedSize(horizontal: false, vertical: true).frame(width: measure)
-                    }
+                    pins().fixedSize(horizontal: false, vertical: true).frame(width: measure)
                     recents().frame(width: measure)
+                    activity(measure).frame(width: measure)
                 }
             }
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity)
-    }
-}
-
-private struct BrowserHomePairedRow: Layout {
-    let spacing: CGFloat
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
-        return CGSize(width: sizes.map(\.width).reduce(0, +) + spacing,
-                      height: sizes.map(\.height).max() ?? 0)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var x = bounds.minX
-        for subview in subviews {
-            let width = subview.sizeThatFits(.unspecified).width
-            subview.place(at: CGPoint(x: x, y: bounds.minY), anchor: .topLeading,
-                          proposal: ProposedViewSize(width: width, height: bounds.height))
-            x += width + spacing
-        }
     }
 }
 

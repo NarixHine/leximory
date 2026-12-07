@@ -373,11 +373,16 @@ final class EbookPDFPreannotation: PDFAnnotation {
         let traits = view.traitCollection
         let tint = LeximoryPalette.annotationUnderlineUI.resolvedColor(with: traits)
         if traits.userInterfaceStyle == .dark {
-            // Undo the page's inversion and hue rotation while preserving the stroke's opacity.
+            // The dark-mode filter turns white paper black. Blend the inverse tint into white
+            // and raise the source opacity as needed to keep the stroke color in gamut.
             var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
             tint.getRed(&red, green: &green, blue: &blue, alpha: &alpha)
-            let offset = 1 - 2 * (0.213 * red + 0.715 * green + 0.072 * blue)
-            color = UIColor(red: red + offset, green: green + offset, blue: blue + offset, alpha: alpha)
+            let twiceLuminance = 2 * (0.213 * red + 0.715 * green + 0.072 * blue)
+            let opacityScale = max(1, twiceLuminance - min(red, green, blue))
+            color = UIColor(red: 1 - (twiceLuminance - red) / opacityScale,
+                            green: 1 - (twiceLuminance - green) / opacityScale,
+                            blue: 1 - (twiceLuminance - blue) / opacityScale,
+                            alpha: alpha * opacityScale)
         } else {
             color = tint
         }

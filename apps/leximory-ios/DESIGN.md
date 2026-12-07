@@ -20,6 +20,7 @@ Use system backgrounds, grouped surfaces, primary and secondary labels, and sepa
 ```yaml
 colors:
   primary: "#5A715A"
+  annotation-underline: "#D8D8A8"
   light:
     paper: "#FFFFFF"
     reading-ink: "#434943"

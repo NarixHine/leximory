@@ -79,7 +79,7 @@ struct BrowserHomeView: View {
                 GeometryReader { geometry in
                     let inset = BrowserWorkspaceMeasure.horizontalInset
                     ScrollView {
-                        BrowserHomeBento(width: max(0, geometry.size.width - 2 * inset), pinCount: pins.count) { width in
+                        BrowserHomeBento(width: max(0, geometry.size.width - 2 * inset)) { width in
                             BrowserHomeActivityCell(account: activityAccount, width: width)
                         } actions: {
                             actionsPanel
