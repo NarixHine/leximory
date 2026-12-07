@@ -139,8 +139,10 @@ private struct ScreenAnnotationSnippet: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 16)
-        .padding(.top, 4)
-        .foregroundStyle(LeximoryPalette.ink)
+        .padding(.vertical, 12)
+        .foregroundStyle(Color.primary)
+        // Shortcuts can retain the rendered annotation when its panel changes appearance.
+        .background(Color(uiColor: .systemBackground))
         .lineLimit(nil)
         .fixedSize(horizontal: false, vertical: true)
     }

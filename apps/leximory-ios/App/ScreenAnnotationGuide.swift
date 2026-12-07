@@ -76,7 +76,7 @@ struct ScreenAnnotationGuide: View {
                 Text("随时随地猫忆查")
                     .interfaceFont(24, semibold: true, style: .title2)
                     .accessibilityAddTraits(.isHeader)
-                Text("把 Leximory 的智能语境化注释功能带到 iOS 的每个 app 里。选中一个语块，通过点击快捷方式一键查询并保存。")
+                Text("把 Leximory 的智能注释功能带到 iOS 的每个 app 里。选中一个语块，一键查询并保存。")
                     .interfaceFont(15, style: .subheadline)
                     .foregroundStyle(.secondary)
             }

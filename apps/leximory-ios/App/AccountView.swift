@@ -57,7 +57,7 @@ struct AccountView: View {
                         preferences
                         #if !targetEnvironment(macCatalyst)
                         Button { showsScreenAnnotation = true } label: {
-                            AccountSettingsRow("「随时随地猫忆查」iOS 快捷指令", symbol: "pawprint.fill")
+                            AccountSettingsRow("随时随地猫忆查（iOS 快捷指令）", symbol: "pawprint.fill")
                         }
                         .buttonStyle(.plain)
                         .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 24))
