@@ -42,6 +42,7 @@ struct EbookBookmarkColorRequest: Equatable {
         preannotations?.setWindow(annotationUnits, origin: origin)
     }
     var positionSaver: EbookPositionSaver?
+    var resumeLocation: String?
     var bookmarks: [EbookBookmark] = []
     var location: String?
     var chapter: String?
@@ -137,7 +138,7 @@ struct EbookScreen: View {
     @State private var tray: EbookTray?
     @State private var definition: DefinitionPresentation?
     @State private var annotationRect = CGRect.zero
-    @State private var positionSaver: EbookPositionSaver?
+    private var positionSaver: EbookPositionSaver? { reader.positionSaver }
     @State private var scrubPosition: Double?
     @AppStorage("ebook.appearance") private var appearance = EbookAppearance.paper
     @Environment(\.colorScheme) private var colorScheme
@@ -154,7 +155,7 @@ struct EbookScreen: View {
         return Binding(get: {
             if let compactFontSize { return compactFontSize }
             if fontSize != 18 { return fontSize }
-            return language == "Chinese" ? 18 : 17
+            return language == "Chinese" ? 18 : 19
         }, set: { compactFontSize = $0 })
     }
     private var proseLeading: Binding<Double> {
@@ -251,7 +252,10 @@ struct EbookScreen: View {
         .onChange(of: reader.readOnly) { _, readOnly in
             reader.pdfOutline?.online = !readOnly
             reader.preannotations?.resume(online: !readOnly, active: resourceActive && scenePhase == .active)
-            if !readOnly { Task { await reader.pdfOutline?.refreshAllowance() } }
+            if !readOnly {
+                Task { await reader.pdfOutline?.refreshAllowance() }
+                retryEpubPosition()
+            }
         }
         .task(id: notes?.document) { await notes?.run() }
         .onChange(of: notes?.drawing) { _, drawing in
@@ -259,7 +263,8 @@ struct EbookScreen: View {
             if drawing == true { reader.chromeVisible = true; definition = nil; tray = nil }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase != .active { notes?.flush() }
+            if phase != .active { positionSaver?.flush(); notes?.flush() }
+            else { retryEpubPosition() }
             reader.preannotations?.resume(online: !reader.readOnly, active: resourceActive && phase == .active)
         }
         .onChange(of: reader.backRequest) { _, _ in if let workspace { workspace.go(-1) } else { dismiss() } }
@@ -305,13 +310,14 @@ struct EbookScreen: View {
         .onChange(of: reader.loadFailure) { _, failure in if let failure { loading = false; refreshingContent = false; loadError = failure } }
         .onChange(of: reader.ready) { _, ready in if ready { loading = false; refreshingContent = false } }
         .onChange(of: reader.location) { previous, location in
-            guard !reader.readOnly, reader.ready, previous != location, let location else { return }
+            guard reader.format == "pdf", !reader.readOnly, reader.ready, previous != location, let location else { return }
             positionSaver?.schedule(location)
         }
     }
     private func updateResourceActivity(_ active: Bool) {
         reader.preannotations?.resume(online: !reader.readOnly, active: active && scenePhase == .active)
         if active {
+            retryEpubPosition()
             workspace?.ebookReader = reader
             workspace?.ebookTextID = article.id.rawValue
             if let workspace {
@@ -323,6 +329,11 @@ struct EbookScreen: View {
             if reader.format == "epub" { reader.dismissSelection?() }
             positionSaver?.flush(); notes?.deactivate()
         }
+    }
+    private func retryEpubPosition() {
+        guard resourceActive, !reader.readOnly, reader.book?.descriptor.format == "epub", let client else { return }
+        let textID = article.id.rawValue
+        Task { try? await client.synchronizeEpubPosition(textID: textID) }
     }
     private func handleSelectionAction() {
         guard let action = reader.selectionAction else { return }
@@ -521,12 +532,7 @@ struct EbookScreen: View {
         notes?.deactivate(); notes = nil; reader.drawingEnabled = false
         reader.pdfOutline = nil
         positionSaver?.flush()
-        positionSaver = client.map { client in
-            EbookPositionSaver { location in
-                try await client.saveEbookPosition(textID: article.id.rawValue, location: location)
-            }
-        }
-        reader.positionSaver = positionSaver
+        reader.positionSaver = nil; reader.location = nil; reader.resumeLocation = nil
         reader.canBookmark = client != nil || ProcessInfo.processInfo.arguments.contains("--ebook-bookmark-fixtures")
         reader.offline = sync?.online == false && !ProcessInfo.processInfo.arguments.contains("--ebook-read-only")
         reader.readOnly = sync?.online == false || ProcessInfo.processInfo.arguments.contains("--ebook-read-only")
@@ -558,6 +564,8 @@ struct EbookScreen: View {
                 }
                 reader.format = book.descriptor.format; data = book.data
                 reader.book = book
+                configurePositionSaver(book, client: client)
+                retryEpubPosition()
                 await configurePreannotations(book, client: client)
                 if cached != nil { await refreshBook(book, client: client) }
             } else {
@@ -610,19 +618,20 @@ struct EbookScreen: View {
                 return
             }
             if refreshed.data != book.data || refreshed.descriptor.format != book.descriptor.format {
-                await positionSaver?.suspend()
-                guard bookRequest == request, !Task.isCancelled else { positionSaver?.resume(); return }
+                let previousSaver = positionSaver
+                await previousSaver?.suspend()
+                guard bookRequest == request, !Task.isCancelled else { previousSaver?.resume(); return }
                 notes?.deactivate(); notes = nil
                 reader.ready = false; loading = true; refreshingContent = true
-                reader.location = refreshed.location; reader.format = refreshed.descriptor.format
+                reader.location = refreshed.location; reader.resumeLocation = nil; reader.format = refreshed.descriptor.format
                 reader.bookmarks = refreshed.descriptor.bookmarks
                 if refreshed.descriptor.format == "pdf", refreshed.descriptor.pdfSourceVersion != nil, let store = client.notesStore {
                     notes = PDFNotesModel(book: refreshed, store: store, sync: sync)
                 }
                 reader.pdfOutline = refreshed.descriptor.format == "pdf" ? PDFOutlineModel(book: refreshed, client: client) : nil
                 reader.pdfOutline?.online = !reader.readOnly
+                configurePositionSaver(refreshed, client: client)
                 data = refreshed.data; contentID = UUID()
-                positionSaver?.resume()
             } else if reader.bookmarks == bookmarks {
                 reader.bookmarks = refreshed.descriptor.bookmarks
             }
@@ -635,6 +644,21 @@ struct EbookScreen: View {
                 reader.preannotations?.stop(); reader.preannotations = nil
                 notes?.deactivate(); notes = nil; data = nil; reader.book = nil; reader.pdfOutline = nil; loading = false
                 loadError = "暂时无法访问这本电子书。"
+            }
+        }
+    }
+    private func configurePositionSaver(_ book: LocalEbook, client: MobileClient) {
+        let textID = article.id.rawValue
+        if book.descriptor.format == "epub", client.localStore != nil {
+            let url = book.descriptor.url
+            reader.positionSaver = EbookPositionSaver(checkpoint: { location in
+                await client.recordEpubPosition(textID: textID, url: url, location: location)
+            }, save: { _ in
+                try await client.synchronizeEpubPosition(textID: textID)
+            })
+        } else {
+            reader.positionSaver = EbookPositionSaver { location in
+                try await client.saveEbookPosition(textID: textID, location: location)
             }
         }
     }
@@ -845,22 +869,21 @@ private struct NativeEPUBReader: UIViewRepresentable {
         }
         private func embeddedFonts() -> [String: String] {
             guard parent.language != "Japanese" else { return [:] }
-            let chinese = parent.language == "Chinese"
-            let font = chinese ? "ChillDuanHeiSongRegular" : "LibreBaskerville"
-            let fontExtension = chinese ? "otf" : "ttf"
-            let fontData = Bundle.main.url(forResource: font, withExtension: fontExtension).flatMap { try? Data(contentsOf: $0) } ?? Data()
-            let boldData = chinese ? Bundle.main.url(forResource: "ChillDuanHeiSongBold", withExtension: "otf").flatMap { try? Data(contentsOf: $0) } : nil
-            let italicData = Bundle.main.url(forResource: "LibreBaskerville-Italic", withExtension: "ttf").flatMap { try? Data(contentsOf: $0) } ?? Data()
-            let displayFont = chinese ? font : "EBGaramond"
-            let displayData = Bundle.main.url(forResource: displayFont, withExtension: fontExtension).flatMap { try? Data(contentsOf: $0) } ?? Data()
-            let displayItalicData = chinese ? displayData : Bundle.main.url(forResource: "EBGaramond-Italic", withExtension: "ttf").flatMap { try? Data(contentsOf: $0) } ?? displayData
+            func fontURL(_ name: String, _ ext: String) -> String? {
+                guard let url = Bundle.main.url(forResource: name, withExtension: ext),
+                      let data = try? Data(contentsOf: url) else { return nil }
+                return "data:font/\(ext);base64," + data.base64EncodedString()
+            }
+            if parent.language == "Chinese" {
+                return [
+                    "regular": fontURL("ChillDuanHeiSongRegular", "otf") ?? "",
+                    "bold": fontURL("ChillDuanHeiSongBold", "otf") ?? ""
+                ]
+            }
             return [
-                "regular": "data:font/\(fontExtension);base64," + fontData.base64EncodedString(),
-                "italic": "data:font/ttf;base64," + italicData.base64EncodedString(),
-                "display": "data:font/\(fontExtension);base64," + displayData.base64EncodedString(),
-                "displayItalic": "data:font/\(fontExtension);base64," + displayItalicData.base64EncodedString(),
-                "displayRange": chinese ? "" : "U+0000-024F,U+1E00-1EFF,U+2000-206F",
-                "bold": boldData.map { "data:font/otf;base64," + $0.base64EncodedString() } ?? ""
+                "regular": fontURL("EBGaramond", "ttf") ?? "",
+                "italic": fontURL("EBGaramond-Italic", "ttf") ?? "",
+                "displayRange": "U+0000-024F,U+1E00-1EFF,U+2000-206F"
             ]
         }
         func webView(_ web: WKWebView, didFinish navigation: WKNavigation!) {
@@ -948,6 +971,13 @@ private struct NativeEPUBReader: UIViewRepresentable {
                 parent.reader.selection = nil
                 (web as? LearningWebView)?.dismissSelectionMenu()
             case "location":
+                let reader = parent.reader
+                if let resumeLocation = body["resumeLocation"] as? String, resumeLocation != reader.resumeLocation {
+                    reader.resumeLocation = resumeLocation
+                    if reader.ready && (!reader.readOnly || reader.offline) {
+                        reader.positionSaver?.schedule(resumeLocation)
+                    }
+                }
                 parent.reader.location = body["location"] as? String
                 parent.reader.chapterPage = body["page"] as? Int ?? 1
                 parent.reader.chapterPages = body["pages"] as? Int ?? 0

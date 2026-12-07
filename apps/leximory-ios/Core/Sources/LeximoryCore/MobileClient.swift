@@ -721,8 +721,17 @@ public struct MobileClient: Sendable {
         _ = try await client.removeEbookBookmark(path: .init(textId: textID), body: .json(.init(bookmarkId: bookmarkID))).ok
     }
     public func saveEbookPosition(textID: String, location: String) async throws {
-        _ = try await client.ebookPosition(path: .init(textId: textID), body: .json(.init(location: location))).ok
+        try await saveRemoteEbookPosition(textID: textID, location: location)
         await localStore?.updateEbookLocation(textID: textID, location: location)
+    }
+    func saveRemoteEbookPosition(textID: String, location: String) async throws {
+        _ = try await client.ebookPosition(path: .init(textId: textID), body: .json(.init(location: location))).ok
+    }
+    public func recordEpubPosition(textID: String, url: URL, location: String) async {
+        await localStore?.recordEpubPosition(textID: textID, source: Self.bookSource(url), location: location)
+    }
+    public func synchronizeEpubPosition(textID: String) async throws {
+        try await localStore?.syncEpubPosition(textID: textID, client: self)
     }
     public func pdfNotes(textID: String, pdfVersion: String, after: Int? = nil) async throws -> PDFNotePage {
         try mapped(try await client.pdfNotes(path: .init(textId: textID), query: .init(pdfVersion: pdfVersion, after: after)).ok.body.json, to: PDFNotePage.self)
@@ -889,7 +898,7 @@ public struct MobileClient: Sendable {
         } while cursor != nil
         return items
     }
-    private static func bookSource(_ url: URL) -> String {
+    static func bookSource(_ url: URL) -> String {
         var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
         let version = components?.queryItems?.filter { $0.name == "v" }
         components?.queryItems = version
@@ -901,7 +910,7 @@ public struct MobileClient: Sendable {
         guard let descriptor = await localStore?.value(EbookDescriptor.self, for: "ebook/\(textID)"),
               let data = await localStore?.data(for: "book/\(textID)"),
               await localStore?.value(String.self, for: "book-source/\(textID)") == Self.bookSource(descriptor.url) else { return try? await notesStore?.retainedBook(textID: textID) }
-        return LocalEbook(descriptor: descriptor, data: data, location: descriptor.location)
+        return await localEbook(descriptor: descriptor, data: data, textID: textID)
     }
     public func downloadEbook(textID: String) async throws -> LocalEbook {
         let version = await localStore?.version(for: "book/\(textID)") ?? 0
@@ -909,7 +918,7 @@ public struct MobileClient: Sendable {
         guard await localStore?.version(for: "book/\(textID)") ?? 0 == version else { throw CancellationError() }
         if let data = await localStore?.data(for: "book/\(textID)"),
            await localStore?.value(String.self, for: "book-source/\(textID)") == Self.bookSource(descriptor.url) {
-            return LocalEbook(descriptor: descriptor, data: data, location: descriptor.location)
+            return await localEbook(descriptor: descriptor, data: data, textID: textID)
         }
         if let retained = try? await notesStore?.retainedBook(textID: textID),
            retained.descriptor.pdfSourceVersion == descriptor.pdfSourceVersion,
@@ -920,7 +929,11 @@ public struct MobileClient: Sendable {
         try Task.checkCancellation()
         guard await localStore?.version(for: "book/\(textID)") ?? 0 == version else { throw CancellationError() }
         try await localStore?.saveBook(data, source: Self.bookSource(descriptor.url), textID: textID, ifUnchanged: version)
-        return LocalEbook(descriptor: descriptor, data: data, location: descriptor.location)
+        return await localEbook(descriptor: descriptor, data: data, textID: textID)
+    }
+    private func localEbook(descriptor: EbookDescriptor, data: Data, textID: String) async -> LocalEbook {
+        let location = if let localStore { await localStore.ebookLocation(descriptor, textID: textID) } else { descriptor.location }
+        return LocalEbook(descriptor: descriptor, data: data, location: location)
     }
 }
 

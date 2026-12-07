@@ -62,6 +62,42 @@ struct LocalReadingStoreTests {
         #expect(book.bookmarks.isEmpty)
         #expect(book.location == "3")
     }
+    @Test func epubPositionSurvivesRelaunchBeforeTheServerConfirmsIt() async throws {
+        let root = try root(); defer { try? FileManager.default.removeItem(at: root) }
+        let store = try LocalReadingStore(root: root, origin: origin, accountID: "first")
+        let text = CatalogText(id: "book", libraryId: "library", title: "Book", topics: [], emoji: nil, createdAt: nil, format: "ebook")
+        let library = CatalogLibrary(id: "library", name: "Books", language: "en", owned: true, archived: false, shadow: false)
+        let url = origin.appending(path: "book.epub")
+        await store.save(EbookDescriptor(text: text, library: library, url: url, format: "epub",
+                                        expiresAt: .distantFuture, location: "epubcfi(/6/2!/4/2/1:0)", bookmarks: []), for: "ebook/book")
+        await store.setOnline(false)
+        let transport = PositionTransport()
+        let client = MobileClient(baseURL: origin, transport: transport, token: { _ in "test" }, localStore: store)
+        let exit = "epubcfi(/6/4!/4/2/1:812)"
+        await client.recordEpubPosition(textID: "book", url: url, location: exit)
+        await #expect(throws: (any Error).self) { try await client.synchronizeEpubPosition(textID: "book") }
+        #expect(await transport.saved.isEmpty)
+
+        let reopened = try LocalReadingStore(root: root, origin: origin, accountID: "first")
+        let descriptor = try #require(await reopened.value(EbookDescriptor.self, for: "ebook/book"))
+        #expect(await reopened.ebookLocation(descriptor, textID: "book") == exit, "Reopening must not fall back to the older server position")
+
+        let online = MobileClient(baseURL: origin, transport: transport, token: { _ in "test" }, localStore: reopened)
+        try await online.synchronizeEpubPosition(textID: "book")
+        #expect(await transport.saved == [exit])
+        #expect(await reopened.value(EbookDescriptor.self, for: "ebook/book")?.location == exit)
+        #expect(await reopened.data(for: "ebook-position/book") == nil, "A confirmed position must leave no pending checkpoint")
+    }
+    private actor PositionTransport: ClientTransport {
+        var saved: [String] = []
+        func send(_ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String) async throws -> (HTTPResponse, HTTPBody?) {
+            #expect(operationID == "ebookPosition")
+            let data = try await Data(collecting: try #require(body), upTo: 4096)
+            let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+            saved.append(json?["location"] as? String ?? "")
+            return (HTTPResponse(status: .ok, headerFields: [.contentType: "application/json"]), HTTPBody(#"{"saved":true}"#))
+        }
+    }
     private struct BookmarkRemovalTransport: ClientTransport {
         func send(_ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String) async throws -> (HTTPResponse, HTTPBody?) {
             #expect(operationID == "removeEbookBookmark")

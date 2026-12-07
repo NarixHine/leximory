@@ -5,6 +5,46 @@ import WebKit
 @testable import Leximory
 
 @MainActor @Suite(.serialized) struct EPUBNavigationTests {
+    @Test(arguments: [false, true])
+    func reopeningReturnsToTheCommittedPage(japanese: Bool) async throws {
+        let reader = try #require(Bundle.main.url(forResource: "ebook-reader", withExtension: "html"))
+        let fixture = try #require(Bundle.main.url(forResource: "reader-fixture", withExtension: "epub"))
+        let config = WKWebViewConfiguration(); config.websiteDataStore = .nonPersistent()
+        let probe = EbookBridgeProbe(); config.userContentController.add(probe, name: "reader")
+        let web = WKWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 844), configuration: config)
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let previous = scene.windows.first { $0.isKeyWindow }
+        let window = UIWindow(windowScene: scene); window.frame = web.frame
+        window.rootViewController = UIViewController(); window.rootViewController?.view.addSubview(web); window.makeKeyAndVisible()
+        defer { window.isHidden = true; previous?.makeKey(); config.userContentController.removeScriptMessageHandler(forName: "reader") }
+        web.navigationDelegate = probe; try await probe.load(web, url: reader)
+        let theme = ["paper":"#ffffff", "ink":"#192024", "size":"20", "leading":"1.6", "weight":"400", "writing":japanese ? "vertical-rl" : "horizontal-tb"]
+        let bytes = try #require(try await web.callAsyncJavaScript("""
+            const zip = await JSZip.loadAsync(fixture, {base64:true});
+            const doc = new DOMParser().parseFromString(await zip.file('OEBPS/one.xhtml').async('string'), 'application/xhtml+xml');
+            const prose = japanese ? '東京の庭で本を読み、長い物語の続きを楽しむ。' : 'The river winds through the garden while a reader enjoys a long story. ';
+            doc.body.innerHTML = '<p>' + prose.repeat(1000) + '</p>';
+            zip.file('OEBPS/one.xhtml', new XMLSerializer().serializeToString(doc));
+            return await zip.generateAsync({type:'base64'});
+            """, arguments: ["fixture":try Data(contentsOf: fixture).base64EncodedString(), "japanese":japanese], in: nil, contentWorld: .page) as? String)
+
+        _ = try await web.callAsyncJavaScript("""
+            await openBook(bytes, '', {}, theme, []); await painted(); await navigationIdle();
+            await readerTap(Array(10).fill('next'));
+            """, arguments: ["bytes":bytes, "theme":theme], in: nil, contentWorld: .page)
+        #expect(probe.failure == nil)
+        let saved = try #require(probe.resumeLocation ?? probe.location)
+        let expected = try #require(probe.page)
+        try #require(expected == 11)
+
+        try await probe.load(web, url: reader)
+        _ = try await web.callAsyncJavaScript("""
+            await openBook(bytes, saved, {}, theme, []); await painted(); await navigationIdle();
+            """, arguments: ["bytes":bytes, "saved":saved, "theme":theme], in: nil, contentWorld: .page)
+        #expect(probe.failure == nil)
+        #expect(probe.page == expected)
+    }
+
     @Test(.timeLimit(.minutes(2)), arguments: [false, true], [CGSize(width: 390, height: 844), CGSize(width: 1180, height: 820)])
     func cancelledTurnsRestoreTheExactPage(japanese: Bool, size: CGSize) async throws {
         let page = try #require(Bundle.main.url(forResource: "ebook-reader", withExtension: "html"))
@@ -1112,6 +1152,7 @@ import WebKit
     var pageTaps: [String] = []
     var failure: String?
     var location: String?
+    var resumeLocation: String?
     var page: Int?
     var pages: Int?
     var selection: [String: Any]?
@@ -1134,6 +1175,7 @@ import WebKit
         case "failed": failure = body["message"] as? String
         case "location":
             location = body["location"] as? String
+            resumeLocation = body["resumeLocation"] as? String
             page = body["page"] as? Int
             pages = body["pages"] as? Int
         case "highlightTapped": highlightTaps.append(body)

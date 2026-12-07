@@ -4,6 +4,7 @@ import CryptoKit
 /// One backend/account partition. Closing a partition prevents late requests from recreating it.
 public actor LocalReadingStore {
     private var syncingHighlights = false
+    private var syncingEpubPositions: Set<String> = []
     public struct Status: Sendable {
         public let online: Bool
         public let bytes: Int
@@ -141,7 +142,7 @@ public actor LocalReadingStore {
         try? FileManager.default.removeItem(at: file(key)); try? persist(); notify()
     }
     public func removeText(_ id: String) {
-        for key in ["document/\(id)", "ebook/\(id)", "book/\(id)", "book-source/\(id)"] { remove(key) }
+        for key in ["document/\(id)", "ebook/\(id)", "book/\(id)", "book-source/\(id)", "ebook-position/\(id)"] { remove(key) }
     }
     public func saveBook(_ data: Data, source: String, textID: String, ifUnchanged version: Int) throws {
         guard versions["book/\(textID)", default: 0] == version else { throw CancellationError() }
@@ -246,6 +247,36 @@ public actor LocalReadingStore {
         guard let book = value(EbookDescriptor.self, for: "ebook/\(textID)") else { return }
         save(EbookDescriptor(text: book.text, library: book.library, url: book.url, format: book.format,
                              expiresAt: book.expiresAt, location: location, bookmarks: book.bookmarks, outlineRevision: book.outlineRevision, sourceVersion: book.sourceVersion), for: "ebook/\(textID)")
+    }
+    private struct EpubPosition: Codable, Equatable {
+        let source: String
+        let location: String
+    }
+    func recordEpubPosition(textID: String, source: String, location: String) {
+        guard let descriptor = value(EbookDescriptor.self, for: "ebook/\(textID)"),
+              descriptor.format == "epub", MobileClient.bookSource(descriptor.url) == source else { return }
+        save(EpubPosition(source: source, location: location), for: "ebook-position/\(textID)")
+    }
+    func ebookLocation(_ descriptor: EbookDescriptor, textID: String) -> String? {
+        if descriptor.format == "epub", let pending = value(EpubPosition.self, for: "ebook-position/\(textID)"),
+           pending.source == MobileClient.bookSource(descriptor.url) { return pending.location }
+        return descriptor.location
+    }
+    func syncEpubPosition(textID: String, client: MobileClient) async throws {
+        guard syncingEpubPositions.insert(textID).inserted else { return }
+        defer { syncingEpubPositions.remove(textID) }
+        let key = "ebook-position/\(textID)"
+        while let pending = value(EpubPosition.self, for: key),
+              let descriptor = value(EbookDescriptor.self, for: "ebook/\(textID)"),
+              descriptor.format == "epub", MobileClient.bookSource(descriptor.url) == pending.source {
+            try requireOnline()
+            try await client.saveRemoteEbookPosition(textID: textID, location: pending.location)
+            guard value(EpubPosition.self, for: key) == pending else { continue }
+            guard let current = value(EbookDescriptor.self, for: "ebook/\(textID)"),
+                  current.format == "epub", MobileClient.bookSource(current.url) == pending.source else { return }
+            updateEbookLocation(textID: textID, location: pending.location)
+            remove(key)
+        }
     }
     public func saveEbookBookmark(textID: String, bookmark: EbookBookmark) {
         guard let book = value(EbookDescriptor.self, for: "ebook/\(textID)") else { return }

@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="zh-Hans"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src blob: data: file:; font-src file: data:; frame-src blob:; connect-src blob: file:;">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' blob:; img-src blob: data: file:; font-src file: data: blob:; frame-src blob:; connect-src blob: file:;">
 <style>html,body{height:100%;margin:0;background:#fff;color:#192024}body{box-sizing:border-box;padding:56px 0 24px;overflow:hidden;position:fixed;inset:0}#book{height:100%;width:min(calc(100% - 88px),616px);margin:0 auto}body[data-writing="vertical-rl"] #book{width:min(calc(100% - 88px),1100px)}@media(min-width:760px) and (orientation:landscape){body:not([data-writing="vertical-rl"]) #book{width:min(calc(100% - 88px),1232px)}}@media(max-width:759px){body:not([data-writing="vertical-rl"]) #book{width:min(calc(100% - 40px),560px)}}iframe{border:0}</style>
 <script src="jszip.min.js"></script><script src="epub.min.js"></script></head>
 <body><div id="book"></div><script>
-let book, rendition, ready = false, currentTheme, pageTurn, reportLocation, pendingTheme, bookmarkQuotes = [], reflowing = false, resizeAnchor = null, reportedCFI;
+let book, rendition, ready = false, currentTheme, pageTurn, reportLocation, pendingTheme, bookmarkQuotes = [], reflowing = false, resizeAnchor = null, reportedViewport;
 const send = (kind, payload = {}) => window.webkit.messageHandlers.reader.postMessage({kind,...payload});
 let commandQueue = Promise.resolve(), navigationWaiters = [];
 const bookmarkIgnoreClass = 'leximory-bookmark';
@@ -83,25 +83,40 @@ function proseCSS(theme, latinHeadings = false) {
   ${headings},${headings} :not(rt,rp,pre,code,kbd,samp){font-family:${verticalFace}!important}
   ${isDarkTheme(theme) ? `*{color:${theme.ink}!important}` : ''}
   [data-leximory-bookmark]{background:${isDarkTheme(theme) ? 'rgb(105 170 78 / .45)' : 'rgb(183 224 143 / .45)'}!important;color:inherit!important;-webkit-box-decoration-break:clone}`;
-  return `html,body{-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important;background:${theme.paper}!important;color:${theme.ink}!important}
-  body{box-sizing:border-box!important;padding:12px 28px!important;margin:0!important;font-family:LeximoryProse,"Apple Color Emoji",serif!important;font-size:${theme.size}px!important;line-height:${theme.leading}!important;font-weight:${theme.weight}!important}
-  p,[data-leximory-paragraph],li,blockquote,dd,dt{font-family:LeximoryProse,"Apple Color Emoji",serif!important;font-size:${theme.size}px!important;line-height:${theme.leading}!important;color:${theme.ink}!important;letter-spacing:0!important}
-  p{margin:0!important;margin-block-end:0.95em!important;text-indent:0!important;text-align:start!important}
-  [data-leximory-paragraph]{margin-block-end:0.95em!important;text-indent:0!important;text-align:start!important}
-  p span,li span,blockquote span{font-family:inherit!important;font-size:inherit!important;line-height:inherit!important;letter-spacing:inherit!important}
-  h1,h2,h3,h4,h5,h6{font-family:LeximoryDisplay,LeximoryProse,"Apple Color Emoji",serif!important;line-height:1.3!important;color:${theme.ink}!important;letter-spacing:-0.015em!important;margin:0!important;margin-block:1.3em 0.7em!important}
-  h1{font-size:${latinHeadings ? 1.75 : 1.65}em!important}h2{font-size:${latinHeadings ? 1.4 : 1.35}em!important}h3{font-size:${latinHeadings ? 1.2 : 1.15}em!important}
-  img,svg,video{max-width:100%!important;height:auto}pre{white-space:pre-wrap}a{color:${isDarkTheme(theme) ? "#a1a1aa" : "#5a715a"}}
-  blockquote{margin:1em 0!important;padding-inline-start:1em!important;border-inline-start:2px solid ${isDarkTheme(theme) ? "#3f3f46" : "#9caea1"}}
-  table{max-width:100%}sup,sub{font-size:0.75em!important}rt{font-size:0.55em!important}
-  pre p,[class*="poem"] p,[class*="verse"] p{white-space:pre-wrap!important;text-indent:initial!important;margin-bottom:0.25em!important}
-  ${headingCSS}
-  ${innerWidth < 760 || innerHeight < 500 ? `
-    p,[data-leximory-paragraph]{margin-block-end:0.65em!important}
-    h1,h2,h3,h4,h5,h6{line-height:1.15!important;margin-block:1em 0.45em!important;text-wrap:balance}
-    h1{font-size:${latinHeadings ? 1.55 : 1.45}em!important}h2{font-size:${latinHeadings ? 1.3 : 1.25}em!important}h3{font-size:${latinHeadings ? 1.15 : 1.1}em!important}
-    h1:first-child,h2:first-child,h3:first-child{margin-block-start:0!important}
-  ` : ''}`;
+  const palette = `html,body{-webkit-text-size-adjust:100%;background:${theme.paper}!important;color:${theme.ink}!important}
+  ${isDarkTheme(theme) ? `:where(*){color:${theme.ink}!important}` : ''}
+  a:any-link{color:${isDarkTheme(theme) ? "#a1a1aa" : "#5a715a"}!important}`;
+  if (book.package.metadata.layout === 'pre-paginated') return palette;
+  const narrow = innerWidth < 760 || innerHeight < 500;
+  const width = document.getElementById('book').clientWidth;
+  const measure = width >= 672 ? width / 2 : width;
+  const justify = latinHeadings && measure / Number(theme.size) >= 25;
+  return `${palette}
+  body{padding-block:12px!important;
+    ${innerWidth < 760 ? 'padding-inline:4px!important;' : ''}
+    font-family:LeximoryProse,"Apple Color Emoji",serif!important;font-size:${theme.size}px!important;line-height:${theme.leading}!important;
+    font-kerning:normal;font-variant-ligatures:common-ligatures;overflow-wrap:break-word}
+  :where(p,[data-leximory-paragraph]):not(${headings}){font-family:LeximoryProse,"Apple Color Emoji",serif!important}
+  :where(p,[data-leximory-paragraph],li,dd,dt,blockquote):not(${headings}){line-height:${theme.leading}!important}
+  :where(p,[data-leximory-paragraph]){margin-block:0 ${latinHeadings ? '0.22em' : '0.6em'}}
+  ${latinHeadings ? `
+    :where(p:not(${headings}),[data-leximory-paragraph]){text-align:${justify ? 'justify' : 'start'};hyphens:${justify ? 'auto' : 'manual'}}
+    :where(p:not(${headings}) + p:not(${headings}),[data-leximory-paragraph] + [data-leximory-paragraph]){text-indent:1.15em}
+  ` : ''}
+  [data-leximory-run]{margin-block-start:0!important}
+  :is(p,[data-leximory-paragraph]):has(+ [data-leximory-run]){margin-block-end:0!important}
+  :where(h1,h2,h3,h4,h5,h6){line-height:1.18;margin-block:${narrow ? '0.95em 0.4em' : '1.25em 0.55em'};text-wrap:balance}
+  :where(h1){font-size:${narrow ? 1.55 : 1.75}em}
+  :where(h2){font-size:${narrow ? 1.3 : 1.4}em}
+  :where(h3){font-size:1.15em}
+  :where(h1:first-child,h2:first-child,h3:first-child){margin-block-start:0}
+  :where(blockquote){margin-block:0.75em;margin-inline:1.2em}
+  :where(pre,[class*="poem"] p,[class*="verse"] p){white-space:pre-wrap;text-indent:0;text-align:start;hyphens:manual}
+  :where(img,svg,video,table){max-width:100%}
+  :where(img,svg,video){height:auto}
+  :where(sup,sub){font-size:0.75em}
+  :where(rt){font-size:0.55em}
+  ${headingCSS}`;
 }
 function markProseParagraphs(doc) {
   if (currentTheme.writing === 'vertical-rl') return;
@@ -115,11 +130,28 @@ function markProseParagraphs(doc) {
     element.setAttribute('data-leximory-paragraph', '');
   }
 }
+// An indent already marks a new paragraph. Remove vertical space between
+// consecutive indented paragraphs, as in printed books. Unindented block
+// paragraphs, centred lines and hanging indents keep the publisher's spacing.
+function markIndentedRuns(doc) {
+  doc.querySelectorAll('[data-leximory-run]').forEach(element => element.removeAttribute('data-leximory-run'));
+  if (currentTheme.writing === 'vertical-rl' || book.package.metadata.layout === 'pre-paginated') return;
+  const prose = 'p,[data-leximory-paragraph]', view = doc.defaultView;
+  for (const paragraph of doc.querySelectorAll(prose)) {
+    const previous = paragraph.previousElementSibling;
+    if (!previous?.matches(prose) || paragraph.matches(headingElements) || previous.matches(headingElements)) continue;
+    const style = view.getComputedStyle(paragraph);
+    if (parseFloat(style.textIndent) > 0 && !['center','right','end'].includes(style.textAlign)) {
+      paragraph.setAttribute('data-leximory-run', '');
+    }
+  }
+}
 function styleContents(contents) {
   markProseParagraphs(contents.document);
   let style = contents.document.getElementById('leximory-prose');
-  if (!style) { style=contents.document.createElement('style');style.id='leximory-prose';contents.document.head.append(style); }
+  if (!style) { style=contents.document.createElement('style');style.id='leximory-prose';contents.document.head.prepend(style); }
   style.textContent=proseCSS(currentTheme, !!preloadConfiguration?.fonts?.displayRange);
+  markIndentedRuns(contents.document);
   contents.document.querySelectorAll('[data-leximory-bookmark]').forEach(mark => {
     mark.style.setProperty('background-color', highlightColor(bookmarkForMark(mark)), 'important');
   });
@@ -413,19 +445,29 @@ window.openBook = async (base64, location, fonts, theme, bookmarks) => {
     });
     // Own resize relocation so epub.js cannot re-display a stale page-start CFI.
     if (book.package.metadata.layout !== 'pre-paginated') installReflow();
-    if (theme.writing !== 'vertical-rl') rendition.themes.default({'@font-face':[
-      {'font-family':'LeximoryProse','font-weight':fonts.bold ? '100 500' : '100 900','src':`url('${fonts.regular}')`},
-      ...(fonts.bold ? [{'font-family':'LeximoryProse','font-weight':'600 900','src':`url('${fonts.bold}')`}] : []),
-      {'font-family':'LeximoryProse','font-style':'italic','font-weight':'100 900','src':`url('${fonts.italic}')`},
-      {'font-family':'LeximoryDisplay','font-weight':fonts.bold ? '100 500' : '100 900','src':`url('${fonts.display}')`,...(fonts.displayRange ? {'unicode-range':fonts.displayRange} : {})},
-      {'font-family':'LeximoryDisplay','font-style':'italic','font-weight':'100 900','src':`url('${fonts.displayItalic || fonts.display}')`,...(fonts.displayRange ? {'unicode-range':fonts.displayRange} : {})},
-      ...(fonts.bold ? [{'font-family':'LeximoryDisplay','font-weight':'600 900','src':`url('${fonts.bold}')`}] : [])
-    ]});
+    if (theme.writing !== 'vertical-rl' && fonts.regular) {
+      const faces = (family, regular, italic, range = '') => {
+        const face = {'font-family':family, ...(range ? {'unicode-range':range} : {})};
+        return [
+          {...face, 'font-weight':fonts.displayRange ? '400 800' : '400', src:`url('${regular}')`},
+          ...(italic ? [{...face, 'font-style':'italic', src:`url('${italic}')`}] : []),
+          ...(fonts.bold ? [{...face, 'font-weight':'700', src:`url('${fonts.bold}')`}] : [])
+        ];
+      };
+      rendition.themes.default({'@font-face':[
+        ...faces('LeximoryProse', fonts.regular, fonts.italic),
+        ...faces('LeximoryDisplay', fonts.display || fonts.regular, fonts.displayItalic || fonts.italic, fonts.displayRange)
+      ]});
+    }
     const flatten = (items, depth=0) => items.flatMap(item => [{title:item.label.trim(),href:item.href,depth},...flatten(item.subitems||[],depth+1)]);
     const navigation = await book.loaded.navigation;
     send('contents',{items:flatten(navigation.toc)});
     rendition.hooks.content.register(async contents => {
       contents.document.querySelectorAll('script,object,embed,form').forEach(el => el.remove());
+      const root = contents.document.documentElement;
+      if (!root.hasAttribute('lang') && !root.hasAttribute('xml:lang') && book.package.metadata.language) {
+        root.setAttribute('lang', book.package.metadata.language);
+      }
       if (fonts.displayRange) {
         // Override the browser's default heading bold, below every publisher
         // rule. Authored weights and <strong>/<b> retain their own cascade.
@@ -435,7 +477,7 @@ window.openBook = async (base64, location, fonts, theme, bookmarks) => {
       }
       styleContents(contents);
       contents.document.addEventListener('keydown', pageKey);
-      if (currentTheme.writing !== 'vertical-rl') {
+      if (currentTheme.writing !== 'vertical-rl' && fonts.regular) {
         await Promise.all([contents.document.fonts.load(`${currentTheme.size}px LeximoryProse`), contents.document.fonts.load(`${currentTheme.size}px LeximoryDisplay`)]);
       }
       contents.document.addEventListener('selectionchange', () => {
@@ -457,26 +499,37 @@ window.openBook = async (base64, location, fonts, theme, bookmarks) => {
     rendition.on('displayed', retryHighlights);
     rendition.on('relocated', retryHighlights);
     const relocated = location => {
+      if (!location?.start) return;
       window.readerRefreshAnnotationPage?.();
       const cfi=location.start.cfi,href=location.start.href;
-      // WebKit can reflow before ResizeObserver fires. Capture on committed
-      // navigation and keep this glyph until the reader actually moves again.
-      if (!reflowing && cfi !== reportedCFI) resizeAnchor = anchorPosition();
-      reportedCFI = cfi;
+      // epub.js can report the same CFI for different pages of a long paragraph.
+      // Track the actual viewport and retain its anchor through repagination.
+      const viewport = pagePosition();
+      if (!reflowing && (!reportedViewport || viewport.href !== reportedViewport.href ||
+          viewport.left !== reportedViewport.left || viewport.top !== reportedViewport.top)) {
+        resizeAnchor = anchorPosition();
+      }
+      reportedViewport = viewport;
       const chapter=flatten(navigation.toc).find(item=>item.href.split('#')[0]===href)?.title||null;
       // epub.js counts columns; the page label counts complete visible spreads.
       const {layout,settings} = rendition.manager;
       const columns = settings.axis === 'horizontal' ? layout.divisor : 1;
-      send('location',{location:cfi,chapter,
+      send('location',{location:cfi,resumeLocation:resizeAnchor?.cfi || cfi,chapter,
         page:Math.ceil((location.start.displayed?.page||1)/columns),
         pages:Math.ceil((location.start.displayed?.total||1)/columns),
         atStart:location.atStart,atEnd:location.atEnd});
     };
     reportLocation = relocated;
     rendition.on('relocated', location => { if(ready && !pageTurn && !reflowing) relocated(location); });
-    await rendition.display(location || undefined).catch(() => rendition.display());
-    // Freeze the first page only after its font metrics and extent are final.
-    await chapterPainted();
+    const section = location?.startsWith('epubcfi(') && book.spine.get(location);
+    const anchor = section && book.package.metadata.layout !== 'pre-paginated' ? {href:section.href, cfi:location} : null;
+    try {
+      if (anchor) await restorePosition(anchor);
+      else { await rendition.display(location || undefined); await chapterPainted(); }
+    } catch (_) {
+      await rendition.display();
+      await chapterPainted();
+    }
     ready = true;
     retryHighlights();
     relocated(rendition.currentLocation());send('ready');resizeBook();
@@ -536,9 +589,16 @@ async function restorePosition(anchor) {
   const manager = rendition.manager, container = manager.container;
   const view = manager.views.all().find(view => view.section.href === anchor.href);
   if (!anchor.cfi) return;
-  const range = view.contents.range(anchor.cfi, bookmarkIgnoreClass);
+  const range = view?.contents.range(anchor.cfi, bookmarkIgnoreClass);
+  if (!range) return;
+  if (range.collapsed && range.startContainer.nodeType === Node.TEXT_NODE) {
+    const node = range.startContainer, offset = range.startOffset;
+    if (offset < node.length) range.setEnd(node, offset + 1);
+    else if (offset > 0) range.setStart(node, offset - 1);
+  }
   const viewport = container.getBoundingClientRect(), frame = view.iframe.getBoundingClientRect();
-  const rect = range.getBoundingClientRect();
+  const rect = [...range.getClientRects()].find(rect => rect.width > 0 && rect.height > 0);
+  if (!rect) return;
   if (manager.settings.axis === 'vertical') {
     const top = rect.top + frame.top - viewport.top + container.scrollTop;
     manager.scrollTo(0, Math.floor((top + 0.5) / manager.layout.height) * manager.layout.height, true);
