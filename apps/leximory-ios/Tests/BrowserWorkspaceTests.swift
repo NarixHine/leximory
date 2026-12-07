@@ -101,6 +101,48 @@ private final class ScrollHistoryServer: Sendable {
         #expect(abs(web.scrollView.contentOffset.y - 600) < 2)
     }
 
+    @Test func openingWebpageFromNonWebpageHidesPreviousPageUntilCommit() async throws {
+        let namespace = "workspace-test." + UUID().uuidString
+        let workspace = BrowserWorkspaceModel(client: client(WorkspaceTransport()), namespace: namespace)
+        let browser = workspace.browser
+        let web = browser.web
+        let server = try await ScrollHistoryServer()
+        defer { server.listener.cancel() }
+        let host = try WebViewTestHost(web)
+        defer {
+            web.stopLoading()
+            host.close()
+            UserDefaults.standard.removeObject(forKey: "browser.recent-web." + namespace)
+            UserDefaults.standard.removeObject(forKey: "browser.web-history." + namespace)
+        }
+        let first = server.origin.appending(path: "first")
+        let second = server.origin.appending(path: "second")
+        let third = server.origin.appending(path: "third")
+
+        workspace.openURL(first)
+        #expect(!browser.concealsPreviousPage, "A browser without a page has nothing to hide")
+        try await WebViewTestHost.waitUntil { web.url == first && !web.isLoading }
+
+        workspace.visit(.home)
+        workspace.openURL(second)
+        #expect(browser.concealsPreviousPage)
+        try await WebViewTestHost.waitUntil { web.backForwardList.currentItem?.url == second && !web.isLoading }
+        #expect(!browser.concealsPreviousPage)
+
+        // Navigating within the web context keeps the visible page until the next one commits.
+        workspace.openURL(third)
+        #expect(!browser.concealsPreviousPage)
+        try await WebViewTestHost.waitUntil { web.backForwardList.currentItem?.url == third && !web.isLoading }
+
+        // A failed first load from home shows its own failure state instead of the previous page.
+        workspace.visit(.home)
+        let unreachable = try #require(URL(string: "http://127.0.0.1:1/unreachable"))
+        workspace.openURL(unreachable)
+        try await WebViewTestHost.waitUntil { browser.error != nil }
+        #expect(browser.error != nil)
+        #expect(browser.concealsPreviousPage)
+    }
+
     @Test func webpageHistoryRestoresEachPagesScrollPosition() async throws {
         let namespace = "workspace-test." + UUID().uuidString
         defer {

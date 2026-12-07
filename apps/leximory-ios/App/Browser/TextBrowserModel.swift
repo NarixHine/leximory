@@ -227,6 +227,10 @@ final class BrowserWebView: WKWebView {
     private(set) var loading = false
     private(set) var isPDF = false
     private(set) var hasCommittedPage = false
+    /// The web view still holds a page the person left from another context.
+    /// Keep it hidden until the requested page replaces it.
+    private(set) var concealsPreviousPage = false
+    @ObservationIgnored private var concealedItem: WKBackForwardListItem?
     private(set) var canGoBack = false
     private(set) var canGoForward = false
     private(set) var navigationID = UUID()
@@ -368,6 +372,16 @@ final class BrowserWebView: WKWebView {
             web.scrollView.setContentOffset(CGPoint(x: 0, y: offset), animated: false)
         }
     }
+    /// Call before a navigation that enters the browser from a non-webpage context.
+    func concealPreviousPage() {
+        guard let item = web.backForwardList.currentItem else { return }
+        concealedItem = item
+        concealsPreviousPage = true
+    }
+    private func revealPage() {
+        concealedItem = nil
+        concealsPreviousPage = false
+    }
     static func clearBrowsingData(in store: WKWebsiteDataStore = .default(), preferences: UserDefaults = .standard) async {
         if preferences === UserDefaults.standard { BrowserAdBlocker.shared.clearExceptions() }
         else { BrowserAdBlocker.clearExceptions(in: preferences) }
@@ -379,6 +393,8 @@ final class BrowserWebView: WKWebView {
         await store.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)
     }
     private func update() {
+        // Same-document traversals never commit; reveal once the history moves on.
+        if concealsPreviousPage, web.backForwardList.currentItem !== concealedItem { revealPage() }
         url = web.url; title = web.title ?? ""; loading = web.isLoading
         canGoBack = web.canGoBack; canGoForward = web.canGoForward
         pageColor = web.themeColor ?? web.underPageBackgroundColor
@@ -423,6 +439,7 @@ final class BrowserWebView: WKWebView {
     }
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         hasCommittedPage = true
+        revealPage()
         canReloadForBlocking = pendingReloadSafety
         update()
         if let item = webView.backForwardList.currentItem { committed?(item) }

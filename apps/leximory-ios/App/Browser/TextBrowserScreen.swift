@@ -60,20 +60,26 @@ struct TextBrowserScreen: View {
         }
     }
     private var controlsAtTop: Bool { false }
-    private var showsFailurePage: Bool { browser.error != nil && !browser.hasCommittedPage }
+    private var showsFailurePage: Bool { browser.error != nil && (!browser.hasCommittedPage || browser.concealsPreviousPage) }
     private var page: some View {
         ZStack(alignment: .top) {
             BrowserWebContent(model: browser, reservesBottomControls: !controlsAtTop).frame(maxWidth: .infinity, maxHeight: .infinity)
                 .ignoresSafeArea(.container, edges: .bottom)
                 .ignoresSafeArea(.keyboard)
                 .backgroundExtensionEffect(isEnabled: controlsAtTop)
-                .accessibilityHidden(showsFailurePage)
-                .allowsHitTesting(!showsFailurePage)
+                .opacity(browser.concealsPreviousPage ? 0 : 1)
+                .accessibilityHidden(showsFailurePage || browser.concealsPreviousPage)
+                .allowsHitTesting(!showsFailurePage && !browser.concealsPreviousPage)
+            if browser.concealsPreviousPage && browser.loading && browser.error == nil {
+                ProgressView().padding(20).glassEffect(.regular, in: .circle)
+                    .accessibilityLabel("正在打开")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
             if sharedBrowser == nil && browser.url == nil && browser.error == nil && !browser.loading && !editingAddress {
                 LeximoryUnavailableView("浏览网页", systemImage: "globe", message: "输入网址或关键词，阅读时选中文字即可猫忆查。")
                     .frame(maxHeight: .infinity)
             }
-            if let error = browser.error, !browser.hasCommittedPage {
+            if let error = browser.error, showsFailurePage {
                 BrowserLoadFailureView(failure: error, openExternally: { browser.externalURL = $0 }) {
                     if error.url == nil { browser.error = nil; opened = false; openingAttempt += 1 }
                     else { browser.reload() }
@@ -92,7 +98,7 @@ struct TextBrowserScreen: View {
                     .id(definition.id)
             }
         }
-        .background(Color(uiColor: showsFailurePage ? .systemBackground : browser.pageColor).ignoresSafeArea())
+        .background(Color(uiColor: showsFailurePage || browser.concealsPreviousPage ? .systemBackground : browser.pageColor).ignoresSafeArea())
         .safeAreaInset(edge: .top, spacing: 0) {
             if showsControls && controlsAtTop {
                 controls.padding(.horizontal, 16).padding(.vertical, 8)
@@ -106,7 +112,7 @@ struct TextBrowserScreen: View {
         .toolbar(.hidden, for: .navigationBar)
         .toolbar(bookmarkID == nil ? .visible : .hidden, for: .tabBar)
         .alert("未能打开网页", isPresented: Binding(
-            get: { browser.error != nil && browser.hasCommittedPage },
+            get: { browser.error != nil && !showsFailurePage },
             set: { if !$0 { browser.error = nil } }
         ), presenting: browser.error) { failure in
             Button("重试") {

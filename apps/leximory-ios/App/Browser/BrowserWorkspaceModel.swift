@@ -561,14 +561,19 @@ struct AnnotationActivity: Identifiable, Codable {
             synchronizeWebHistory()
             rememberWebPosition()
         }
+        let enteringWeb = !current.isWeb
         guard history.go(distance) else { return }
         openRequest = UUID(); opening = false; error = nil
         if case .web(let page) = current.resource {
             restoringWeb = true
             if let item = page.item, browser.web.backForwardList.currentItem !== item {
+                if enteringWeb { browser.concealPreviousPage() }
                 if browser.go(to: item, offset: page.offset) == nil { browser.load(page.url, offset: page.offset) }
             }
-            else if browser.web.url != page.url { browser.load(page.url, offset: page.offset) }
+            else if browser.web.url != page.url {
+                if enteringWeb { browser.concealPreviousPage() }
+                browser.load(page.url, offset: page.offset)
+            }
             else {
                 restoringWeb = false
                 if let offset = page.offset { browser.restoreScrollPosition(offset) }
@@ -580,11 +585,13 @@ struct AnnotationActivity: Identifiable, Codable {
     }
     func search(_ query: String) {
         guard let url = TextBrowserModel.searchURL(query) else { return }
+        if !current.isWeb { browser.concealPreviousPage() }
         visit(.web(WebResource(url: url)))
         restoringWeb = true
         browser.load(url, animateSearch: true)
     }
     func openURL(_ url: URL, bookmarkID: String? = nil) {
+        if !current.isWeb { browser.concealPreviousPage() }
         visit(.web(WebResource(url: url, bookmarkID: bookmarkID)))
         restoringWeb = true
         browser.load(url)
