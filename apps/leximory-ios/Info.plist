@@ -78,7 +78,6 @@
 		<string>LeximoryNotoEmoji.ttf</string>
 		<string>LibreBaskerville.ttf</string>
 		<string>LibreBaskerville-Italic.ttf</string>
-		<string>SpaceMono-Regular.ttf</string>
 		<string>SourceCodePro-Medium.ttf</string>
 		<string>EBGaramond.ttf</string>
 		<string>jixiangsong.ttf</string>
@@ -88,6 +87,8 @@
 		<string>ChillDuanHeiSongBold.otf</string>
 		<string>Urbanist-Regular.ttf</string>
 		<string>Urbanist-SemiBold.ttf</string>
+		<string>LeximoryHei-Regular.otf</string>
+		<string>LeximoryHei-Medium.otf</string>
 	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>

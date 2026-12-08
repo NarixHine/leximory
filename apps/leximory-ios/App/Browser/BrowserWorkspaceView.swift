@@ -124,7 +124,7 @@ struct BrowserWorkspaceView: View {
                 ZStack {
                     if completionNotice || clipboardNotice != nil {
                         Label(clipboardNotice != nil ? "不是有效网页链接" : "预注释已完成", systemImage: clipboardNotice != nil ? "link" : "sparkles")
-                            .interfaceFont(15, style: .subheadline).padding(.horizontal, 18).padding(.vertical, 12)
+                            .interfaceFont(.subheadline).padding(.horizontal, 18).padding(.vertical, 12)
                             .glassEffect(.regular, in: .capsule).padding(.top, 16)
                             .transition(.opacity.combined(with: .scale(scale: reduceMotion ? 1 : 0.94)))
                             .allowsHitTesting(false).accessibilityAddTraits(.updatesFrequently)
@@ -457,7 +457,7 @@ struct BrowserWorkspaceView: View {
                             else if let id = webBookmarkID, let text = workspace.documents[id]?.text { BrowserTextIcon(text: text) }
                             else { Image(systemName: workspace.current.symbol) }
                         }.foregroundStyle(.secondary)
-                        Text(LeximoryTypography.scaledEditorialTitle(workspace.addressLabel, size: addressTextSize))
+                        Text(LeximoryTypography.addressText(workspace.addressLabel, size: addressTextSize))
                             .lineLimit(1).truncationMode(.middle)
                     }.frame(maxWidth: .infinity, minHeight: 48).contentShape(Capsule())
                 }.buttonStyle(.plain).accessibilityLabel("地址").accessibilityIdentifier("browser-address")
@@ -574,7 +574,7 @@ struct BrowserWorkspaceView: View {
     }
     @ViewBuilder private var annotationBadge: some View {
         if workspace.readyCount > 0 {
-            Text(workspace.readyCount > 99 ? "99+" : "\(workspace.readyCount)").interfaceFont(11, semibold: true, style: .caption2)
+            Text(workspace.readyCount > 99 ? "99+" : "\(workspace.readyCount)").interfaceFont(.caption2, semibold: true)
                 .foregroundStyle(.white).padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18).background(.red, in: .capsule)
         } else if workspace.hasPending {
             Circle().fill(.red).frame(width: 8, height: 8).padding(3)

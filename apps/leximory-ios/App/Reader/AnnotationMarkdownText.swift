@@ -38,14 +38,14 @@ struct AnnotationMarkdownText: View {
         }
         let parsed = (try? AttributedString(markdown: masked, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(masked)
         let output = NSMutableAttributedString()
-        let baseFont = LeximoryTypography.proseUI(size, language: language)
+        let baseFont = LeximoryTypography.annotationUI(size, language: language)
         for run in parsed.runs {
             let intent = run.inlinePresentationIntent ?? []
             let text = String(parsed[run.range].characters)
             let displayed = intent.contains(.code) ? "[\(text)]" : text
             for segment in Self.scriptSegments(displayed) {
                 let chineseBold = segment.cjk && language != "Japanese" && intent.contains(.stronglyEmphasized)
-                var font = segment.cjk ? LeximoryTypography.proseUI(size, language: language == "Japanese" ? "Japanese" : "Chinese", bold: chineseBold) : baseFont
+                var font = segment.cjk ? LeximoryTypography.annotationUI(size, language: language == "Japanese" ? "Japanese" : "Chinese", bold: chineseBold) : baseFont
                 var traits: UIFontDescriptor.SymbolicTraits = []
                 if intent.contains(.stronglyEmphasized) { traits.insert(.traitBold) }
                 if intent.contains(.emphasized) { traits.insert(.traitItalic) }
@@ -136,7 +136,7 @@ private struct RubyAnnotationText: UIViewRepresentable {
         view.workspace = workspace
         let layout = AnnotationMarkdownLayout(content: content, size: size, language: language, blockFormatting: blockFormatting)
         view.rubies = layout.rubies
-        view.rubyFont = LeximoryTypography.proseUI(size * 0.48, language: "Japanese")
+        view.rubyFont = LeximoryTypography.annotationUI(size * 0.48, language: "Japanese")
         view.textContainerInset = UIEdgeInsets(top: layout.rubies.isEmpty ? 0 : view.rubyFont.lineHeight, left: 0, bottom: 0, right: 0)
         view.accessibilityIdentifier = layout.rubies.isEmpty ? "annotation-markdown" : "annotation-markdown-ruby"
         if !view.attributedText.isEqual(to: layout.attributed) { view.attributedText = layout.attributed }

@@ -108,20 +108,20 @@ struct BrowserImportSheet: View {
                     if let file {
                         VStack(alignment: .leading, spacing: 8) {
                             HStack(spacing: 6) {
-                                Text("名称").interfaceFont(13, style: .footnote).foregroundStyle(.secondary)
+                                Text("名称").interfaceFont(.footnote).foregroundStyle(.secondary)
                                 EbookAutofillCue(state: ebookDraft.titleAutofill)
                             }
                             TextField("名称", text: Binding(get: { ebookDraft.title }, set: { value in
                                 ebookDraft.takeTitle(); ebookDraft.title = value
                             }), axis: .vertical)
-                                .editorialFont(17, relativeTo: .body, language: folder?.preview.language ?? "English")
+                                .interfaceFont(.body)
                                 .multilineTextAlignment(.leading).lineLimit(1...6).tint(.blue)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .focused($titleFocused).id(ebookDraft.titleRevision).transition(.opacity)
                                 .accessibilityHint("可随时修改名称")
                                 .accessibilityIdentifier("ebook-import-title")
-                            Text(file.name).interfaceFont(13, style: .footnote).foregroundStyle(.secondary)
+                            Text(file.name).interfaceFont(.footnote).foregroundStyle(.secondary)
                                 .lineLimit(2).accessibilityIdentifier("ebook-import-filename")
                         }.padding(.vertical, 4)
                     } else { TextField("标题", text: $title, axis: .vertical).tint(.blue).lineLimit(1...3) }
@@ -253,7 +253,7 @@ struct BrowserImportSheet: View {
         Group {
             if let folder {
                 Text(folder.name).id(folder.id).transition(.opacity)
-                    .editorialFont(17, relativeTo: .body, language: folder.preview.language)
+                    .interfaceFont(.body)
                     .foregroundStyle(.primary)
             } else { Text("选择文件夹").foregroundStyle(.secondary) }
         }.lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)

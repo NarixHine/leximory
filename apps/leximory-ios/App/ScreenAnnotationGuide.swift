@@ -32,7 +32,7 @@ struct ScreenAnnotationGuide: View {
             } footer: {
                 if openFailed {
                     Text("打不开快捷指令，请稍后再试。")
-                        .interfaceFont(13, style: .footnote)
+                        .interfaceFont(.footnote)
                 }
             }
 
@@ -64,10 +64,10 @@ struct ScreenAnnotationGuide: View {
             SettingsIcon("pawprint.fill", color: LeximoryPalette.brandTile, size: 52)
             VStack(alignment: .leading, spacing: 6) {
                 Text("随时随地猫忆查")
-                    .interfaceFont(24, semibold: true, style: .title2)
+                    .displayFont(.title2)
                     .accessibilityAddTraits(.isHeader)
                 Text("把 Leximory 的智能注释功能带到 iOS 的每个 app 里。选中一个语块，一键查询并保存。")
-                    .interfaceFont(15, style: .subheadline)
+                    .interfaceFont(.subheadline)
                     .foregroundStyle(.secondary)
             }
         }
@@ -93,7 +93,7 @@ struct ScreenAnnotationGuide: View {
                 illustration("ScreenAnnotationBackTapShortcut", "为「轻点两下」或「轻点三下」选择刚添加的快捷指令。")
             }
         }
-        .interfaceFont(15, style: .subheadline)
+        .interfaceFont(.subheadline)
         .padding(.vertical, 6)
     }
 

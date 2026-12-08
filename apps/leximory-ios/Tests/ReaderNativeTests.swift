@@ -407,9 +407,9 @@ private struct AnnotationPopoverProbeView: View {
         let word = try #require(view.annotations.first)
         let segment = try #require(view.segments(for: word.range).first)
         let outline = try #require(marker.path)
-        #expect(outline.contains(CGPoint(x: segment.midX, y: segment.maxY)))
-        #expect(!outline.contains(CGPoint(x: segment.midX, y: segment.maxY - 1.5)))
-        #expect(!outline.contains(CGPoint(x: segment.midX, y: segment.maxY + 1.5)))
+        #expect(outline.contains(CGPoint(x: segment.midX, y: segment.maxY - 2)))
+        #expect(!outline.contains(CGPoint(x: segment.midX, y: segment.maxY - 3.5)))
+        #expect(!outline.contains(CGPoint(x: segment.midX, y: segment.maxY - 0.5)))
         view.highlightAnnotation(word.tag)
         let press = view.layer.sublayers?.compactMap { $0 as? CAShapeLayer }.first { $0 !== marker && $0.path != nil }
         #expect(abs((press?.fillColor?.alpha ?? 0) - 0.24) < 0.001)
@@ -1033,13 +1033,16 @@ private struct AnnotationPopoverProbeView: View {
     @Test func editorialFontsAreBundled() {
         #expect(UIFont(name: "LibreBaskerville-Regular", size: 20) != nil)
         #expect(UIFont(name: "LibreBaskerville-Italic", size: 20) != nil)
-        #expect(LeximoryTypography.proseUI(20).fontName == "LibreBaskerville-Regular")
-        #expect(UIFont(name: "SpaceMono-Regular", size: 12) != nil)
+        #expect(LeximoryTypography.annotationUI(20).fontName == "LibreBaskerville-Regular")
+        #expect(LeximoryTypography.proseUI(20).fontName == "EBGaramond-Regular")
+        #expect(LeximoryTypography.proseUI(20, italic: true).fontName == "EBGaramondItalic-Italic")
+        #expect(UIFont(name: "LeximoryHei-Regular", size: 17) != nil)
+        #expect(UIFont(name: "LeximoryHei-Medium", size: 17) != nil)
         #expect(UIFont(name: "SourceCodePro-Medium", size: 17) != nil)
         #expect(UIFont(name: "Urbanist-Regular", size: 17) != nil)
         #expect(UIFont(name: "Urbanist-SemiBold", size: 17) != nil)
         #expect(UIFont(name: "EBGaramond-Regular", size: 36) != nil)
-        #expect(LeximoryTypography.editorialUI(38).fontName == "EBGaramond-Regular")
+        #expect(LeximoryTypography.displayUI(38).fontName == "EBGaramond-Regular")
         #expect(UIFont(name: "EBGaramondItalic-Italic", size: 20) != nil)
         #expect(UIFont(name: "ChillDuanHeiSongProJP_Regular", size: 29) != nil)
         #expect(UIFont(name: "ChillDuanHeiSongRegular", size: 18) != nil)
@@ -1300,84 +1303,85 @@ private struct AnnotationLayoutProbeView: View {
 }
 
 @MainActor struct TypographyTests {
-    @Test(arguments: [CGFloat(16), 28, 36])
-    func displayPairingUsesTheChineseDisplayFaceWithoutChangingOtherScripts(size: CGFloat) throws {
-        func ink(_ string: String, font: UIFont) -> CGRect {
-            CTLineGetImageBounds(CTLineCreateWithAttributedString(NSAttributedString(string: string, attributes: [.font: font])), nil)
+    private func fonts(_ string: String, _ font: UIFont, language: String? = nil) -> [String] {
+        var attributes: [NSAttributedString.Key: Any] = [.font: font]
+        if let language { attributes[NSAttributedString.Key(kCTLanguageAttributeName as String)] = language }
+        let runs = CTLineGetGlyphRuns(CTLineCreateWithAttributedString(NSAttributedString(string: string, attributes: attributes))) as! [CTRun]
+        return runs.map { CTFontCopyPostScriptName((CTRunGetAttributes($0) as NSDictionary)[kCTFontAttributeName] as! CTFont) as String }
+    }
+
+    @Test(arguments: [false, true])
+    func interfacePairsUrbanistWithLeximoryHeiOnEveryDevice(semibold: Bool) {
+        // A Japanese device must not pull in a system or serif face for Han.
+        let names = fonts("我的书签 日本語のかな Urbanist 👋", LeximoryTypography.interfaceUI(17, semibold: semibold), language: "ja")
+        #expect(names.contains(semibold ? "Urbanist-SemiBold" : "Urbanist-Regular"))
+        #expect(names.contains(semibold ? "LeximoryHei-Medium" : "LeximoryHei-Regular"))
+        #expect(names.contains { $0.contains("AppleColorEmoji") })
+        #expect(!names.contains { $0.contains("ChillDuanHeiSong") || $0.contains("XinYiJiXiangSong") })
+    }
+
+    @Test(arguments: [CGFloat(19), 28, 34])
+    func displayPairsGaramondWithJixiangSong(size: CGFloat) {
+        let names = fonts("我的文库 Libraries", LeximoryTypography.displayUI(size))
+        #expect(names.contains("EBGaramond-Regular"))
+        #expect(names.contains("Fontquan-XinYiJiXiangSong-Regular"))
+        // Han outside 吉祥宋's GB 2312 set stays serif.
+        #expect(fonts("丄", LeximoryTypography.displayUI(size)) == ["ChillDuanHeiSongRegular"])
+    }
+
+    @Test func japaneseDisplayNeverUsesJixiangSong() {
+        let names = fonts("東京カフェの本 Garamond", LeximoryTypography.displayUI(28, language: "Japanese"), language: "ja")
+        #expect(names.contains("ChillDuanHeiSongProJP_Regular"))
+        #expect(names.contains("EBGaramond-Regular"))
+        #expect(!names.contains { $0.contains("XinYiJiXiangSong") })
+    }
+
+    @Test(arguments: [("English", "EBGaramond-Regular"), ("French", "EBGaramond-Regular"),
+                      ("Chinese", "ChillDuanHeiSongRegular"), ("Japanese", "ChillDuanHeiSongProJP_Regular")])
+    func proseLeadsWithTheLanguageFace(language: String, face: String) {
+        let font = LeximoryTypography.proseUI(18, language: language)
+        #expect(font.fontName == face)
+        // Every family keeps serif with serif: no interface sans in prose.
+        #expect(!fonts("字里行间 かな Garamond", font).contains { $0.contains("Urbanist") || $0.contains("LeximoryHei") })
+    }
+
+    @Test func proseBoldAndPrintInkUseTheGaramondWeightAxis() throws {
+        func weight(_ font: UIFont) -> Double? {
+            let variation = CTFontCopyVariation(font) as? [Int: Double]
+            return variation?[0x7767_6874]
         }
-        let paired = LeximoryTypography.displayUI(size)
-        let chinese = ink("我", font: paired)
-        #expect(chinese.width > 0 && chinese.height > 0)
-        let line = CTLineCreateWithAttributedString(NSAttributedString(string: "我", attributes: [.font: paired]))
-        let runs = CTLineGetGlyphRuns(line) as! [CTRun]
-        let run = try #require(runs.first)
-        let chineseFont = try #require((CTRunGetAttributes(run) as NSDictionary)[kCTFontAttributeName] as? UIFont)
-        #expect(chineseFont.fontName == "Fontquan-XinYiJiXiangSong-Regular")
-        #expect(ink("Garamond", font: paired) == ink("Garamond", font: LeximoryTypography.face("EBGaramond-Regular", size: size)))
-        #expect(ink("語", font: LeximoryTypography.editorialUI(size, language: "Japanese")) == ink("語", font: LeximoryTypography.face("ChillDuanHeiSongProJP_Regular", size: size)))
+        #expect(weight(LeximoryTypography.proseUI(19, bold: true)) == Double(LeximoryTypography.proseBoldWeight))
+        #expect(weight(LeximoryTypography.proseUI(19, printInk: true)) == Double(LeximoryTypography.printInkWeight))
+        #expect(LeximoryTypography.proseUI(19, language: "Chinese", bold: true).fontName == "ChillDuanHeiSongBold")
     }
 
-    @Test func exportOpticalPairingPreview() throws {
-        let preview = VStack(alignment: .leading, spacing: 22) {
-            Text("Display pairing").interfaceFont(17, semibold: true)
-            ForEach([CGFloat(16), 24, 32], id: \.self) { size in
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("\(Int(size)) pt").interfaceFont(12, style: .caption1).foregroundStyle(.secondary)
-                    Text("浏览网页 · 我的书签 · Leximory").displayFont(size)
-                    Text(LeximoryTypography.scaledChineseText("字里行间 · 日本語の本 · Field notes", size: size))
-                    Text(LeximoryTypography.scaledEditorialTitle("日本語の本 · 東京カフェ · Field notes", size: size))
-                }
-            }
+    @Test func articleProseMatchesEPUBTypography() throws {
+        let document = try FixtureArticle.samples[0].document()
+        let layout = ReaderLayout(document: document)
+        for wide in [false, true] {
+            let metrics = ReaderAttributes.ProseMetrics(language: "English", wide: wide)
+            #expect(metrics.size == (wide ? 24 : 19) && metrics.leading == (wide ? 1.45 : 1.3))
+            let attributed = ReaderAttributes.build(layout: layout, language: "English", wide: wide)
+            let paragraphs = layout.entries.filter { $0.block.kind == .paragraph }
+            let first = try #require(paragraphs.first)
+            let font = try #require(attributed.attribute(.font, at: first.documentRange.location, effectiveRange: nil) as? UIFont)
+            #expect(font.fontName == "EBGaramond-Regular")
+            let style = try #require(attributed.attribute(.paragraphStyle, at: first.documentRange.location, effectiveRange: nil) as? NSParagraphStyle)
+            #expect(style.alignment == .justified)
+            #expect(style.hyphenationFactor == 1)
+            #expect(abs(font.lineHeight + style.lineSpacing - font.pointSize * metrics.leading) < 0.5)
+            #expect(abs(style.paragraphSpacing - font.pointSize * 0.22) < 0.01)
         }
-        .padding(24).frame(width: 720, alignment: .leading)
-        .foregroundStyle(.black).background(.white)
-        .environment(\.dynamicTypeSize, .large)
-        let renderer = ImageRenderer(content: preview)
-        renderer.scale = 2
-        Attachment.record(try #require(renderer.uiImage?.pngData()), named: "display-optical-pairing.png")
-    }
-
-    @Test func mixedLabelsRestoreChineseSizingWithoutShrinkingOtherScripts() throws {
-        let text = LeximoryTypography.scaledChineseText("猫，。𠀀 A かな 🙂", size: 20)
-        let context = EnvironmentValues().fontResolutionContext
-        let expected: [(String, CGFloat)] = [
-            ("猫", 17), ("，", 17), ("。", 17), ("𠀀", 17),
-            ("A", 20), ("か", 20), ("な", 20), ("🙂", 20)
-        ]
-        for (glyph, size) in expected {
-            let range = try #require(text.range(of: glyph))
-            let font = try #require(text[range].font)
-            #expect(font.resolve(in: context).pointSize == size)
-        }
-    }
-
-    @Test(arguments: ["日本語の本", "東京カフェー", "東京ｶﾌｪ"])
-    func japaneseTitlesScaleKanaToMatchKanji(title: String) throws {
-        let text = LeximoryTypography.scaledEditorialTitle(title + " A 🙂", size: 20)
-        let titleRange = try #require(text.range(of: title))
-        #expect(text[titleRange].font == Font(LeximoryTypography.editorialUI(17, language: "Japanese")))
-
-        for character in ["A", "🙂"] {
-            let range = try #require(text.range(of: character))
-            let font = try #require(text[range].font)
-            #expect(font.resolve(in: EnvironmentValues().fontResolutionContext).pointSize == 20)
-        }
-    }
-
-    @Test func ChinesePunctuationDoesNotSwitchRecentTitlesToJapaneseSizing() {
-        let title = "中文、标题"
-        #expect(LeximoryTypography.scaledEditorialTitle(title, size: 20) == LeximoryTypography.scaledChineseText(title, size: 20))
-    }
-
-    @Test func removedHandwritingFontIsNotBundledOrRegistered() {
-        #expect(Bundle.main.url(forResource: "LXGWWenKaiScreen", withExtension: "ttf") == nil)
-        #expect(UIFont(name: "LXGWWenKaiScreen", size: 20) == nil)
+        let chinese = ReaderAttributes.build(layout: layout, language: "Chinese")
+        let paragraph = try #require(layout.entries.first { $0.block.kind == .paragraph })
+        let font = try #require(chinese.attribute(.font, at: paragraph.documentRange.location, effectiveRange: nil) as? UIFont)
+        #expect(font.fontName == "ChillDuanHeiSongRegular")
     }
 
     @Test func interfaceTypeUsesTheLocalAccessibilitySize() throws {
         func height(_ size: DynamicTypeSize, header: Bool) throws -> CGFloat {
             let content = Text("我的书签 Settings")
-                .interfaceFont(header ? 15 : 17, semibold: header, style: header ? .subheadline : .body)
+                .interfaceFont(header ? .subheadline : .body, semibold: header)
                 .fixedSize()
                 .environment(\.dynamicTypeSize, size)
             return try #require(ImageRenderer(content: content).uiImage).size.height
@@ -1389,47 +1393,31 @@ private struct AnnotationLayoutProbeView: View {
         #expect(try height(.accessibility5, header: true) < accessibleBody)
     }
 
-    @Test(arguments: [false, true])
-    func interfaceChineseUsesOriginalSerifWithJapaneseTypesetting(semibold: Bool) {
-        let attributed = NSAttributedString(string: "我的书签 漢語 Urbanist 👋", attributes: [
-            .font: LeximoryTypography.interfaceUI(17, semibold: semibold),
-            NSAttributedString.Key(kCTLanguageAttributeName as String): "ja"
-        ])
-        let line = CTLineCreateWithAttributedString(attributed)
-        let runs = CTLineGetGlyphRuns(line) as! [CTRun]
-        let fonts = runs.map { CTRunGetAttributes($0) as NSDictionary }
-            .compactMap { $0[kCTFontAttributeName] as? UIFont }
-        #expect(fonts.contains { $0.fontName == (semibold ? "ChillDuanHeiSongBold" : "ChillDuanHeiSongRegular") })
-        #expect(fonts.contains { $0.fontName == (semibold ? "Urbanist-SemiBold" : "Urbanist-Regular") })
-        #expect(fonts.contains { $0.fontName.contains("AppleColorEmoji") })
-        #expect(fonts.contains { $0.fontName.contains("XinYiJiXiangSong") } == false)
-    }
-
-    @Test(arguments: [String?.none, "Chinese", "Japanese", "English"])
-    func contentTitlesNeverUseJixiangSong(language: String?) {
-        let line = CTLineCreateWithAttributedString(NSAttributedString(string: "字里行间 日本語の本 東京 Garamond", attributes: [
-            .font: LeximoryTypography.editorialUI(28, language: language),
-            NSAttributedString.Key(kCTLanguageAttributeName as String): "ja"
-        ]))
-        let runs = CTLineGetGlyphRuns(line) as! [CTRun]
-        for run in runs {
-            let font = (CTRunGetAttributes(run) as NSDictionary)[kCTFontAttributeName] as! CTFont
-            #expect((CTFontCopyPostScriptName(font) as String).contains("XinYiJiXiangSong") == false)
-            var glyphs = [CGGlyph](repeating: 0, count: CTRunGetGlyphCount(run))
-            CTRunGetGlyphs(run, CFRange(location: 0, length: 0), &glyphs)
-            #expect(glyphs.contains(0) == false)
+    @Test func removedFontsAreNotBundledOrRegistered() {
+        for name in ["LXGWWenKaiScreen", "SpaceMono-Regular"] {
+            #expect(Bundle.main.url(forResource: name, withExtension: "ttf") == nil)
+            #expect(UIFont(name: name, size: 20) == nil)
         }
     }
 
-    @Test func editorialChineseRetainsBundledSerifAlongsideGaramond() {
-        let line = CTLineCreateWithAttributedString(NSAttributedString(string: "字里行间 Garamond", attributes: [
-            .font: LeximoryTypography.editorialUI(28, language: "Chinese")
-        ]))
-        let runs = CTLineGetGlyphRuns(line) as! [CTRun]
-        let names = runs.compactMap { (CTRunGetAttributes($0) as NSDictionary)[kCTFontAttributeName] as? UIFont }.map(\.fontName)
-        #expect(names.contains("ChillDuanHeiSongRegular"))
-        #expect(names.contains("Fontquan-XinYiJiXiangSong-Regular") == false)
-        #expect(names.contains("EBGaramond-Regular"))
+    @Test func exportTypeSpecimen() throws {
+        let specimen = VStack(alignment: .leading, spacing: 14) {
+            Text("我的文库 My Libraries").displayFont(.largeTitle)
+            Text("The Lost Art of Reading").displayFont(.title, language: "English")
+            Text("東京カフェの本").displayFont(.title2, language: "Japanese")
+            Text("浏览网页 · 每日复习").displayFont(.headline)
+            Text("设定 Settings 广告拦截").interfaceFont(.body)
+            Text("账号与学习内容").interfaceFont(.subheadline, semibold: true).foregroundStyle(.secondary)
+            Text("暂时无法连接，请检查网络后重试。").interfaceFont(.footnote).foregroundStyle(.secondary)
+            Text("It was the best of times, it was the worst of times.").proseFont(19, language: "English")
+            Text("这是最好的时代，也是最坏的时代。").proseFont(18, language: "Chinese")
+        }
+        .padding(24).frame(width: 520, alignment: .leading)
+        .foregroundStyle(.black).background(.white)
+        .environment(\.dynamicTypeSize, .large)
+        let renderer = ImageRenderer(content: specimen)
+        renderer.scale = 2
+        Attachment.record(try #require(renderer.uiImage?.pngData()), named: "type-specimen.png")
     }
 
 }

@@ -2,6 +2,7 @@ import SwiftUI
 import LeximoryCore
 
 struct BrowserHomeView: View {
+    @ScaledMetric(relativeTo: .body) private var suggestionSize: CGFloat = 17
     var pins: [BrowserHomePin] = []
     var pinImages: [URL: UIImage] = [:]
     var openPin: (BrowserHomePin) -> Void = { _ in }
@@ -32,7 +33,6 @@ struct BrowserHomeView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.browserChromeHeight) private var chromeHeight
-    @ScaledMetric(relativeTo: .body) private var recentTitleSize: CGFloat = 17
     @ScaledMetric(relativeTo: .headline) private var matchRowHeight: CGFloat = 44
     @Namespace private var cardNamespace
     @State private var compactCardsHeight: CGFloat = 256
@@ -65,7 +65,7 @@ struct BrowserHomeView: View {
                                             }
                                         }.font(.system(size: 16, weight: .regular))
                                             .homeWallpaperInk(secondary: true).accessibilityHidden(true)
-                                        Text(LeximoryTypography.scaledChineseText(match.title, size: recentTitleSize))
+                                        Text(LeximoryTypography.addressSuggestion(match.title, size: suggestionSize))
                                             .homeWallpaperInk().lineLimit(1).truncationMode(.tail)
                                     }.frame(maxWidth: .infinity).frame(height: matchRowHeight).contentShape(.rect)
                                 }.buttonStyle(.plain).accessibilityLabel(match.title)
@@ -211,7 +211,7 @@ struct BrowserHomeView: View {
                 .accessibilityHidden(true)
 
                 Text(action.rawValue)
-                    .displayFont(17, relativeTo: .headline)
+                    .displayFont(.headline)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(BrowserHomePanelMetrics.inset)
@@ -266,7 +266,7 @@ struct BrowserHomeView: View {
         if horizontal {
             VStack(spacing: 8) {
                 Image(systemName: symbol).font(.system(size: 22, weight: .medium)).foregroundStyle(iconColor)
-                Text(title).displayFont(19, relativeTo: .headline)
+                Text(title).displayFont(.headline)
                     .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             }
             .padding(12)
@@ -274,7 +274,7 @@ struct BrowserHomeView: View {
         } else {
             HStack(spacing: 20) {
                 Image(systemName: symbol).font(.system(size: 22, weight: .medium)).foregroundStyle(iconColor).frame(width: 44)
-                Text(title).displayFont(19, relativeTo: .headline)
+                Text(title).displayFont(.headline)
                 Spacer(minLength: 0)
                 Image(systemName: "arrow.up.right").font(.body.weight(.medium)).foregroundStyle(iconColor)
             }
@@ -288,7 +288,7 @@ struct BrowserHomeView: View {
         BrowserHomePanel(title: "固定", symbol: "pin", identifier: "browser-home-pins") {
             if pins.isEmpty {
                 Text("打开内容后即可固定")
-                    .interfaceFont(13, style: .footnote)
+                    .interfaceFont(.footnote)
                     .foregroundStyle(.primary.opacity(0.70))
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxHeight: .infinity)
@@ -317,7 +317,7 @@ struct BrowserHomeView: View {
                 .accessibilityHidden(true)
 
                 Text(pin.title)
-                    .interfaceFont(13, style: .footnote)
+                    .interfaceFont(.footnote)
                     .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -347,7 +347,7 @@ struct BrowserHomeView: View {
         return BrowserHomePanel(title: "继续浏览", symbol: "clock", identifier: "browser-home-recents") {
             if resources.isEmpty && page == nil {
                 Text("浏览过的网页和读过的内容会显示在这里")
-                    .interfaceFont(13, style: .footnote)
+                    .interfaceFont(.footnote)
                     .foregroundStyle(.primary.opacity(0.70))
                     .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
             } else {
@@ -396,11 +396,11 @@ struct BrowserHomeView: View {
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 1) {
-                Text(LeximoryTypography.scaledEditorialTitle(title, size: recentTitleSize))
+                Text(title).interfaceFont(.subheadline)
                     .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
                 if !byline.isEmpty {
                     Text(byline)
-                        .interfaceFont(12, style: .caption1)
+                        .interfaceFont(.caption)
                         .foregroundStyle(.primary.opacity(0.70))
                         .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
                         .accessibilityIdentifier("browser-recent-byline-" + identity)
@@ -546,7 +546,7 @@ struct BrowserPinEditor: View {
                 }
             }
             .scrollBounceBehavior(.basedOnSize)
-            .interfaceFont(17, style: .body)
+            .interfaceFont(.body)
             .navigationTitle("主页快捷方式").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { LeximorySheetCloseButton("取消") { dismiss() } }

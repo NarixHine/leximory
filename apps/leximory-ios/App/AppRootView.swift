@@ -86,7 +86,7 @@ struct AppRootView: View {
                             if let fixtureClient { TextBrowserScreen(client: fixtureClient) }
                             else { LeximoryUnavailableView("浏览网页", systemImage: "globe") }
                         } account: {
-                            Text("账号").displayFont(24, relativeTo: .title2)
+                            Text("账号").displayFont(.title2)
                         }
                     } else { fixtureBrowser }
                 } else {

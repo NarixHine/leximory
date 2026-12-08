@@ -360,9 +360,9 @@ final class EbookPDFPreannotation: PDFAnnotation {
             end = convert(CGPoint(x: bounds.maxX + 1.5, y: max(bounds.minY + 2, bounds.maxY - 1)))
             thickness = convert(CGPoint(x: bounds.maxX + 3.3, y: bounds.minY + 1))
         } else {
-            start = convert(CGPoint(x: bounds.minX + 1, y: bounds.minY + 1.5))
-            end = convert(CGPoint(x: max(bounds.minX + 2, bounds.maxX - 1), y: bounds.minY + 1.5))
-            thickness = convert(CGPoint(x: bounds.minX + 1, y: bounds.minY + 3.3))
+            start = convert(CGPoint(x: bounds.minX + 1, y: bounds.minY + 3.5))
+            end = convert(CGPoint(x: max(bounds.minX + 2, bounds.maxX - 1), y: bounds.minY + 3.5))
+            thickness = convert(CGPoint(x: bounds.minX + 1, y: bounds.minY + 5.3))
         }
         let width = hypot(thickness.x - start.x, thickness.y - start.y)
         let frame = CGRect(x: min(start.x, end.x), y: min(start.y, end.y), width: abs(end.x - start.x), height: abs(end.y - start.y)).insetBy(dx: -width, dy: -width)

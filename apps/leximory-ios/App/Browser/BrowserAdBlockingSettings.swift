@@ -68,7 +68,7 @@ struct BrowserAdBlockingSettings: View {
                         .accessibilityIdentifier("ad-blocking-enabled")
                 } footer: {
                     Text(embedded && pageURL != nil ? "减少网页中的广告与跟踪。更改将在网页重新载入后生效。" : "减少网页中的广告与跟踪。")
-                        .interfaceFont(13, style: .footnote)
+                        .interfaceFont(.footnote)
                 }
                 if let host {
                     Section {
@@ -99,7 +99,7 @@ struct BrowserAdBlockingSettings: View {
                 if !embedded, changed, pageURL != nil {
                     Section {} footer: {
                         Text(reloadsPage ? "更改后将重新载入当前网页，请先保存网页中填写的内容。" : "更改将在下次打开网页时生效。")
-                            .interfaceFont(13, style: .footnote)
+                            .interfaceFont(.footnote)
                     }
                 }
                 if let error {
@@ -115,7 +115,7 @@ struct BrowserAdBlockingSettings: View {
                     }
                 }
             }
-            .interfaceFont(17, style: .body)
+            .interfaceFont(.body)
             .disabled(applying && !embedded)
             .navigationTitle("广告拦截").navigationBarTitleDisplayMode(.inline)
     }

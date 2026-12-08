@@ -165,7 +165,7 @@ struct SettingsView: View {
                 .accessibilityIdentifier("account-quota-summary-audio")
         } footer: {
             if let notice = details.membershipNotice {
-                Text(notice).interfaceFont(13, style: .footnote).foregroundStyle(.secondary)
+                Text(notice).interfaceFont(.footnote).foregroundStyle(.secondary)
             }
         }
     }
@@ -402,10 +402,10 @@ private struct SettingsProfileCard<Avatar: View>: View {
             avatar.frame(width: 60, height: 60).clipShape(Circle())
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).interfaceFont(20, semibold: true, style: .title3)
+                Text(title).displayFont(.title3)
                     .foregroundStyle(.primary)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(subtitle).interfaceFont(13, style: .footnote).foregroundStyle(.secondary)
+                Text(subtitle).interfaceFont(.footnote).foregroundStyle(.secondary)
             }
             .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
             Spacer(minLength: 0)
@@ -445,7 +445,7 @@ struct SettingsBadge: View {
 
     var body: some View {
         Text(title)
-            .interfaceFont(13, semibold: true, style: .footnote)
+            .interfaceFont(.footnote, semibold: true)
             .foregroundStyle(.white)
             .padding(.horizontal, 8).padding(.vertical, 2)
             .background(Color.orange, in: .capsule)
@@ -477,7 +477,7 @@ private struct SettingsQuotaRow: View {
                 SettingsIcon(symbol, color: color)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                    if let reset { Text(reset).interfaceFont(13, style: .footnote).foregroundStyle(.secondary) }
+                    if let reset { Text(reset).interfaceFont(.footnote).foregroundStyle(.secondary) }
                 }
                 .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
             }

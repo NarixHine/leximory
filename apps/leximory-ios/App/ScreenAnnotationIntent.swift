@@ -130,7 +130,7 @@ private struct ScreenAnnotationSnippet: View {
             Text(ArticleMarkdownDocument.shortcutText(result.annotation.lemma, size: titleSize, language: language,
                                                       inline: .stronglyEmphasized))
                 .typesettingLanguage(Locale.Language(identifier: result.language), isEnabled: result.language != "nl")
-                .font(LeximoryTypography.prose(titleSize, language: language, bold: true))
+                .font(LeximoryTypography.annotation(titleSize, language: language, bold: true))
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             section("释义", content: result.annotation.definition)
@@ -148,7 +148,8 @@ private struct ScreenAnnotationSnippet: View {
 
     private func section(_ title: String, content: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.custom("ChillDuanHeiSongRegular", size: 14, relativeTo: .body)).foregroundStyle(.secondary)
+            // Shortcuts may drop UIKit cascades, so the interface label names its Hei face directly.
+            Text(title).font(.custom("LeximoryHei-Regular", size: 14, relativeTo: .subheadline)).foregroundStyle(.secondary)
                 .accessibilityAddTraits(.isHeader)
             ShortcutMarkdownText(content: content, language: language, baseSize: sizeClass == .regular ? 17 : 16)
         }

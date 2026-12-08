@@ -75,7 +75,7 @@ struct SignInView: View {
                                 fields
                             }
                             if let failure {
-                                Text(failure).interfaceFont(15, style: .subheadline).foregroundStyle(Color(uiColor: .systemRed))
+                                Text(failure).interfaceFont(.subheadline).foregroundStyle(Color(uiColor: .systemRed))
                                     .fixedSize(horizontal: false, vertical: true)
                                     .accessibilityAddTraits(.updatesFrequently)
                                     .accessibilityIdentifier("account-entry-error")
@@ -136,11 +136,11 @@ struct SignInView: View {
 
     private var introduction: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(heading).displayFont(34, relativeTo: .largeTitle).foregroundStyle(.primary)
+            Text(heading).displayFont(.largeTitle).foregroundStyle(.primary)
                 .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
             caption(benefit)
             if mode == .confirmation || mode == .recoverySent {
-                Text(email).interfaceFont(17).foregroundStyle(.primary).textSelection(.enabled).tint(.blue)
+                Text(email).interfaceFont(.body).foregroundStyle(.primary).textSelection(.enabled).tint(.blue)
             }
             if let notice, mode == .signIn { caption(notice) }
             if let message { caption(message) }
@@ -194,7 +194,7 @@ struct SignInView: View {
                 HStack {
                     Spacer()
                     Button { changeMode(.recovery) } label: { Text("忘记密码？").underline() }
-                        .interfaceFont(15, style: .subheadline).foregroundStyle(.primary).frame(minHeight: 44)
+                        .interfaceFont(.subheadline).foregroundStyle(.primary).frame(minHeight: 44)
                 }.padding(.top, 4)
             }
         }.disabled(submitting)
@@ -213,7 +213,7 @@ struct SignInView: View {
                     content().frame(maxWidth: .infinity, minHeight: 52)
                 }
             }
-        }.interfaceFont(17).foregroundStyle(.primary)
+        }.interfaceFont(.body).foregroundStyle(.primary)
     }
 
     @ViewBuilder private var actions: some View {
@@ -224,12 +224,12 @@ struct SignInView: View {
                 HStack(spacing: 6) {
                     Text("没有账号？").foregroundStyle(.secondary)
                     Button { changeMode(.register) } label: { Text("注册").underline() }
-                }.interfaceFont(15, style: .subheadline).frame(minHeight: 44)
+                }.interfaceFont(.subheadline).frame(minHeight: 44)
             case .register:
                 HStack(spacing: 6) {
                     Text("已有账号？").foregroundStyle(.secondary)
                     Button { changeMode(.signIn) } label: { Text("登录").underline() }
-                }.interfaceFont(15, style: .subheadline).frame(minHeight: 44)
+                }.interfaceFont(.subheadline).frame(minHeight: 44)
             case .confirmation, .recoverySent:
                 TimelineView(.periodic(from: .now, by: 1)) { timeline in
                     let remaining = max(0, Int(ceil(nextEmailAt.timeIntervalSince(timeline.date))))
@@ -240,11 +240,11 @@ struct SignInView: View {
                             nextEmailAt = Date().addingTimeInterval(60)
                             message = "邮件已发送，请查看收件箱。"
                         }
-                    }.interfaceFont(15, style: .subheadline).frame(minHeight: 44)
+                    }.interfaceFont(.subheadline).frame(minHeight: 44)
                         .disabled(submitting || remaining > 0)
                 }
                 Button("更换邮箱") { changeMode(mode == .confirmation ? .register : .recovery) }
-                    .interfaceFont(15, style: .subheadline).frame(minHeight: 44)
+                    .interfaceFont(.subheadline).frame(minHeight: 44)
             case .recovery, .newPassword: EmptyView()
             }
             if mode == .signIn || mode == .register { legal }
@@ -255,7 +255,7 @@ struct SignInView: View {
         Button(action: submit) {
             HStack(spacing: 10) {
                 if submitting { ProgressView().tint(LeximoryPalette.paper) }
-                Text(submitting ? "请稍候" : primaryTitle).interfaceFont(17)
+                Text(submitting ? "请稍候" : primaryTitle).interfaceFont(.body)
             }
             .padding(.horizontal, 20).padding(.vertical, 14)
             .frame(maxWidth: .infinity, minHeight: 52)
@@ -360,12 +360,12 @@ struct SignInView: View {
             if word.quote != nil || word.title != nil {
                 VStack(alignment: .leading, spacing: 5) {
                     if let quote = word.quote {
-                        Text(quote).font(headwordFont(language: word.displayLanguage, size: 19))
+                        Text(quote).font(Font(UIFontMetrics(forTextStyle: .body).scaledFont(for: LeximoryTypography.proseUI(19, language: word.displayLanguage, italic: true))))
                             .foregroundStyle(.primary).lineSpacing(4)
                             .lineLimit(typeSize.isAccessibilitySize ? nil : 2).fixedSize(horizontal: false, vertical: true)
                     }
                     if let title = word.title {
-                        Text(title).editorialFont(14, relativeTo: .footnote, language: word.displayLanguage)
+                        Text(title).interfaceFont(.footnote)
                             .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -377,13 +377,11 @@ struct SignInView: View {
     private func headwordFont(language: String, size: CGFloat? = nil) -> Font {
         let scalesWithBody = size != nil
         let size = size ?? headwordSize
-        let face = LeximoryTypography.editorialUI(size, language: language)
-        guard let italic = face.fontDescriptor.withSymbolicTraits(.traitItalic) else { return Font(face) }
-        let font = UIFont(descriptor: italic, size: size)
-        return Font(scalesWithBody ? UIFontMetrics(forTextStyle: .body).scaledFont(for: font) : font)
+        let font = LeximoryTypography.displayUI(size, language: language, italic: true)
+        return Font(scalesWithBody ? UIFontMetrics(forTextStyle: .largeTitle).scaledFont(for: font) : font)
     }
     private func caption(_ text: String) -> some View {
-        Text(text).interfaceFont(17).foregroundStyle(.secondary).lineSpacing(4)
+        Text(text).interfaceFont(.body).foregroundStyle(.secondary).lineSpacing(4)
             .fixedSize(horizontal: false, vertical: true)
     }
     private var legal: some View {
@@ -396,7 +394,7 @@ struct SignInView: View {
             NavigationLink { AccountEntryPrivacyView() } label: { Text("隐私政策").underline() }
                 .foregroundStyle(.primary).frame(minHeight: 44)
         }
-        .interfaceFont(13, style: .footnote)
+        .interfaceFont(.footnote)
         .frame(maxWidth: .infinity)
     }
     private var lawn: some View {
@@ -409,13 +407,13 @@ private struct AccountEntryPrivacyView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                Text("账号与学习内容").interfaceFont(17, semibold: true)
+                Text("账号与学习内容").interfaceFont(.body, semibold: true)
                 Text("登录后，Leximory 会保存你的账号资料、收藏词汇、书签与学习记录。你可以在账号中删除。")
-                Text("AI 辅助学习").interfaceFont(17, semibold: true)
+                Text("AI 辅助学习").interfaceFont(.body, semibold: true)
                 Text("猫忆查会向第三方 AI 提供商发送所选词语及附近句子，用于识别语言和生成释义。")
                 Link("联系隐私支持", destination: URL(string: "mailto:privacy@leximory.com")!).frame(minHeight: 44)
             }
-            .interfaceFont(17).foregroundStyle(.primary).lineSpacing(4)
+            .interfaceFont(.body).foregroundStyle(.primary).lineSpacing(4)
             .padding(24).frame(maxWidth: 600).frame(maxWidth: .infinity)
         }
         .background(Color(uiColor: .systemBackground))

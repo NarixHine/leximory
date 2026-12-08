@@ -180,7 +180,8 @@ struct ReadingTextView: UIViewRepresentable {
         if view.contentInset.bottom != bottomObstruction { view.contentInset.bottom = bottomObstruction }
         view.fixtureScrollsToEnd = jumpToEnd
         let format = Coordinator.TextFormat(language: language, typeSize: context.environment.dynamicTypeSize,
-            colorScheme: context.environment.colorScheme, bodySize: context.environment.horizontalSizeClass == .regular ? 20 : 18)
+            colorScheme: context.environment.colorScheme,
+            wide: context.environment.horizontalSizeClass == .regular && context.environment.verticalSizeClass != .compact)
         let layoutInput = Coordinator.LayoutInput(document: document, textID: textID, title: article?.title)
         let layoutChanged = coordinator.layoutInput != layoutInput
         let firstRender = coordinator.format == nil
@@ -193,7 +194,8 @@ struct ReadingTextView: UIViewRepresentable {
         if needsText {
             let start = ContinuousClock.now
             let images = firstRender ? [:] : ReaderAttributes.retainedImages(in: view.textStorage, layout: previous, changes: changes)
-            let text = ReaderAttributes.build(layout: layout, language: language, bodySize: format.bodySize, retainedImages: images)
+            let text = ReaderAttributes.build(layout: layout, language: language, wide: format.wide,
+                                              printInk: format.colorScheme == .light, retainedImages: images)
             if firstRender { view.attributedText = text }
             else { view.applyText(text, changes: changes) }
             view.invalidateReaderGeometry()
@@ -240,7 +242,7 @@ struct ReadingTextView: UIViewRepresentable {
             let language: String
             let typeSize: DynamicTypeSize
             let colorScheme: ColorScheme
-            let bodySize: CGFloat
+            let wide: Bool
         }
         struct LayoutInput: Equatable {
             let document: ReadingDocument
@@ -402,49 +404,94 @@ struct ReadingTextView: UIViewRepresentable {
         return images
     }
 
-    static func build(layout: ReaderLayout, language: String = "English", bodySize: CGFloat = 18,
+    /// Article prose mirrors EPUB: Garamond for Latin-script languages at the EPUB
+    /// sizes and leading, 寒蝉端黑宋 for Chinese and Japanese. See DESIGN.md › Reading.
+    struct ProseMetrics: Equatable {
+        let size: CGFloat
+        let leading: CGFloat
+        let latin: Bool
+
+        init(language: String, wide: Bool) {
+            latin = language != "Chinese" && language != "Japanese"
+            size = latin ? (wide ? 24 : 19) : (wide ? 20 : 18)
+            leading = latin ? (wide ? 1.45 : 1.3) : 1.6
+        }
+    }
+
+    private static let hyphenationLanguages = ["English": "en", "French": "fr"]
+
+    static func build(layout: ReaderLayout, language: String = "English", wide: Bool = false, printInk: Bool = false,
                       retainedImages: [Int: RetainedImage] = [:]) -> NSAttributedString {
         let output = NSMutableAttributedString(string: layout.text)
-        let body = UIFontMetrics(forTextStyle: .body).scaledFont(for: LeximoryTypography.proseUI(bodySize, language: language))
+        let metrics = ProseMetrics(language: language, wide: wide)
+        let scaled = { (font: UIFont) in UIFontMetrics(forTextStyle: .body).scaledFont(for: font) }
+        let body = scaled(LeximoryTypography.proseUI(metrics.size, language: language, printInk: printInk && metrics.latin))
+        let em = body.pointSize
         let paragraph = NSMutableParagraphStyle()
-        paragraph.lineSpacing = bodySize < 20 ? 5 : 7
-        output.addAttributes([.font: body, .foregroundColor: language == "Chinese" || language == "Japanese" ? LeximoryPalette.readingInkUI : UIColor.label, .paragraphStyle: paragraph], range: NSRange(location: 0, length: output.length))
+        paragraph.lineSpacing = max(0, em * metrics.leading - body.lineHeight)
+        var attributes: [NSAttributedString.Key: Any] = [
+            .font: body, .paragraphStyle: paragraph,
+            .foregroundColor: metrics.latin ? LeximoryPalette.latinReadingInkUI : LeximoryPalette.readingInkUI
+        ]
+        if let code = hyphenationLanguages[language] { attributes[NSAttributedString.Key(kCTLanguageAttributeName as String)] = code }
+        output.addAttributes(attributes, range: NSRange(location: 0, length: output.length))
         for notice in layout.notices {
-            output.addAttributes([.font: UIFontMetrics(forTextStyle: .caption1).scaledFont(for: LeximoryTypography.interfaceUI(12)), .foregroundColor: UIColor.secondaryLabel], range: notice.range)
+            output.addAttributes([.font: LeximoryTypography.interfaceUI(.caption), .foregroundColor: UIColor.secondaryLabel], range: notice.range)
         }
+        var previousKind: RenderBlock.Kind?
         for entry in layout.entries {
             let range = entry.documentRange
             let block = entry.block
+            defer { previousKind = block.kind }
             let style = NSMutableParagraphStyle()
-            style.lineSpacing = block.spans.contains(where: { if case .ruby = $0.style { true } else { false } }) ? body.pointSize * 0.65 : paragraph.lineSpacing
-            style.paragraphSpacing = body.pointSize * 0.8
+            style.lineSpacing = block.spans.contains(where: { if case .ruby = $0.style { true } else { false } }) ? em * 0.65 : paragraph.lineSpacing
+            style.paragraphSpacing = em * (metrics.latin ? 0.22 : 0.6)
             let font: UIFont
-            switch block.kind {
-            case .heading1: font = LeximoryPalette.serif(.largeTitle)
-            case .heading2: font = LeximoryPalette.serif(.title2)
-            case .heading3, .heading4, .heading5, .heading6: font = LeximoryPalette.serif(.headline)
-            case .code, .fallback: font = UIFontMetrics(forTextStyle: .body).scaledFont(for: LeximoryTypography.face("SourceCodePro-Medium", size: 16))
-            default: font = body
+            let heading: CGFloat? = switch block.kind {
+            case .heading1: wide ? 1.75 : 1.55
+            case .heading2: wide ? 1.4 : 1.3
+            case .heading3, .heading4, .heading5, .heading6: wide ? 1.2 : 1.15
+            default: nil
             }
-            if block.kind == .quote { style.firstLineHeadIndent = 14; style.headIndent = 14 }
-            if block.kind == .divider || block.kind == .heading1 { style.alignment = .center }
-            if block.kind == .heading1 { style.paragraphSpacing = body.pointSize * 1.2 }
-            if block.kind.rawValue.hasPrefix("heading"), block.kind != .heading1 { style.paragraphSpacingBefore = body.pointSize * 0.6 }
+            if let heading {
+                font = LeximoryTypography.displayUI(em * heading, language: language)
+                // EPUB headings: 1.18 leading, balanced margins, never centered.
+                style.lineSpacing = 0
+                if metrics.latin { style.lineHeightMultiple = 1.18 * font.pointSize / font.lineHeight }
+                style.paragraphSpacingBefore = previousKind == nil ? 0 : font.pointSize * (wide ? 1.25 : 0.95)
+                style.paragraphSpacing = font.pointSize * (wide ? 0.55 : 0.4)
+            } else {
+                switch block.kind {
+                case .code, .fallback: font = scaled(LeximoryTypography.face("SourceCodePro-Medium", size: 16))
+                default: font = body
+                }
+            }
+            switch block.kind {
+            case .paragraph where metrics.latin:
+                style.alignment = .justified
+                style.hyphenationFactor = 1
+                style.firstLineHeadIndent = em * 1.5
+            case .quote:
+                style.firstLineHeadIndent = em * 1.2; style.headIndent = em * 1.2; style.tailIndent = -em * 1.2
+                style.paragraphSpacingBefore = em * 0.75; style.paragraphSpacing = em * 0.75
+                if metrics.latin { style.alignment = .justified; style.hyphenationFactor = 1 }
+            case .divider: style.alignment = .center
+            default: break
+            }
             // TextKit normalizes paragraph style through the terminating newline.
             let paragraphRange = NSRange(location: range.location, length: range.length + (NSMaxRange(range) < output.length ? 1 : 0))
             output.addAttribute(.paragraphStyle, value: style, range: paragraphRange)
             output.addAttribute(.font, value: font, range: range)
-            if block.kind == .quote || block.kind == .divider { output.addAttribute(.foregroundColor, value: UIColor.secondaryLabel, range: range) }
+            if block.kind == .divider { output.addAttribute(.foregroundColor, value: UIColor.secondaryLabel, range: range) }
             for span in block.spans {
                 let target = NSRange(location: range.location + span.range.location, length: span.range.length)
                 switch span.style {
-                case .strong:
-                    let descriptor = font.fontDescriptor.withSymbolicTraits(.traitBold) ?? font.fontDescriptor
-                    let bold = language == "Chinese" ? LeximoryTypography.proseUI(font.pointSize, language: language, bold: true) : UIFont(descriptor: descriptor, size: 0)
-                    output.addAttribute(.font, value: bold, range: target)
-                case .emphasis:
-                    let italic = language == "Japanese" || language == "Chinese" ? UIFont(descriptor: font.fontDescriptor.withSymbolicTraits(.traitItalic) ?? font.fontDescriptor, size: 0) : LeximoryTypography.face("LibreBaskerville-Italic", size: font.pointSize)
-                    output.addAttribute(.font, value: italic, range: target)
+                case .strong where font == body:
+                    output.addAttribute(.font, value: LeximoryTypography.proseUI(font.pointSize, language: language, bold: true), range: target)
+                case .emphasis where font == body:
+                    // CJK is never slanted; Latin uses Garamond's real italic.
+                    if metrics.latin { output.addAttribute(.font, value: LeximoryTypography.proseUI(font.pointSize, language: language, italic: true), range: target) }
+                case .strong, .emphasis: break
                 case .code: output.addAttribute(.font, value: font.withMonospacedDesign(), range: target)
                 case .smallcaps:
                     let descriptor = font.fontDescriptor.addingAttributes([.featureSettings: [[UIFontDescriptor.FeatureKey.type: kLowerCaseType, .selector: kLowerCaseSmallCapsSelector]]])
@@ -685,7 +732,7 @@ struct ReadingTextView: UIViewRepresentable {
                 let segments = annotationSegments[tag] ?? segments(for: occurrence.range)
                 annotationSegments[tag] = segments
                 for rect in segments {
-                    let underline = CGRect(x: rect.minX + 1, y: rect.maxY - 1, width: max(1, rect.width - 2), height: 2)
+                    let underline = CGRect(x: rect.minX + 1, y: rect.maxY - 3, width: max(1, rect.width - 2), height: 2)
                     if newRanges.contains(occurrence.range), bounds.intersects(rect) {
                         revealingRanges.insert(occurrence.range)
                         revealUnderlines.append(underline)

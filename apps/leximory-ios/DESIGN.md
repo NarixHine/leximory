@@ -38,19 +38,50 @@ colors:
 
 ## Typography
 
-Use Urbanist for Latin interface text with the bundled Chill serifs for Chinese and Japanese. Use EB Garamond with the same serif cascade for editorial titles. Reserve 欣意吉祥宋 for fixed Chinese display copy. Use Libre Baskerville for English and French prose, ChillDuanHeiSong for Chinese prose, and ChillDuanHeiSongProJP for Japanese prose. Preserve real italics, bold, and ruby. Use Source Code Pro for IPA and code.
+Three families, chosen by what the copy does, not by how important it should look. Each family pairs Latin and CJK faces of the same kind: sans with sans, serif with serif. Never mix families inside one label.
+
+| Family | Latin | Chinese | Japanese | Use for |
+| --- | --- | --- | --- | --- |
+| **Interface** | Urbanist | Leximory Hei (方润黑体) | Leximory Hei | Copy you operate or scan |
+| **Display** | EB Garamond | 欣意吉祥宋 at 120% | 寒蝉端黑宋 JP | Copy you look at |
+| **Prose** | EB Garamond | 寒蝉端黑宋 | 寒蝉端黑宋 JP | Copy you read |
+
+- **Interface** sets rows, buttons, fields, menus, tabs, toolbars, group headers, footers, captions, metadata, topics, errors and inline loading. Library or text names inside a row, picker, chip or recent item are interface too: a list is a list, whatever it contains.
+- **Display** sets page, sheet and navigation titles; library and text titles on cards and reader headers; Home card and panel headings; empty-state titles; slogans; hero numerals; and the only caption on an otherwise empty loading page. Keep it to a line or two. A control takes display type only as an accent for Leximory's signature actions: Home cards, and 猫忆查 and 荧光笔 in the selection menu.
+- **Prose** sets articles and EPUBs, passages quoted from texts, saved words, the learner's own writing, and introductory paragraphs. Latin-script languages lead with Garamond. Chinese and Japanese lead with 寒蝉端黑宋, so CJK punctuation keeps its full width, as in EPUB.
+- **Annotations keep their own type**: Libre Baskerville with 寒蝉端黑宋 for definitions, headwords and review word pills, Source Code Pro for IPA and code.
+- **The address bar keeps its serif**: Garamond with 寒蝉端黑宋 at 18 pt for the label, placeholder and input, and 17 pt for autocomplete. Han, CJK punctuation and full-width forms set at 85% to match Garamond's optical size. A string with kana takes 寒蝉端黑宋 JP, and its kana shrink too, except in autocomplete. Marked and committed IME text keep one size.
+
+Content passes its library language. Japanese display copy swaps 吉祥宋 for 寒蝉端黑宋 JP, since 吉祥宋 has no kana. Characters outside 吉祥宋's GB 2312 set fall back to 寒蝉端黑宋, keeping serif with serif.
+
+**Weight.** Interface uses Regular, plus Semibold (Urbanist SemiBold with Hei Medium) only for group headers, prominent button labels, plan names and badges; never for sentences. Display is always Regular: emphasize it with size, Latin italic or ink, never bold. Prose bold is Garamond 600 or 寒蝉端黑宋 Bold, and italic is Garamond Italic; CJK is never slanted or faux-bolded. Latin prose on light paper sets at weight 440 to match print ink, as EPUB does.
+
+**Size.** Each role has fixed steps and scales with Dynamic Type through its text style. 吉祥宋 sets at 120% so Han meets Garamond's capitals; the display headline therefore shares the 17 pt interface body size and still reads as a heading. Display tightens by 1.5% from 28 pt up; interface tracking stays at default, apart from all-caps eyebrows.
 
 ```yaml
 typography:
-  interface-body: {fontFamily: Urbanist, fontSize: 17px, fontWeight: 400}
-  group-heading: {fontFamily: Urbanist, fontSize: 15px, fontWeight: 600}
-  inline-loading: {fontFamily: Urbanist, fontSize: 15px, fontWeight: 400}
-  footer: {fontFamily: Urbanist, fontSize: 13px, fontWeight: 400}
-  prose-compact: {fontFamily: Libre Baskerville, fontSize: 18px}
-  prose-wide: {fontFamily: Libre Baskerville, fontSize: 20px}
+  interface: {fontFamily: Urbanist + Leximory Hei, weights: [400, 600]}
+  interface-body: {fontSize: 17px}       # rows, buttons, sheet text
+  interface-callout: {fontSize: 16px}
+  interface-subheadline: {fontSize: 15px} # group headers (600), inline loading, secondary rows
+  interface-footnote: {fontSize: 13px}   # footers, metadata
+  interface-caption: {fontSize: 12px}    # topics, bylines
+  interface-caption2: {fontSize: 11px}   # badges (600)
+  display: {fontFamily: EB Garamond + 欣意吉祥宋, fontWeight: 400}
+  display-hero: {fontSize: 40px}         # wordmark
+  display-large-title: {fontSize: 34px}  # page titles, hero text titles
+  display-title: {fontSize: 28px}        # reader title, library cards and header, sheet heroes
+  display-title2: {fontSize: 24px}       # empty states, account name
+  display-title3: {fontSize: 22px}       # text cards, toolbar title
+  display-headline: {fontSize: 17px}     # navigation titles, Home cards and panels, loading page caption
+  prose-latin: {fontFamily: EB Garamond, fontSize: 19px compact / 24px wide, lineHeight: 1.3 / 1.45}
+  prose-chinese: {fontFamily: 寒蝉端黑宋, fontSize: 18px compact / 20px wide, lineHeight: 1.6}
+  prose-passage: {fontSize: 17px}        # quotes, answers, word pills
 ```
 
-Keep size tied to role. Group headings, footers, and inline loading use secondary label color. Apply Dynamic Type through the shared font styles. Let text wrap and containers grow.
+**Reading.** Articles mirror EPUB. Latin text is justified and hyphenated. Every paragraph, including the first, gets a 1.5 em first-line indent and 0.22 em of space, and headings use Garamond at 1.55, 1.3 and 1.15 em with 1.18 leading, left-aligned. Chinese and Japanese text uses natural alignment with 0.6 em paragraph space. Preserve real italics, bold and ruby.
+
+**Color.** Interface primary copy uses label and its supporting copy uses secondaryLabel. Display uses primary ink, and prose uses the reading ink. Show hierarchy through size and color, never a lighter weight.
 
 Annotation fields must remain readable in full, including in Shortcuts results. Wrap text and provide scrolling or expansion when space runs out. Never truncate fields or replace content with ellipses. Preserve every field in the returned Markdown and saved annotation.
 
@@ -84,14 +115,15 @@ Name the action or result in the user's terms. Keep implementation details out o
 
 - **Buttons and forms.** Use native controls, SF Symbols, visible disabled states, and accessible names for icon-only actions. Primary actions are solid ink finished with Liquid Glass: use `LeximoryProminentButtonStyle`: `.leximoryProminentText` for text buttons, `.leximoryProminent` for custom-sized capsules and `.leximoryProminentCircle` for icon circles. It paints the fill itself, so it stays solid under every system glass appearance; do not rely on tinted glass alone for a solid fill.
 - **Sheets and popovers.** Use native presentation. Apply `leximorySheetStyle()` for ordinary sheets with grouped content and 17 pt interface text.
-- **Inline loading.** Pair a small system activity indicator with a 15 pt supporting label. Keep its type role when the surrounding content changes.
+- **Inline loading.** Pair a small system activity indicator with a 15 pt interface label. Keep its type role when the surrounding content changes. A loading page whose caption is the only copy on screen uses the display headline instead.
+- **Type APIs.** Use `.interfaceFont(.role)`, `.displayFont(.role, language:)` and `.proseFont(size, language:)`, with their `LeximoryTypography` UIKit counterparts; the address bar uses `.addressFont()` with `addressText`, `addressSuggestion` and `addressInput`. Do not call `.font(.custom…)`, `.font(.body)` or `.system(size:)` for text; SF Symbols may keep system sizing.
 
 ```yaml
 components:
   reading-paper-light: {backgroundColor: "{colors.light.paper}", textColor: "{colors.light.reading-ink}"}
   reading-paper-dark: {backgroundColor: "{colors.dark.paper}", textColor: "{colors.dark.reading-ink}"}
   sheet: {typography: "{typography.interface-body}"}
-  inline-loading: {typography: "{typography.inline-loading}"}
+  inline-loading: {typography: "{typography.interface-subheadline}"}
 ```
 
 Shared implementations live in [palette and typography](Shared/LeximoryStyle.swift), [layout and loading](App/LeximoryTheme.swift), and [sheet style](App/LeximorySheetStyle.swift). See the [feature references](../../docs/native-ios/design.md) for screen-specific guidance.

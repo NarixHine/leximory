@@ -12,13 +12,13 @@ struct PlaybackBar: View {
             switch playback.state {
             case .idle: EmptyView()
             case .loading:
-                HStack(spacing: 10) { ProgressView(); Text("正在加载录音").interfaceFont(14) }
+                HStack(spacing: 10) { ProgressView(); Text("正在加载录音").interfaceFont(.subheadline) }
                     .frame(maxWidth: .infinity)
             case .unavailable:
                 Label("录音暂不可用", systemImage: "speaker.slash")
-                    .interfaceFont(14).frame(maxWidth: .infinity)
+                    .interfaceFont(.subheadline).frame(maxWidth: .infinity)
             case .failed(let message):
-                Text(message).interfaceFont(14)
+                Text(message).interfaceFont(.subheadline)
                     .frame(maxWidth: .infinity)
             case .ready(let elapsed, let duration, let playing):
                 Button {
@@ -58,7 +58,7 @@ struct PlaybackBar: View {
                 Spacer(minLength: 8)
                 Text(totalTime)
             }
-            .interfaceFont(12).monospacedDigit()
+            .interfaceFont(.caption).monospacedDigit()
             .foregroundStyle(LeximoryPalette.muted)
             .accessibilityHidden(true)
         }

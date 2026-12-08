@@ -25,9 +25,9 @@ struct ArticleEditorPage: View {
     var body: some View {
         VStack(spacing: 0) {
             ArticleEditorSurface(content: content, language: language, controller: controller, disabled: committing)
-            if let error { Text(error).interfaceFont(14).foregroundStyle(.secondary).padding(12) }
+            if let error { Text(error).interfaceFont(.subheadline).foregroundStyle(.secondary).padding(12) }
             if controller.failed {
-                Text("正文未能打开，请返回后重试。").interfaceFont(14).foregroundStyle(.secondary).padding()
+                Text("正文未能打开，请返回后重试。").interfaceFont(.subheadline).foregroundStyle(.secondary).padding()
             }
         }.background(LeximoryPalette.paper).tint(.primary)
             .navigationTitle("编辑全文").navigationBarTitleDisplayMode(.inline)

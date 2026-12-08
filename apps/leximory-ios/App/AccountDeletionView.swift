@@ -15,19 +15,19 @@ struct AccountDeletionView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                Text(title).displayFont(28, relativeTo: .title).accessibilityAddTraits(.isHeader)
+                Text(title).displayFont(.title).accessibilityAddTraits(.isHeader)
                 if model.localCleanupFailed {
-                    Text("还有内容未能清除，请重试。").interfaceFont(15).foregroundStyle(.secondary)
+                    Text("还有内容未能清除，请重试。").interfaceFont(.subheadline).foregroundStyle(.secondary)
                     Button("继续删除") { Task { await session.finishAcceptedDeletion() } }.frame(minHeight: 44)
                 }
                 else if model.accepted { outcome }
                 else { explanation }
                 if let failure = authenticationFailure ?? model.failure {
-                    Text(failure).interfaceFont(15, style: .subheadline).foregroundStyle(.red)
+                    Text(failure).interfaceFont(.subheadline).foregroundStyle(.red)
                 }
                 Link(destination: URL(string: "mailto:support@leximory.com")!) { AccountSheetLinkLabel("联系支持") }
             }
-            .interfaceFont(17).padding(28)
+            .interfaceFont(.body).padding(28)
             .frame(maxWidth: 520).frame(maxWidth: .infinity)
         }
         .background(Color(uiColor: .systemBackground)).tint(.primary)
@@ -57,7 +57,7 @@ struct AccountDeletionView: View {
             Text("如果此账号也用于 Quiz 或 PouncePen，它们的关联数据也会一并删除。")
                 .foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 12) {
-                Text("订阅需单独取消").interfaceFont(17, semibold: true)
+                Text("订阅需单独取消").interfaceFont(.body, semibold: true)
                 Text("如需停止续费，请在原购买渠道取消订阅。")
                     .foregroundStyle(.secondary)
                 Link(destination: URL(string: "https://apps.apple.com/account/subscriptions/")!) { AccountSheetLinkLabel("管理 Apple 订阅") }

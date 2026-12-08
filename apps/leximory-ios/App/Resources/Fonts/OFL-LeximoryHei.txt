@@ -1,9 +1,15 @@
-Copyright 2016 The Space Mono Project Authors (https://github.com/googlefonts/spacemono)
+Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'
+Copyright (c) 2026 柳皓升 Howsen Liu (https://github.com/HowsenLiu)
+with Reserved Font Name: <HowsenLiu Fangrun>, <柳皓升方润黑体>, <方润黑体>, <Fangrun>.
+
+Upstream skeleton sources: Noto Sans CJK SC / Noto Sans SC / Noto Sans KR
+(SIL OFL 1.1). Noto is a trademark of Google Inc.; the upstream names and
+authors are recorded for source attribution only, and do not indicate any
+endorsement, sponsorship or collaboration.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
 http://scripts.sil.org/OFL
-
 
 -----------------------------------------------------------
 SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007

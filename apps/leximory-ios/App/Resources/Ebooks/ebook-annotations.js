@@ -257,7 +257,7 @@
                           }
                         : {
                               left: `${x + 1}px`,
-                              top: `${y + rect.height - 1}px`,
+                              top: `${y + rect.height - 3}px`,
                               width: `${Math.max(1, rect.width - 2)}px`,
                               height: '2px',
                           },

@@ -100,13 +100,13 @@ struct ArticleAudioButton: View {
                         Text(generating ? "正在准备朗读" : "朗读全文")
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    .interfaceFont(15, style: .subheadline)
+                    .interfaceFont(.subheadline)
                 }
                 .buttonStyle(ArticleAudioActionStyle())
                 .disabled(generating || !online)
                 .accessibilityIdentifier(audioID == nil ? "generate-article-audio" : "play-article-audio")
                 if let failure = model.failure {
-                    Text(failure).interfaceFont(14).foregroundStyle(.secondary)
+                    Text(failure).interfaceFont(.footnote).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }

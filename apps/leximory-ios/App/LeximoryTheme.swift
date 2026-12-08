@@ -20,17 +20,17 @@ struct LeximoryUnavailableView<Actions: View>: View {
     var body: some View {
         ContentUnavailableView {
             Label {
-                title.editorialFont(24, relativeTo: .title2)
+                title.displayFont(.title2)
                     .foregroundStyle(.primary)
             } icon: {
                 Image(systemName: systemImage)
             }
         } description: {
             if let message {
-                Text(message).interfaceFont(17).foregroundStyle(.secondary)
+                Text(message).interfaceFont(.body).foregroundStyle(.secondary)
             }
         } actions: {
-            actions.interfaceFont(17)
+            actions.interfaceFont(.body)
         }
     }
 }
@@ -74,8 +74,8 @@ struct LeximoryLoadingLabel: View {
 
             Group {
                 switch typography {
-                case .inline: Text(title).interfaceFont(15, style: .subheadline)
-                case .display: Text(title).displayFont(19, relativeTo: .headline)
+                case .inline: Text(title).interfaceFont(.subheadline)
+                case .display: Text(title).displayFont(.headline)
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -184,7 +184,7 @@ struct ReadingLoadingIndicator: View {
         }
     }
     private var caption: some View {
-        Text(label).displayFont(19, relativeTo: .headline)
+        Text(label).displayFont(.headline)
             .foregroundStyle(.primary)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)

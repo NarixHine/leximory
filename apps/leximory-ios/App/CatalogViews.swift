@@ -28,17 +28,17 @@ struct LibraryGallery: View {
                     VStack(alignment: .leading, spacing: 5) {
                         HStack(spacing: 6) {
                             Image(systemName: "books.vertical").accessibilityHidden(true)
-                            Text("MY LIBRARIES").interfaceFont(12, style: .caption1).tracking(1.2)
+                            Text("MY LIBRARIES").interfaceFont(.caption).tracking(1.2)
                         }.foregroundStyle(.secondary)
                         Text("我的文库")
-                            .displayFont(30, relativeTo: .largeTitle)
+                            .displayFont(.largeTitle)
                             .foregroundStyle(LeximoryPalette.ink).accessibilityAddTraits(.isHeader)
                     }.padding(.horizontal, 14).padding(.top, 18)
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14, alignment: .top), count: columns), alignment: .leading, spacing: 16) {
                         ForEach(active) { library in
                             VStack(spacing: 0) {
                                 Button { open(library) } label: {
-                                    LibraryCard(library: library, selected: library.id == selectedID, titleSize: columns == 2 && geometry.size.width < 600 ? 24 : 30)
+                                    LibraryCard(library: library, selected: library.id == selectedID, titleSize: columns == 2 && geometry.size.width < 600 ? DisplayRole.title2.size : DisplayRole.title.size)
                                 }.buttonStyle(CatalogPressStyle())
                                     .accessibilityIdentifier("library-\(library.id.rawValue)")
                                     .accessibilityLabel("\(library.name)，\(library.localizedLanguage)")
@@ -48,7 +48,7 @@ struct LibraryGallery: View {
                                         Button { openRecent?(library, recent) } label: {
                                             HStack(spacing: 5) {
                                                 Image(systemName: "clock").font(.system(size: 14))
-                                                Text(recent.title).interfaceFont(12).lineLimit(1)
+                                                Text(recent.title).interfaceFont(.caption).lineLimit(1)
                                             }.foregroundStyle(.secondary)
                                         }.buttonStyle(.plain).frame(minHeight: 44)
                                             .accessibilityLabel("最近打开：\(recent.title)")
@@ -64,14 +64,14 @@ struct LibraryGallery: View {
                         VStack(alignment: .leading, spacing: 14) {
                             HStack(spacing: 12) {
                                 Rectangle().fill(LeximoryPalette.border).frame(width: 18, height: 0.5)
-                                Text("已归档").interfaceFont(14).accessibilityAddTraits(.isHeader)
+                                Text("已归档").interfaceFont(.footnote).accessibilityAddTraits(.isHeader)
                                 Rectangle().fill(LeximoryPalette.border).frame(height: 0.5)
                             }.foregroundStyle(LeximoryPalette.secondaryLabel).padding(.top, 14)
                             CatalogFlowLayout(spacing: 8) {
                                 ForEach(compact) { library in
                                     HStack(spacing: 2) {
                                         Button { open(library) } label: {
-                                            Text(library.name).editorialFont(14, relativeTo: .subheadline, language: library.language).foregroundStyle(LeximoryPalette.muted)
+                                            Text(library.name).interfaceFont(.subheadline).foregroundStyle(LeximoryPalette.muted)
                                                 .padding(.leading, 15).padding(.trailing, 8).padding(.vertical, 12)
                                         }.buttonStyle(CatalogPressStyle())
                                             .accessibilityIdentifier("library-\(library.id.rawValue)")
@@ -121,9 +121,9 @@ private struct LibraryCard: View {
     let titleSize: CGFloat
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
-            Text(library.localizedLanguage).interfaceFont(15, style: .subheadline)
+            Text(library.localizedLanguage).interfaceFont(.subheadline)
                 .foregroundStyle(.secondary)
-            Text(library.name).editorialFont(titleSize, language: library.language == "Japanese" ? "Japanese" : "English")
+            Text(library.name).displayFont(size: titleSize, relativeTo: .title, language: library.language)
                 .foregroundStyle(LeximoryPalette.ink).lineSpacing(1)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -155,8 +155,8 @@ struct TextGallery: View {
                     if showsNavigationBar || importText != nil {
                         HStack(alignment: .top, spacing: 16) {
                             if showsNavigationBar {
-                                Text(library.name).editorialFont(24, language: library.language)
-                                    .tracking(-0.4).fixedSize(horizontal: false, vertical: true)
+                                Text(library.name).displayFont(.title, language: library.language)
+                                    .fixedSize(horizontal: false, vertical: true)
                                     .foregroundStyle(LeximoryPalette.ink).accessibilityAddTraits(.isHeader)
                             }
                             Spacer(minLength: 0)
@@ -203,12 +203,12 @@ struct TextGallery: View {
                 CoverArt(motif: article.cover, identity: article.id.rawValue, animated: true, emoji: article.coverEmoji, background: .newspaper)
                     .aspectRatio(4.0 / 3, contentMode: .fit)
                 VStack(spacing: 8) {
-                    Text(article.title).editorialFont(hero ? 36 : 24, language: library.language, leading: hero ? .tight : .standard)
-                        .tracking(-0.4).lineSpacing(hero ? 0 : 1).foregroundStyle(LeximoryPalette.ink)
+                    Text(article.title).displayFont(hero ? .largeTitle : .title2, language: library.language, leading: hero ? .tight : .standard)
+                        .lineSpacing(hero ? 0 : 1).foregroundStyle(LeximoryPalette.ink)
                         .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                     TopicLabels(topics: article.topics, centered: true)
                     if article.format == "bookmark" {
-                        Label(article.subtitle, systemImage: "bookmark").interfaceFont(13, style: .footnote).foregroundStyle(LeximoryPalette.muted)
+                        Label(article.subtitle, systemImage: "bookmark").interfaceFont(.footnote).foregroundStyle(LeximoryPalette.muted)
                     }
                 }
             }.frame(maxWidth: .infinity).contentShape(Rectangle())
@@ -220,12 +220,12 @@ struct TextGallery: View {
         Button { open(article) } label: {
             HStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(article.title).editorialFont(20, language: library.language)
-                        .tracking(-0.3).lineSpacing(1).foregroundStyle(LeximoryPalette.ink)
+                    Text(article.title).displayFont(.title3, language: library.language)
+                        .lineSpacing(1).foregroundStyle(LeximoryPalette.ink)
                         .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     TopicLabels(topics: article.topics)
                     if article.format == "bookmark" {
-                        Label(article.subtitle, systemImage: "bookmark").interfaceFont(13, style: .footnote).foregroundStyle(LeximoryPalette.muted)
+                        Label(article.subtitle, systemImage: "bookmark").interfaceFont(.footnote).foregroundStyle(LeximoryPalette.muted)
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 CoverArt(motif: article.cover, identity: article.id.rawValue, animated: true, emoji: article.coverEmoji, background: .newspaper).frame(width: 88, height: 88)
@@ -241,7 +241,7 @@ private struct TopicLabels: View {
     var body: some View {
         CatalogFlowLayout(spacing: 6, centered: centered) {
             ForEach(Array(topics.prefix(3)), id: \.self) { text in
-                Text(text).editorialFont(12, relativeTo: .caption, language: "Chinese")
+                Text(text).interfaceFont(.caption)
                     .foregroundStyle(LeximoryPalette.muted)
                     .padding(.horizontal, 9).padding(.vertical, 4)
                     .overlay { Capsule().strokeBorder(LeximoryPalette.secondaryBorder, lineWidth: 1) }

@@ -29,14 +29,11 @@ enum LeximoryPalette {
     static let evaluationCorrectionUI = adaptive(light: 0xF0E5C5, dark: 0x4B4330)
 
     static let readingInkUI = adaptive(light: 0x434943, dark: 0xCECDC3)
+    /// EPUB's Latin print ink on white paper: the paper ink deepened 55% toward black.
+    static let latinReadingInkUI = adaptive(light: 0x030405, dark: 0xCECDC3)
 
     static var readingFont: UIFont {
         UIFontMetrics(forTextStyle: .body).scaledFont(for: LeximoryTypography.proseUI(20))
-    }
-
-    static func serif(_ style: UIFont.TextStyle) -> UIFont {
-        let size: CGFloat = style == .largeTitle ? 34 : style == .title2 ? 24 : 20
-        return UIFontMetrics(forTextStyle: style).scaledFont(for: LeximoryTypography.editorialUI(size))
     }
 
     static func ebookAnnotationTheme(dark: Bool) -> [String: String] {
@@ -58,43 +55,207 @@ enum LeximoryPalette {
     }
 }
 
+/// Interface steps mirror the iOS text styles. See DESIGN.md › Typography.
+enum InterfaceRole: CaseIterable {
+    case body, callout, subheadline, footnote, caption, caption2
+
+    var size: CGFloat {
+        switch self {
+        case .body: 17
+        case .callout: 16
+        case .subheadline: 15
+        case .footnote: 13
+        case .caption: 12
+        case .caption2: 11
+        }
+    }
+
+    var textStyle: UIFont.TextStyle {
+        switch self {
+        case .body: .body
+        case .callout: .callout
+        case .subheadline: .subheadline
+        case .footnote: .footnote
+        case .caption: .caption1
+        case .caption2: .caption2
+        }
+    }
+}
+
+/// Display steps. 吉祥宋 sets at 120% so Han meets Garamond's capitals, and the
+/// headline step matches the interface body; larger steps lead the page.
+enum DisplayRole: CaseIterable {
+    case hero, largeTitle, title, title2, title3, headline
+
+    var size: CGFloat {
+        switch self {
+        case .hero: 40
+        case .largeTitle: 34
+        case .title: 28
+        case .title2: 24
+        case .title3: 22
+        case .headline: 17
+        }
+    }
+
+    var textStyle: UIFont.TextStyle {
+        switch self {
+        case .hero, .largeTitle: .largeTitle
+        case .title: .title1
+        case .title2: .title2
+        case .title3: .title3
+        case .headline: .headline
+        }
+    }
+}
+
 enum LeximoryTypography {
-    static let addressSize: CGFloat = 18
-    static let chineseGlyphScale: CGFloat = 0.85
     static let chineseDisplayScale: CGFloat = 1.2
-    static var addressUI: UIFont {
-        UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: editorialUI(addressSize))
+    /// Prose bold and print-ink weights on the variable EB Garamond axis.
+    static let proseBoldWeight: CGFloat = 600
+    static let printInkWeight: CGFloat = 440
+
+    static func face(_ name: String, size: CGFloat) -> UIFont {
+        // Bundled faces are verified by the native test target.
+        UIFont(name: name, size: size)!
     }
 
-    static func scaledEditorialTitle(_ string: String, size: CGFloat) -> AttributedString {
-        scaledEditorialText(string, size: size, japanese: containsKana(string))
+    private static func cascade(_ font: UIFont, _ names: [String], size: CGFloat) -> UIFont {
+        UIFont(descriptor: font.fontDescriptor.addingAttributes([
+            .cascadeList: [UIFontDescriptor(name: "AppleColorEmoji", size: size)] + names.map { UIFontDescriptor(name: $0, size: size) }
+        ]), size: size)
     }
 
-    static func scaledChineseText(_ string: String, size: CGFloat) -> AttributedString {
-        scaledEditorialText(string, size: size, japanese: false)
+    // MARK: Interface — Urbanist with Leximory Hei (方润黑体)
+
+    static func interfaceUI(_ size: CGFloat, semibold: Bool = false) -> UIFont {
+        cascade(face(semibold ? "Urbanist-SemiBold" : "Urbanist-Regular", size: size),
+                [semibold ? "LeximoryHei-Medium" : "LeximoryHei-Regular"], size: size)
     }
 
-    private static func scaledEditorialText(_ string: String, size: CGFloat, japanese: Bool) -> AttributedString {
-        var text = AttributedString(string)
-        text.font = Font(editorialUI(size, language: japanese ? "Japanese" : nil))
-        let cjk = Font(editorialUI(size * chineseGlyphScale, language: japanese ? "Japanese" : "Chinese"))
-        for index in text.characters.indices {
-            let character = text.characters[index]
-            if usesReducedSize(character, japanese: japanese) {
-                text[index..<text.characters.index(after: index)].font = cjk
+    static func interfaceUI(_ role: InterfaceRole, semibold: Bool = false, compatibleWith traits: UITraitCollection? = nil) -> UIFont {
+        UIFontMetrics(forTextStyle: role.textStyle).scaledFont(for: interfaceUI(role.size, semibold: semibold), compatibleWith: traits)
+    }
+
+    // MARK: Display — EB Garamond with 欣意吉祥宋
+
+    /// Japanese display copy uses 寒蝉端黑宋 JP: 吉祥宋 has no kana. Characters outside
+    /// 吉祥宋's GB 2312 set fall back to 寒蝉端黑宋, keeping serif with serif.
+    static func displayUI(_ size: CGFloat, language: String? = nil, italic: Bool = false) -> UIFont {
+        let garamond = face(italic ? "EBGaramondItalic-Italic" : "EBGaramond-Regular", size: size)
+        var cascade = [UIFontDescriptor(name: "AppleColorEmoji", size: size)]
+        if language == "Japanese" {
+            cascade += ["ChillDuanHeiSongProJP_Regular", "ChillDuanHeiSongRegular"].map { UIFontDescriptor(name: $0, size: size) }
+        } else {
+            cascade.append(UIFontDescriptor(name: "Fontquan-XinYiJiXiangSong-Regular", size: size)
+                .addingAttributes([.matrix: NSValue(cgAffineTransform: CGAffineTransform(scaleX: chineseDisplayScale, y: chineseDisplayScale))]))
+            cascade += ["ChillDuanHeiSongRegular", "ChillDuanHeiSongProJP_Regular"].map { UIFontDescriptor(name: $0, size: size) }
+        }
+        return UIFont(descriptor: garamond.fontDescriptor.addingAttributes([.cascadeList: cascade]), size: size)
+    }
+
+    static func displayUI(_ role: DisplayRole, language: String? = nil, compatibleWith traits: UITraitCollection? = nil) -> UIFont {
+        UIFontMetrics(forTextStyle: role.textStyle).scaledFont(for: displayUI(role.size, language: language), compatibleWith: traits)
+    }
+
+    /// Display tightens by 1.5% from 28 pt up.
+    static func displayTracking(_ size: CGFloat) -> CGFloat {
+        size >= 28 ? -0.015 * size : 0
+    }
+
+    // MARK: Prose — EB Garamond, 寒蝉端黑宋 and 寒蝉端黑宋 JP
+
+    /// Latin-script languages lead with Garamond. Chinese and Japanese lead with
+    /// 寒蝉端黑宋 so CJK punctuation keeps its full width, matching EPUB.
+    static func proseUI(_ size: CGFloat, language: String? = nil, bold: Bool = false, italic: Bool = false, printInk: Bool = false) -> UIFont {
+        switch language {
+        case "Chinese":
+            return cascade(face(bold ? "ChillDuanHeiSongBold" : "ChillDuanHeiSongRegular", size: size),
+                           ["ChillDuanHeiSongProJP_Regular"], size: size)
+        case "Japanese":
+            return cascade(face("ChillDuanHeiSongProJP_Regular", size: size), ["ChillDuanHeiSongRegular"], size: size)
+        default:
+            let cjk = [bold ? "ChillDuanHeiSongBold" : "ChillDuanHeiSongRegular", "ChillDuanHeiSongProJP_Regular"]
+            if italic { return cascade(face("EBGaramondItalic-Italic", size: size), cjk, size: size) }
+            var font = face("EBGaramond-Regular", size: size)
+            let weight = bold ? proseBoldWeight : printInk ? printInkWeight : nil
+            if let weight {
+                let axis = UIFontDescriptor.AttributeName(rawValue: kCTFontVariationAttribute as String)
+                font = UIFont(descriptor: font.fontDescriptor.addingAttributes([axis: [0x7767_6874: weight]]), size: size)
             }
+            return cascade(font, cjk, size: size)
+        }
+    }
+
+    static func prose(_ size: CGFloat, language: String? = nil, bold: Bool = false, relativeTo style: UIFont.TextStyle = .body) -> Font {
+        Font(UIFontMetrics(forTextStyle: style).scaledFont(for: proseUI(size, language: language, bold: bold)))
+    }
+
+    // MARK: Annotation — unchanged by the three families
+
+    /// Definitions and headwords keep Libre Baskerville with the Chill serifs.
+    static func annotationUI(_ size: CGFloat, language: String? = nil, bold: Bool = false) -> UIFont {
+        let name = language == "Japanese" ? "ChillDuanHeiSongProJP_Regular" : language == "Chinese" ? (bold ? "ChillDuanHeiSongBold" : "ChillDuanHeiSongRegular") : "LibreBaskerville-Regular"
+        var font = face(name, size: size)
+        if bold, language != "Chinese",
+           let descriptor = font.fontDescriptor.withSymbolicTraits(.traitBold) {
+            font = UIFont(descriptor: descriptor, size: size)
+        }
+        return cascade(font, [bold ? "ChillDuanHeiSongBold" : "ChillDuanHeiSongRegular"], size: size)
+    }
+
+    static func annotation(_ size: CGFloat, language: String? = nil, bold: Bool = false) -> Font {
+        Font(UIFontMetrics(forTextStyle: .body).scaledFont(for: annotationUI(size, language: language, bold: bold)))
+    }
+
+    // MARK: Address bar
+
+    /// The address bar sets its label, placeholder, input and autocomplete in Garamond with the Chill serifs.
+    /// Han, CJK punctuation and full-width forms set at 85% so they share Garamond's optical size; text with
+    /// kana uses the Japanese serif, and its kana shrink as well except in autocomplete.
+    static let addressSize: CGFloat = 18
+    static let addressGlyphScale: CGFloat = 0.85
+
+    static func addressFace(_ size: CGFloat, japanese: Bool = false) -> UIFont {
+        let fallbacks = japanese
+            ? ["ChillDuanHeiSongProJP_Regular", "ChillDuanHeiSongRegular"]
+            : ["ChillDuanHeiSongRegular", "ChillDuanHeiSongProJP_Regular"]
+        return cascade(face("EBGaramond-Regular", size: size), fallbacks, size: size)
+    }
+
+    /// The address field's base font, scaled with Dynamic Type.
+    static var addressUI: UIFont {
+        UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: addressFace(addressSize))
+    }
+
+    /// Address labels and committed input: kana shrink with Han when the string is Japanese.
+    static func addressText(_ string: String, size: CGFloat) -> AttributedString {
+        scaledAddressText(string, size: size, japanese: containsKana(string), scalesKana: true)
+    }
+
+    /// Autocomplete titles keep kana at the requested size.
+    static func addressSuggestion(_ string: String, size: CGFloat) -> AttributedString {
+        scaledAddressText(string, size: size, japanese: false, scalesKana: false)
+    }
+
+    private static func scaledAddressText(_ string: String, size: CGFloat, japanese: Bool, scalesKana: Bool) -> AttributedString {
+        var text = AttributedString(string)
+        text.font = Font(addressFace(size, japanese: japanese))
+        let cjk = Font(addressCJK(size, japanese: japanese))
+        for index in text.characters.indices where usesReducedSize(text.characters[index], kana: japanese && scalesKana) {
+            text[index..<text.characters.index(after: index)].font = cjk
         }
         return text
     }
 
     static func addressInput(_ string: String, size: CGFloat) -> NSAttributedString {
         let japanese = containsKana(string)
-        let text = NSMutableAttributedString(string: string, attributes: [.font: editorialUI(size, language: japanese ? "Japanese" : nil)])
-        let cjk = editorialUI(size * chineseGlyphScale, language: japanese ? "Japanese" : "Chinese")
+        let text = NSMutableAttributedString(string: string, attributes: [.font: addressFace(size, japanese: japanese)])
+        let cjk = addressCJK(size, japanese: japanese)
         var offset = 0
         for character in string {
             let length = String(character).utf16.count
-            if usesReducedSize(character, japanese: japanese) {
+            if usesReducedSize(character, kana: japanese) {
                 text.addAttribute(.font, value: cjk, range: NSRange(location: offset, length: length))
             }
             offset += length
@@ -102,12 +263,19 @@ enum LeximoryTypography {
         return text
     }
 
+    private static func addressCJK(_ size: CGFloat, japanese: Bool) -> UIFont {
+        let scaled = size * addressGlyphScale
+        return japanese
+            ? cascade(face("ChillDuanHeiSongProJP_Regular", size: scaled), ["ChillDuanHeiSongRegular"], size: scaled)
+            : cascade(face("ChillDuanHeiSongRegular", size: scaled), ["ChillDuanHeiSongProJP_Regular"], size: scaled)
+    }
+
     private static func containsKana(_ string: String) -> Bool {
         string.contains(#/[\p{sc=Hiragana}\p{sc=Katakana}]/#)
     }
 
-    private static func usesReducedSize(_ character: Character, japanese: Bool) -> Bool {
-        if japanese && String(character).contains(#/[\p{scx=Hiragana}\p{scx=Katakana}]/#) { return true }
+    private static func usesReducedSize(_ character: Character, kana: Bool) -> Bool {
+        if kana && String(character).contains(#/[\p{scx=Hiragana}\p{scx=Katakana}]/#) { return true }
         return character.unicodeScalars.contains {
             (0x3400...0x9FFF).contains($0.value) || (0xF900...0xFAFF).contains($0.value)
                 || (0x20000...0x323AF).contains($0.value) || (0x3000...0x303F).contains($0.value)
@@ -115,50 +283,6 @@ enum LeximoryTypography {
         }
     }
 
-    static func face(_ name: String, size: CGFloat) -> UIFont {
-        // Bundled faces are verified by the native test target.
-        UIFont(name: name, size: size)!
-    }
-    static func editorialUI(_ size: CGFloat, language: String? = nil) -> UIFont {
-        let fallbacks = language == "Japanese"
-            ? ["ChillDuanHeiSongProJP_Regular", "ChillDuanHeiSongRegular"]
-            : ["ChillDuanHeiSongRegular", "ChillDuanHeiSongProJP_Regular"]
-        return UIFont(descriptor: face("EBGaramond-Regular", size: size).fontDescriptor.addingAttributes([
-            .cascadeList: [UIFontDescriptor(name: "AppleColorEmoji", size: size)]
-                + fallbacks.map { UIFontDescriptor(name: $0, size: size) }
-        ]), size: size)
-    }
-
-    /// Only for fixed Chinese UI display labels, never user or imported content.
-    static func displayUI(_ size: CGFloat) -> UIFont {
-        let chinese = UIFontDescriptor(name: "Fontquan-XinYiJiXiangSong-Regular", size: size)
-            .addingAttributes([.matrix: NSValue(cgAffineTransform: CGAffineTransform(scaleX: chineseDisplayScale, y: chineseDisplayScale))])
-        return UIFont(descriptor: face("EBGaramond-Regular", size: size).fontDescriptor.addingAttributes([
-            .cascadeList: [UIFontDescriptor(name: "AppleColorEmoji", size: size), chinese]
-        ]), size: size)
-    }
-    static func proseUI(_ size: CGFloat, language: String? = nil, bold: Bool = false) -> UIFont {
-        let name = language == "Japanese" ? "ChillDuanHeiSongProJP_Regular" : language == "Chinese" ? (bold ? "ChillDuanHeiSongBold" : "ChillDuanHeiSongRegular") : "LibreBaskerville-Regular"
-        var font = face(name, size: size)
-        if bold, language != "Chinese",
-           let descriptor = font.fontDescriptor.withSymbolicTraits(.traitBold) {
-            font = UIFont(descriptor: descriptor, size: size)
-        }
-        return UIFont(descriptor: font.fontDescriptor.addingAttributes([
-            .cascadeList: [UIFontDescriptor(name: "AppleColorEmoji", size: size), UIFontDescriptor(name: bold ? "ChillDuanHeiSongBold" : "ChillDuanHeiSongRegular", size: size)]
-        ]), size: size)
-    }
-    static func prose(_ size: CGFloat, language: String? = nil, bold: Bool = false) -> Font {
-        Font(UIFontMetrics(forTextStyle: .body).scaledFont(for: proseUI(size, language: language, bold: bold)))
-    }
-    static func interfaceUI(_ size: CGFloat, semibold: Bool = false) -> UIFont {
-        let latin = face(semibold ? "Urbanist-SemiBold" : "Urbanist-Regular", size: size)
-        return UIFont(descriptor: latin.fontDescriptor.addingAttributes([
-            .cascadeList: [UIFontDescriptor(name: "AppleColorEmoji", size: size),
-                           UIFontDescriptor(name: semibold ? "ChillDuanHeiSongBold" : "ChillDuanHeiSongRegular", size: size),
-                           UIFontDescriptor(name: "ChillDuanHeiSongProJP_Regular", size: size)]
-        ]), size: size)
-    }
     static func textStyle(_ style: UIFont.TextStyle) -> Font.TextStyle {
         switch style {
         case .largeTitle: .largeTitle
@@ -192,46 +316,75 @@ private struct InterfaceTypography: ViewModifier {
 
 private struct DisplayTypography: ViewModifier {
     @ScaledMetric private var size: CGFloat
-
-    init(size: CGFloat, style: Font.TextStyle) {
-        _size = ScaledMetric(wrappedValue: size, relativeTo: style)
-    }
-
-    func body(content: Content) -> some View {
-        content.font(Font(LeximoryTypography.displayUI(size)))
-    }
-}
-
-private struct EditorialTypography: ViewModifier {
-    @ScaledMetric private var size: CGFloat
     let language: String?
     let leading: Font.Leading
-    init(size: CGFloat, style: Font.TextStyle, language: String?, leading: Font.Leading) {
-        _size = ScaledMetric(wrappedValue: size, relativeTo: style)
+
+    init(size: CGFloat, style: UIFont.TextStyle, language: String?, leading: Font.Leading) {
+        _size = ScaledMetric(wrappedValue: size, relativeTo: LeximoryTypography.textStyle(style))
         self.language = language
         self.leading = leading
     }
+
     func body(content: Content) -> some View {
-        content.font(Font(LeximoryTypography.editorialUI(size, language: language)).leading(leading))
+        content.font(Font(LeximoryTypography.displayUI(size, language: language)).leading(leading))
+            .tracking(LeximoryTypography.displayTracking(size))
+    }
+}
+
+private struct AddressTypography: ViewModifier {
+    @ScaledMetric(relativeTo: .subheadline) private var size = LeximoryTypography.addressSize
+
+    func body(content: Content) -> some View {
+        content.font(Font(LeximoryTypography.addressFace(size)))
+    }
+}
+
+private struct ProseTypography: ViewModifier {
+    @ScaledMetric private var size: CGFloat
+    let language: String?
+    let bold: Bool
+
+    init(size: CGFloat, style: UIFont.TextStyle, language: String?, bold: Bool) {
+        _size = ScaledMetric(wrappedValue: size, relativeTo: LeximoryTypography.textStyle(style))
+        self.language = language
+        self.bold = bold
+    }
+
+    func body(content: Content) -> some View {
+        content.font(Font(LeximoryTypography.proseUI(size, language: language, bold: bold)))
     }
 }
 
 extension View {
-    /// Fixed Chinese UI headings and action-card labels only.
-    func displayFont(_ size: CGFloat, relativeTo style: Font.TextStyle = .title) -> some View {
-        modifier(DisplayTypography(size: size, style: style))
+    /// Copy you operate or scan: rows, controls, captions, metadata.
+    func interfaceFont(_ role: InterfaceRole = .body, semibold: Bool = false) -> some View {
+        modifier(InterfaceTypography(size: role.size, semibold: semibold, style: role.textStyle))
     }
 
-    func interfaceFont(_ size: CGFloat, semibold: Bool = false, style: UIFont.TextStyle = .body) -> some View {
-        modifier(InterfaceTypography(size: size, semibold: semibold, style: style))
+    /// An off-step interface size, scaled with the given role's text style.
+    func interfaceFont(size: CGFloat, relativeTo role: InterfaceRole, semibold: Bool = false) -> some View {
+        modifier(InterfaceTypography(size: size, semibold: semibold, style: role.textStyle))
     }
 
+    /// Copy you look at: titles, headings, slogans, hero numerals. Pass the
+    /// library language for content titles.
+    func displayFont(_ role: DisplayRole, language: String? = nil, leading: Font.Leading = .standard) -> some View {
+        modifier(DisplayTypography(size: role.size, style: role.textStyle, language: language, leading: leading))
+    }
+
+    /// An off-step display size, scaled with the given role's text style.
+    func displayFont(size: CGFloat, relativeTo role: DisplayRole, language: String? = nil, leading: Font.Leading = .standard) -> some View {
+        modifier(DisplayTypography(size: size, style: role.textStyle, language: language, leading: leading))
+    }
+
+    /// The address bar's Garamond and Chill serif base; per-character sizing comes from `addressText`.
     func addressFont() -> some View {
-        editorialFont(LeximoryTypography.addressSize, relativeTo: .subheadline, language: nil)
+        modifier(AddressTypography())
     }
 
-    func editorialFont(_ size: CGFloat, relativeTo style: Font.TextStyle = .title, language: String? = "Chinese", leading: Font.Leading = .standard) -> some View {
-        modifier(EditorialTypography(size: size, style: style, language: language, leading: leading))
+    /// Copy you read: passages, saved words, the learner's writing.
+    func proseFont(_ size: CGFloat, language: String?, bold: Bool = false, relativeTo style: UIFont.TextStyle = .body) -> some View {
+        modifier(ProseTypography(size: size, style: style, language: language, bold: bold))
     }
 }
 
@@ -241,7 +394,7 @@ struct LeximorySectionHeader: View {
     init(_ title: String) { self.title = title }
     var body: some View {
         Text(title)
-            .interfaceFont(15, semibold: true, style: .subheadline)
+            .interfaceFont(.subheadline, semibold: true)
             .foregroundStyle(.secondary)
             .textCase(nil)
             .accessibilityAddTraits(.isHeader)

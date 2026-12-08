@@ -248,7 +248,7 @@ struct EbookScreen: View {
         .overlay(alignment: .top) {
             if reader.bookmarkNotice != nil {
                 Text(reader.bookmarkErrorMessage)
-                    .interfaceFont(16, style: .callout).padding(.horizontal, 20).padding(.vertical, 12)
+                    .interfaceFont(.callout).padding(.horizontal, 20).padding(.vertical, 12)
                     .background(.regularMaterial, in: Capsule())
                     .padding(.top, 60).padding(.horizontal, 20)
                     .allowsHitTesting(false)
@@ -549,7 +549,7 @@ struct EbookScreen: View {
         return Text("\(Text(current))\(slash)\(Text("\(total)"))")
     }
     private var pageLabel: some View {
-        pageLabelText.interfaceFont(15).monospacedDigit().foregroundStyle(readerLabelColor)
+        pageLabelText.interfaceFont(.subheadline).monospacedDigit().foregroundStyle(readerLabelColor)
             .lineLimit(1).minimumScaleFactor(0.8).opacity(reader.ready ? 1 : 0)
             .accessibilityIdentifier("ebook-page-position")
             .accessibilityLabel("阅读位置")
@@ -577,7 +577,7 @@ struct EbookScreen: View {
                         VStack(alignment: .leading, spacing: 12) { Text("字号"); EbookStepPicker(title: "字号", kind: .size(language == "Japanese" ? "あ" : language == "Chinese" ? "文" : "A"), value: proseSize, options: [-4, -2, 0, 2, 4].map { defaultProseSize + $0 }) }
                         VStack(alignment: .leading, spacing: 12) { Text("行距"); EbookStepPicker(title: "行距", kind: .leading, value: proseLeading, options: leadingOptions) }
                     }
-                }.interfaceFont(17).foregroundStyle(LeximoryPalette.ink)
+                }.interfaceFont(.body).foregroundStyle(LeximoryPalette.ink)
                     .padding(24).frame(maxWidth: .infinity, alignment: .leading)
             }.background(LeximoryPalette.paper)
                 .navigationTitle("阅读选项").navigationBarTitleDisplayMode(.inline)
@@ -754,9 +754,9 @@ struct EbookBookmarkCard: View {
                     .foregroundStyle(Color(bookmark.color.ink.withAlphaComponent(1)))
                     .accessibilityHidden(true)
                 if let chapter = bookmark.chapter?.trimmingCharacters(in: .whitespacesAndNewlines), !chapter.isEmpty {
-                    Text(chapter).interfaceFont(15, style: .subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(chapter).interfaceFont(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 } else if isPDF, let page = bookmark.location {
-                    Text("第\(page)页").interfaceFont(15, style: .subheadline).foregroundStyle(.secondary)
+                    Text("第\(page)页").interfaceFont(.subheadline).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").font(.system(size: 12, weight: .medium))
@@ -765,7 +765,7 @@ struct EbookBookmarkCard: View {
             Text(quote).font(LeximoryTypography.prose(17, language: language))
                 .lineSpacing(5).lineLimit(7).frame(maxWidth: .infinity, alignment: .leading)
             if isPDF, let page = bookmark.location, bookmark.chapter?.isEmpty == false {
-                Text("第\(page)页").interfaceFont(13, style: .footnote).foregroundStyle(LeximoryPalette.muted)
+                Text("第\(page)页").interfaceFont(.footnote).foregroundStyle(LeximoryPalette.muted)
             }
         }.foregroundStyle(LeximoryPalette.ink).padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)

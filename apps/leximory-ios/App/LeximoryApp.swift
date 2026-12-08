@@ -14,12 +14,13 @@ struct LeximoryApp: App {
             }
             preferences.set(true, forKey: "ebook.typography.compact.v1")
         }
-        let attributes: [NSAttributedString.Key: Any] = [.font: LeximoryTypography.displayUI(17)]
-        UINavigationBar.appearance().titleTextAttributes = attributes
-        UINavigationBar.appearance().largeTitleTextAttributes = [.font: LeximoryTypography.displayUI(34)]
-        UIBarButtonItem.appearance().setTitleTextAttributes([.font: LeximoryTypography.interfaceUI(17)], for: .normal)
+        // Navigation titles are display copy; bar items, segments and tabs are interface.
+        UINavigationBar.appearance().titleTextAttributes = [.font: LeximoryTypography.displayUI(.headline)]
+        let largeTitle = LeximoryTypography.displayUI(.largeTitle)
+        UINavigationBar.appearance().largeTitleTextAttributes = [.font: largeTitle, .kern: LeximoryTypography.displayTracking(largeTitle.pointSize)]
+        UIBarButtonItem.appearance().setTitleTextAttributes([.font: LeximoryTypography.interfaceUI(.body)], for: .normal)
         for state in [UIControl.State.normal, .selected] {
-            UISegmentedControl.appearance().setTitleTextAttributes([.font: LeximoryTypography.interfaceUI(15)], for: state)
+            UISegmentedControl.appearance().setTitleTextAttributes([.font: LeximoryTypography.interfaceUI(.subheadline)], for: state)
         }
         let tabAppearance = UITabBarAppearance()
         for (item, size) in [(tabAppearance.stackedLayoutAppearance, CGFloat(12)),
@@ -36,7 +37,7 @@ struct LeximoryApp: App {
     var body: some Scene {
         WindowGroup {
             AppRootView(fixturePlayback: playback)
-                .interfaceFont(17)
+                .interfaceFont(.body)
                 .preferredColorScheme(previewColorScheme)
         }
     }

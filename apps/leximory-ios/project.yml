@@ -67,7 +67,6 @@ targets:
                         LeximoryNotoEmoji.ttf,
                         LibreBaskerville.ttf,
                         LibreBaskerville-Italic.ttf,
-                        SpaceMono-Regular.ttf,
                         SourceCodePro-Medium.ttf,
                         EBGaramond.ttf,
                         jixiangsong.ttf,
@@ -77,6 +76,8 @@ targets:
                         ChillDuanHeiSongBold.otf,
                         Urbanist-Regular.ttf,
                         Urbanist-SemiBold.ttf,
+                        LeximoryHei-Regular.otf,
+                        LeximoryHei-Medium.otf,
                     ]
                 UILaunchScreen: {}
                 UIApplicationSceneManifest:

@@ -246,7 +246,8 @@ import LeximoryCore
         let font = ReadingMenuTypography.learningFont()
         #expect(font.fontName == "Fontquan-XinYiJiXiangSong-Regular")
         let height = ReadingMenuTypography.inkBounds(text: "猫忆查荧光笔", font: font).height
-        #expect(abs(height - 14.52) < 0.1)
+        let utility = ReadingMenuTypography.inkBounds(text: "辞典复制", font: LeximoryTypography.interfaceUI(15)).height
+        #expect(abs(height - utility) < 0.1)
     }
 
     @Test(arguments: ["猫忆查", "荧光笔", "辞典", "拷贝", "Bing"])

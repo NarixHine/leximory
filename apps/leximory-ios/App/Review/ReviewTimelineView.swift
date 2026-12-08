@@ -26,7 +26,7 @@ struct ReviewTimelineView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: ReviewStyle.timelineGap) {
                     Text("回忆旧知，创造新知")
-                        .displayFont(30, relativeTo: .largeTitle)
+                        .displayFont(.largeTitle)
                         .foregroundStyle(.primary)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
@@ -113,9 +113,9 @@ struct ReviewTimelineView: View {
     private func dayRow(_ day: ReviewDay) -> some View {
         HStack(alignment: .top, spacing: 16) {
             VStack(alignment: .trailing, spacing: 5) {
-                Text(day.dayOfWeek).interfaceFont(12, style: .caption1)
+                Text(day.dayOfWeek).interfaceFont(.caption)
                     .foregroundStyle(.secondary)
-                Text(String(day.date.dropFirst(5)).replacingOccurrences(of: "-", with: "/")).interfaceFont(day.isToday ? 20 : 14)
+                Text(String(day.date.dropFirst(5)).replacingOccurrences(of: "-", with: "/")).interfaceFont(size: day.isToday ? 20 : 15, relativeTo: .subheadline)
                     .foregroundStyle(day.isToday ? .primary : .secondary).monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
@@ -157,7 +157,7 @@ struct ReviewTimelineView: View {
 
     private func wordPill(_ word: ReviewDay.Word, today: Bool) -> some View {
         Button { selectedWord = word } label: {
-            Text(word.word).font(LeximoryTypography.prose(today ? 18 : 14, language: learningLanguageName(word.lang)))
+            Text(word.word).font(LeximoryTypography.annotation(today ? 18 : 14, language: learningLanguageName(word.lang)))
                 .foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 12).padding(.vertical, 8)
                 .frame(minHeight: 36)

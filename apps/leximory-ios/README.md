@@ -51,28 +51,25 @@ Covers retain the web's newspaper rules, artwork and identity-derived paper wash
 
 ## Typography and layout
 
-Chinese UI uses the original bundled ChillDuanHeiSong serif, with explicit Regular/Bold faces, regardless of device language. Latin UI keeps Urbanist. Garamond pairs with Chill for library names, text titles, topics, browser labels and other user/imported content; known Japanese content uses the bundled Japanese serif and other scripts keep native fallbacks. Article body fonts are unchanged.
+DESIGN.md defines three families and their scale. Each pairs Latin and CJK faces of the same kind.
 
-Reserve 欣意吉祥宋 for fixed Chinese UI display copy: the four Home cards, app page headings and fixed promotional slogans. Its separate `displayFont`/`displayUI` API applies the 120% optical correction. Never use that API or font in library/text titles, user names, imported headings, search results, recents or any text that may contain Japanese or other languages. Home card titles use a closed enum of fixed UI strings. Ordinary `editorialFont` and `interfaceFont` never include 吉祥宋 in their cascades. Browser address labels, recents and autocomplete retain the original per-character Chinese sizing: Han characters and Chinese/full-width punctuation render at 85% of the Garamond size; Latin, kana and emoji keep the requested size. This is separate from the 120% correction for fixed 吉祥宋 display labels. The address input retains Garamond with the original Chinese/Japanese serif cascade, matching its display typography; do not apply the Urbanist interface font to the input.
+| Family | Faces | Surfaces |
+| --- | --- | --- |
+| Interface | Urbanist + Leximory Hei (方润黑体 subset) | Rows, controls, 继续浏览 recents, topics, metadata, inline loading |
+| Display | EB Garamond + 欣意吉祥宋 at 120%; 寒蝉端黑宋 JP for Japanese | Page and navigation titles, library/text titles on cards and reader headers, Home headings, slogans, the sole caption of a loading page |
+| Prose | Garamond for Latin scripts; 寒蝉端黑宋 Regular/Bold for Chinese; 寒蝉端黑宋 JP for Japanese, with ruby | Articles, EPUBs, quoted passages, saved words, the learner's writing |
+| Annotation | Libre Baskerville + 寒蝉端黑宋; Source Code Pro for IPA/code at 85% | Definitions, headwords, Shortcuts results, review word pills |
+| Address | EB Garamond + 寒蝉端黑宋; 寒蝉端黑宋 JP when the string has kana | Address label, placeholder, input and autocomplete |
 
-| Role                      | Face                           | Default                                              |
-| ------------------------- | ------------------------------ | ---------------------------------------------------- |
-| 我的书签 heading          | 欣意吉祥宋          | 30 pt                                                |
-| Library/text titles       | EB Garamond with original Chill serif cascade   | 20–36 pt by role                                     |
-| English/French prose      | Libre Baskerville              | 18 pt phone, 20 pt wide                              |
-| Chinese prose             | ChillDuanHeiSong               | Bundled Regular and Bold OTF; choose Bold explicitly |
-| Japanese prose            | ChillDuanHeiSongProJP          | Bundled Regular OTF, with ruby                       |
-| Interface text            | Urbanist with original Chill serif cascade | 12–17 pt                                             |
-| Chinese navigation/topics | Original bundled serif          | 12–13 pt topics                                      |
-| IPA/code                  | Source Code Pro                | 85% of prose                                         |
+Content passes its library language, so Japanese titles never take 吉祥宋, and glyphs outside 吉祥宋's GB 2312 set fall back to 寒蝉端黑宋. The address bar keeps its serif: Han, CJK punctuation and full-width forms render at 85% of the 18 pt Garamond size, so mixed-script addresses keep one optical size. Address labels and committed input containing kana use the Japanese serif at 85% for both kanji and kana; autocomplete (17 pt) keeps kana at full size. Latin and emoji keep the requested size. Keep the address text at the same optical size and vertical position as an IME candidate goes from marked to committed, and verify this with the Japanese keyboard and mixed-script field tests. Use `.interfaceFont(.role)`, `.displayFont(.role, language:)` and `.proseFont(size, language:)` or their `LeximoryTypography` UIKit counterparts; never `.font(.custom…)` or system text fonts.
 
-Use real prose italics. Scale with Dynamic Type; titles wrap and containers grow. Keep Urbanist for Latin controls, Garamond for Latin content titles, and the original Chinese/Japanese serif for ordinary text. Fixed Chinese display labels opt into 吉祥宋 separately. Keep native label sizes, semantic colors, spacing and dialog structure. IPA and code retain their specialized faces.
+Use real prose italics. Scale with Dynamic Type; titles wrap and containers grow. Keep native label sizes, semantic colors, spacing and dialog structure.
 
 Interface rows use 17 pt body text. Group headers use 15 pt semibold secondary text; footers use 13 pt secondary text. Keep these roles explicit so a container body font cannot override the hierarchy. Interface typography scales in the local Dynamic Type environment. Headings, including empty-state headings such as 选择文库, use primary color. Supporting descriptions, metadata, and library language labels use secondary color. Preserve authored bold prose and dictionary headwords.
 
 `LeximoryLayout` owns measurements: 20 pt page inset and the 640 pt article and My Bookmarks measure.
 
-Article covers and wrapping titles scroll with the prose. Phone titles use 28 pt Garamond, wide titles 32 pt. A 22 pt toolbar title appears after the full title scrolls away. Article paper continues through the bottom safe area.
+Article covers and wrapping titles scroll with the prose. Phone titles use the 28 pt display title, wide titles the 34 pt large title. A 22 pt display toolbar title appears after the full title scrolls away. Article prose mirrors EPUB: justified, hyphenated Garamond with first-line indents for Latin scripts. Article paper continues through the bottom safe area.
 
 ## Navigation and account state
 

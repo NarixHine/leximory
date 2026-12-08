@@ -214,7 +214,7 @@ struct TextBrowserScreen: View {
                     .glassEffectID("address", in: chrome)
                 if editingAddress {
                     Button("取消") { finishEditing() }
-                        .interfaceFont(15).frame(minWidth: 44, minHeight: 48)
+                        .interfaceFont(.subheadline).frame(minWidth: 44, minHeight: 48)
                         .padding(.horizontal, 8).buttonStyle(.plain)
                         .glassEffect(.regular.interactive(), in: .capsule)
                         .glassEffectID("options", in: chrome)
@@ -283,7 +283,7 @@ struct TextBrowserScreen: View {
                     HStack(spacing: 8) {
                         if browser.loading { ProgressView().controlSize(.small) }
                         else { Image(systemName: "globe").foregroundStyle(.secondary) }
-                        Text(LeximoryTypography.scaledEditorialTitle(browser.url?.host ?? "输入网址或搜索", size: addressTextSize)).lineLimit(1)
+                        Text(LeximoryTypography.addressText(browser.url?.host ?? "输入网址或搜索", size: addressTextSize)).lineLimit(1)
                     }.frame(maxWidth: .infinity, minHeight: 48).contentShape(Capsule())
                 }.buttonStyle(.plain).accessibilityLabel("地址").accessibilityIdentifier("browser-address")
             }

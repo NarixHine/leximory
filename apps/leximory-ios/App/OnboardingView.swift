@@ -54,7 +54,7 @@ struct OnboardingView: View {
         .safeAreaInset(edge: .bottom) {
             Button(action: start) {
                 HStack(spacing: 10) {
-                    Text("开始学习").interfaceFont(17)
+                    Text("开始学习").interfaceFont(.body)
                     Image(systemName: "arrow.right").font(.body.weight(.medium))
                 }
                 .frame(maxWidth: .infinity).padding(.vertical, 18)
@@ -88,11 +88,10 @@ struct OnboardingView: View {
     }
     private var signature: some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text("Leximory").editorialFont(40, relativeTo: .largeTitle, language: "English")
-                .tracking(-1.1).foregroundStyle(LeximoryPalette.ink)
+            Text("Leximory").displayFont(.hero).foregroundStyle(LeximoryPalette.ink)
                 .accessibilityAddTraits(.isHeader)
             Text("语言学地学语言")
-                .displayFont(20, relativeTo: .subheadline)
+                .displayFont(.headline)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -104,13 +103,13 @@ private struct HeroIntroduction: View {
     @ScaledMetric(relativeTo: .body) private var accentSize = 20.0
     private var wordmark: Text {
         Text("Leximory")
-            .font(.custom("EBGaramond-Regular", fixedSize: accentSize))
+            .font(Font(LeximoryTypography.displayUI(accentSize)))
             .foregroundStyle(LeximoryPalette.ink)
             .tracking(0)
     }
     private var ai: Text {
         Text("AI")
-            .font(.custom("EBGaramondItalic-Italic", fixedSize: accentSize))
+            .font(Font(LeximoryTypography.displayUI(accentSize, italic: true)))
             .foregroundStyle(LinearGradient(colors: [Color(red: 0.98, green: 0.66, blue: 0.83), Color(red: 0.22, green: 0.74, blue: 0.97)], startPoint: .leading, endPoint: .trailing))
             .tracking(0)
     }
@@ -121,7 +120,7 @@ private struct HeroIntroduction: View {
     }
     var body: some View {
         Text("\(wordmark) 是一个搭载 \(ai) 的语言学习平台，旨在通过整合\(feature("文本泛读"))、\(feature("生词释义"))和\(feature("词汇复习"))以最大化语言习得效率。")
-            .font(.custom("ChillDuanHeiSongRegular", fixedSize: bodySize))
+            .font(Font(LeximoryTypography.proseUI(bodySize, language: "Chinese")))
             .foregroundStyle(LeximoryPalette.muted)
             .tracking(-0.35 * bodySize / 17)
             .lineSpacing(6 * bodySize / 17)
@@ -194,7 +193,7 @@ private struct OnboardingLawn: View {
         }
     }
     private func word(_ text: String, at point: CGPoint, in size: CGSize) -> some View {
-        Text(text).font(.custom("EBGaramond-Regular", fixedSize: min(15, size.width * 0.035)))
+        Text(text).font(Font(LeximoryTypography.proseUI(min(15, size.width * 0.035))))
             .foregroundStyle(LeximoryPalette.ink)
             .padding(.horizontal, 8).padding(.vertical, 4)
             .background(LeximoryPalette.paper.opacity(0.88), in: Capsule())

@@ -42,7 +42,7 @@ struct HomeWallpaperEditor: View {
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .accessibilityIdentifier("wallpaper-reset")
                     if let error {
-                        Text(error).interfaceFont(13, style: .footnote).foregroundStyle(.secondary)
+                        Text(error).interfaceFont(.footnote).foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
                             .accessibilityIdentifier("wallpaper-error")
                     }
@@ -52,7 +52,7 @@ struct HomeWallpaperEditor: View {
                 .listRowInsets(EdgeInsets())
             }
         }
-        .interfaceFont(17, style: .body)
+        .interfaceFont(.body)
         .navigationTitle("主页壁纸").navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(importing)
         .task { await store.load() }

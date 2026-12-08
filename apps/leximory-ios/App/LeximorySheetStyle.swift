@@ -2,7 +2,7 @@ import SwiftUI
 
 extension View {
     func leximorySheetStyle() -> some View {
-        interfaceFont(17)
+        interfaceFont(.body)
             .tint(.primary)
             .presentationDragIndicator(.visible)
     }

@@ -19,7 +19,7 @@ struct BrowserFoldersView: View {
         List {
             Section {
                 HStack {
-                    Text("我的书签").displayFont(30, relativeTo: .largeTitle)
+                    Text("我的书签").displayFont(.largeTitle)
                     Spacer()
                     Button { editor = FolderEditorRequest() } label: {
                         Label("新建文件夹", systemImage: "plus")
@@ -62,7 +62,7 @@ struct BrowserFoldersView: View {
         }
         .listStyle(.insetGrouped)
         .animation(.default, value: workspace.expandedFolders)
-        .interfaceFont(17)
+        .interfaceFont(.body)
         .frame(maxWidth: LeximoryLayout.libraryMeasure)
         .frame(maxWidth: .infinity)
         .background(Color(uiColor: .systemGroupedBackground))
@@ -144,8 +144,8 @@ struct BrowserFolderLabel: View {
     var body: some View {
         Label {
             VStack(alignment: .leading, spacing: 4) {
-                Text(library.name).editorialFont(17, relativeTo: .body, language: library.preview.language).foregroundStyle(.primary)
-                Text(library.preview.localizedLanguage).interfaceFont(13, style: .footnote).foregroundStyle(.secondary)
+                Text(library.name).interfaceFont(.body).foregroundStyle(.primary)
+                Text(library.preview.localizedLanguage).interfaceFont(.footnote).foregroundStyle(.secondary)
             }
         } icon: { BrowserFolderIcon(symbol: "folder") }
         .padding(.vertical, 4)
@@ -169,11 +169,11 @@ struct BrowserResourceRow: View {
         Button(action: open) {
             Label {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(text.title).editorialFont(16, relativeTo: .body, language: nil).foregroundStyle(.primary).lineLimit(2)
+                    Text(text.title).interfaceFont(.body).foregroundStyle(.primary).lineLimit(2)
                     if !text.topics.isEmpty {
                         HStack(spacing: 12) {
                             ForEach(Array(text.topics.prefix(2)), id: \.self) { topic in Text(topic) }
-                        }.interfaceFont(13, style: .footnote).foregroundStyle(.secondary).lineLimit(1)
+                        }.interfaceFont(.footnote).foregroundStyle(.secondary).lineLimit(1)
                     }
                 }
             } icon: {
@@ -201,7 +201,7 @@ struct BrowserFolderPicker: View {
             }
             Section { Button("新建文件夹", systemImage: "plus") { editor = FolderEditorRequest() }.disabled(sync?.online == false) }
         }
-        .interfaceFont(17)
+        .interfaceFont(.body)
         .navigationTitle("选择文件夹").navigationBarTitleDisplayMode(.inline)
         .sheet(item: $editor) { request in
             FolderEditorSheet(client: workspace.client, library: request.library) { library in
@@ -242,7 +242,7 @@ struct BrowserFolderPicker: View {
             if expanded.contains(library.id) {
                 ForEach(workspace.texts[library.id] ?? []) { text in
                     Label { Text(text.title) } icon: { BrowserTextIcon(text: text) }
-                        .interfaceFont(15, style: .subheadline).foregroundStyle(.secondary).padding(.leading, 16)
+                        .interfaceFont(.subheadline).foregroundStyle(.secondary).padding(.leading, 16)
                 }
             }
         }

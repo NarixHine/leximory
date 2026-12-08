@@ -68,7 +68,7 @@ struct TextManagementSheet: View {
                                 .accessibilityIdentifier("text-edit-title")
                             TextField("封面表情", text: Binding(get: { draft?.emoji ?? "" }, set: { draft?.emoji = $0.isEmpty ? nil : $0 })).tint(.blue)
                         } footer: {
-                            if !emojiValid { Text("封面请选择一个表情，或留空。").interfaceFont(13, style: .footnote) }
+                            if !emojiValid { Text("封面请选择一个表情，或留空。").interfaceFont(.footnote) }
                         }
                         topicSection
                         if source.text.format == "article" {
@@ -82,7 +82,7 @@ struct TextManagementSheet: View {
                             Button(source.text.format == "ebook" ? "删除电子书" : "删除文章", role: .destructive) { confirmingDelete = true }
                                 .disabled(unavailable).accessibilityIdentifier("text-delete")
                         } footer: {
-                            if removalFailed { Text("删除未能完成，请重试。").interfaceFont(13, style: .footnote).accessibilityAddTraits(.updatesFrequently) }
+                            if removalFailed { Text("删除未能完成，请重试。").interfaceFont(.footnote).accessibilityAddTraits(.updatesFrequently) }
                         }
                     }.disabled(busy).scrollDismissesKeyboard(.interactively)
                 } else if loading {
@@ -93,7 +93,7 @@ struct TextManagementSheet: View {
                     }
                 }
             }
-            .interfaceFont(17)
+            .interfaceFont(.body)
             .navigationTitle("编辑").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if path.isEmpty {
@@ -190,7 +190,7 @@ struct TextManagementSheet: View {
                     replacementReady = true
                 }
             } else if let fileError {
-                Text(fileError).interfaceFont(13, style: .footnote).accessibilityAddTraits(.updatesFrequently)
+                Text(fileError).interfaceFont(.footnote).accessibilityAddTraits(.updatesFrequently)
             }
         }
     }
@@ -204,7 +204,7 @@ struct TextManagementSheet: View {
                 else { Task { await save() } }
             }.disabled(unavailable).buttonStyle(.bordered).controlSize(.small)
                 .lineLimit(1).fixedSize()
-        }.interfaceFont(14)
+        }.interfaceFont(.subheadline)
             .padding(.horizontal, 20).padding(.vertical, 12).background(.regularMaterial)
             .accessibilityIdentifier("text-save-feedback").accessibilityAddTraits(.updatesFrequently)
     }

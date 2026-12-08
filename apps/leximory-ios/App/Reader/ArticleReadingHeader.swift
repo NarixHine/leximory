@@ -33,14 +33,14 @@ struct ArticleReadingHeader: View {
     }
     private var titleAndTopics: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(article.title).editorialFont(sizeClass == .regular ? 32 : 28, relativeTo: .largeTitle, language: language)
-                .tracking(-0.5).lineSpacing(0)
+            Text(article.title).displayFont(sizeClass == .regular ? .largeTitle : .title, language: language)
+                .lineSpacing(0)
                 .fixedSize(horizontal: false, vertical: true)
                 .foregroundStyle(LeximoryPalette.ink).accessibilityAddTraits(.isHeader)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("article-header")) } action: { onTitleFrame?($0) }
             CatalogFlowLayout(spacing: 10) {
                 ForEach(Array(article.topics.prefix(3)), id: \.self) { topic in
-                    Text(topic).editorialFont(14, relativeTo: .caption, language: "Chinese")
+                    Text(topic).interfaceFont(.footnote)
                         .foregroundStyle(LeximoryPalette.muted)
                 }
             }

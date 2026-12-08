@@ -82,7 +82,7 @@ struct ReviewProgressRow: View {
     private var title: some View {
         let name = Text(language).foregroundStyle(LeximoryPalette.ink)
         return Text("\(verb)\(name)词汇复习")
-            .displayFont(15, relativeTo: .subheadline)
+            .interfaceFont(.subheadline)
             .foregroundStyle(.secondary)
     }
 

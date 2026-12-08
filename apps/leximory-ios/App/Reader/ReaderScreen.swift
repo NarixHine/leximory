@@ -119,7 +119,7 @@ struct ReaderScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                Text(currentArticle.title).editorialFont(22, language: language)
+                Text(currentArticle.title).displayFont(.title3, language: language)
                     .lineLimit(1).truncationMode(.tail).foregroundStyle(LeximoryPalette.ink)
                     .padding(.horizontal, 16).padding(.vertical, 7)
                     .glassEffect(.regular, in: Capsule())
@@ -386,9 +386,9 @@ struct DefinitionView: View {
                 case .generating:
                     if requiresGuestConsent {
                         Text("免费体验 20 次猫忆查。允许将所选词句交由第三方 AI 生成释义吗？")
-                            .interfaceFont(15).foregroundStyle(.secondary)
+                            .interfaceFont(.subheadline).foregroundStyle(.secondary)
                         Button("允许并查词") { guestAIConsent = true }
-                            .interfaceFont(17).buttonStyle(.leximoryProminentText)
+                            .interfaceFont(.body).buttonStyle(.leximoryProminentText)
                     } else if waiting {
                         LeximoryLoadingLabel(title: "正在理解语境", tint: LeximoryPalette.muted, typography: .inline)
                             .frame(maxWidth: .infinity, minHeight: topTrayHeight != nil ? 32 : 24)
@@ -576,7 +576,7 @@ struct DefinitionView: View {
         if case .idle = model.elaboration {} else {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
-                    Text("参考").interfaceFont(14).foregroundStyle(.secondary)
+                    Text("参考").interfaceFont(size: 14, relativeTo: .subheadline).foregroundStyle(.secondary)
                     if model.elaboration.isStreaming {
                         ProgressView().controlSize(.mini).tint(.secondary)
                             .accessibilityLabel("正在补充说明")
@@ -587,10 +587,10 @@ struct DefinitionView: View {
                         .foregroundStyle(LeximoryPalette.ink)
                 }
                 if case .failed(let message, _) = model.elaboration {
-                    Text(message).interfaceFont(13).foregroundStyle(.secondary)
+                    Text(message).interfaceFont(.footnote).foregroundStyle(.secondary)
                     Button("重试", systemImage: "arrow.clockwise") {
                         if let client { model.elaborate(client: client, source: item.source) }
-                    }.interfaceFont(14).disabled(sync?.online == false)
+                    }.interfaceFont(size: 14, relativeTo: .subheadline).disabled(sync?.online == false)
                 }
             }
             .padding(.top, 4)
@@ -602,7 +602,7 @@ struct DefinitionView: View {
     }
     @ViewBuilder private var saveFailure: some View {
         if let error = model.saveError ?? model.editor?.error {
-            Text(error).interfaceFont(13).foregroundStyle(LeximoryPalette.muted)
+            Text(error).interfaceFont(.footnote).foregroundStyle(LeximoryPalette.muted)
         }
     }
     private var primarySymbolTransition: AnyTransition {
@@ -644,7 +644,7 @@ struct AnnotationHeadword: View {
 
     var body: some View {
         Text(text)
-            .font(LeximoryTypography.prose(sizeClass == .regular ? 22 : 20, language: language, bold: true))
+            .font(LeximoryTypography.annotation(sizeClass == .regular ? 22 : 20, language: language, bold: true))
             .foregroundStyle(LeximoryPalette.ink).textSelection(.enabled).tint(.blue)
             .lineLimit(lineLimit)
             .accessibilityAddTraits(.isHeader)
@@ -660,7 +660,7 @@ struct AnnotationDefinitionSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).interfaceFont(14).foregroundStyle(.secondary)
+            Text(title).interfaceFont(size: 14, relativeTo: .subheadline).foregroundStyle(.secondary)
             AnnotationMarkdownText(content: content, size: size, language: language)
                 .foregroundStyle(LeximoryPalette.ink)
         }

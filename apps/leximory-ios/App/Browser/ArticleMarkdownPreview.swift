@@ -58,7 +58,7 @@ import LeximoryCore
             case .system:
                 rendered.font = Self.systemFont(kind: kind, inline: inline, size: size)
             case .shortcut:
-                let font = Self.font(kind: kind, inline: inline, size: size, language: language)
+                let font = Self.font(kind: kind, inline: inline, size: size, language: language, annotation: true)
                 rendered = Self.shortcutText(displayed, size: font.pointSize, language: language, inline: inline, baseFont: Font(font))
             }
             rendered.inlinePresentationIntent = inline
@@ -110,7 +110,8 @@ import LeximoryCore
         return font
     }
 
-    private static func font(kind: PresentationIntent.Kind, inline: InlinePresentationIntent, size: CGFloat, language: String) -> UIFont {
+    /// Article previews use prose and display type; Shortcuts annotations keep the annotation faces.
+    private static func font(kind: PresentationIntent.Kind, inline: InlinePresentationIntent, size: CGFloat, language: String, annotation: Bool = false) -> UIFont {
         let codeBlock: Bool = { if case .codeBlock = kind { return true }; return false }()
         if codeBlock || inline.contains(.code) {
             let font = LeximoryTypography.face("SourceCodePro-Medium", size: size * 0.85)
@@ -128,9 +129,11 @@ import LeximoryCore
             default: baseSize = 17
             }
             let headingSize = baseSize * size / 17
-            font = LeximoryTypography.editorialUI(headingSize, language: language)
+            font = LeximoryTypography.displayUI(headingSize, language: language)
+        } else if annotation {
+            font = LeximoryTypography.annotationUI(size, language: language, bold: inline.contains(.stronglyEmphasized))
         } else {
-            font = LeximoryTypography.proseUI(size, language: language, bold: inline.contains(.stronglyEmphasized))
+            return LeximoryTypography.proseUI(size, language: language, bold: inline.contains(.stronglyEmphasized), italic: inline.contains(.emphasized))
         }
         if inline.contains(.emphasized), let descriptor = font.fontDescriptor.withSymbolicTraits(font.fontDescriptor.symbolicTraits.union(.traitItalic)) {
             font = UIFont(descriptor: descriptor, size: font.pointSize)
@@ -150,7 +153,7 @@ struct ArticleMarkdownPreview: View {
         VStack(alignment: .leading, spacing: 18) {
             ForEach(expanded ? document.blocks : Array(document.blocks.prefix(blockLimit ?? document.blocks.count))) { block in
                 HStack(alignment: .top, spacing: 10) {
-                    if block.isList { Text(block.marker ?? "").interfaceFont(size).foregroundStyle(.secondary).frame(width: 24, alignment: .trailing) }
+                    if block.isList { Text(block.marker ?? "").interfaceFont(size: size, relativeTo: .body).foregroundStyle(.secondary).frame(width: 24, alignment: .trailing) }
                     blockContent(block)
                 }.padding(.leading, block.quoted ? 12 : 0)
                     .overlay(alignment: .leading) {
@@ -160,7 +163,7 @@ struct ArticleMarkdownPreview: View {
             }
             if let blockLimit, document.blocks.count > blockLimit {
                 Button(expanded ? "收起全文" : "展开全文") { expanded.toggle() }
-                    .interfaceFont(15).buttonStyle(.plain).foregroundStyle(.secondary)
+                    .interfaceFont(.subheadline).buttonStyle(.plain).foregroundStyle(.secondary)
             }
         }.frame(maxWidth: .infinity, alignment: .leading).foregroundStyle(.primary)
             .textSelection(.enabled).tint(.blue).accessibilityIdentifier("article-markdown-preview")

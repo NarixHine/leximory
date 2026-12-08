@@ -14,7 +14,7 @@ struct ReviewAnnotatedAnswer: View {
             .accessibilityIdentifier("review-annotated-answer")
             .popover(item: $selected, attachmentAnchor: .rect(.rect(anchor))) { note in
                 VStack(alignment: .leading, spacing: 14) {
-                    Text(note.title).displayFont(20, relativeTo: .headline)
+                    Text(note.title).displayFont(.headline)
                         .foregroundStyle(ReviewStyle.word)
                         .accessibilityAddTraits(.isHeader)
                     Text(note.original).font(LeximoryTypography.prose(20, language: language))

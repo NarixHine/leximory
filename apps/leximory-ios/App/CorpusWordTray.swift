@@ -39,9 +39,9 @@ struct CorpusWordTray: View {
                 if let content = word.fields.cognates, !content.isEmpty { section("同源词", content) }
                 actions
                 if let error = editor.error {
-                    Text(error).interfaceFont(13).foregroundStyle(LeximoryPalette.muted)
+                    Text(error).interfaceFont(.footnote).foregroundStyle(LeximoryPalette.muted)
                 }
-                if let deletionError { Text(deletionError).interfaceFont(13).foregroundStyle(.secondary) }
+                if let deletionError { Text(deletionError).interfaceFont(.footnote).foregroundStyle(.secondary) }
             }
         }
         .foregroundStyle(LeximoryPalette.ink)

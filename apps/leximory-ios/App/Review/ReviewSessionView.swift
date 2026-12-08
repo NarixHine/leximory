@@ -64,13 +64,13 @@ struct ReviewSessionView: View {
             ReviewLoadingPill(title: model.loadState == .loading ? "正在打开复习" : "正在准备练习")
         case .unavailable(let message):
             VStack(spacing: 12) {
-                Text(message).interfaceFont(15).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                Text(message).interfaceFont(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 Button("重试", action: model.retryLoading)
-                    .interfaceFont(15).buttonStyle(.leximoryProminentText)
+                    .interfaceFont(.subheadline).buttonStyle(.leximoryProminentText)
                     .accessibilityIdentifier("review-retry")
             }.padding(16).background(LeximoryPalette.paper, in: .rect(cornerRadius: 20))
         case .empty:
-            Text("这一天还没有复习练习").interfaceFont(15).foregroundStyle(.secondary)
+            Text("这一天还没有复习练习").interfaceFont(.subheadline).foregroundStyle(.secondary)
         case .ready:
             EmptyView()
         }
@@ -118,7 +118,7 @@ struct ReviewSessionView: View {
             HStack(spacing: 6) {
                 if let symbol { Image(systemName: symbol) }
                 Text(title).strikethrough(completed).fixedSize(horizontal: false, vertical: true)
-            }.font(LeximoryTypography.prose(16, language: learningLanguageName(model.selection.language))).foregroundStyle(LeximoryPalette.ink)
+            }.font(LeximoryTypography.annotation(16, language: learningLanguageName(model.selection.language))).foregroundStyle(LeximoryPalette.ink)
                 .padding(.horizontal, 16).padding(.vertical, 4).frame(minHeight: 44)
                 .background(LeximoryPalette.shell.opacity(0.96), in: .capsule)
                 .overlay { Capsule().strokeBorder(ReviewStyle.segment, lineWidth: 1) }

@@ -62,7 +62,7 @@ struct MembershipView: View {
                     planPicker
                     allowances
                     Text("电子书导入（上限 15 MB）")
-                        .interfaceFont(13, style: .footnote).foregroundStyle(LeximoryPalette.muted)
+                        .interfaceFont(.footnote).foregroundStyle(LeximoryPalette.muted)
                 }
                 if scrollsPurchaseAction { purchaseFooter }
             }
@@ -81,15 +81,15 @@ struct MembershipView: View {
 
     private var introduction: some View {
         VStack(spacing: 8) {
-            Text("Leximory").editorialFont(28, relativeTo: .title, language: "English")
+            Text("Leximory").displayFont(.title)
             if !scrollsPurchaseAction, let artwork = UIImage(named: "membership-reading.png") {
                 Image(uiImage: artwork).resizable().aspectRatio(2, contentMode: .fit)
                     .frame(maxWidth: 440).accessibilityHidden(true)
             }
             Text("畅学语言，畅行天下。")
-                .displayFont(27, relativeTo: .title)
+                .displayFont(.title)
             Text("语言学地学语言")
-                .interfaceFont(15, style: .subheadline)
+                .interfaceFont(.subheadline)
                 .foregroundStyle(LeximoryPalette.muted)
         }.multilineTextAlignment(.center)
     }
@@ -101,14 +101,14 @@ struct MembershipView: View {
                 Button { selection = plan } label: {
                     VStack(alignment: .leading, spacing: 12) {
                         HStack(alignment: .firstTextBaseline) {
-                            Text(plan.title).interfaceFont(17, semibold: true, style: .headline)
+                            Text(plan.title).interfaceFont(.body, semibold: true)
                             Spacer(minLength: 4)
                             Image(systemName: selection == plan ? "checkmark.circle.fill" : "circle")
                                 .font(.system(size: 18)).foregroundStyle(selection == plan ? LeximoryPalette.sage : LeximoryPalette.secondaryBorder)
                         }
                         HStack(alignment: .firstTextBaseline, spacing: 3) {
-                            Text(store.prices[plan] ?? "—").interfaceFont(20, style: .title3)
-                            Text("/ 月").interfaceFont(12, style: .caption1).foregroundStyle(LeximoryPalette.muted)
+                            Text(store.prices[plan] ?? "—").displayFont(.title3)
+                            Text("/ 月").interfaceFont(.caption).foregroundStyle(LeximoryPalette.muted)
                         }
                     }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
                         .background(selection == plan ? LeximoryPalette.cover : LeximoryPalette.paper, in: .rect(cornerRadius: 20))
@@ -130,7 +130,7 @@ struct MembershipView: View {
             let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 16)) : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
             VStack(spacing: 8) {
                 Text("相较免费方案")
-                    .interfaceFont(13, style: .footnote).foregroundStyle(LeximoryPalette.muted)
+                    .interfaceFont(.footnote).foregroundStyle(LeximoryPalette.muted)
                     .accessibilityAddTraits(.isHeader)
                 layout {
                     allowance(plan.definitions / free.definitions, label: "AI 注解每月额度")
@@ -146,8 +146,8 @@ struct MembershipView: View {
         let value = rounded.formatted(.number.precision(.fractionLength(0...1)))
         return VStack(spacing: 4) {
             Text(rounded == ratio ? "\(value) 倍" : "约 \(value) 倍")
-                .editorialFont(27, relativeTo: .title2, language: "Chinese").monospacedDigit()
-            Text(label).interfaceFont(11, style: .caption1).foregroundStyle(LeximoryPalette.muted)
+                .displayFont(.title).monospacedDigit()
+            Text(label).interfaceFont(.caption2).foregroundStyle(LeximoryPalette.muted)
         }.multilineTextAlignment(.center).frame(maxWidth: .infinity).accessibilityElement(children: .combine)
     }
 
@@ -170,7 +170,7 @@ struct MembershipView: View {
                     if let price = store.prices[selection] {
                         Text(price + " / 月").accessibilityIdentifier("membership-price")
                     }
-                }.interfaceFont(17).frame(maxWidth: .infinity, minHeight: 36)
+                }.interfaceFont(.body).frame(maxWidth: .infinity, minHeight: 36)
                     .foregroundStyle(LeximoryPalette.paper)
             }
             .buttonStyle(.leximoryProminentText(tint: LeximoryPalette.sage))
@@ -199,17 +199,17 @@ struct MembershipView: View {
                 Link(destination: URL(string: "mailto:billing@leximory.com")!) { AccountSheetLinkLabel("联系支持") }
             }
         }
-        .interfaceFont(13, style: .footnote)
+        .interfaceFont(.footnote)
         .foregroundStyle(.secondary).multilineTextAlignment(.center)
     }
 
     private var currentMembership: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text(details.membership?.plan.flatMap(MembershipPlan.init(rawValue:))?.title ?? details.membershipTitle).editorialFont(26, relativeTo: .title, language: "Chinese")
+            Text(details.membership?.plan.flatMap(MembershipPlan.init(rawValue:))?.title ?? details.membershipTitle).displayFont(.title)
             if let notice = details.membershipNotice { Text(notice).foregroundStyle(.secondary) }
             if let date = details.membershipDate {
                 Text("\(details.membership?.status == .active && details.membership?.autoRenews == true ? "下次续订" : "订阅到期")：\(date.formatted(.dateTime.year().month().day().locale(Locale(identifier: "zh_CN"))))")
-                    .interfaceFont(15, style: .subheadline).foregroundStyle(.secondary)
+                    .interfaceFont(.subheadline).foregroundStyle(.secondary)
             }
             if details.memberships?.contains(where: { $0.provider == .appStore }) == true || details.membership?.provider == .appStore {
                 Button { showsManagement = true } label: {
@@ -218,7 +218,7 @@ struct MembershipView: View {
             }
             if details.membership?.provider == .legacy || (details.membership == nil && details.hasPaidMembership) {
                 Text("已有会员权益可在此继续使用。如需确认原订阅或取消续订，请联系支持，避免重复订阅。")
-                    .interfaceFont(13, style: .footnote).foregroundStyle(.secondary)
+                    .interfaceFont(.footnote).foregroundStyle(.secondary)
                 Link(destination: URL(string: "mailto:billing@leximory.com")!) { AccountSheetLinkLabel("联系支持") }
             }
 
@@ -243,9 +243,9 @@ private struct MembershipPrivacyView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    Text("账号与学习内容").interfaceFont(17, semibold: true, style: .headline)
+                    Text("账号与学习内容").interfaceFont(.body, semibold: true)
                     Text("Leximory 使用你的账号资料提供登录和个人资料功能，并保存书签、词汇与学习记录。使用 AI 注解或朗读时，相关文本会发送到服务端处理。")
-                    Text("订阅与付款").interfaceFont(17, semibold: true, style: .headline)
+                    Text("订阅与付款").interfaceFont(.body, semibold: true)
                     Text("App Store 购买由 Apple 处理。Leximory 需要购买记录来确认会员权益，不会收到你的银行卡信息。")
                     Text("如需了解或处理个人数据，请联系隐私支持。")
                     Link(destination: URL(string: "mailto:privacy@leximory.com")!) { AccountSheetLinkLabel("联系隐私支持") }
@@ -271,11 +271,11 @@ struct EbookUpgradePrompt: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(message)
-                .interfaceFont(13, style: .footnote).foregroundStyle(.secondary)
+                .interfaceFont(.footnote).foregroundStyle(.secondary)
                 .accessibilityAddTraits(.updatesFrequently)
             if let session, case .signedIn(let account) = session.state, account.plan == "beginner" {
                 Button("升级") { showsPlans = true }
-                    .interfaceFont(13, semibold: true, style: .footnote)
+                    .interfaceFont(.footnote, semibold: true)
                     .frame(minHeight: 44)
                     .buttonStyle(.borderless)
             }

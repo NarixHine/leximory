@@ -46,15 +46,15 @@ struct ReviewExerciseView: View {
                             Image(systemName: index == nil ? "square.and.pencil" : "character.bubble")
                                 .font(.headline.weight(.regular)).accessibilityHidden(true)
                             Text(index == nil ? "每日练笔" : "翻译练习")
-                                .displayFont(20, relativeTo: .headline)
+                                .displayFont(.headline)
                         }.foregroundStyle(ReviewStyle.word)
                         AnnotationMarkdownText(content: translation?.prompt ?? conversation?.prompt ?? "", size: 16, language: index == nil ? learningLanguageName(model.selection.language) : "Chinese")
                         if let translation {
-                            Text("（\(translation.keyword)）").font(LeximoryTypography.prose(16, language: learningLanguageName(model.selection.language))).foregroundStyle(ReviewStyle.word)
+                            Text("（\(translation.keyword)）").font(LeximoryTypography.annotation(16, language: learningLanguageName(model.selection.language))).foregroundStyle(ReviewStyle.word)
                         }
                         if let keywords = conversation?.keywords, !keywords.isEmpty {
                             Text("不妨试试选用 \(keywords.prefix(6).joined(separator: " / "))")
-                                .interfaceFont(15).foregroundStyle(.secondary)
+                                .interfaceFont(.subheadline).foregroundStyle(.secondary)
                         }
                     }
                     if locked {
@@ -62,45 +62,45 @@ struct ReviewExerciseView: View {
                             Label("完成 60% 翻译即可与小黑猫谈心！", systemImage: "lock")
                             Text("完成翻译 \(model.snapshot?.completedTranslations ?? 0)/\(model.snapshot?.translations?.count ?? 0)")
                                 .foregroundStyle(.secondary)
-                        }.interfaceFont(16).padding(22)
+                        }.interfaceFont(.callout).padding(22)
                             .frame(maxWidth: .infinity, alignment: .leading).background(LeximoryPalette.cover, in: .rect(cornerRadius: 24))
                     }
                     if let submission = savedSubmission {
                         VStack(alignment: .leading, spacing: 12) {
                             HStack {
-                                Text("你的回答").interfaceFont(13).foregroundStyle(.secondary)
+                                Text("你的回答").interfaceFont(.footnote).foregroundStyle(.secondary)
                                 Spacer()
-                                if evaluating { ProgressView().controlSize(.small); Text("正在点评").interfaceFont(13).foregroundStyle(.secondary) }
+                                if evaluating { ProgressView().controlSize(.small); Text("正在点评").interfaceFont(.footnote).foregroundStyle(.secondary) }
                             }
                             ReviewAnnotatedAnswer(content: submission, feedback: evaluating ? nil : feedback, language: learningLanguageName(model.selection.language))
                             if !evaluating, status == .complete, let feedback, feedback.badPairs.isEmpty {
                                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                                     Image(systemName: "checkmark.seal")
                                     if let rationale = feedback.rationale, !rationale.isEmpty {
-                                        Text(rationale).interfaceFont(16)
+                                        Text(rationale).interfaceFont(.callout)
                                     }
                                 }.foregroundStyle(ReviewStyle.success)
                             }
                             if status == .failed {
                                 Text("点评暂时无法完成，请重新提交。")
-                                    .interfaceFont(15).foregroundStyle(.secondary)
+                                    .interfaceFont(.subheadline).foregroundStyle(.secondary)
                             }
                         }.transition(.opacity.combined(with: .offset(y: 8)))
                     }
                     if let reply = conversation?.reply, status == .complete {
                         VStack(alignment: .leading, spacing: 12) {
-                            Text("小黑猫的回应").interfaceFont(13).foregroundStyle(.secondary)
+                            Text("小黑猫的回应").interfaceFont(.footnote).foregroundStyle(.secondary)
                             AnnotationMarkdownText(content: reply, size: 18, language: learningLanguageName(model.selection.language))
                         }.padding(22).frame(maxWidth: .infinity, alignment: .leading)
                             .background(LeximoryPalette.cover, in: .rect(cornerRadius: 26))
                     }
                     if let translation, status == .complete {
                         VStack(alignment: .leading, spacing: 12) {
-                            Text("参考译文").interfaceFont(13).foregroundStyle(.secondary)
+                            Text("参考译文").interfaceFont(.footnote).foregroundStyle(.secondary)
                             AnnotationMarkdownText(content: translation.answer, size: 18, language: learningLanguageName(model.selection.language))
                         }.accessibilityIdentifier("review-reference-answer")
                     }
-                    if let error = model.error { Text(error).interfaceFont(15).foregroundStyle(.secondary) }
+                    if let error = model.error { Text(error).interfaceFont(.subheadline).foregroundStyle(.secondary) }
                 }.padding(24).frame(maxWidth: .infinity, alignment: .leading)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
             }.frame(height: min(contentHeight, max(90, availableHeight - (savedSubmission == nil || status == .failed ? inputHeight + 48 : 0))))

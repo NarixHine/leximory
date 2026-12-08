@@ -25,7 +25,7 @@ struct BrowserPreferencesView: View {
                         Picker("收藏至", selection: $choice) {
                             Text("相应语言的词汇仓库").tag(String?.none)
                             ForEach(libraries) { library in
-                                Text(library.name).editorialFont(17, relativeTo: .body, language: library.preview.language).tag(Optional(library.id))
+                                Text(library.name).interfaceFont(.body).tag(Optional(library.id))
                             }
                         }
                         Toggle("此网站总是存于这里", isOn: $remember).disabled(choice == nil)
@@ -37,9 +37,9 @@ struct BrowserPreferencesView: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(rule.domain)
                                 if let library = libraries.first(where: { $0.id == rule.libraryId }) {
-                                    Text(library.name).editorialFont(13, relativeTo: .footnote, language: library.preview.language).foregroundStyle(.secondary)
+                                    Text(library.name).interfaceFont(.footnote).foregroundStyle(.secondary)
                                 } else {
-                                    Text("文库已不可用").interfaceFont(13, style: .footnote).foregroundStyle(.secondary)
+                                    Text("文库已不可用").interfaceFont(.footnote).foregroundStyle(.secondary)
                                 }
                             }
                             .swipeActions {
@@ -135,8 +135,8 @@ struct BrowserBookmarkSheet: View {
                             }
                         } label: {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(library.name).editorialFont(17, relativeTo: .body, language: library.preview.language)
-                                Text(library.preview.localizedLanguage).interfaceFont(13, style: .footnote).foregroundStyle(.secondary)
+                                Text(library.name).interfaceFont(.body)
+                                Text(library.preview.localizedLanguage).interfaceFont(.footnote).foregroundStyle(.secondary)
                             }
                         }.foregroundStyle(.primary).disabled(busy)
                     }

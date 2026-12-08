@@ -67,7 +67,7 @@ struct BrowserHomePanel<Content: View>: View {
     @Environment(\.colorSchemeContrast) private var contrast
     @ScaledMetric(relativeTo: .subheadline) private var headingSymbolWidth: CGFloat = 16
     // The visible ink of the fixed headings centers 5.3 pt above the baseline at 18 pt.
-    @ScaledMetric(relativeTo: .subheadline) private var headingInkCenterAboveBaseline: CGFloat = 5.3
+    @ScaledMetric(relativeTo: .subheadline) private var headingInkCenterAboveBaseline: CGFloat = 6.0
 
     var body: some View {
         let dark = colorScheme == .dark
@@ -83,7 +83,7 @@ struct BrowserHomePanel<Content: View>: View {
                     .frame(width: headingSymbolWidth, alignment: .leading)
                     .accessibilityHidden(true)
                 Text(title)
-                    .font(.custom("Fontquan-XinYiJiXiangSong-Regular", size: 18, relativeTo: .subheadline))
+                    .displayFont(.headline)
                     .alignmentGuide(VerticalAlignment.center) { dimensions in
                         dimensions[.firstTextBaseline] - inkCenter
                     }
@@ -229,7 +229,7 @@ private struct BrowserHomeActivityPanel: View {
 
             let firstCell = grid.rect(for: 0)
             let lastCell = grid.rect(for: grid.slotCount - 1)
-            let font = Font.system(size: min(monthLabelSize, grid.columnPitch * 1.4))
+            let font = Font(LeximoryTypography.interfaceUI(min(monthLabelSize, grid.columnPitch * 1.4)))
             for (index, date) in monthStarts {
                 let label = context.resolve(Text(verbatim: date.formatted(monthFormat))
                     .font(font).foregroundStyle(.secondary))

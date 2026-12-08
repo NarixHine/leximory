@@ -68,11 +68,11 @@ struct AccountView: View {
             .accessibilityLabel("更换头像")
             .accessibilityIdentifier("account-avatar")
             VStack(spacing: 2) {
-                Text(value.username ?? "你好 👋").interfaceFont(24, semibold: true, style: .title2)
+                Text(value.username ?? "你好 👋").displayFont(.title2)
                     .fixedSize(horizontal: false, vertical: true)
                 if let date = joinedDate(value.createdAt) {
                     Text("\(date.formatted(.dateTime.year().month().day().locale(Locale(identifier: "zh_CN")))) 加入")
-                        .interfaceFont(15, style: .subheadline).foregroundStyle(.secondary)
+                        .interfaceFont(.subheadline).foregroundStyle(.secondary)
                 }
             }
             .multilineTextAlignment(.center)
@@ -124,7 +124,7 @@ private struct AccountPhotoLabel: View {
             .overlay(alignment: .bottom) {
                 Group {
                     if uploading { ProgressView().controlSize(.small).tint(.white) }
-                    else { Text("编辑").interfaceFont(11, semibold: true, style: .caption2) }
+                    else { Text("编辑").interfaceFont(.caption2, semibold: true) }
                 }
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity, minHeight: 24)
@@ -168,7 +168,7 @@ private struct AccountEditor: View {
                 }
                 if let message { Section { Text(message).foregroundStyle(.red) } }
             }
-            .interfaceFont(17).navigationTitle(field.title).navigationBarTitleDisplayMode(.inline)
+            .interfaceFont(.body).navigationTitle(field.title).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     LeximorySheetCloseButton("取消") { dismiss() }.disabled(saving)
