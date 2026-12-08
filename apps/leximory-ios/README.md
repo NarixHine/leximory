@@ -148,7 +148,7 @@ After generating the project, select your development team in Xcode, or pass `DE
 
 ## 设定 and Account
 
-More → 设定 opens one settings sheet over whatever is open, for guests and signed-in readers; it never enters Back/Forward history. The 查看额度与订阅 link in PDF contents opens the same sheet. It follows the iOS Settings app, with a colored symbol tile on every row: the account card (or 登录 Leximory), then the plan and the available AI 注解 and AI 朗读 allowances, English accent and 随时随地猫忆查, search engine, ad blocking and Home wallpaper, and 清除浏览数据 last. The account card opens 账号, modeled on the Apple Account page: photo, name, sign-in details, learning-progress sharing, sign-out and deletion. See [Import, vocabulary, and account](../../docs/native-ios/design/import-and-account.md#设定-and-account).
+More → 设定 opens one settings sheet over whatever is open, for guests and signed-in readers; it never enters Back/Forward history. The 查看额度与订阅 link in PDF contents opens the same sheet. It follows the iOS Settings app, with a colored symbol tile on every row: the account card (or 登录 Leximory), then the plan and the available AI 注解 and AI 朗读 allowances, English accent and 随时随地猫忆查, search engine, ad blocking and Home wallpaper, and 清除浏览数据 last. The account card opens 账号, modeled on the Apple Account page: photo, name, sign-in details, sign-out and deletion. See [Import, vocabulary, and account](../../docs/native-ios/design/import-and-account.md#设定-and-account).
 
 Account uses authenticated mobile account endpoints. Show the available allowance as a percentage; keep fractional usage in the API and quota accounting. The activity calendar, heatmap and passkeys are not part of native Account. Plan comparison opens in a native sheet and checkout uses the existing billing service. Account summaries are cached within the account's reading store; editing stays visible and is disabled offline.
 
@@ -168,7 +168,7 @@ Pins appear from local storage immediately and sync per account and API origin. 
 
 ## Browser ad blocking
 
-设定 → 广告拦截 opens the shared browser settings sheet. Blocking starts enabled, and website exceptions match the displayed hostname exactly. Changes stay in the sheet until confirmation. Applying a change to the current page explicitly offers a reload; form results apply it on a later navigation. Clearing browsing data removes exceptions and preserves the global switch. Ebook, editor, and authentication web views are unaffected.
+设定 → 广告拦截 is a page of 设定 that applies each switch at once; the open webpage picks it up on its next load. The webpage options sheet keeps changes until confirmation, and applying a change to the current page explicitly offers a reload; form results apply it on a later navigation. Blocking starts enabled, and website exceptions match the displayed hostname exactly. Clearing browsing data removes exceptions and preserves the global switch. Ebook, editor, and authentication web views are unaffected.
 
 The app bundles native WebKit rules converted from pinned EasyList and EasyPrivacy snapshots. No runtime rule download or executable filter engine is included. Filter attribution and the CC BY-SA 3.0 license are in `App/Resources/Browser/AdBlocking/`.
 

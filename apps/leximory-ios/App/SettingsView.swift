@@ -11,7 +11,7 @@ import LeximoryCore
 }
 
 enum SettingsPage: Hashable {
-    case account, wallpaper
+    case account, wallpaper, adBlocking
     #if !targetEnvironment(macCatalyst)
     case screenAnnotation
     #endif
@@ -24,7 +24,6 @@ struct SettingsView: View {
     let workspace: SettingsWorkspace?
     @State private var account: AccountSettingsModel
     @State private var showsPlans = false
-    @State private var showsAdBlocking = false
     @State private var confirmsClearing = false
     @State private var clearing = false
     @AppStorage("browser.searchEngine") private var searchEngine = BrowserSearchEngine.bing
@@ -58,11 +57,18 @@ struct SettingsView: View {
                         Button(role: .destructive) { confirmsClearing = true } label: {
                             HStack {
                                 Text("清除浏览数据")
-                                if clearing { Spacer(); ProgressView() }
+                                Spacer(minLength: 0)
+                                if clearing { ProgressView() }
                             }
+                            .contentShape(.rect)
                         }
                         .disabled(clearing)
                         .accessibilityIdentifier("settings-clear-browsing-data")
+                        // Anchored to the row, so on iPad its popover points at what was tapped.
+                        .confirmationDialog("清除所有浏览数据？", isPresented: $confirmsClearing, titleVisibility: .visible) {
+                            Button("清除浏览数据", role: .destructive, action: clearBrowsingData)
+                            Button("取消", role: .cancel) {}
+                        } message: { Text("将清除浏览记录、Cookie 和网站数据，并退出网站登录。书签和词汇会保留。") }
                     }
                 }
             }
@@ -76,6 +82,7 @@ struct SettingsView: View {
             .navigationDestination(for: SettingsPage.self) { page in
                 switch page {
                 case .account: AccountView(model: account)
+                case .adBlocking: BrowserAdBlockingSettings(blocker: .shared, browser: workspace?.webPage(), embedded: true)
                 case .wallpaper:
                     if let workspace { HomeWallpaperEditor(store: workspace.wallpapers, appearance: HomeWallpaperAppearance(colorScheme)) }
                 #if !targetEnvironment(macCatalyst)
@@ -91,13 +98,6 @@ struct SettingsView: View {
         .sheet(isPresented: $showsPlans, onDismiss: { Task { await account.load() } }) {
             if let details = account.details { MembershipView(details: details, session: session, store: account.purchaseStore) }
         }
-        .sheet(isPresented: $showsAdBlocking) {
-            BrowserAdBlockingSettings(blocker: .shared, browser: workspace?.webPage())
-        }
-        .confirmationDialog("清除所有浏览数据？", isPresented: $confirmsClearing, titleVisibility: .visible) {
-            Button("清除浏览数据", role: .destructive, action: clearBrowsingData)
-            Button("取消", role: .cancel) {}
-        } message: { Text("将清除浏览记录、Cookie 和网站数据，并退出网站登录。书签和词汇会保留。") }
         .alert("操作未完成", isPresented: failurePresented) {
             Button("好", role: .cancel) { account.failure = nil }
         } message: { Text(account.failure ?? "") }
@@ -141,21 +141,26 @@ struct SettingsView: View {
         }
     }
 
+    /// The plan is an ordinary row; a free plan's value carries an orange 升级 badge, and a problem
+    /// with the subscription shows beneath the group.
     private func membership(_ details: AccountSettings) -> some View {
         Section {
             Button { showsPlans = true } label: {
                 SettingsRow("订阅计划", symbol: "crown.fill", color: .orange) {
-                    Text(details.membershipTitle)
+                    HStack(spacing: 8) {
+                        Text(details.membershipTitle)
+                        if !details.hasPaidMembership { SettingsBadge("升级") }
+                    }
                 }
             }
             .disabled(account.editingUnavailable)
             .accessibilityLabel("订阅计划，\(details.membershipTitle)")
-            .accessibilityHint(details.hasPaidMembership ? "管理当前订阅" : "查看会员方案")
+            .accessibilityHint(details.hasPaidMembership ? "管理当前订阅" : "升级以获得更多 AI 额度")
             .accessibilityIdentifier("account-subscription")
             SettingsQuotaRow(title: "AI 注解", symbol: "character.book.closed.fill", color: .green,
                              allowance: details.definitions, tint: LeximoryPalette.quotaDefinitions)
                 .accessibilityIdentifier("account-quota-summary-definitions")
-            SettingsQuotaRow(title: "AI 朗读", symbol: "speaker.wave.2.fill", color: .cyan,
+            SettingsQuotaRow(title: "AI 朗读", symbol: "speaker.wave.2.fill", color: .blue,
                              allowance: details.audio, tint: LeximoryPalette.quotaAudio)
                 .accessibilityIdentifier("account-quota-summary-audio")
         } footer: {
@@ -176,14 +181,14 @@ struct SettingsView: View {
                     Text("美式英语").tag("AmE")
                     Text("英式英语").tag("BrE")
                 } label: {
-                    SettingsLabel("英语偏好", symbol: "globe", color: .indigo)
+                    SettingsLabel("英语偏好", symbol: "globe", color: .blue)
                 }
                 .pickerStyle(.menu).tint(.secondary).disabled(account.editingUnavailable)
                 .accessibilityIdentifier("settings-accent")
             }
             #if !targetEnvironment(macCatalyst)
             NavigationLink(value: SettingsPage.screenAnnotation) {
-                SettingsLabel("随时随地猫忆查", symbol: "pawprint.fill", color: LeximoryPalette.sage)
+                SettingsLabel("随时随地猫忆查", symbol: "pawprint.fill", color: LeximoryPalette.brandTile)
             }
             .accessibilityIdentifier("account-screen-annotation")
             #endif
@@ -199,15 +204,15 @@ struct SettingsView: View {
             }
             .pickerStyle(.menu).tint(.secondary)
             .accessibilityIdentifier("settings-search-engine")
-            Button { showsAdBlocking = true } label: {
-                SettingsRow("广告拦截", symbol: "hand.raised.fill", color: .blue) {
+            NavigationLink(value: SettingsPage.adBlocking) {
+                SettingsRow("广告拦截", symbol: "hand.raised.fill", color: .blue, accessory: nil) {
                     Text(BrowserAdBlocker.shared.preferences.enabled ? "打开" : "关闭")
                 }
             }
             .accessibilityIdentifier("settings-ad-blocking")
             if workspace != nil {
                 NavigationLink(value: SettingsPage.wallpaper) {
-                    SettingsLabel("主页壁纸", symbol: "photo.fill", color: .purple)
+                    SettingsLabel("主页壁纸", symbol: "photo.fill", color: .cyan)
                 }
                 .accessibilityIdentifier("settings-wallpaper")
             }
@@ -285,24 +290,28 @@ struct AccountActionError: Error { let message: String }
 
 // MARK: - Rows
 
-/// A Settings icon: a white symbol on a rounded tile of system color.
+/// A Settings icon, measured from iOS Settings: a 28pt continuous tile of a system color, lit
+/// from above with a hairline rim, and a white medium-weight symbol about 60% of its side.
 struct SettingsIcon: View {
     let symbol: String
     let color: Color
     @ScaledMetric private var side: CGFloat
 
-    init(_ symbol: String, color: Color, size: CGFloat = 30) {
+    init(_ symbol: String, color: Color, size: CGFloat = 28) {
         self.symbol = symbol; self.color = color
         _side = ScaledMetric(wrappedValue: size, relativeTo: .body)
     }
 
     var body: some View {
+        let tile = RoundedRectangle(cornerRadius: side * 0.26, style: .continuous)
         Image(systemName: symbol)
-            .font(.system(size: side * 0.55, weight: .medium))
+            .font(.system(size: side * 0.6, weight: .medium))
             .symbolRenderingMode(.monochrome)
             .foregroundStyle(.white)
             .frame(width: side, height: side)
-            .background(color.gradient, in: .rect(cornerRadius: side * 0.24, style: .continuous))
+            .background(color.gradient, in: tile)
+            .overlay(tile.strokeBorder(LinearGradient(colors: [.white.opacity(0.3), .white.opacity(0), .white.opacity(0.18)],
+                                                      startPoint: .top, endPoint: .bottom), lineWidth: 1))
             .accessibilityHidden(true)
     }
 }
@@ -319,12 +328,15 @@ struct SettingsLabel: View {
     }
 
     var body: some View {
-        Label {
+        // Not a Label: in a list, Label rescales its icon and sets its own gap.
+        HStack(spacing: 15) {
+            SettingsIcon(symbol, color: color)
             Text(title).foregroundStyle(isEnabled ? .primary : .secondary)
                 .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
-        } icon: {
-            SettingsIcon(symbol, color: color)
         }
+        // Settings sets its tiles 14 pt into the group; a form row starts content at 16.
+        .padding(.leading, -2)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -426,6 +438,20 @@ struct AccountAvatar: View {
     }
 }
 
+/// A small filled capsule beside a row's value, for what the row invites next.
+struct SettingsBadge: View {
+    let title: String
+    init(_ title: String) { self.title = title }
+
+    var body: some View {
+        Text(title)
+            .interfaceFont(13, semibold: true, style: .footnote)
+            .foregroundStyle(.white)
+            .padding(.horizontal, 8).padding(.vertical, 2)
+            .background(Color.orange, in: .capsule)
+    }
+}
+
 /// An allowance in the manner of iCloud storage: the name and its reset, a bar of what remains, and the share left.
 private struct SettingsQuotaRow: View {
     let title: String
@@ -447,15 +473,15 @@ private struct SettingsQuotaRow: View {
     var body: some View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
         layout {
-            Label {
+            HStack(spacing: 15) {
+                SettingsIcon(symbol, color: color)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
                     if let reset { Text(reset).interfaceFont(13, style: .footnote).foregroundStyle(.secondary) }
                 }
                 .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
-            } icon: {
-                SettingsIcon(symbol, color: color)
             }
+            .padding(.leading, -2)
             if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
             HStack(spacing: 10) {
                 ProgressView(value: available).tint(tint)

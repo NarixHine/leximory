@@ -15,35 +15,43 @@ struct HomeWallpaperEditor: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 24) {
+        // A grouped form like every other page of 设定: the appearance, its preview, then the actions.
+        Form {
+            Section {
                 Picker("外观", selection: $appearance) {
                     ForEach(HomeWallpaperAppearance.allCases) { Text($0.title).tag($0) }
                 }.pickerStyle(.segmented).disabled(importing)
+                    .labelsHidden()
                     .accessibilityIdentifier("wallpaper-appearance")
-
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
+                    .listRowSeparator(.hidden)
                 preview
-
-                VStack(spacing: 12) {
+                    .frame(maxWidth: .infinity)
+                    .listRowBackground(Color.clear)
+            }
+            // The preview's one action leads; 恢复默认 stays quiet beneath it.
+            Section {
+                VStack(spacing: 4) {
                     photoPicker
-
-                    if let error {
-                        Text(error).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                            .accessibilityIdentifier("wallpaper-error")
-                    }
-
                     Button("恢复默认") {
                         do { try store.restoreDefault(appearance); error = nil }
                         catch { self.error = "暂时无法恢复默认，请重试。" }
                     }.disabled(store.choice(for: appearance) == .bundled || importing || !store.loaded)
+                        .buttonStyle(.borderless)
                         .frame(maxWidth: .infinity, minHeight: 44)
-                        .tint(.primary)
                         .accessibilityIdentifier("wallpaper-reset")
+                    if let error {
+                        Text(error).interfaceFont(13, style: .footnote).foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                            .accessibilityIdentifier("wallpaper-error")
+                    }
                 }
-            }.padding(24).frame(maxWidth: 400).frame(maxWidth: .infinity)
+                .frame(maxWidth: 360).frame(maxWidth: .infinity)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
+            }
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .background(Color(uiColor: .systemGroupedBackground))
         .interfaceFont(17, style: .body)
         .navigationTitle("主页壁纸").navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(importing)
@@ -71,10 +79,16 @@ struct HomeWallpaperEditor: View {
         let title = store.choice(for: appearance) == .photo ? "更换照片" : "选择照片"
         let busy = importing
         return PhotosPicker(selection: $selection, matching: .images, preferredItemEncoding: .current) {
-            Label(title, systemImage: "photo")
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .overlay(alignment: .trailing) { if busy { ProgressView().padding(.trailing, 12) } }
-        }.buttonStyle(.leximoryProminentText(tint: LeximoryPalette.sage))
+            HStack(spacing: 6) {
+                if busy { ProgressView().controlSize(.small).tint(.white) }
+                else { Image(systemName: "photo") }
+                Text(title)
+            }
+            .padding(.horizontal, 12)
+        }
+        // Sized to its label, like the add button on the Settings wallpaper page.
+        .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
+        .tint(LeximoryPalette.sage)
             .disabled(importing || !store.loaded)
             .accessibilityIdentifier("wallpaper-choose-photo")
     }

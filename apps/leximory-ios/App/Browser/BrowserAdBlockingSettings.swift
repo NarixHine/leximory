@@ -1,8 +1,12 @@
 import SwiftUI
 
+/// Ad blocking. From the browser's page menu it is a sheet that applies with 应用, reloading the
+/// page when its blocking changes. As a page of 设定 (`embedded`) it applies each change at once,
+/// like every other 设定 choice, and leaves the open page to pick it up on its next load.
 struct BrowserAdBlockingSettings: View {
     let blocker: BrowserAdBlocker
     let browser: TextBrowserModel?
+    let embedded: Bool
     @State private var documentID: UUID?
     @State private var pageURL: URL?
     @State private var initial: BrowserBlockingPreferences
@@ -13,9 +17,10 @@ struct BrowserAdBlockingSettings: View {
     @State private var application: Task<Void, Never>?
     @Environment(\.dismiss) private var dismiss
 
-    init(blocker: BrowserAdBlocker, browser: TextBrowserModel? = nil) {
+    init(blocker: BrowserAdBlocker, browser: TextBrowserModel? = nil, embedded: Bool = false) {
         self.blocker = blocker
         self.browser = browser
+        self.embedded = embedded
         _documentID = State(initialValue: browser?.navigationID)
         _pageURL = State(initialValue: browser?.url)
         _initial = State(initialValue: blocker.preferences)
@@ -25,19 +30,45 @@ struct BrowserAdBlockingSettings: View {
 
     private var host: String? { pageURL.flatMap(BrowserBlockingPreferences.host) }
     private var reloadsPage: Bool {
-        guard let browser, let pageURL, browser.navigationID == documentID, browser.canReloadForBlocking else { return false }
+        guard !embedded, let browser, let pageURL, browser.navigationID == documentID, browser.canReloadForBlocking else { return false }
         return initial.blocks(pageURL) != draft.blocks(pageURL)
     }
     private var changed: Bool { draft != initial }
 
     var body: some View {
-        NavigationStack {
+        if embedded {
+            form
+                .task(id: draft) { if changed { apply() } }
+                .onDisappear { application?.cancel() }
+        } else {
+            NavigationStack {
+                form.toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        LeximorySheetCloseButton("取消") { application?.cancel(); dismiss() }
+                            .accessibilityIdentifier("ad-blocking-cancel")
+                    }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        LeximorySheetConfirmButton(reloadsPage ? "应用并重新载入" : "应用", busy: applying, busyLabel: "正在应用", action: apply)
+                            .disabled(applying || (!changed && !blocker.unavailable))
+                            .accessibilityIdentifier("ad-blocking-confirm")
+                    }.sharedBackgroundVisibility(.hidden)
+                }
+            }
+            .leximorySheetStyle()
+            .interactiveDismissDisabled(applying)
+            .presentationSizing(.form)
+            .onDisappear { application?.cancel() }
+        }
+    }
+
+    private var form: some View {
             Form {
                 Section {
                     Toggle("拦截广告", isOn: $draft.enabled)
                         .accessibilityIdentifier("ad-blocking-enabled")
                 } footer: {
-                    Text("减少网页中的广告与跟踪。").interfaceFont(13, style: .footnote)
+                    Text(embedded && pageURL != nil ? "减少网页中的广告与跟踪。更改将在网页重新载入后生效。" : "减少网页中的广告与跟踪。")
+                        .interfaceFont(13, style: .footnote)
                 }
                 if let host {
                     Section {
@@ -65,7 +96,7 @@ struct BrowserAdBlockingSettings: View {
                         }.accessibilityIdentifier("ad-blocking-exceptions")
                     }
                 }
-                if changed, pageURL != nil {
+                if !embedded, changed, pageURL != nil {
                     Section {} footer: {
                         Text(reloadsPage ? "更改后将重新载入当前网页，请先保存网页中填写的内容。" : "更改将在下次打开网页时生效。")
                             .interfaceFont(13, style: .footnote)
@@ -85,37 +116,28 @@ struct BrowserAdBlockingSettings: View {
                 }
             }
             .interfaceFont(17, style: .body)
-            .disabled(applying)
+            .disabled(applying && !embedded)
             .navigationTitle("广告拦截").navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    LeximorySheetCloseButton("取消") { application?.cancel(); dismiss() }
-                        .accessibilityIdentifier("ad-blocking-cancel")
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    LeximorySheetConfirmButton(reloadsPage ? "应用并重新载入" : "应用", busy: applying, busyLabel: "正在应用", action: apply)
-                        .disabled(applying || (!changed && !blocker.unavailable))
-                        .accessibilityIdentifier("ad-blocking-confirm")
-                }.sharedBackgroundVisibility(.hidden)
-            }
-        }
-        .leximorySheetStyle()
-        .interactiveDismissDisabled(applying)
-        .presentationSizing(.form)
-        .onDisappear { application?.cancel() }
     }
 
     private func apply() {
-        guard changed || blocker.unavailable else { dismiss(); return }
+        guard changed || blocker.unavailable else { if !embedded { dismiss() }; return }
         let shouldReload = reloadsPage
         applying = true
         error = nil
+        application?.cancel()
+        let target = draft
         application = Task { @MainActor in
             defer { applying = false }
             do {
-                let policy = try await blocker.prepare(draft)
+                let policy = try await blocker.prepare(target)
                 try Task.checkCancellation()
                 try blocker.commit(policy, expectedRevision: revision)
+                if embedded {
+                    initial = target
+                    revision = blocker.revision
+                    return
+                }
                 if let browser, browser.navigationID == documentID, shouldReload {
                     browser.installBlocking(policy)
                     browser.web.reload()

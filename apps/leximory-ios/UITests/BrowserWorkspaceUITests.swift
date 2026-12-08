@@ -842,9 +842,11 @@ final class BrowserWorkspaceUITests: XCTestCase {
             XCTAssertTrue(app.descendants(matching: .any)[row].firstMatch.exists, row)
         }
         let capture = XCTAttachment(screenshot: app.screenshot()); capture.name = "Guest settings"; capture.lifetime = .keepAlways; add(capture)
+        // Ad blocking opens as a page inside 设定, like 主页壁纸, not as another sheet.
         app.buttons["settings-ad-blocking"].tap()
-        XCTAssertTrue(app.buttons["ad-blocking-cancel"].waitForExistence(timeout: 5))
-        app.buttons["ad-blocking-cancel"].tap()
+        XCTAssertTrue(app.switches["ad-blocking-enabled"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["ad-blocking-cancel"].exists)
+        app.navigationBars["广告拦截"].buttons.firstMatch.tap()
         XCTAssertTrue(app.buttons["settings-close"].waitForExistence(timeout: 5))
         app.buttons["settings-close"].tap()
         // 设定 is a sheet over the current resource, so Back never returns to it.

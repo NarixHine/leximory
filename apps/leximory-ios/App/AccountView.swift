@@ -48,11 +48,6 @@ struct AccountView: View {
             editRow("密码", symbol: "key.fill", color: .gray, value: nil, field: .password)
         }
         Section {
-            ShareLink(item: session.client.webURL.appending(path: "profile/\(value.userId)"), subject: Text("Leximory"), message: Text("我在 Leximory 上学语言")) {
-                SettingsRow("分享学习进度", symbol: "chart.line.uptrend.xyaxis", color: .green, accessory: "square.and.arrow.up")
-            }
-        }
-        Section {
             Button("退出登录", role: .destructive) { confirmsSignOut = true }.disabled(model.busy)
             Button("删除账号", role: .destructive) {
                 session.deletion.prepare(userID: value.userId)

@@ -61,7 +61,7 @@ struct ScreenAnnotationGuide: View {
 
     private var introduction: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SettingsIcon("pawprint.fill", color: LeximoryPalette.sage, size: 52)
+            SettingsIcon("pawprint.fill", color: LeximoryPalette.brandTile, size: 52)
             VStack(alignment: .leading, spacing: 6) {
                 Text("随时随地猫忆查")
                     .interfaceFont(24, semibold: true, style: .title2)
