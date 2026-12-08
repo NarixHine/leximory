@@ -2,7 +2,7 @@
 <html lang="zh-Hans"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' blob:; img-src blob: data: file:; font-src file: data: blob:; frame-src blob:; connect-src blob: file:;">
-<style>html,body{height:100%;margin:0;background:#fff;color:#192024}body{box-sizing:border-box;padding:56px 0 24px;overflow:hidden;position:fixed;inset:0}#book{height:100%;width:min(calc(100% - 88px),616px);margin:0 auto}body[data-writing="vertical-rl"] #book{width:min(calc(100% - 88px),1100px)}@media(min-width:760px) and (orientation:landscape){body:not([data-writing="vertical-rl"]) #book{width:min(calc(100% - 88px),1232px)}}@media(max-width:759px){body:not([data-writing="vertical-rl"]) #book{width:min(calc(100% - 40px),560px)}}iframe{border:0}</style>
+<style>html,body{height:100%;margin:0;background:#fff;color:#192024}body{box-sizing:border-box;padding:56px 0 24px;overflow:hidden;position:fixed;inset:0}#book{height:100%;width:min(calc(100% - 88px),616px);margin:0 auto}body[data-writing="vertical-rl"] #book{width:min(calc(100% - 88px),1100px)}body:not([data-writing="vertical-rl"]) #book{width:min(calc(100% - 88px),var(--leximory-frame,616px))}@media(max-width:759px){body:not([data-writing="vertical-rl"]) #book{width:min(calc(100% - 40px),var(--leximory-frame,560px))}}iframe{border:0}</style>
 <script src="jszip.min.js"></script><script src="epub.min.js"></script></head>
 <body><div id="book"></div><script>
 let book, rendition, ready = false, currentTheme, pageTurn, reportLocation, pendingTheme, bookmarkQuotes = [], reflowing = false, resizeAnchor = null, reportedViewport;
@@ -83,26 +83,38 @@ function proseCSS(theme, latinHeadings = false) {
   ${headings},${headings} :not(rt,rp,pre,code,kbd,samp){font-family:${verticalFace}!important}
   ${isDarkTheme(theme) ? `*{color:${theme.ink}!important}` : ''}
   [data-leximory-bookmark]{background:${isDarkTheme(theme) ? 'rgb(105 170 78 / .45)' : 'rgb(183 224 143 / .45)'}!important;color:inherit!important;-webkit-box-decoration-break:clone}`;
-  const palette = `html,body{-webkit-text-size-adjust:100%;background:${theme.paper}!important;color:${theme.ink}!important}
+  // Screen rendering of Garamond carries less ink than print: measured against
+  // Little.pdf at equal size, the app's #192024 at weight 400 lays down 18% less.
+  // On light papers, Latin text deepens the theme ink toward black (keeping its
+  // hue) and regular text uses weight 440 of the variable face; together they
+  // match the PDF within a few percent. Dark themes already read heavier.
+  const printInk = latinHeadings && !isDarkTheme(theme);
+  const ink = printInk ? `color-mix(in oklab, ${theme.ink} 45%, #000)` : theme.ink;
+  const palette = `html,body{-webkit-text-size-adjust:100%;background:${theme.paper}!important;color:${ink}!important}
   ${isDarkTheme(theme) ? `:where(*){color:${theme.ink}!important}` : ''}
   a:any-link{color:${isDarkTheme(theme) ? "#a1a1aa" : "#5a715a"}!important}`;
   if (book.package.metadata.layout === 'pre-paginated') return palette;
   const narrow = innerWidth < 760 || innerHeight < 500;
   const width = document.getElementById('book').clientWidth;
-  const measure = width >= 672 ? width / 2 : width;
-  const justify = latinHeadings && measure / Number(theme.size) >= 25;
+  const measure = textMeasure(width, width >= 672);
+  // Justify only where a line holds enough words to absorb the slack
+  // (about 60 Garamond characters). Narrower columns set ragged-right.
+  const justify = !latinHeadings || measure / Number(theme.size) >= 26;
   return `${palette}
+  html{font-size:calc(${theme.size}px * var(--leximory-scale, 1))!important}
   body{padding-block:12px!important;
     ${innerWidth < 760 ? 'padding-inline:4px!important;' : ''}
-    font-family:LeximoryProse,"Apple Color Emoji",serif!important;font-size:${theme.size}px!important;line-height:${theme.leading}!important;
+    font-family:LeximoryProse,"Apple Color Emoji",serif!important;font-size:calc(${theme.size}px * var(--leximory-scale, 1))!important;line-height:${theme.leading}!important;
     font-kerning:normal;font-variant-ligatures:common-ligatures;overflow-wrap:break-word}
   :where(p,[data-leximory-paragraph]):not(${headings}){font-family:LeximoryProse,"Apple Color Emoji",serif!important}
   :where(p,[data-leximory-paragraph],li,dd,dt,blockquote):not(${headings}){line-height:${theme.leading}!important}
   :where(p,[data-leximory-paragraph]){margin-block:0 ${latinHeadings ? '0.22em' : '0.6em'}}
   ${latinHeadings ? `
-    :where(p:not(${headings}),[data-leximory-paragraph]){text-align:${justify ? 'justify' : 'start'};hyphens:${justify ? 'auto' : 'manual'}}
+    :where(p:not(${headings}),[data-leximory-paragraph]){text-align:justify}
     :where(p:not(${headings}) + p:not(${headings}),[data-leximory-paragraph] + [data-leximory-paragraph]){text-indent:1.15em}
   ` : ''}
+  ${printInk ? '[data-leximory-regular]{font-weight:440!important}' : ''}
+  [data-leximory-justified]{${justify ? 'hyphens:auto!important' : 'text-align:start!important;text-align-last:auto!important;hyphens:manual!important'}}
   [data-leximory-run]{margin-block-start:0!important}
   :is(p,[data-leximory-paragraph]):has(+ [data-leximory-run]){margin-block-end:0!important}
   :where(h1,h2,h3,h4,h5,h6){line-height:1.18;margin-block:${narrow ? '0.95em 0.4em' : '1.25em 0.55em'};text-wrap:balance}
@@ -130,18 +142,65 @@ function markProseParagraphs(doc) {
     element.setAttribute('data-leximory-paragraph', '');
   }
 }
-// An indent already marks a new paragraph. Remove vertical space between
-// consecutive indented paragraphs, as in printed books. Unindented block
-// paragraphs, centred lines and hanging indents keep the publisher's spacing.
-function markIndentedRuns(doc) {
-  doc.querySelectorAll('[data-leximory-run]').forEach(element => element.removeAttribute('data-leximory-run'));
+// Fit publisher typography to the reader. Print-converted books commonly set
+// body text below 1em (0.83em is typical), which shrinks the reader's chosen
+// size. Treat the chapter's dominant paragraph size as that size and scale the
+// whole chapter, so notes, extracts and headings keep their proportions.
+// An indent already marks a new paragraph, so consecutive indented paragraphs
+// lose their vertical space, as in printed books. Unindented block paragraphs,
+// centred lines and hanging indents keep the publisher's spacing.
+function normalizeProse(doc) {
+  const root = doc.documentElement, view = doc.defaultView;
+  for (const name of ['data-leximory-run', 'data-leximory-justified', 'data-leximory-body', 'data-leximory-regular']) {
+    doc.querySelectorAll(`[${name}]`).forEach(element => {
+      element.removeAttribute(name);
+      if (name === 'data-leximory-body') element.style.removeProperty('font-size');
+    });
+  }
+  root.style.removeProperty('--leximory-scale');
   if (currentTheme.writing === 'vertical-rl' || book.package.metadata.layout === 'pre-paginated') return;
-  const prose = 'p,[data-leximory-paragraph]', view = doc.defaultView;
-  for (const paragraph of doc.querySelectorAll(prose)) {
-    const previous = paragraph.previousElementSibling;
-    if (!previous?.matches(prose) || paragraph.matches(headingElements) || previous.matches(headingElements)) continue;
+  const prose = 'p,[data-leximory-paragraph]';
+  const paragraphs = [...doc.querySelectorAll(prose)].filter(paragraph =>
+    !paragraph.matches(headingElements) && !paragraph.closest('nav,table,figure,figcaption,aside,[epub\\:type~="footnote"],[epub\\:type~="endnote"]'));
+  const dominant = () => {
+    const weights = new Map();
+    for (const paragraph of paragraphs) {
+      const characters = paragraph.textContent.trim().length;
+      if (!characters) continue;
+      const size = Math.round(parseFloat(view.getComputedStyle(paragraph).fontSize) * 100) / 100;
+      weights.set(size, (weights.get(size) || 0) + characters);
+    }
+    let best = 0, most = 0;
+    for (const [size, weight] of weights) if (weight > most) { best = size; most = weight; }
+    return best;
+  };
+  const target = Number(currentTheme.size), close = size => Math.abs(size - target) / target <= 0.02;
+  const measured = dominant();
+  if (measured > 0 && !close(measured)) {
+    root.style.setProperty('--leximory-scale', String(Math.min(2, Math.max(0.5, target / measured))));
+    // Absolute publisher sizes (px, pt) do not follow the root. Pin only the
+    // dominant body size; other absolute sizes are deliberate exceptions.
+    const scaled = dominant();
+    if (scaled > 0 && !close(scaled)) {
+      for (const paragraph of paragraphs) {
+        if (Math.round(parseFloat(view.getComputedStyle(paragraph).fontSize) * 100) / 100 !== scaled) continue;
+        paragraph.setAttribute('data-leximory-body', '');
+        paragraph.style.setProperty('font-size', `${target}px`, 'important');
+      }
+    }
+  }
+  // Only text the publisher set at regular weight; bold and light stay authored.
+  if (preloadConfiguration?.fonts?.displayRange && !isDarkTheme(currentTheme)) {
+    for (const element of [doc.body, ...doc.body.querySelectorAll('*')]) {
+      if (view.getComputedStyle(element).fontWeight === '400') element.setAttribute('data-leximory-regular', '');
+    }
+  }
+  for (const paragraph of paragraphs) {
     const style = view.getComputedStyle(paragraph);
-    if (parseFloat(style.textIndent) > 0 && !['center','right','end'].includes(style.textAlign)) {
+    if (style.textAlign === 'justify') paragraph.setAttribute('data-leximory-justified', '');
+    const previous = paragraph.previousElementSibling;
+    if (previous?.matches(prose) && !previous.matches(headingElements) &&
+        parseFloat(style.textIndent) > 0 && !['center','right','end'].includes(style.textAlign)) {
       paragraph.setAttribute('data-leximory-run', '');
     }
   }
@@ -151,7 +210,7 @@ function styleContents(contents) {
   let style = contents.document.getElementById('leximory-prose');
   if (!style) { style=contents.document.createElement('style');style.id='leximory-prose';contents.document.head.prepend(style); }
   style.textContent=proseCSS(currentTheme, !!preloadConfiguration?.fonts?.displayRange);
-  markIndentedRuns(contents.document);
+  normalizeProse(contents.document);
   contents.document.querySelectorAll('[data-leximory-bookmark]').forEach(mark => {
     mark.style.setProperty('background-color', highlightColor(bookmarkForMark(mark)), 'important');
   });
@@ -360,6 +419,20 @@ function pageKey(event) {
   window.readerCommand(next ? 'next' : 'previous');
 }
 document.addEventListener('keydown', pageKey);
+// epub.js reserves width/12 as the column gap (none on compact screens), so a
+// page's text is 11/12 of a single frame and 5/12 of a spread.
+const textMeasure = (frame, spread) => spread ? frame * 5 / 12 : innerWidth < 760 ? frame : frame * 11 / 12;
+// Size a single page from the type, not the device. A comfortable book line
+// holds 60 to 75 characters: about 30em of Garamond (Little.pdf sets 29em).
+// The single frame stays below epub.js's 672px spread threshold. Landscape
+// screens keep the two-page spread; its narrower columns are set ragged.
+function fitFrame() {
+  const body = document.body;
+  if (!currentTheme || currentTheme.writing === 'vertical-rl') { body.style.removeProperty('--leximory-frame'); return; }
+  const size = Number(currentTheme.size);
+  const single = Math.min(Math.round(size * 32 / (innerWidth < 760 ? 1 : 11 / 12)), 660);
+  body.style.setProperty('--leximory-frame', `${innerWidth >= 760 && innerWidth > innerHeight ? 1232 : single}px`);
+}
 window.readerTheme = async theme => {
   if (pageTurn) { pendingTheme = theme; return; }
   const needsReflow = !currentTheme || ['size', 'leading', 'weight', 'writing', 'top', 'bottom'].some(key => currentTheme[key] !== theme[key]);
@@ -367,7 +440,7 @@ window.readerTheme = async theme => {
     await navigationIdle();
     resizeAnchor ||= anchorPosition();
   }
-  currentTheme=theme; document.body.style.background=theme.paper; document.body.dataset.writing=theme.writing;
+  currentTheme=theme; document.body.style.background=theme.paper; document.body.dataset.writing=theme.writing; fitFrame();
   window.readerAnnotationTheme?.(theme);
   if (theme.top) document.body.style.paddingTop=theme.top+'px';
   if (theme.bottom) document.body.style.paddingBottom=theme.bottom+'px';
@@ -384,7 +457,7 @@ window.readerPreloadConfiguration = () => preloadConfiguration;
 window.openBook = async (base64, location, fonts, theme, bookmarks) => {
   preloadConfiguration = {base64, location, fonts, theme, bookmarks};
   try {
-    currentTheme=theme;document.body.style.background=theme.paper;document.body.dataset.writing=theme.writing;
+    currentTheme=theme;document.body.style.background=theme.paper;document.body.dataset.writing=theme.writing;fitFrame();
     window.readerAnnotationTheme?.(theme);
     if (theme.top) document.body.style.paddingTop=theme.top+'px';
     if (theme.bottom) document.body.style.paddingBottom=theme.bottom+'px';
@@ -825,7 +898,7 @@ const resizeBook = () => {
   });
 };
 const resizeAfterViewportChange = () => {
-  resizeBook(); clearTimeout(resizeRetry); resizeRetry=setTimeout(resizeBook,100);
+  fitFrame(); resizeBook(); clearTimeout(resizeRetry); resizeRetry=setTimeout(resizeBook,100);
 };
 new ResizeObserver(resizeBook).observe(document.getElementById('book'));
 window.addEventListener('resize', resizeAfterViewportChange);

@@ -66,7 +66,7 @@ struct ReviewSessionView: View {
             VStack(spacing: 12) {
                 Text(message).interfaceFont(15).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 Button("重试", action: model.retryLoading)
-                    .interfaceFont(15).buttonStyle(.borderedProminent).controlSize(.large).tint(LeximoryPalette.ink)
+                    .interfaceFont(15).buttonStyle(.leximoryProminentText)
                     .accessibilityIdentifier("review-retry")
             }.padding(16).background(LeximoryPalette.paper, in: .rect(cornerRadius: 20))
         case .empty:

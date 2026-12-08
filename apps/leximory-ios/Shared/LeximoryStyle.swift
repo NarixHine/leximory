@@ -7,6 +7,8 @@ enum LeximoryPalette {
     static let paperUI = adaptive(light: 0xFFFFFF, dark: 0x100F0F)
     static let paper = Color(uiColor: paperUI)
     static let ink = Color(uiColor: .label)
+    /// Opaque ink for filled buttons. Unlike the semantic label color, glass never renders it with vibrancy.
+    static let actionFill = Color(uiColor: adaptive(light: 0x000000, dark: 0xFFFFFF))
     static let muted = Color(uiColor: .secondaryLabel)
     static let border = Color(uiColor: adaptive(light: 0xD9E8BF, dark: 0x3F3F46))
     static let secondaryBorder = Color(uiColor: adaptive(light: 0xD0D6D8, dark: 0x3F3F46))

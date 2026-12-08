@@ -126,7 +126,7 @@ struct BrowserHomePin: Codable, Equatable, Identifiable {
 }
 
 enum BrowserResource {
-    case home, bookmarks, account, review
+    case home, bookmarks, review
     case reviewSession(ReviewModel)
     case web(WebResource)
     case document(RemoteDocument)
@@ -139,7 +139,6 @@ struct BrowserEntry: Identifiable {
         switch resource {
         case .home: "Leximory"
         case .bookmarks: "我的书签"
-        case .account: "账号"
         case .review: "每日复习"
         case .reviewSession(let model):
             model.selection.date.split(separator: "-").suffix(2).joined(separator: "/") + " 每日复习"
@@ -151,7 +150,6 @@ struct BrowserEntry: Identifiable {
         switch resource {
         case .home: "house"
         case .bookmarks: "bookmark"
-        case .account: "person.crop.circle"
         case .review, .reviewSession: ReviewStyle.symbol
         case .web: "globe"
         case .document(let document): document.text.format == "ebook" ? "book.closed" : "doc.text"
@@ -160,10 +158,20 @@ struct BrowserEntry: Identifiable {
     var textID: String? { if case .document(let document) = resource { document.text.id } else { nil } }
     var isReviewLawn: Bool { if case .reviewSession = resource { true } else { false } }
     var isWeb: Bool { if case .web = resource { true } else { false } }
-    var isAccount: Bool { if case .account = resource { true } else { false } }
 }
 
 enum AnnotationActivityState: String, Codable { case pending, ready, failed }
+struct AnnotationPoll {
+    /// Stop checking an article that has stayed pending this long.
+    static let giveUpAfter: TimeInterval = 10 * 60
+    var started: Date
+    var checked: Date?
+    var attempts = 0
+    static func interval(after attempts: Int, visible: Bool) -> TimeInterval {
+        if visible { return min(8, 3 + Double(attempts) / 2) }
+        return min(60, 5 * pow(2, Double(max(0, attempts - 1))))
+    }
+}
 struct AnnotationActivity: Identifiable, Codable {
     var text: CatalogText
     var state: AnnotationActivityState
@@ -209,7 +217,8 @@ struct AnnotationActivity: Identifiable, Codable {
     @ObservationIgnored private var restoringWeb = false
     @ObservationIgnored private var openRequest = UUID()
     @ObservationIgnored private let namespace: String
-    @ObservationIgnored private var pollAttempts: [String: Int] = [:]
+    /// When each pending article was first and last checked this session, and how often.
+    @ObservationIgnored private var pollSchedule: [String: AnnotationPoll] = [:]
     @ObservationIgnored private var catalogRequest = UUID()
     @ObservationIgnored private var catalogMutation = 0
     @ObservationIgnored private var folderRequests: [String: UUID] = [:]
@@ -489,8 +498,10 @@ struct AnnotationActivity: Identifiable, Codable {
         }
         persistPins()
     }
-    func syncPins() async {
-        guard !localOnly, !syncingPins, !Task.isCancelled else { return }
+    /// Returns false while local changes remain unsent, so the caller can retry later.
+    @discardableResult func syncPins() async -> Bool {
+        guard !localOnly else { return true }
+        guard !syncingPins, !Task.isCancelled else { return false }
         syncingPins = true
         defer { syncingPins = false }
         do {
@@ -515,8 +526,10 @@ struct AnnotationActivity: Identifiable, Codable {
                     }
                 }
             }
+            return pinSync.pending.isEmpty
         } catch {
-            // Keep local pins and queued changes; retry when the workspace polls or reconnects.
+            // Keep local pins and queued changes; retry after a pause or when the workspace reconnects.
+            return false
         }
     }
     private func connectBrowser() {
@@ -904,7 +917,7 @@ struct AnnotationActivity: Identifiable, Codable {
         texts[text.libraryId]?.removeAll { $0.id == text.id }
         documents[text.id] = nil
         activities.removeAll { $0.id == text.id }; persistActivities()
-        pollAttempts[text.id] = nil
+        pollSchedule[text.id] = nil
         recentReading.ids.removeAll { $0 == text.id }
         recentReading.texts.removeAll { $0.id == text.id }; persistRecentReading()
         if recentlyOpened[text.libraryId]?.id.rawValue == text.id { recentlyOpened[text.libraryId] = nil }
@@ -989,29 +1002,50 @@ struct AnnotationActivity: Identifiable, Codable {
         if let index = libraries.firstIndex(where: { $0.id == library.id }) { libraries[index] = library }
         else { libraries.append(library) }
     }
-    func poll() async {
+    /// Checks pending articles that are due. An article on screen is checked every few seconds so its
+    /// highlights appear promptly; others back off to once a minute. Nothing runs when nothing is pending.
+    func poll(now: Date = Date()) async {
         guard !localOnly else { return }
         for activity in activities where activity.state == .pending {
             guard !Task.isCancelled else { return }
+            guard pollDelay(for: activity.id, now: now) == 0 else { continue }
             do {
                 let mutation = catalogMutation
                 let previous = documents[activity.id]?.document
                 let details = try await client.documentDetails(textID: activity.id)
-                guard !Task.isCancelled, catalogMutation == mutation, documents[activity.id]?.document == previous,
-                      activities.contains(where: { $0.id == activity.id && $0.state == .pending }) else { continue }
+                guard !Task.isCancelled else { return }
+                guard activities.contains(where: { $0.id == activity.id && $0.state == .pending }) else { continue }
+                var schedule = pollSchedule[activity.id] ?? AnnotationPoll(started: now)
+                schedule.checked = now; schedule.attempts += 1
+                pollSchedule[activity.id] = schedule
+                guard catalogMutation == mutation, documents[activity.id]?.document == previous else { continue }
                 recordDocument(details)
                 track(details)
-                pollAttempts[activity.id, default: 0] += 1
-                if pollAttempts[activity.id, default: 0] >= 150, let index = activities.firstIndex(where: { $0.id == activity.id && $0.state == .pending }) {
+                if now.timeIntervalSince(schedule.started) >= AnnotationPoll.giveUpAfter,
+                   let index = activities.firstIndex(where: { $0.id == activity.id && $0.state == .pending }) {
                     activities[index].state = .failed
                 }
             } catch {
                 guard !Task.isCancelled else { return }
-                if MutationRetry.isRetryable(error) { continue }
+                if MutationRetry.isRetryable(error) {
+                    pollSchedule[activity.id, default: AnnotationPoll(started: now)].checked = now
+                    pollSchedule[activity.id]?.attempts += 1
+                    continue
+                }
                 if let index = activities.firstIndex(where: { $0.id == activity.id }) { activities[index].state = .failed }
             }
         }
         persistActivities()
+    }
+    /// The wait before the next due check, or nil when no article is pending.
+    func nextPollDelay(now: Date = Date()) -> Duration? {
+        activities.filter { $0.state == .pending }.map { pollDelay(for: $0.id, now: now) }.min().map { .seconds($0) }
+    }
+    var pendingActivityIDs: [String] { activities.filter { $0.state == .pending }.map(\.id) }
+    private func pollDelay(for id: String, now: Date) -> TimeInterval {
+        guard let schedule = pollSchedule[id], let checked = schedule.checked else { return 0 }
+        let interval = AnnotationPoll.interval(after: schedule.attempts, visible: current.textID == id)
+        return max(0, checked.addingTimeInterval(interval).timeIntervalSince(now))
     }
     private func track(_ details: RemoteDocument) {
         let pending = ["annotating", "saving"].contains(details.annotationProgress ?? "")
@@ -1027,7 +1061,7 @@ struct AnnotationActivity: Identifiable, Codable {
         persistActivities()
     }
     func retry(_ id: String) {
-        if let index = activities.firstIndex(where: { $0.id == id }) { activities[index].state = .pending; pollAttempts[id] = 0; persistActivities() }
+        if let index = activities.firstIndex(where: { $0.id == id }) { activities[index].state = .pending; pollSchedule[id] = nil; persistActivities() }
     }
     private func acknowledgeCurrent() { if let id = current.textID { acknowledge(id) } }
     private func acknowledge(_ id: String) {

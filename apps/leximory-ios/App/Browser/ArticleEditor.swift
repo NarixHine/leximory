@@ -36,16 +36,16 @@ struct ArticleEditorPage: View {
                     ToolbarItem(placement: .cancellationAction) { Button("返回") { dismiss() } }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("应用", systemImage: "checkmark") {
+                    LeximorySheetConfirmButton("应用", busy: committing) {
                         committing = true
                         Task {
                             defer { committing = false }
                             do { content = try await controller.markdown(); dismiss() }
                             catch { self.error = "修改未能保存，请重试。" }
                         }
-                    }.labelStyle(.iconOnly).disabled(!controller.ready || committing)
+                    }.disabled(!controller.ready || committing)
                         .accessibilityIdentifier("article-editor-done")
-                }
+                }.sharedBackgroundVisibility(.hidden)
             }
             .navigationBarBackButtonHidden()
 

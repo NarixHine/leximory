@@ -27,17 +27,17 @@ enum DefinitionSource {
             return (client.browserDefinitions(selectionID: target.selectionId), target)
         }
     }
-    func save(client: MobileClient, completionID: String?) async throws -> SavedVocabulary {
+    func save(client: MobileClient, completionID: String?, requestID: String) async throws -> SavedVocabulary {
         switch self {
-        case .article(let selection): return try await client.save(selection: selection, completionID: completionID)
+        case .article(let selection): return try await client.save(selection: selection, completionID: completionID, requestID: requestID)
         case .ebook(let id, _, _, _):
             guard let completionID else { throw URLError(.badServerResponse) }
-            return try await client.saveEbookVocabulary(textID: id, completionID: completionID)
+            return try await client.saveEbookVocabulary(textID: id, completionID: completionID, requestID: requestID)
         case .ebookAnnotation(let id, let unitID, let annotation):
-            return try await client.saveEbookAnnotation(textID: id, unitID: unitID, annotationID: annotation.id)
+            return try await client.saveEbookAnnotation(textID: id, unitID: unitID, annotationID: annotation.id, requestID: requestID)
         case .browser, .webpage:
             guard let completionID else { throw URLError(.badServerResponse) }
-            return try await client.saveBrowserVocabulary(completionID: completionID)
+            return try await client.saveBrowserVocabulary(completionID: completionID, requestID: requestID)
         }
     }
 }
@@ -109,7 +109,13 @@ enum DefinitionSource {
         switch source { case .browser, .webpage: browser = true; case .article, .ebook, .ebookAnnotation: browser = false }
         elaborate { client.elaborateDefinition(completionID: completionID, browser: browser, requestID: self.elaborationRequestID) }
     }
-    enum SaveState: Equatable { case idle, queued, saving, saved, uncertain }
+    enum SaveState: Equatable { case idle, queued, saving, saved }
+    /// Pauses before replaying a save whose result never arrived. The spinner stays up meanwhile.
+    static let saveRecoveryDelays: [Duration] = [.seconds(2), .seconds(4), .seconds(8), .seconds(16), .seconds(30)]
+    /// One identity for this definition's vocabulary save. The server keeps one word per request ID,
+    /// so replaying an unconfirmed save, automatically or by tapping again, never creates a duplicate.
+    let saveRequestID = UUID().uuidString
+    private let saveRecoveryDelays: [Duration]
     private(set) var state: State
     private(set) var browserTarget: BrowserTarget?
     private(set) var savedWord: SavedVocabulary?
@@ -119,7 +125,8 @@ enum DefinitionSource {
     private(set) var quotaExhausted = false
     @ObservationIgnored private var saveRequest: Task<SavedVocabulary, Error>?
     @ObservationIgnored private var generationTask: Task<Void, Never>?
-    @ObservationIgnored private var queuedSave: (@MainActor (String?) async throws -> SavedVocabulary)?
+    @ObservationIgnored private var queuedSave: SaveOperation?
+    typealias SaveOperation = @MainActor (_ completionID: String?, _ requestID: String) async throws -> SavedVocabulary
     private var creationDefinition: Definition?
     var visibleDefinition: Definition? {
         switch state {
@@ -130,8 +137,9 @@ enum DefinitionSource {
     }
     var isReady: Bool { if case .ready = state { true } else { false } }
     var isGenerating: Bool { if case .generating = state { true } else { false } }
-    init(embedded: Definition?) {
+    init(embedded: Definition?, saveRecoveryDelays: [Duration] = DefinitionModel.saveRecoveryDelays) {
         state = embedded.map { .ready($0, completionID: nil) } ?? .generating(Definition(lemma: "", definition: ""))
+        self.saveRecoveryDelays = saveRecoveryDelays
     }
     func offline() { state = .failed("离线时可以查看已保存的释义。语境查词需要联网。", preview: visibleDefinition) }
     @discardableResult func startGeneration(client: MobileClient, source: DefinitionSource) -> Task<Void, Never>? {
@@ -202,13 +210,13 @@ enum DefinitionSource {
         }
     }
     func requestSave(client: MobileClient, source: DefinitionSource) {
-        requestSave { completionID in
-            let receipt = try await source.save(client: client, completionID: completionID)
+        requestSave { completionID, requestID in
+            let receipt = try await source.save(client: client, completionID: completionID, requestID: requestID)
             SavedWordsWidgetSync.schedule(client: client)
             return receipt
         }
     }
-    func requestSave(operation: @escaping @MainActor (String?) async throws -> SavedVocabulary) {
+    func requestSave(operation: @escaping SaveOperation) {
         guard saveState == .idle else { return }
         if isGenerating, visibleDefinition != nil {
             saveError = nil
@@ -216,14 +224,27 @@ enum DefinitionSource {
             saveState = .queued
         } else { save(operation: operation) }
     }
-    @discardableResult func save(operation: @escaping @MainActor (String?) async throws -> SavedVocabulary) -> Task<Void, Never>? {
+    @discardableResult func save(operation: @escaping SaveOperation) -> Task<Void, Never>? {
         guard case .ready(let definition, let completionID) = state, case .idle = saveState else { return nil }
         let original = creationDefinition ?? definition
         creationDefinition = original
         if editor == nil { editor = VocabularyEditModel(fields: VocabularyFields(original: original.lemma, definition: original)) }
         saveError = nil
         saveState = .saving
-        let request = Task { try await operation(completionID) }
+        let requestID = saveRequestID
+        let delays = saveRecoveryDelays
+        let request = Task<SavedVocabulary, Error> {
+            var attempt = 0
+            while true {
+                do { return try await operation(completionID, requestID) }
+                catch {
+                    // An unconfirmed save may have landed. Replaying its request ID returns that word instead of adding another.
+                    guard Self.isUnconfirmed(error), attempt < delays.count else { throw error }
+                    try await Task.sleep(for: delays[attempt])
+                    attempt += 1
+                }
+            }
+        }
         saveRequest = request
         return Task {
             do {
@@ -233,13 +254,12 @@ enum DefinitionSource {
                     fields: VocabularyFields(original: original.lemma, definition: original)))
                 saveState = .saved
             } catch {
-                if let failure = MobileClient.cause(of: error) as? MobileFailure,
-                   !failure.error.retryable {
-                    saveState = .idle
+                // Recovery is exhausted. Saving stays available and reuses the same request ID.
+                saveState = .idle
+                if let failure = MobileClient.cause(of: error) as? MobileFailure, !failure.error.retryable {
                     saveError = failure.error.message
                 } else {
-                    saveState = .uncertain
-                    saveError = "未能确认收藏结果，请先在已存词汇中查看，避免重复收藏。"
+                    saveError = "收藏未能完成，请重试。"
                 }
             }
         }
@@ -263,6 +283,12 @@ enum DefinitionSource {
             guard let self, case .ready(_, let completionID) = self.state else { return }
             self.state = .ready(fields.note, completionID: completionID)
         })
+    }
+    private static func isUnconfirmed(_ error: any Error) -> Bool {
+        let cause = MobileClient.cause(of: error)
+        if cause is CancellationError { return false }
+        if let failure = cause as? MobileFailure { return failure.error.retryable }
+        return true
     }
     private static func confirmedReceipt(_ request: Task<SavedVocabulary, Error>) async throws -> SavedVocabulary {
         do { return try await request.value }

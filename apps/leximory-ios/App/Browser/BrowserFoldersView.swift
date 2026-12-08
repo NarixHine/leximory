@@ -276,12 +276,9 @@ struct FolderEditorSheet: View {
                     LeximorySheetCloseButton("取消") { dismiss() }.disabled(busy)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { Task { await save() } } label: {
-                        if busy { ProgressView().accessibilityLabel("正在保存") }
-                        else { Label(library == nil ? "创建" : "保存", systemImage: "checkmark").labelStyle(.iconOnly) }
-                    }
-                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || name.count > 128 || busy)
-                }
+                    LeximorySheetConfirmButton(library == nil ? "创建" : "保存", busy: busy) { Task { await save() } }
+                        .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || name.count > 128 || busy)
+                }.sharedBackgroundVisibility(.hidden)
             }
             .onAppear { if let library { name = library.name; language = library.language } }
             .interactiveDismissDisabled(busy)

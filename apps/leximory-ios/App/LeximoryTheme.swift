@@ -84,6 +84,65 @@ struct LeximoryLoadingLabel: View {
     }
 }
 
+/// A primary action with an opaque ink fill and a subtle Liquid Glass finish.
+/// The fill is painted explicitly so it stays solid whatever the system's glass
+/// appearance setting; a sheen and rim supply the glass texture, and interactive
+/// glass supplies the native press swell, so the label adds no press scale.
+struct LeximoryProminentButtonStyle<S: Shape>: ButtonStyle {
+    var shape: S
+    var tint: Color = LeximoryPalette.actionFill
+    var foreground: Color = LeximoryPalette.paper
+    /// Inset for text buttons; icon buttons size their own label.
+    var padding = EdgeInsets()
+
+    func makeBody(configuration: Configuration) -> some View {
+        ProminentLabel(configuration: configuration, style: self)
+    }
+
+    private struct ProminentLabel: View {
+        let configuration: Configuration
+        let style: LeximoryProminentButtonStyle
+        @Environment(\.isEnabled) private var isEnabled
+        @Environment(\.colorScheme) private var colorScheme
+
+        var body: some View {
+            configuration.label
+                .padding(style.padding)
+                .foregroundStyle(style.foreground)
+                .background { surface }
+                .contentShape(style.shape)
+                .glassEffect(.regular.tint(style.tint).interactive(isEnabled), in: style.shape)
+                .opacity(isEnabled ? 1 : 0.42)
+        }
+
+        private var surface: some View {
+            // Light catches the top edge of glass; a light fill needs a darker lower edge instead.
+            let light = colorScheme == .dark ? Color.black : Color.white
+            return ZStack {
+                style.shape.fill(style.tint)
+                style.shape.fill(LinearGradient(colors: [light.opacity(colorScheme == .dark ? 0 : 0.16), .clear],
+                                                startPoint: .top, endPoint: .center))
+                style.shape.stroke(LinearGradient(colors: [light.opacity(0.42), light.opacity(0.06), light.opacity(0.2)],
+                                                  startPoint: .top, endPoint: .bottom), lineWidth: 1)
+            }
+        }
+    }
+}
+
+extension ButtonStyle where Self == LeximoryProminentButtonStyle<Capsule> {
+    /// A custom-sized capsule; the label sets its own frame.
+    static var leximoryProminent: LeximoryProminentButtonStyle<Capsule> { .init(shape: Capsule()) }
+    /// A text capsule with standard button insets.
+    static var leximoryProminentText: LeximoryProminentButtonStyle<Capsule> { .leximoryProminentText() }
+    static func leximoryProminentText(tint: Color = LeximoryPalette.actionFill) -> LeximoryProminentButtonStyle<Capsule> {
+        .init(shape: Capsule(), tint: tint, padding: EdgeInsets(top: 12, leading: 20, bottom: 12, trailing: 20))
+    }
+}
+
+extension ButtonStyle where Self == LeximoryProminentButtonStyle<Circle> {
+    static var leximoryProminentCircle: LeximoryProminentButtonStyle<Circle> { .init(shape: Circle()) }
+}
+
 struct LeximoryFadeIn: ViewModifier {
     @State private var appeared = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

@@ -58,7 +58,7 @@ struct BrowserWorkspaceView: View {
         guard importRequest == nil, !choosingFile, !readingFile, editingText == nil, editingPin == nil,
               !activitySheet, !ebookAnnotationSheet, !adBlockingSettings, !editingWallpaper,
               !confirmingClear, !clearingData, externalURL == nil, workspace.error == nil,
-              session?.entry == nil, session?.deletion.presented != true else { return nil }
+              session?.entry == nil, session?.deletion.presented != true, session?.settingsPresented != true else { return nil }
         return incomingEbooks?.nextID
     }
     private var motion: Animation? { reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.86) }
@@ -223,12 +223,14 @@ struct BrowserWorkspaceView: View {
             guard scenePhase == .active else { return }
             await workspace.cacheRecentImages()
         }
+        // Pins sync when the app becomes active, reconnects or changes a pin. Only unsent changes retry, with backoff.
         .task(id: "pins/\(scenePhase == .active)/\(sync?.online != false)/\(workspace.pinMutationRevision)") {
             guard scenePhase == .active, sync?.online != false else { return }
-            while !Task.isCancelled {
-                await workspace.syncPins()
-                do { try await Task.sleep(for: .seconds(15)) } catch { return }
+            for pause in [15, 30, 60, 120, 300] {
+                if await workspace.syncPins() { return }
+                do { try await Task.sleep(for: .seconds(pause)) } catch { return }
             }
+            await workspace.syncPins()
         }
     }
     private var workspaceRequests: some View {
@@ -243,11 +245,13 @@ struct BrowserWorkspaceView: View {
             guard editingAddress else { return }
             await workspace.prepareAddressSearch(online: sync?.online != false)
         }
-        .task(id: scenePhase) {
-            guard scenePhase == .active else { return }
+        // Annotation progress is checked only while an article is pending, on the schedule the workspace sets.
+        .task(id: "annotations/\(scenePhase == .active)/\(sync?.online != false)/\(workspace.current.textID ?? "")/\(workspace.pendingActivityIDs)") {
+            guard scenePhase == .active, sync?.online != false else { return }
             while !Task.isCancelled {
-                if sync?.online != false { await workspace.poll() }
-                do { try await Task.sleep(for: .seconds(workspace.hasPending ? 2 : 15)) } catch { return }
+                await workspace.poll()
+                guard let delay = workspace.nextPollDelay() else { return }
+                do { try await Task.sleep(for: max(delay, .seconds(1))) } catch { return }
             }
         }
         .task(id: pendingText) {
@@ -360,7 +364,6 @@ struct BrowserWorkspaceView: View {
         return workspace.history.entries.filter { entry in
             switch entry.resource {
             case .bookmarks: return ids.insert("bookmarks").inserted
-            case .account: return ids.insert("account").inserted
             case .review: return ids.insert("review").inserted
             case .reviewSession(let model): return ids.insert("review/" + model.selection.id).inserted
             case .document(let document): return ids.insert(document.text.id).inserted
@@ -370,7 +373,7 @@ struct BrowserWorkspaceView: View {
     }
     private func active(_ entry: BrowserEntry) -> Bool {
         switch (entry.resource, workspace.current.resource) {
-        case (.bookmarks, .bookmarks), (.account, .account), (.review, .review): true
+        case (.bookmarks, .bookmarks), (.review, .review): true
         case (.reviewSession(let a), .reviewSession(let b)): a.selection == b.selection
         case (.document(let a), .document(let b)): a.text.id == b.text.id
         default: false
@@ -387,9 +390,6 @@ struct BrowserWorkspaceView: View {
         case .bookmarks:
             if guest != nil { GuestAccountPrompt(title: "我的书签", message: "登录后查看你的文件夹和已保存内容。", purpose: .cloudLibrary) }
             else { BrowserFoldersView(workspace: workspace, editText: { editingText = $0 }) }
-        case .account:
-            if let session { AccountView(session: session, playback: playback).safeAreaPadding(.bottom, chromeHeight) }
-            else { LeximoryUnavailableView("账号", systemImage: "person.crop.circle") }
         case .review:
             if guest != nil { GuestAccountPrompt(title: "每日复习", message: "登录后复习你收藏的生词。", purpose: .review) }
             else { ReviewTimelineView(client: client, progressOverrides: workspace.reviewProgress, open: workspace.openReview) }
@@ -528,14 +528,12 @@ struct BrowserWorkspaceView: View {
                 }
             }
             Section {
-                if !workspace.current.isAccount {
-                    Button("账号", systemImage: "person.crop.circle") {
-                        finishEditing()
-                        if guest != nil { session?.entry = AccountEntryContext() }
-                        else { workspace.visit(.account) }
-                    }
-                        .accessibilityIdentifier("browser-account")
+                Button("账号", systemImage: "person.crop.circle") {
+                    finishEditing()
+                    if guest != nil { session?.entry = AccountEntryContext() }
+                    else { session?.settingsPresented = true }
                 }
+                .accessibilityIdentifier("browser-account")
                 if guest == nil {
                     Button { activitySheet = true } label: {
                         Label { Text("文章注释队列") } icon: { annotationQueueIcon }

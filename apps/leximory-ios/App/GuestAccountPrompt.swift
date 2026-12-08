@@ -8,8 +8,7 @@ struct GuestAccountPrompt: View {
     var body: some View {
         LeximoryUnavailableView(title, systemImage: purpose == .review ? ReviewStyle.symbol : "bookmark", message: message) {
             Button("登录并继续") { session?.entry = AccountEntryContext(purpose: purpose) }
-                .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
-                .tint(LeximoryPalette.ink).foregroundStyle(LeximoryPalette.paper)
+                .buttonStyle(.leximoryProminentText)
         }
     }
 }

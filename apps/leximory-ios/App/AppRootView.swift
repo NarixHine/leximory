@@ -133,8 +133,8 @@ struct AppRootView: View {
 }
 
 private enum AccountRootSheet: Identifiable {
-    case entry(AccountEntryContext), deletion
-    var id: String { switch self { case .entry(let context): context.id.uuidString; case .deletion: "deletion" } }
+    case entry(AccountEntryContext), deletion, settings
+    var id: String { switch self { case .entry(let context): context.id.uuidString; case .deletion: "deletion"; case .settings: "settings" } }
 }
 
 private struct AccountPresentationSizing: PresentationSizing {
@@ -153,9 +153,13 @@ private struct AccountRoot: View {
     private var sheet: Binding<AccountRootSheet?> {
         Binding(get: {
             if let entry = session.entry { return .entry(entry) }
-            return session.deletion.presented ? .deletion : nil
+            if session.deletion.presented { return .deletion }
+            return session.settingsPresented && session.state.isSignedIn ? .settings : nil
         }, set: { value in
-            if value == nil { session.entry = nil; session.deletion.presented = false }
+            guard value == nil else { return }
+            // Sign-in and deletion cover Account; dismissing them returns to it.
+            if session.entry != nil || session.deletion.presented { session.entry = nil; session.deletion.presented = false }
+            else { session.settingsPresented = false }
         })
     }
     var body: some View {
@@ -179,13 +183,18 @@ private struct AccountRoot: View {
         .environment(\.nativeSync, session.sync)
         .environment(\.accountSession, session)
         .sheet(item: sheet) { destination in
-            NavigationStack {
-                switch destination {
-                case .entry(let context):
-                    SignInView(session: session, notice: signInNotice, context: context)
-                case .deletion: AccountDeletionView(session: session)
-                }
-            }.leximorySheetStyle().presentationDetents([.large]).presentationSizing(AccountPresentationSizing())
+            switch destination {
+            case .settings:
+                AccountView(session: session)
+                    .environment(\.nativeSync, session.sync)
+                    .environment(\.accountSession, session)
+            case .entry, .deletion:
+                NavigationStack {
+                    if case .entry(let context) = destination {
+                        SignInView(session: session, notice: signInNotice, context: context)
+                    } else { AccountDeletionView(session: session) }
+                }.leximorySheetStyle().presentationDetents([.large]).presentationSizing(AccountPresentationSizing())
+            }
         }
         .alert("登录链接未能打开", isPresented: Binding(get: { session.callbackFailure != nil }, set: { if !$0 { session.callbackFailure = nil } })) {
             Button("好", role: .cancel) { session.callbackFailure = nil }

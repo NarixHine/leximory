@@ -551,7 +551,7 @@ struct BrowserPinEditor: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { LeximorySheetCloseButton("取消") { dismiss() } }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("保存", systemImage: "checkmark") {
+                    LeximorySheetConfirmButton("保存") {
                         var updated = pin
                         updated.title = title.trimmingCharacters(in: .whitespacesAndNewlines)
                         if case .webpage(let originalURL, let bookmarkID) = pin.destination,
@@ -561,8 +561,8 @@ struct BrowserPinEditor: View {
                         }
                         save(updated)
                         dismiss()
-                    }.labelStyle(.iconOnly).disabled(!valid)
-                }
+                    }.disabled(!valid)
+                }.sharedBackgroundVisibility(.hidden)
             }
         }.leximorySheetStyle().presentationDetents([.height(sectionHeight * (isWebpage ? 2 : 1) + 88), .large])
     }

@@ -12,7 +12,7 @@
 - PDF zoom actions use aligned full-width rows and consistent touch targets.
 
 - Key native texts views by library identity. On a switch, show only that library’s cached snapshot or its loading scene; reject cancelled and superseded responses. Never reuse the previous library’s rows with a new language/font.
-- Size the cat and lawn together to the available page space. Text galleries have no progressive top scroll blur.
+- Size the cat and lawn together to the available page space.
 - URL import placeholders use muted text, including URL-shaped strings; never inherit system link blue.
 - Japanese EPUB changes must consult the web EPUB wrapper, theme, language strategy, selection and bookmark helpers. Preserve publisher paragraph structure, ruby, indentation, and nested contents. Do not re-display a reported CFI during resize; epub.js owns relocation. Test supplied real books as well as synthetic fixtures.
 

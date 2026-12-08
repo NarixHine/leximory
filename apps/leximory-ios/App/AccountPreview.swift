@@ -8,7 +8,7 @@ struct AccountPreview: View {
     var body: some View {
         if let url = Bundle.main.url(forResource: "account-preview", withExtension: "json"),
            let data = try? Data(contentsOf: url), let details = try? previewDetails(data) {
-            AccountView(session: session, playback: playback, preview: details)
+            AccountView(session: session, preview: details)
         }
     }
     private func previewDetails(_ data: Data) throws -> AccountSettings {

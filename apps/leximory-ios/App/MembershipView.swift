@@ -23,7 +23,7 @@ struct MembershipView: View {
                     } description: {
                         Text("会员权益已生效。")
                     } actions: {
-                        Button("继续阅读") { dismiss() }.buttonStyle(.borderedProminent)
+                        Button("继续阅读") { dismiss() }.buttonStyle(.leximoryProminentText)
                     }
                 } else if showsMembershipDetails {
                     ScrollView { currentMembership.padding(20) }
@@ -173,10 +173,7 @@ struct MembershipView: View {
                 }.interfaceFont(17).frame(maxWidth: .infinity, minHeight: 36)
                     .foregroundStyle(LeximoryPalette.paper)
             }
-            .buttonStyle(.borderedProminent)
-            .buttonBorderShape(.capsule)
-            .controlSize(.large)
-            .tint(LeximoryPalette.sage)
+            .buttonStyle(.leximoryProminentText(tint: LeximoryPalette.sage))
             .disabled(!store.canPurchase)
             .accessibilityIdentifier("membership-purchase")
             Text("按月自动续订，可随时取消。")

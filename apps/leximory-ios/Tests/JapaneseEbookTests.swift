@@ -742,9 +742,11 @@ import WebKit
             let inset = try #require(checks["textInset"] as? Double)
             #expect(checks["fontSize"] as? Double == 17)
             #expect(abs((checks["leading"] as? Double ?? 0) - 25.5) <= 0.1)
-            #expect(abs((checks["paragraphGap"] as? Double ?? 0) - 11.05) <= 0.1)
+            // Indented paragraphs are separated by the indent alone, as in print.
+            #expect((checks["paragraphGap"] as? Double ?? -1) <= 17 * 0.22 + 0.1)
             #expect(abs((checks["headingSize"] as? Double ?? 0) - 26.35) <= 0.1)
-            let expected = max(20, Double(width - 560) / 2)
+            // The frame follows the type: about 32em, never wider than the screen allows.
+            let expected = Double(width - min(17 * 32, width - 40)) / 2
             #expect(abs(inset - expected) <= 1, "Compact EPUB text inset at \(width) pt: \(inset), expected \(expected)")
         }
         #expect(probe.pageTaps == ["left", "right"], "Gutter input sends one action per tap and none for drags, cancellation or publisher content")
@@ -1000,7 +1002,9 @@ import WebKit
             const deadline = performance.now() + 2000;
             while ((innerWidth !== width || innerHeight !== height) && performance.now() < deadline) await new Promise(resolve => setTimeout(resolve, 10));
             if (innerWidth !== width || innerHeight !== height) throw new Error(`Viewport ${innerWidth}x${innerHeight}, expected ${width}x${height}`);
-            resizeBook(); await painted(); await navigationIdle(); await chapterPainted();
+            resizeBook(); await painted(); await navigationIdle();
+            // A height-only rotation can be picked up by the 100 ms viewport retry.
+            await new Promise(resolve => setTimeout(resolve, 150)); await painted(); await navigationIdle(); await chapterPainted();
             const m = rendition.manager, view = m.views.first();
             const r = view.contents.range(cfi, bookmarkIgnoreClass), b = r.getBoundingClientRect();
             const frame = view.iframe.getBoundingClientRect(), viewport = m.container.getBoundingClientRect();

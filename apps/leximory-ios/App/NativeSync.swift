@@ -15,6 +15,7 @@ import LeximoryCore
     @ObservationIgnored private var stopped = false
     @ObservationIgnored private var active = false
     @ObservationIgnored private var runID: UUID?
+    @ObservationIgnored private var notesFailures = 0
     let store: LocalReadingStore
     let client: MobileClient
     let notes: PDFNotesSync?
@@ -48,7 +49,9 @@ import LeximoryCore
             }
         }
     }
-    func run(waitForNextPass: @Sendable () async throws -> Void = { try await Task.sleep(for: .seconds(20)) }) async {
+    /// Makes one pass when the app becomes active. Edits and reconnection schedule their own passes,
+    /// and only unfinished uploads retry, so an idle account makes no periodic requests.
+    func run(waitForNextPass: @Sendable () async throws -> Void = { try await Task.sleep(for: .seconds(30 * 60)) }) async {
         let id = UUID(); runID = id; active = true
         defer { if runID == id { active = false; runID = nil } }
         await loadCatalogIfNeeded()
@@ -118,17 +121,23 @@ import LeximoryCore
         catalogTask = nil
         return complete
     }
-    func scheduleNotes() {
+    func scheduleNotes(after delay: Duration = .milliseconds(600)) {
         scheduledNotes?.cancel()
         scheduledNotes = Task { [weak self] in
-            do { try await Task.sleep(for: .milliseconds(600)) } catch { return }
+            do { try await Task.sleep(for: delay) } catch { return }
             await self?.syncNotes()
         }
     }
     private func syncNotes() async {
         guard active, pathAvailable, !stopped, !Task.isCancelled else { return }
-        do { try await client.synchronizeHighlights() } catch { }
-        do { try await notes?.synchronize(document: activePDF) } catch { }
+        var complete = true
+        do { try await client.synchronizeHighlights() } catch { complete = false }
+        do { try await notes?.synchronize(document: activePDF) } catch { complete = false }
+        guard !Task.isCancelled, !stopped else { return }
+        if complete { notesFailures = 0; return }
+        // Unsent highlights or handwriting retry with backoff; reconnection retries immediately.
+        notesFailures += 1
+        scheduleNotes(after: .seconds(min(300, 15 << min(notesFailures - 1, 5))))
     }
     func pause() { active = false; runID = nil; catalogTask?.cancel(); scheduledNotes?.cancel() }
     func stop(preservingReading: Bool = false) async {

@@ -101,12 +101,10 @@ struct TextManagementSheet: View {
                         LeximorySheetCloseButton("取消") { dismiss() }.disabled(busy)
                     }
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button { Task { await save() } } label: {
-                            if busy { ProgressView().accessibilityLabel("正在保存") }
-                            else { Label("保存", systemImage: "checkmark").labelStyle(.iconOnly) }
-                        }.disabled(!valid || source == nil || unavailable || saveIssue?.requiresReload == true)
+                        LeximorySheetConfirmButton("保存", busy: busy) { Task { await save() } }
+                            .disabled(!valid || source == nil || unavailable || saveIssue?.requiresReload == true)
                             .accessibilityIdentifier("text-edit-save")
-                    }
+                    }.sharedBackgroundVisibility(.hidden)
                 }
             }
             .safeAreaInset(edge: .top, spacing: 0) {

@@ -6,7 +6,7 @@ final class AccountUITests: XCTestCase {
         defer { app.terminate(); app.launchArguments = []; app.launch() }
         app.launchArguments = ["--account-fixtures"]
         app.launch()
-        XCTAssertTrue(app.staticTexts["猫忆读者"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["account-subscription"].waitForExistence(timeout: 10))
         let username = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "用户名")).firstMatch
         for _ in 0..<4 where !username.isHittable { app.swipeUp() }
         XCTAssertTrue(username.isHittable)
@@ -15,30 +15,31 @@ final class AccountUITests: XCTestCase {
         capture("Account management without activity heatmap")
     }
 
-    @MainActor func testAccountReplicatesSummaryAndNativeEditors() throws {
+    @MainActor func testAccountSettingsShowAllowancesAndNativeEditors() throws {
         let app = XCUIApplication()
         defer { app.terminate(); app.launchArguments = []; app.launch() }
         app.launchArguments = ["--account-fixtures"]
         app.launch()
-        XCTAssertTrue(app.staticTexts["猫忆读者"].waitForExistence(timeout: 10))
-        let definitions = quotaCard("definitions", in: app)
-        let audio = quotaCard("audio", in: app)
+        XCTAssertTrue(app.buttons["account-subscription"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["account-close"].exists)
+        let definitions = quotaRow("definitions", in: app)
+        let audio = quotaRow("audio", in: app)
         XCTAssertTrue(definitions.exists)
-        XCTAssertTrue(definitions.label.contains("AI 注解可用额度"))
-        XCTAssertTrue(definitions.label.contains("81%"))
-        XCTAssertTrue(definitions.label.contains("1天内重置"))
-        XCTAssertFalse(definitions.label.contains("3 / 20"))
-        XCTAssertTrue(audio.label.contains("AI 朗读可用额度"))
-        XCTAssertTrue(audio.label.contains("50%"))
-        XCTAssertFalse(audio.label.contains("1 / 3"))
-        XCTAssertEqual(definitions.frame.midY, audio.frame.midY, accuracy: 1)
+        XCTAssertEqual(definitions.label, "AI 注解可用额度")
+        XCTAssertTrue(value(of: definitions).contains("81%"))
+        XCTAssertTrue(value(of: definitions).contains("1天内重置"))
+        XCTAssertFalse(value(of: definitions).contains("3 / 20"))
+        XCTAssertEqual(audio.label, "AI 朗读可用额度")
+        XCTAssertTrue(value(of: audio).contains("50%"))
+        XCTAssertFalse(value(of: audio).contains("1 / 3"))
+        XCTAssertLessThanOrEqual(definitions.frame.maxY, audio.frame.minY + 1)
         XCTAssertFalse(app.staticTexts["操作额度消耗"].exists)
-        capture("Available quota cards")
+        capture("Available quota rows")
         let subscription = app.buttons["account-subscription"]
         for _ in 0..<8 where !subscription.isHittable { app.swipeDown() }
         XCTAssertTrue(subscription.isHittable)
         let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = "Account subscription card"
+        attachment.name = "Account subscription row"
         attachment.lifetime = .keepAlways
         add(attachment)
         subscription.tap()
@@ -67,19 +68,19 @@ final class AccountUITests: XCTestCase {
         defer { app.terminate(); app.launchArguments = []; app.launch() }
         app.launchArguments = ["--account-fixtures", "--account-quota-reset", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         app.launch()
-        let definitions = quotaCard("definitions", in: app)
-        let audio = quotaCard("audio", in: app)
+        let definitions = quotaRow("definitions", in: app)
+        let audio = quotaRow("audio", in: app)
         XCTAssertTrue(definitions.waitForExistence(timeout: 10))
-        XCTAssertTrue(definitions.label.contains("100%"))
+        XCTAssertTrue(value(of: definitions).contains("100%"))
         let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
         let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.48))
         for _ in 0..<5 where !audio.isHittable { start.press(forDuration: 0.05, thenDragTo: end) }
         XCTAssertTrue(audio.isHittable)
-        XCTAssertTrue(audio.label.contains("50%"))
+        XCTAssertTrue(value(of: audio).contains("50%"))
         XCTAssertLessThanOrEqual(definitions.frame.maxY, audio.frame.minY)
         XCTAssertEqual(definitions.frame.midX, audio.frame.midX, accuracy: 1)
         XCTAssertLessThanOrEqual(audio.frame.maxX, app.frame.maxX)
-        capture("Accessible available quota cards")
+        capture("Accessible available quota rows")
     }
 
     @MainActor func testAvailableQuotaInDarkAppearance() {
@@ -87,16 +88,17 @@ final class AccountUITests: XCTestCase {
         defer { app.terminate(); app.launchArguments = []; app.launch() }
         app.launchArguments = ["--account-fixtures", "--dark-appearance"]
         app.launch()
-        let definitions = quotaCard("definitions", in: app)
+        let definitions = quotaRow("definitions", in: app)
         XCTAssertTrue(definitions.waitForExistence(timeout: 10))
-        XCTAssertTrue(definitions.label.contains("81%"))
-        XCTAssertTrue(quotaCard("audio", in: app).label.contains("50%"))
+        XCTAssertTrue(value(of: definitions).contains("81%"))
+        XCTAssertTrue(value(of: quotaRow("audio", in: app)).contains("50%"))
         capture("Available quota in dark appearance")
     }
 
-    @MainActor private func quotaCard(_ name: String, in app: XCUIApplication) -> XCUIElement {
+    @MainActor private func quotaRow(_ name: String, in app: XCUIApplication) -> XCUIElement {
         app.descendants(matching: .any)["account-quota-summary-\(name)"].firstMatch
     }
+    @MainActor private func value(of element: XCUIElement) -> String { element.value as? String ?? "" }
 
     @MainActor func testActivePlanLeadsWithoutRoutineStatus() throws {
         let app = XCUIApplication()
@@ -108,12 +110,12 @@ final class AccountUITests: XCTestCase {
         XCTAssertTrue(subscription.label.contains("双语者"))
         XCTAssertFalse(app.staticTexts["当前计划权益已生效"].exists)
         capture("Account active plan")
-        subscription.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)).tap()
+        subscription.tap()
         XCTAssertTrue(app.buttons["管理 App Store 订阅"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["当前计划权益已生效"].exists)
     }
 
-    @MainActor func testPaidCardKeepsAccessAndOpensManagement() throws {
+    @MainActor func testPaidPlanKeepsAccessAndOpensManagement() throws {
         let app = XCUIApplication()
         defer { app.terminate(); app.launchArguments = []; app.launch() }
         app.launchArguments = ["--account-fixtures", "--membership-cancelled", "--dark-appearance"]

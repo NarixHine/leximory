@@ -315,6 +315,7 @@ struct DefinitionView: View {
     @State private var lookupAttempt = 0
     @State private var editing = false
     @State private var saveAcknowledged = false
+    @State private var savePulse = 0
     @State private var streamFeedback = DefinitionStreamFeedback()
     @State private var streamImpact: UIImpactFeedbackGenerator?
     @State private var model: DefinitionModel
@@ -387,8 +388,7 @@ struct DefinitionView: View {
                         Text("免费体验 20 次猫忆查。允许将所选词句交由第三方 AI 生成释义吗？")
                             .interfaceFont(15).foregroundStyle(.secondary)
                         Button("允许并查词") { guestAIConsent = true }
-                            .interfaceFont(17).buttonStyle(.borderedProminent).tint(LeximoryPalette.ink)
-                            .foregroundStyle(LeximoryPalette.paper)
+                            .interfaceFont(17).buttonStyle(.leximoryProminentText)
                     } else if waiting {
                         LeximoryLoadingLabel(title: "正在理解语境", tint: LeximoryPalette.muted, typography: .inline)
                             .frame(maxWidth: .infinity, minHeight: topTrayHeight != nil ? 32 : 24)
@@ -449,6 +449,9 @@ struct DefinitionView: View {
             }
             .sensoryFeedback(.success, trigger: model.saveState) { old, new in
                 shouldPlaySaveFeedback(from: old, to: new)
+            }
+            .onChange(of: model.saveState) { old, new in
+                if old == .saving, new == .saved, !reduceMotion { savePulse += 1 }
             }
             .onChange(of: model.isReady) { _, ready in
                 announceDefinition(ready: ready)
@@ -515,7 +518,7 @@ struct DefinitionView: View {
                             title: selection.title, language: guest.language(for: selection)))
                 } label: {
                     Image(systemName: "book.closed").font(.system(size: 20)).frame(width: 48, height: 48)
-                }.buttonStyle(DefinitionPrimaryButtonStyle(reduceMotion: reduceMotion))
+                }.buttonStyle(.leximoryProminentCircle)
                     .accessibilityLabel("收藏词汇").disabled(!model.isReady)
             } else if let client {
                 Button {
@@ -530,14 +533,23 @@ struct DefinitionView: View {
                         if model.saveState == .queued || model.saveState == .saving {
                             ProgressView().tint(LeximoryPalette.paper).transition(primarySymbolTransition)
                         } else {
+                            // One symbol view: the save check and the edit pencil swap with the native replace effect.
                             Image(systemName: saveSymbol).font(.system(size: 20))
-                                .id(saveSymbol).transition(primarySymbolTransition)
+                                .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace.downUp))
+                                .transition(primarySymbolTransition)
                         }
-                    }.frame(width: 24, height: 24).clipped().frame(width: 48, height: 48)
-                }.buttonStyle(DefinitionPrimaryButtonStyle(reduceMotion: reduceMotion)).accessibilityLabel(saveLabel)
-                    .disabled(saveLocked || sync?.online == false)
+                    }.frame(width: 24, height: 24).frame(width: 48, height: 48)
+                }.buttonStyle(.leximoryProminentCircle).accessibilityLabel(saveLabel)
+                    .disabled(saveUnavailable)
                     .animation(model.saveState == .saving ? nil : actionMotion, value: model.saveState)
                     .animation(actionMotion, value: saveAcknowledged)
+                    // The completed save swells and settles like a pressed glass button, in step with the success haptic.
+                    .keyframeAnimator(initialValue: 1.0, trigger: savePulse) { content, scale in
+                        content.scaleEffect(scale)
+                    } keyframes: { _ in
+                        SpringKeyframe(1.16, duration: 0.14, spring: .snappy(duration: 0.14))
+                        SpringKeyframe(1.0, duration: 0.46, spring: .bouncy(duration: 0.46, extraBounce: 0.12))
+                    }
 
             }
             if item.isDynamic {
@@ -594,14 +606,13 @@ struct DefinitionView: View {
         }
     }
     private var primarySymbolTransition: AnyTransition {
-        reduceMotion ? .identity : .opacity
+        reduceMotion ? .opacity : AnyTransition(.blurReplace)
     }
     private var saveSymbol: String {
         switch model.saveState {
         case .idle: "book.closed"
         case .queued, .saving: "book.closed"
         case .saved: saveAcknowledged ? "pencil" : "checkmark"
-        case .uncertain: "exclamationmark"
         }
     }
     private var saveLabel: String {
@@ -609,14 +620,15 @@ struct DefinitionView: View {
         case .idle: "收藏词汇"
         case .queued, .saving: "正在收藏"
         case .saved: saveAcknowledged ? "编辑词汇" : "已收藏"
-        case .uncertain: "收藏结果待确认"
         }
     }
-    private var saveLocked: Bool {
+    /// Only states the user cannot act on dim the button. In-flight and just-saved taps are ignored
+    /// by the action instead, so the spinner and the save check keep full contrast.
+    private var saveUnavailable: Bool {
+        if sync?.online == false { return true }
         switch model.saveState {
-        case .idle: !model.isReady && !model.isGenerating
-        case .queued, .saving, .uncertain: true
-        case .saved: !saveAcknowledged
+        case .idle: return !model.isReady && !model.isGenerating
+        case .queued, .saving, .saved: return false
         }
     }
     private func section(_ title: String, content: String) -> some View {
@@ -666,18 +678,6 @@ struct AnnotationPopoverContent<Content: View>: View {
                 .scrollDismissesKeyboard(.interactively)
         }
         .frame(idealWidth: 400, maxWidth: 400, alignment: .topLeading)
-    }
-}
-
-struct DefinitionPrimaryButtonStyle: ButtonStyle {
-    let reduceMotion: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .foregroundStyle(LeximoryPalette.paper)
-            .background(LeximoryPalette.ink, in: Circle())
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
 

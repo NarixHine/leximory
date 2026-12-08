@@ -4,7 +4,6 @@ import LeximoryCore
 
 struct VocabularyEditor: View {
     @Environment(\.nativeSync) private var sync
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Bindable var model: VocabularyEditModel
     let language: String
     var failure: String? = nil
@@ -27,7 +26,7 @@ struct VocabularyEditor: View {
                     } label: {
                         Image(systemName: "checkmark.circle").font(.system(size: 22))
                             .frame(width: 48, height: 48)
-                    }.buttonStyle(DefinitionPrimaryButtonStyle(reduceMotion: reduceMotion)).disabled(!fields.isValid || sync?.online == false).accessibilityLabel("保存修改")
+                    }.buttonStyle(.leximoryProminentCircle).disabled(!fields.isValid || sync?.online == false).accessibilityLabel("保存修改")
                     Button("取消", systemImage: "xmark.circle", action: cancel)
                         .labelStyle(.iconOnly).frame(width: 44, height: 44)
                 }

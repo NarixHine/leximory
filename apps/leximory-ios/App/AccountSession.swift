@@ -220,6 +220,8 @@ struct SignInFailure: LocalizedError {
     let guest: GuestSession
     let deletion: AccountDeletionModel
     var entry: AccountEntryContext?
+    /// Account settings appear as a sheet over the current resource, never in Back/Forward history.
+    var settingsPresented = false
     var callbackFailure: String?
     private(set) var passwordRecovery = false
     private(set) var authCallbackRevision = 0
@@ -441,6 +443,7 @@ struct SignInFailure: LocalizedError {
         guard generation == current, state.isSignedIn else { return }
         if let id = state.accountID { UserDefaults.standard.removeObject(forKey: "recent-access.\(id)") }
         membership.stop()
+        settingsPresented = false
         generation += 1
         let expiredGeneration = generation
         state = .restoring
@@ -458,6 +461,7 @@ struct SignInFailure: LocalizedError {
     func signOut() async {
         passwordRecovery = false
         entry = nil
+        settingsPresented = false
         if let id = state.accountID { UserDefaults.standard.removeObject(forKey: "recent-access.\(id)") }
         membership.stop()
         generation += 1

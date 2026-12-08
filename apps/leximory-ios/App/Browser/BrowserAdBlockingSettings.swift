@@ -93,12 +93,10 @@ struct BrowserAdBlockingSettings: View {
                         .accessibilityIdentifier("ad-blocking-cancel")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button(action: apply) {
-                        if applying { ProgressView().accessibilityLabel("正在应用") }
-                        else { Label(reloadsPage ? "应用并重新载入" : "应用", systemImage: "checkmark").labelStyle(.iconOnly) }
-                    }.disabled(applying || (!changed && !blocker.unavailable))
+                    LeximorySheetConfirmButton(reloadsPage ? "应用并重新载入" : "应用", busy: applying, busyLabel: "正在应用", action: apply)
+                        .disabled(applying || (!changed && !blocker.unavailable))
                         .accessibilityIdentifier("ad-blocking-confirm")
-                }
+                }.sharedBackgroundVisibility(.hidden)
             }
         }
         .leximorySheetStyle()

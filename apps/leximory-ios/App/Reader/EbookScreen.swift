@@ -140,6 +140,8 @@ struct EbookScreen: View {
     @State private var annotationRect = CGRect.zero
     private var positionSaver: EbookPositionSaver? { reader.positionSaver }
     @State private var scrubPosition: Double?
+    @State private var opensAccountAfterContents = false
+    @Environment(\.accountSession) private var accountSession
     @AppStorage("ebook.appearance") private var appearance = EbookAppearance.paper
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
@@ -147,6 +149,7 @@ struct EbookScreen: View {
     @AppStorage("ebook.prose.leading") private var lineHeight = 1.6
     @AppStorage("ebook.compact.prose.size") private var compactFontSize: Double?
     @AppStorage("ebook.compact.prose.leading") private var compactLineHeight: Double?
+    @AppStorage("ebook.latin.prose.leading") private var latinLineHeight: Double?
     @AppStorage("ebook.japanese.prose.size") private var japaneseFontSize = 24.0
     @AppStorage("ebook.japanese.prose.leading") private var japaneseLineHeight = 1.7
     private var proseSize: Binding<Double> {
@@ -158,13 +161,26 @@ struct EbookScreen: View {
             return language == "Chinese" ? 18 : 19
         }, set: { compactFontSize = $0 })
     }
+    /// Regular-width screens read from further away. Garamond's small x-height
+    /// sets about two points smaller than most text faces, so Latin books get more.
+    private var regularSizeBoost: Double {
+        guard !usesCompactTypography, language != "Japanese" else { return 0 }
+        return language == "Chinese" ? 2 : 4
+    }
     private var proseLeading: Binding<Double> {
         if language == "Japanese" { return $japaneseLineHeight }
-        if !usesCompactTypography { return $lineHeight }
+        // Garamond's small x-height reads as an even texture at book leading
+        // (Little.pdf sets 1.27). Untouched Latin defaults follow that; CJK keeps
+        // its taller default and an explicit choice always wins.
+        let latin = language != "Chinese"
+        if !usesCompactTypography {
+            guard latin else { return $lineHeight }
+            return Binding(get: { latinLineHeight ?? (lineHeight != 1.6 ? lineHeight : 1.3) }, set: { latinLineHeight = $0 })
+        }
         return Binding(get: {
             if let compactLineHeight { return compactLineHeight }
-            if lineHeight != 1.6 || language == "Chinese" { return lineHeight }
-            return 1.5
+            if lineHeight != 1.6 || !latin { return lineHeight }
+            return 1.3
         }, set: { compactLineHeight = $0 })
     }
     @Environment(\.nativeSync) private var sync
@@ -183,7 +199,7 @@ struct EbookScreen: View {
             if let data {
                 if format == "pdf" { NativePDFReader(data: data, reader: reader, command: reader.command, notes: notes, notesRevision: notes?.revision ?? 0, drawingEnabled: notes?.drawing == true, annotationRevision: reader.preannotations?.revision ?? 0)
                     .id(contentID).ignoresSafeArea(.container, edges: [.top, .bottom]) }
-                else { NativeEPUBReader(data: data, language: language, reader: reader, command: reader.command, fontSize: proseSize.wrappedValue + (language != "Japanese" && !usesCompactTypography ? 2 : 0), lineHeight: proseLeading.wrappedValue, appearance: appearance, bottomChromeHeight: browserChromeHeight, annotationRevision: reader.preannotations?.revision ?? 0).id(contentID).ignoresSafeArea(.container, edges: [.top, .bottom]) }
+                else { NativeEPUBReader(data: data, language: language, reader: reader, command: reader.command, fontSize: proseSize.wrappedValue + regularSizeBoost, lineHeight: proseLeading.wrappedValue, appearance: appearance, bottomChromeHeight: browserChromeHeight, annotationRevision: reader.preannotations?.revision ?? 0).id(contentID).ignoresSafeArea(.container, edges: [.top, .bottom]) }
             }
             if refreshingContent && loading {
                 ProgressView().padding(18)
@@ -359,8 +375,8 @@ struct EbookScreen: View {
             VStack(spacing: 0) {
                 if format == "pdf" {
                     PDFOutlineControls(model: reader.pdfOutline, readOnly: reader.readOnly) {
+                        opensAccountAfterContents = true
                         tray = nil
-                        workspace?.visit(.account)
                     }
                     .padding(.horizontal, 20)
                     .padding(.vertical, 8)
@@ -377,6 +393,12 @@ struct EbookScreen: View {
             }
             .background(LeximoryPalette.paper)
             .navigationTitle("目录").navigationBarTitleDisplayMode(.inline)
+        }
+        // Account is a sheet of its own; open it once the contents have finished closing.
+        .onDisappear {
+            guard opensAccountAfterContents else { return }
+            opensAccountAfterContents = false
+            accountSession?.settingsPresented = true
         }
         .frame(minWidth: sizeClass == .regular ? 360 : nil, idealHeight: min(540, CGFloat(reader.chapters.count) * 48 + (format == "pdf" ? 164 : 100)))
         .presentationCompactAdaptation(.sheet).presentationDetents([.medium, .large])
@@ -516,7 +538,7 @@ struct EbookScreen: View {
                         }
                         EbookThemePicker(selection: $appearance)
                         VStack(alignment: .leading, spacing: 12) { Text("字号"); Slider(value: proseSize, in: 16...30, step: 1).accessibilityLabel("字号") }
-                        VStack(alignment: .leading, spacing: 12) { Text("行距"); Slider(value: proseLeading, in: language == "Japanese" ? 1.5...2.2 : 1.3...2.2, step: language == "Japanese" ? 0.1 : 0.05).accessibilityLabel("行距") }
+                        VStack(alignment: .leading, spacing: 12) { Text("行距"); Slider(value: proseLeading, in: language == "Japanese" ? 1.5...2.2 : 1.2...2.2, step: language == "Japanese" ? 0.1 : 0.05).accessibilityLabel("行距") }
                     }
                 }.interfaceFont(17).foregroundStyle(LeximoryPalette.ink)
                     .padding(24).frame(maxWidth: .infinity, alignment: .leading)

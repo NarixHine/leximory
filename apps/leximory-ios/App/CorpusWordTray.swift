@@ -12,7 +12,6 @@ struct CorpusWordTray: View {
     let updated: (SavedWord) -> Void
     let deleted: ((String) -> Void)?
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var verifiedWord: SavedWord?
     @State private var confirmingDelete = false
     @State private var deleting = false
@@ -57,7 +56,7 @@ struct CorpusWordTray: View {
                 Button { editing = true } label: {
                     Image(systemName: "pencil").font(.system(size: 20)).frame(width: 48, height: 48)
                 }
-                .buttonStyle(DefinitionPrimaryButtonStyle(reduceMotion: reduceMotion))
+                .buttonStyle(.leximoryProminentCircle)
                 .accessibilityLabel("编辑词汇")
                 .disabled(sync?.online == false || deleting)
                 if deleted != nil {

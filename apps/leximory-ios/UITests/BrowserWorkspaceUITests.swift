@@ -826,22 +826,22 @@ final class BrowserWorkspaceUITests: XCTestCase {
         landscape.name = "Home in narrow landscape"; landscape.lifetime = .keepAlways; add(landscape)
     }
 
-    @MainActor func testAccountIsAvailableFromTheMoreMenu() {
+    @MainActor func testAccountIsAvailableFromTheMoreMenuWithoutEnteringHistory() {
         let app = launch(); defer { restore(app) }
         XCTAssertFalse(app.buttons["browser-account"].exists)
         app.buttons["browser-more"].tap()
         let account = app.buttons["账号"]
         XCTAssertTrue(account.waitForExistence(timeout: 5))
         account.tap()
-        XCTAssertTrue(app.buttons["后退"].waitForExistence(timeout: 5))
+        // Account is a sheet over the current resource, so Back never returns to it.
+        XCTAssertFalse(app.buttons["后退"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.buttons["browser-browse"].exists)
         app.buttons["browser-more"].tap()
         XCTAssertTrue(app.buttons["广告拦截"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["browser-account"].exists)
-        XCTAssertFalse(app.buttons["账号"].exists)
+        XCTAssertTrue(app.buttons["账号"].exists)
         app.buttons["广告拦截"].tap()
         XCTAssertTrue(app.buttons["ad-blocking-cancel"].waitForExistence(timeout: 5))
         app.buttons["ad-blocking-cancel"].tap()
-        app.buttons["后退"].tap()
         XCTAssertTrue(app.buttons["browser-browse"].waitForExistence(timeout: 5))
     }
 

@@ -23,7 +23,7 @@ struct LiveLibraryView: View {
         } browser: {
             TextBrowserScreen(client: session.client, sessionKey: session.state.accountID)
         } account: {
-            AccountView(session: session, playback: playback)
+            AccountView(session: session)
         }
         .onChange(of: selectedTab) { _, tab in if tab != 0 { playback.stop() } }
         .task { await load() }

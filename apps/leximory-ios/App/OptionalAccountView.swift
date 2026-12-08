@@ -251,16 +251,13 @@ struct SignInView: View {
     private var primaryButton: some View {
         Button(action: submit) {
             HStack(spacing: 10) {
-                if submitting { ProgressView().tint(Color(uiColor: .systemBackground)) }
+                if submitting { ProgressView().tint(LeximoryPalette.paper) }
                 Text(submitting ? "请稍候" : primaryTitle).interfaceFont(17)
             }
             .padding(.horizontal, 20).padding(.vertical, 14)
             .frame(maxWidth: .infinity, minHeight: 52)
-            .foregroundStyle(Color(uiColor: .systemBackground))
-            .background(Color.primary, in: Capsule())
-            .contentShape(Capsule())
         }
-        .buttonStyle(.plain).disabled(submitting)
+        .buttonStyle(.leximoryProminent).disabled(submitting)
         .accessibilityIdentifier("account-entry-submit")
     }
     private var primaryTitle: String {

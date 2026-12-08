@@ -573,6 +573,29 @@ private final class ScrollHistoryServer: Sendable {
         #expect(workspace.completionID == "article")
         #expect(workspace.readyCount == 0)
     }
+    @Test func pendingAnnotationChecksBackOffAndStopWhenNothingIsPending() async throws {
+        let transport = WorkspaceTransport()
+        let namespace = "workspace-test." + UUID().uuidString
+        defer { UserDefaults.standard.removeObject(forKey: "browser.annotations." + namespace); UserDefaults.standard.removeObject(forKey: "browser.recent." + namespace); UserDefaults.standard.removeObject(forKey: "browser.recent-web." + namespace); UserDefaults.standard.removeObject(forKey: "recent-access." + namespace) }
+        let workspace = BrowserWorkspaceModel(client: client(transport), namespace: namespace)
+        let details = try await workspace.client.documentDetails(textID: "article")
+        await workspace.imported(details.text, annotating: true)
+        workspace.visit(.home)
+        let start = Date()
+        await workspace.poll(now: start)
+        let checked = await transport.calls
+        await workspace.poll(now: start.addingTimeInterval(1))
+        #expect(await transport.calls == checked)
+        let hidden = try #require(workspace.nextPollDelay(now: start))
+        #expect(hidden >= .seconds(4))
+        await workspace.open(details.text)
+        let visible = try #require(workspace.nextPollDelay(now: start))
+        #expect(visible < hidden)
+        await workspace.poll(now: start.addingTimeInterval(AnnotationPoll.giveUpAfter + 1))
+        #expect(await transport.calls == checked + 1)
+        #expect(!workspace.hasPending)
+        #expect(workspace.nextPollDelay() == nil)
+    }
     @Test(arguments: ["article", "ebook"])
     func annotationCompletionUpdatesBookmarksAndPinsAcrossRelaunch(format: String) async throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)

@@ -536,9 +536,9 @@ public struct MobileClient: Sendable {
                                    etymology: definition.etymology, cognates: definition.cognates)
         )
     }
-    public func saveBrowserVocabulary(completionID: String) async throws -> SavedVocabulary {
-        let requestID = UUID().uuidString
-        return try await MutationRetry.run {
+    /// Repeating a `requestID` returns the word it already saved, so an unconfirmed save can be replayed safely.
+    public func saveBrowserVocabulary(completionID: String, requestID: String = UUID().uuidString) async throws -> SavedVocabulary {
+        try await MutationRetry.run {
             try mapped(try await client.browserVocabulary(body: .json(.init(completionId: completionID, requestId: requestID))).ok.body.json, to: SavedVocabulary.self)
         }
     }
@@ -761,9 +761,8 @@ public struct MobileClient: Sendable {
             try await client.ebookDefinitions(path: .init(textId: textID), body: .json(.init(quote: quote, context: context, offset: offset))).ok.body.application_x_hyphen_ndjson
         }
     }
-    public func saveEbookVocabulary(textID: String, completionID: String) async throws -> SavedVocabulary {
-        let requestID = UUID().uuidString
-        return try await MutationRetry.run {
+    public func saveEbookVocabulary(textID: String, completionID: String, requestID: String = UUID().uuidString) async throws -> SavedVocabulary {
+        try await MutationRetry.run {
             try mapped(try await client.ebookVocabulary(path: .init(textId: textID), body: .json(.init(completionId: completionID, requestId: requestID))).ok.body.json, to: SavedVocabulary.self)
         }
     }
@@ -813,9 +812,8 @@ public struct MobileClient: Sendable {
             continuation.onTermination = { _ in task.cancel() }
         }
     }
-    public func saveEbookAnnotation(textID: String, unitID: String, annotationID: String) async throws -> SavedVocabulary {
-        let requestID = UUID().uuidString
-        return try await MutationRetry.run {
+    public func saveEbookAnnotation(textID: String, unitID: String, annotationID: String, requestID: String = UUID().uuidString) async throws -> SavedVocabulary {
+        try await MutationRetry.run {
             try mapped(try await client.ebookAnnotationVocabulary(path: .init(textId: textID), body: .json(.init(unitId: unitID, annotationId: annotationID, requestId: requestID))).ok.body.json, to: SavedVocabulary.self)
         }
     }
@@ -836,9 +834,8 @@ public struct MobileClient: Sendable {
     private func definitionStream(body: @escaping @Sendable () async throws -> HTTPBody) -> AsyncThrowingStream<DefinitionEvent, Error> {
         DefinitionStreaming.events(body: body)
     }
-    @discardableResult public func save(selection: ReadingSelection, completionID: String?) async throws -> SavedVocabulary {
-        let requestID = UUID().uuidString
-        return try await MutationRetry.run {
+    @discardableResult public func save(selection: ReadingSelection, completionID: String?, requestID: String = UUID().uuidString) async throws -> SavedVocabulary {
+        try await MutationRetry.run {
             let result = try await client.vocabulary(path: .init(textId: selection.textID.rawValue), body: .json(.init(
                 occurrence: .init(textId: selection.textID.rawValue, revision: selection.revision, blockId: selection.blockID,
                     range: .init(location: selection.range.location, length: selection.range.length)), completionId: completionID, requestId: requestID))).ok.body.json

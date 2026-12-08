@@ -56,14 +56,12 @@ Annotation fields must remain readable in full, including in Shortcuts results. 
 
 ## Layout
 
-Use a 20 pt page inset for app content. Center long-form reading at up to 640 pt and text galleries at up to 880 pt. Use the available width on compact screens. Token dimensions use the format's `px` syntax and map to points in the native app.
+Use a 20 pt page inset for app content. Center long-form reading and My Bookmarks at up to 640 pt. Use the available width on compact screens. Token dimensions use the format's `px` syntax and map to points in the native app.
 
 ```yaml
 spacing:
   page-inset: 20px
-  card-inset: 14px
   reading-measure: 640px
-  gallery-measure: 880px
 ```
 
 ## Elevation & Depth
@@ -72,17 +70,11 @@ Keep paper content opaque. Use native Liquid Glass for floating controls over co
 
 ## Shapes
 
-Use circles for standalone floating icon controls and capsules for horizontal control groups. Use the shared radii for editorial cards. Let system controls and presentations keep their native shapes.
-
-```yaml
-rounded:
-  editorial-card: 46px
-  editorial-card-inner: 32px
-```
+Use circles for standalone floating icon controls and capsules for horizontal control groups. Let system controls, grouped lists and presentations keep their native shapes.
 
 ## Motion
 
-Keep native transitions and immediate touch feedback. Honor Reduce Motion and Reduce Transparency. Use the shared 160 ms fade where content needs an entrance.
+Keep native transitions and immediate touch feedback. Honor Reduce Motion and Reduce Transparency. Use the shared 160 ms fade where content needs an entrance. Confirm a completed save on its control: swap the symbol with the native replace effect and let the button swell and settle with a light spring, in step with the success haptic. Skip the swell under Reduce Motion.
 
 ## Voice & Content Strategy
 
@@ -90,7 +82,7 @@ Name the action or result in the user's terms. Keep implementation details out o
 
 ## Components
 
-- **Buttons and forms.** Use native controls, SF Symbols, visible disabled states, and accessible names for icon-only actions.
+- **Buttons and forms.** Use native controls, SF Symbols, visible disabled states, and accessible names for icon-only actions. Primary actions are solid ink finished with Liquid Glass: use `LeximoryProminentButtonStyle`: `.leximoryProminentText` for text buttons, `.leximoryProminent` for custom-sized capsules and `.leximoryProminentCircle` for icon circles. It paints the fill itself, so it stays solid under every system glass appearance; do not rely on tinted glass alone for a solid fill.
 - **Sheets and popovers.** Use native presentation. Apply `leximorySheetStyle()` for ordinary sheets with grouped content and 17 pt interface text.
 - **Inline loading.** Pair a small system activity indicator with a 15 pt supporting label. Keep its type role when the surrounding content changes.
 
@@ -98,7 +90,6 @@ Name the action or result in the user's terms. Keep implementation details out o
 components:
   reading-paper-light: {backgroundColor: "{colors.light.paper}", textColor: "{colors.light.reading-ink}"}
   reading-paper-dark: {backgroundColor: "{colors.dark.paper}", textColor: "{colors.dark.reading-ink}"}
-  editorial-card: {rounded: "{rounded.editorial-card}", padding: "{spacing.card-inset}"}
   sheet: {typography: "{typography.interface-body}"}
   inline-loading: {typography: "{typography.inline-loading}"}
 ```

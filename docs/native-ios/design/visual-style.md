@@ -16,8 +16,7 @@ Reserve 欣意吉祥宋 for fixed Chinese UI display copy: Home card and section
 
 | Role | Face | Default |
 | --- | --- | --- |
-| Library eyebrow | Urbanist | 12 pt, 1.2 tracking |
-| 我的文库 | 欣意吉祥宋 | 30 pt |
+| 我的书签 heading | 欣意吉祥宋 | 30 pt |
 | Library/text titles | EB Garamond with original Chill serif cascade | 20–36 pt by role |
 | English/French prose | Libre Baskerville | 18 pt phone, 20 pt wide |
 | Chinese prose | ChillDuanHeiSong | Bundled Regular and Bold OTF; choose Bold explicitly |
@@ -30,7 +29,7 @@ Use real prose italics. Scale with Dynamic Type; titles wrap and containers grow
 
 Interface rows use 17 pt body text. Group headers use 15 pt semibold secondary text; footers use 13 pt secondary text. Keep these roles explicit so a container body font cannot override the hierarchy. Interface typography scales in the local Dynamic Type environment. Headings, including empty-state headings such as 选择文库, use primary color. Supporting descriptions, metadata, and library language labels use secondary color. Preserve authored bold prose and dictionary headwords.
 
-`LeximoryLayout` owns measurements: 20 pt page inset, 640 pt article/library measure and 880 pt gallery measure. Library cards use 46 pt outer and 32 pt inner corners. Phones use compact text rows with newspaper thumbnails. Wide galleries show a featured cover and up to five supporting entries in landscape or three in portrait. Archived libraries are compact chips.
+`LeximoryLayout` owns measurements: 20 pt page inset and the 640 pt article and My Bookmarks measure.
 
 Article covers and wrapping titles scroll with the prose. Phone titles use 28 pt Garamond, wide titles 32 pt. A 22 pt toolbar title appears after the full title scrolls away. Article paper continues through the bottom safe area.
 
@@ -38,8 +37,8 @@ Article covers and wrapping titles scroll with the prose. Phone titles use 28 pt
 
 Use the wallpaper editor as the reference for general sheets. Preserve the native sheet background, navigation controls and corners. Do not cover it with a full-sheet paper fill or custom material. `leximorySheetStyle()` applies the scaled 17 pt interface font, neutral primary tint and native Form/List backgrounds and a visible phone grabber. Keep native grouped rows and feature-specific artwork, previews and button accents, with the original sage tint for the wallpaper photo button.
 
-Sheets whose changes already apply, or which only show information, use the shared top-right close button labeled 关闭 for accessibility. Closing must not imply that work is completed. Wallpaper, membership, privacy, article annotation activity and handwriting problems use this pattern. Match explicit close availability to interactive dismissal while an operation must finish.
+Sheets whose changes already apply, or which only show information, use the shared top-right close button labeled 关闭 for accessibility. Closing must not imply that work is completed. Account, wallpaper, membership, privacy, article annotation activity and handwriting problems use this pattern. Match explicit close availability to interactive dismissal while an operation must finish.
 
-Draft sheets use a leading xmark for cancel and a trailing checkmark for confirmation. Use the standard neutral toolbar glass for both glyphs. Give primary content actions such as subscribing their own prominent button when the sheet calls for it. Keep action-specific VoiceOver labels such as 取消, 创建, or 保存. The ad blocking checkmark reads 应用 or 应用并重新载入 according to the change. Disable Apply when nothing changed and there is no failed blocking policy to retry. The standalone full-text editor’s checkmark applies its text to the parent draft. The import review edits its draft directly and uses a checkmark labeled with the commit action. Short folder and shortcut editors can expand to the large detent for keyboard and larger type.
+Draft sheets use a leading xmark for cancel and a trailing checkmark for confirmation. Cancel uses the standard neutral toolbar glass. Confirmation uses `LeximorySheetConfirmButton`, the solid ink circle finished with Liquid Glass from DESIGN.md, which shows a spinner while saving; hide the toolbar's shared background behind it. Give primary content actions such as subscribing their own prominent button when the sheet calls for it. Keep action-specific VoiceOver labels such as 取消, 创建, or 保存. The ad blocking checkmark reads 应用 or 应用并重新载入 according to the change. Disable Apply when nothing changed and there is no failed blocking policy to retry. The standalone full-text editor’s checkmark applies its text to the parent draft. The import review edits its draft directly and uses a checkmark labeled with the commit action. Short folder and shortcut editors can expand to the large detent for keyboard and larger type.
 
 Keep paper reader popovers, annotation trays, and review overlays in their existing task-specific styles. This sheet treatment does not change persistence, draft cancellation or recovery behavior.

@@ -543,7 +543,7 @@ struct BrowserLoadFailureView: View {
                                 .fixedSize(horizontal: false, vertical: true)
                                 .frame(maxWidth: .infinity, minHeight: 26)
                         }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.leximoryProminentText)
                         .accessibilityIdentifier("browser-load-retry")
                         if let url = failure.url {
                             Button { openExternally(url) } label: {

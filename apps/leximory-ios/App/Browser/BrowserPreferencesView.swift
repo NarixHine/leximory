@@ -57,9 +57,9 @@ struct BrowserPreferencesView: View {
                     LeximorySheetCloseButton("取消") { dismiss() }.tint(.primary)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("完成", systemImage: "checkmark") { Task { await save() } }
-                        .labelStyle(.iconOnly).tint(.primary).disabled(busy || !loaded)
-                }
+                    LeximorySheetConfirmButton("完成", busy: busy) { Task { await save() } }
+                        .disabled(busy || !loaded)
+                }.sharedBackgroundVisibility(.hidden)
             }
             .task { await load() }
         }

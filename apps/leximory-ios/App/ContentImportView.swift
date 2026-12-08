@@ -129,8 +129,7 @@ struct ContentImportView: View {
                     else { Image(systemName: kind == 1 ? "arrow.up.doc" : "airplane") }
                     Text(busy && !savingBookmark ? "导入中" : (isText ? "生成" : "导入"))
                 }.frame(maxWidth: .infinity, minHeight: 48)
-                    .foregroundStyle(LeximoryPalette.paper).background(LeximoryPalette.ink, in: Capsule())
-            }.buttonStyle(.plain).accessibilityIdentifier("content-import-submit")
+            }.buttonStyle(.leximoryProminent).accessibilityIdentifier("content-import-submit")
         }.disabled(!valid || busy)
     }
     private func input(_ label: String, text: Binding<String>, lines: ClosedRange<Int>) -> some View {

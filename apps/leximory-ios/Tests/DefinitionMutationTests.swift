@@ -27,7 +27,7 @@ import LeximoryCore
         #expect(model.elaboration.text == "**岸边**的补充。")
         #expect(model.visibleDefinition == definition)
         #expect(model.elaborate { channel.stream } == nil)
-        let save = try #require(model.save { _ in try self.receipt() })
+        let save = try #require(model.save { _, _ in try self.receipt() })
         await save.value
         #expect(model.editor?.draft.note == definition)
     }
@@ -90,7 +90,7 @@ import LeximoryCore
         await model.generate { (channel.stream, nil) }
         #expect(model.visibleDefinition == Definition(lemma: "bank", definition: "河岸", etymology: "源自古英语", cognates: "bench"))
         #expect(model.isReady == false)
-        #expect(model.save { _ in throw URLError(.badURL) } == nil)
+        #expect(model.save { _, _ in throw URLError(.badURL) } == nil)
     }
     @Test func splitDelimitersNeverAppearInTheDefinition() {
         var previews: [Definition] = []
@@ -132,7 +132,7 @@ import LeximoryCore
         var events: [DefinitionEvent] = [.started("request"), .delta("request", "{{bank||bank||preview")]
         let stream = AsyncThrowingStream<DefinitionEvent, Error>(unfolding: { @MainActor in
             if !events.isEmpty { return events.removeFirst() }
-            model.requestSave { id in
+            model.requestSave { id, _ in
                 count += 1
                 #expect(model.visibleDefinition == self.definition)
                 writes.continuation.yield(id)
@@ -140,7 +140,7 @@ import LeximoryCore
             }
             #expect(model.saveState == .queued)
             #expect(count == 0)
-            model.requestSave { _ in Issue.record("Duplicate queued save"); return receipt }
+            model.requestSave { _, _ in Issue.record("Duplicate queued save"); return receipt }
             model.dismiss()
             return .completed("verified-receipt", self.definition)
         })
@@ -158,7 +158,7 @@ import LeximoryCore
         var events: [DefinitionEvent] = [.started("request"), .delta("request", "{{bank||bank||preview")]
         let stream = AsyncThrowingStream<DefinitionEvent, Error>(unfolding: { @MainActor in
             if !events.isEmpty { return events.removeFirst() }
-            model.requestSave { _ in writes += 1; throw URLError(.badURL) }
+            model.requestSave { _, _ in writes += 1; throw URLError(.badURL) }
             #expect(model.saveState == .queued)
             throw URLError(.networkConnectionLost)
         })
@@ -242,10 +242,10 @@ import LeximoryCore
         let model = DefinitionModel(embedded: definition)
         let receipt = try JSONDecoder().decode(SavedVocabulary.self, from: Data(#"{"id":"word","libraryId":"library"}"#.utf8))
         var calls = 0
-        let pending = model.save { _ in calls += 1; return receipt }
+        let pending = model.save { _, _ in calls += 1; return receipt }
         let task = try #require(pending)
         guard case .saving = model.saveState else { Issue.record("Save must begin immediately"); return }
-        let duplicate = model.save { _ in receipt }
+        let duplicate = model.save { _, _ in receipt }
         #expect(duplicate == nil)
         await task.value
         #expect(calls == 1)
@@ -253,20 +253,48 @@ import LeximoryCore
         #expect(model.editor?.draft.note == definition)
         #expect(model.savedWord?.id == "word")
     }
-    @Test func ambiguousSaveNeverAllowsDuplicateWrite() async throws {
-        let model = DefinitionModel(embedded: definition)
-        let pending = model.save { _ in throw URLError(.networkConnectionLost) }
-        let task = try #require(pending)
-        await task.value
-        guard case .uncertain = model.saveState else { Issue.record("Expected uncertain state"); return }
-        #expect(model.saveError != nil)
-        let duplicate = model.save { _ in throw URLError(.badURL) }
+    @Test func unconfirmedSaveRecoversSilentlyWithTheSameRequest() async throws {
+        let model = DefinitionModel(embedded: definition, saveRecoveryDelays: [.zero, .zero, .zero])
+        let receipt = try receipt()
+        var requests: [String] = []
+        let task = try #require(model.save { _, requestID in
+            requests.append(requestID)
+            if requests.count < 3 { throw URLError(.networkConnectionLost) }
+            return receipt
+        })
+        #expect(model.saveState == .saving)
+        let duplicate = model.save { _, _ in throw URLError(.badURL) }
         #expect(duplicate == nil)
+        await task.value
+        #expect(model.saveState == .saved)
+        #expect(model.saveError == nil)
+        #expect(requests == Array(repeating: model.saveRequestID, count: 3))
+    }
+    @Test func exhaustedRecoveryRestoresSaveAndRetriesTheSameRequest() async throws {
+        let model = DefinitionModel(embedded: definition, saveRecoveryDelays: [.zero])
+        var requests: [String] = []
+        let failed = try #require(model.save { _, requestID in
+            requests.append(requestID)
+            throw URLError(.networkConnectionLost)
+        })
+        await failed.value
+        guard case .idle = model.saveState else { Issue.record("Saving must become available again"); return }
+        #expect(model.saveError == "收藏未能完成，请重试。")
+        #expect(requests.count == 2)
+        let confirmed = try receipt()
+        let retry = try #require(model.save { _, requestID in
+            requests.append(requestID)
+            return confirmed
+        })
+        await retry.value
+        #expect(model.saveState == .saved)
+        #expect(model.saveError == nil)
+        #expect(Set(requests) == [model.saveRequestID])
     }
     @Test func definiteRejectionRestoresSaveAction() async throws {
         let model = DefinitionModel(embedded: definition)
         let failure = try JSONDecoder().decode(MobileFailure.self, from: Data(#"{"error":{"code":"unauthenticated","message":"请登录后继续。","retryable":false}}"#.utf8))
-        let pending = model.save { _ in throw failure }
+        let pending = model.save { _, _ in throw failure }
         let task = try #require(pending)
         await task.value
         guard case .idle = model.saveState else { Issue.record("Expected retryable UI"); return }
@@ -278,7 +306,7 @@ import LeximoryCore
     @Test func editDraftIsAvailableBeforeSaveReturnsAndSurvivesConfirmation() async throws {
         let model = DefinitionModel(embedded: definition)
         let channel = AsyncThrowingStream<SavedVocabulary, Error>.makeStream()
-        let saving = model.save { _ in
+        let saving = model.save { _, _ in
             for try await receipt in channel.stream { return receipt }
             throw URLError(.cancelled)
         }
@@ -296,7 +324,7 @@ import LeximoryCore
     @Test func editSubmittedDuringSaveWaitsForRealIdentity() async throws {
         let model = DefinitionModel(embedded: definition)
         let channel = AsyncThrowingStream<SavedVocabulary, Error>.makeStream()
-        let saving = model.save { _ in
+        let saving = model.save { _, _ in
             for try await receipt in channel.stream { return receipt }
             throw URLError(.cancelled)
         }
@@ -323,9 +351,9 @@ import LeximoryCore
         #expect(!editor.saving)
     }
     @Test(arguments: [false, true]) func failedCreationNeverSendsQueuedEditAndRetainsDraft(ambiguous: Bool) async throws {
-        let model = DefinitionModel(embedded: definition)
+        let model = DefinitionModel(embedded: definition, saveRecoveryDelays: [])
         let channel = AsyncThrowingStream<SavedVocabulary, Error>.makeStream()
-        let saving = model.save { _ in
+        let saving = model.save { _, _ in
             for try await receipt in channel.stream { return receipt }
             throw URLError(.cancelled)
         }
@@ -353,7 +381,7 @@ import LeximoryCore
         #expect(model.saveError != nil)
         if !ambiguous {
             let confirmed = try receipt("retry-id")
-            let retry = model.save { _ in confirmed }
+            let retry = model.save { _, _ in confirmed }
             await retry?.value
             #expect(model.editor === editor)
             #expect(editor.draft.definition == "河堤")

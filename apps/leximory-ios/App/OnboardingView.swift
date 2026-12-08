@@ -58,11 +58,8 @@ struct OnboardingView: View {
                     Image(systemName: "arrow.right").font(.body.weight(.medium))
                 }
                 .frame(maxWidth: .infinity).padding(.vertical, 18)
-                .foregroundStyle(LeximoryPalette.paper)
-                .background(LeximoryPalette.ink, in: Capsule())
-                .contentShape(Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.leximoryProminent)
             .accessibilityIdentifier("onboarding-start")
             .padding(.horizontal, 24).padding(.bottom, 16).padding(.top, 12)
             .frame(maxWidth: 524).frame(maxWidth: .infinity)

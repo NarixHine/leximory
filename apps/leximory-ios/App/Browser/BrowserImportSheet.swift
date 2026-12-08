@@ -191,12 +191,10 @@ struct BrowserImportSheet: View {
                 }
                 if path.isEmpty {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button(action: confirmImport) {
-                            if busy { ProgressView().accessibilityLabel("正在保存") }
-                            else { Label(file == nil && fullText ? "导入" : request.confirmation, systemImage: "checkmark").labelStyle(.iconOnly) }
-                        }.disabled(!valid || busy || extracting || (file == nil && fullText && !editor.ready) || sync?.online == false)
+                        LeximorySheetConfirmButton(file == nil && fullText ? "导入" : request.confirmation, busy: busy, action: confirmImport)
+                            .disabled(!valid || busy || extracting || (file == nil && fullText && !editor.ready) || sync?.online == false)
                             .accessibilityIdentifier("browser-import-submit")
-                    }
+                    }.sharedBackgroundVisibility(.hidden)
                 }
             }
             .navigationDestination(for: ImportStep.self) { step in
