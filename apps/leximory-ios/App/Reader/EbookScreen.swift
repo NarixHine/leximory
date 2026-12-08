@@ -225,7 +225,8 @@ struct EbookScreen: View {
             }
             if loading && !refreshingContent { ReadingLoadingIndicator("正在打开电子书").frame(maxWidth: .infinity, maxHeight: .infinity).background(LeximoryPalette.paper) }
             if let loadError {
-                LeximoryUnavailableView("暂时无法打开电子书", systemImage: "book.closed", message: loadError) { Button("重试") { Task { await load() } } }
+                LeximoryLoadFailureView(title: "暂时无法打开电子书", message: loadError,
+                    retry: .init(title: "重试", systemImage: "arrow.clockwise", identifier: "ebook-load-retry") { Task { await load() } })
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -598,6 +599,11 @@ struct EbookScreen: View {
         reader.rightToLeft = language == "Japanese"
         bookRequest = UUID(); reader.book = nil
         loading = true; refreshingContent = false; loadError = nil; reader.ready = false; reader.loadFailure = nil; data = nil
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--resource-load-failure-fixture") {
+            loading = false; loadError = "请检查网络后重试。"; return
+        }
+        #endif
         do {
             if let localInput {
                 reader.format = localInput.book.descriptor.format
@@ -657,7 +663,7 @@ struct EbookScreen: View {
             }
         } catch {
             if !Task.isCancelled {
-                loading = false; loadError = sync?.online == false ? "无法打开电子书，请连接网络后重试。" : "请检查网络后重试。"
+                loading = false; loadError = sync?.online == false ? "请连接网络后重试。" : "请检查网络后重试。"
             }
         }
     }

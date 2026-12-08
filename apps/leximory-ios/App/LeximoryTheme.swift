@@ -41,6 +41,99 @@ extension LeximoryUnavailableView where Actions == EmptyView {
     }
 }
 
+/// A first-load failure page for webpages, articles and ebooks. It continues the loading scene:
+/// the same lawn, with the cat come to rest, above a display title, a plain explanation and the
+/// corrective actions. The scene steps aside when the page is short or the type is very large.
+struct LeximoryLoadFailureView: View {
+    struct Action {
+        let title: String
+        let systemImage: String
+        let identifier: String
+        let perform: () -> Void
+    }
+
+    let title: String
+    let message: String
+    let retry: Action
+    var secondary: Action?
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.browserChromeHeight) private var chromeHeight
+
+    var body: some View {
+        GeometryReader { geometry in
+            let height = max(0, geometry.size.height - chromeHeight)
+            let sceneWidth = min(300, geometry.size.width * 0.66, height * 0.5)
+            ScrollView {
+                VStack(spacing: 0) {
+                    if sceneWidth >= 180 && !typeSize.isAccessibilitySize {
+                        scene(width: sceneWidth).padding(.bottom, 20)
+                    }
+                    Text(title)
+                        .displayFont(.title2)
+                        .foregroundStyle(.primary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(message)
+                        .interfaceFont(.body)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 8)
+                    VStack(spacing: 6) {
+                        Button(action: retry.perform) {
+                            Label(retry.title, systemImage: retry.systemImage)
+                                .interfaceFont(.body, semibold: true)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, minHeight: 26)
+                        }
+                        .buttonStyle(.leximoryProminentText)
+                        .accessibilityIdentifier(retry.identifier)
+                        if let secondary {
+                            Button(action: secondary.perform) {
+                                Label(secondary.title, systemImage: secondary.systemImage)
+                                    .interfaceFont(.body)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .frame(maxWidth: .infinity, minHeight: 44)
+                                    .contentShape(.rect)
+                            }
+                            .buttonStyle(.borderless)
+                            .foregroundStyle(.primary)
+                            .accessibilityIdentifier(secondary.identifier)
+                        }
+                    }
+                    .frame(maxWidth: 280)
+                    .padding(.top, 28)
+                }
+                .padding(.horizontal, LeximoryLayout.pageInset * 2)
+                .padding(.vertical, 24)
+                .frame(maxWidth: 480)
+                .frame(maxWidth: .infinity, minHeight: height)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .contentMargins(.bottom, chromeHeight, for: .scrollContent)
+        }
+        .modifier(LeximoryFadeIn())
+    }
+
+    private func scene(width: CGFloat) -> some View {
+        let height = width * 0.56
+        return ZStack {
+            Image(uiImage: UIImage(named: scheme == .dark ? "lawn-dark.png" : "lawn.png") ?? UIImage())
+                .resizable().scaledToFit()
+            if let image = CatFrames.frames[0] {
+                Image(uiImage: image).resizable().scaledToFit()
+                    .frame(width: width * 0.32, height: width * 0.32 * 256 / 469)
+                    .brightness(scheme == .dark ? -0.20 : 0)
+                    .position(x: width * 0.5, y: height * 0.6)
+            }
+        }
+        .frame(width: width, height: height)
+        .accessibilityHidden(true)
+    }
+}
+
 enum LeximoryLayout {
     static let pageInset: CGFloat = 20
     static let cardInset: CGFloat = 14

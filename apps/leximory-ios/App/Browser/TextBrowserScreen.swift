@@ -521,51 +521,18 @@ struct BrowserLoadFailureView: View {
     let openExternally: (URL) -> Void
     let retry: () -> Void
 
-    private var heading: Text {
-        if let host = failure.url?.host {
-            Text("未能打开 \(Text(host).fontWeight(.regular))")
-        } else {
-            Text("网页未能打开")
-        }
-    }
-
     var body: some View {
-        GeometryReader { geometry in
-            ScrollView {
-                ContentUnavailableView {
-                    Label { heading } icon: { Image(systemName: "globe") }
-                } description: {
-                    Text(failure.message)
-                } actions: {
-                    VStack(spacing: 8) {
-                        Button(action: retry) {
-                            Label("重新载入", systemImage: "arrow.clockwise")
-                                .fixedSize(horizontal: false, vertical: true)
-                                .frame(maxWidth: .infinity, minHeight: 26)
-                        }
-                        .buttonStyle(.leximoryProminentText)
-                        .accessibilityIdentifier("browser-load-retry")
-                        if let url = failure.url {
-                            Button { openExternally(url) } label: {
-                                Label("在 Safari 中打开", systemImage: "safari")
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .frame(maxWidth: .infinity, minHeight: 44)
-                                    .contentShape(.rect)
-                            }
-                            .buttonStyle(.borderless)
-                            .accessibilityIdentifier("browser-load-safari")
-                        }
-                    }
-                    .frame(maxWidth: 320)
-                }
-                .frame(minHeight: geometry.size.height)
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("browser-load-error")
-        }
-        .padding(.bottom, 88)
-        .background(Color(uiColor: .systemBackground).ignoresSafeArea())
+        let host = failure.url.flatMap(BrowserAddressDisplay.host)
+        LeximoryLoadFailureView(
+            title: host.map { "未能打开 \($0)" } ?? "网页未能打开",
+            message: failure.message,
+            retry: .init(title: "重新载入", systemImage: "arrow.clockwise", identifier: "browser-load-retry", perform: retry),
+            secondary: failure.url.map { url in
+                .init(title: "在 Safari 中打开", systemImage: "safari", identifier: "browser-load-safari") { openExternally(url) }
+            })
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("browser-load-error")
+        .background(LeximoryPalette.paper.ignoresSafeArea())
     }
 }
 

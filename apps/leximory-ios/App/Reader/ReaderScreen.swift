@@ -81,7 +81,8 @@ struct ReaderScreen: View {
             switch state {
             case .loading: ReadingLoadingIndicator("正在打开文章")
             case .failed(let message):
-                LeximoryUnavailableView("暂时无法打开文章", systemImage: "doc.text", message: message) { Button("重试") { loadAttempt += 1 } }
+                LeximoryLoadFailureView(title: "暂时无法打开文章", message: message,
+                    retry: .init(title: "重试", systemImage: "arrow.clockwise", identifier: "reader-load-retry") { loadAttempt += 1 })
             case .loaded(let snapshot):
                 ReadingTextView(document: snapshot.document, article: snapshot.header,
                     language: language, textID: article.id, jumpToEnd: jumpToEnd,
@@ -142,6 +143,9 @@ struct ReaderScreen: View {
             }
         }
         .onChange(of: workspaceDocument, initial: true) { _, details in
+            #if DEBUG
+            if Self.forcesLoadFailure { return }
+            #endif
             if let details { apply(details) }
         }
         .task(id: ReaderLoadRequest(textID: article.id, active: resourceActive, online: online, attempt: loadAttempt)) {
@@ -155,6 +159,10 @@ struct ReaderScreen: View {
             if !active { definition = nil }
         }
     }
+
+    #if DEBUG
+    private static var forcesLoadFailure: Bool { ProcessInfo.processInfo.arguments.contains("--resource-load-failure-fixture") }
+    #endif
 
     private func apply(_ details: RemoteDocument) {
         guard let document = details.document else { return }
@@ -212,6 +220,9 @@ struct ReaderScreen: View {
     }
 
     private func load() async {
+        #if DEBUG
+        if Self.forcesLoadFailure { state = .failed("请检查网络后重试。"); return }
+        #endif
         if workspace == nil, let cached = await client?.cachedDocument(textID: article.id.rawValue), !Task.isCancelled {
             apply(cached)
         }
@@ -219,7 +230,7 @@ struct ReaderScreen: View {
         if !online {
             if workspaceDocument?.document != nil { return }
             if case .loaded = state { return }
-            state = .failed("无法打开文章，请连接网络后重试。")
+            state = .failed("请连接网络后重试。")
             return
         }
         do {
@@ -249,7 +260,7 @@ struct ReaderScreen: View {
             }
             if workspaceDocument?.document != nil { return }
             if case .loaded = state { return }
-            state = .failed("无法打开文章，请检查网络后重试。")
+            state = .failed("请检查网络后重试。")
         }
     }
 }

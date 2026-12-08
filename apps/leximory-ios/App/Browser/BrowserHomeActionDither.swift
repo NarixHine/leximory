@@ -1,7 +1,8 @@
 import SwiftUI
 
+/// The printed dot sweep of a Home action tile. It draws only the dots: the tile paints its paper
+/// beneath, so a scaled or fractional-size tile never exposes an unpainted (black) opaque backing.
 struct BrowserHomeActionDither: View {
-    let paper: Color
     let ink: Color
     @Environment(\.displayScale) private var displayScale
 
@@ -18,8 +19,7 @@ struct BrowserHomeActionDither: View {
 
     var body: some View {
         let dotSize = max(1, (displayScale * 1.25).rounded()) / displayScale
-        return Canvas(opaque: true) { context, size in
-            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(paper))
+        return Canvas { context, size in
             let columns = size.width / dotSize
             let rows = size.height / dotSize
             guard columns > 0, rows > 0 else { return }

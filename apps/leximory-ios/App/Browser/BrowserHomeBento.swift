@@ -72,7 +72,7 @@ struct BrowserHomePanel<Content: View>: View {
     var body: some View {
         let dark = colorScheme == .dark
         let shape = RoundedRectangle(cornerRadius: 20)
-        let tint = dark ? Color(white: 0.14) : Color(white: 0.99)
+        let tint = dark ? Color(white: 0.12) : Color(white: 0.985)
         let solid = reduceTransparency || contrast == .increased
         let inkCenter = headingInkCenterAboveBaseline
 
@@ -104,12 +104,10 @@ struct BrowserHomePanel<Content: View>: View {
                     GlassEffectContainer(spacing: 0) {
                         Color.clear.glassEffect(.regular, in: shape)
                     }
-                    ZStack {
-                        HomeWallpaperGlassBackdrop(cornerRadius: 20, blurRadius: 14)
-                        shape.fill(tint.opacity(dark ? 0.42 : 0.60))
-                    }
-                    .compositingGroup()
-                    .opacity(0.84)
+                    // A dense frosted card: the wallpaper only tints it, so the content reads as paper.
+                    HomeWallpaperGlassBackdrop(cornerRadius: 20, blurRadius: 28)
+                    shape.fill(tint.opacity(dark ? 0.78 : 0.84))
+                    shape.strokeBorder(Color.white.opacity(dark ? 0.07 : 0.55), lineWidth: 0.75)
                 }
                 .clipShape(shape)
                 .allowsHitTesting(false)

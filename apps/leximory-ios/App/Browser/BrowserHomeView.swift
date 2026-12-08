@@ -243,11 +243,11 @@ struct BrowserHomeView: View {
                 .foregroundStyle(dark ? tone(action.darkLabel) : LeximoryPalette.ink)
                 .background {
                     let shape = RoundedRectangle(cornerRadius: radius)
-                    if contrast == .increased {
+                    ZStack {
                         shape.fill(paper)
-                    } else {
-                        BrowserHomeActionDither(paper: paper, ink: printedTone)
-                            .clipShape(shape)
+                        if contrast != .increased {
+                            BrowserHomeActionDither(ink: printedTone).clipShape(shape)
+                        }
                     }
                 }
                 .contentShape(.rect(cornerRadius: radius))
