@@ -13,6 +13,8 @@ struct AppRootView: View {
     @State private var incomingEbooks = IncomingEbookInbox()
     @State private var pendingText: TextID?
     @State private var pendingHome = false
+    @State private var pendingWebPage: URL?
+    @Environment(\.scenePhase) private var scenePhase
     private var fixtureClient: MobileClient? = nil
     init(fixturePlayback: PlaybackController) {
         self.fixturePlayback = fixturePlayback
@@ -65,10 +67,10 @@ struct AppRootView: View {
                 if ProcessInfo.processInfo.arguments.contains("--onboarding") {
                     WelcomeGate(session: session)
                 } else {
-                    AccountRoot(session: session, playback: livePlayback, incomingEbooks: incomingEbooks, pendingText: $pendingText, pendingHome: $pendingHome)
+                    AccountRoot(session: session, playback: livePlayback, incomingEbooks: incomingEbooks, pendingText: $pendingText, pendingHome: $pendingHome, pendingWebPage: $pendingWebPage)
                 }
                 #else
-                AccountRoot(session: session, playback: livePlayback, incomingEbooks: incomingEbooks, pendingText: $pendingText, pendingHome: $pendingHome)
+                AccountRoot(session: session, playback: livePlayback, incomingEbooks: incomingEbooks, pendingText: $pendingText, pendingHome: $pendingHome, pendingWebPage: $pendingWebPage)
                 #endif
             } else {
                 #if DEBUG && targetEnvironment(simulator)
@@ -105,8 +107,14 @@ struct AppRootView: View {
                     do { try await session.handleAuthCallback(url) }
                     catch { session.callbackFailure = "链接可能已失效，请重新发送确认邮件或重设密码邮件。" }
                 }
-            } else if SavedWordsWidgetLink.opensHome(url) { pendingHome = true }
+            } else if let page = BrowserShareLink.page(from: url) { pendingWebPage = page }
+            else if SavedWordsWidgetLink.opensHome(url) { pendingHome = true }
             else { pendingText = TextLink.textID(from: url, webURL: session.client.webURL) }
+        }
+        // A page shared while iOS declined to bring Leximory forward waits in the app group.
+        .onChange(of: scenePhase, initial: true) {
+            guard scenePhase == .active, session != nil, let page = BrowserShareInbox.take() else { return }
+            pendingWebPage = page
         }
     }
     #if DEBUG && targetEnvironment(simulator)
@@ -149,6 +157,7 @@ private struct AccountRoot: View {
     let incomingEbooks: IncomingEbookInbox
     @Binding var pendingText: TextID?
     @Binding var pendingHome: Bool
+    @Binding var pendingWebPage: URL?
     @Environment(\.scenePhase) private var scenePhase
     private var sheet: Binding<AccountRootSheet?> {
         Binding(get: {
@@ -168,10 +177,10 @@ private struct AccountRoot: View {
             case .restoring: ReadingLoadingIndicator("正在打开文库").frame(maxWidth: .infinity, maxHeight: .infinity)
             case .signedOut, .expired:
                 BrowserWorkspaceView(client: session.client, namespace: "local-guest", playback: playback,
-                    session: session, guest: session.guest, pendingText: $pendingText, pendingHome: $pendingHome, incomingEbooks: incomingEbooks)
+                    session: session, guest: session.guest, pendingText: $pendingText, pendingHome: $pendingHome, pendingWebPage: $pendingWebPage, incomingEbooks: incomingEbooks)
                     .environment(\.guestSession, session.guest)
                     .id("local-guest/\(session.generation)")
-            case .signedIn: BrowserWorkspaceView(client: session.client, namespace: session.state.accountID ?? "", playback: playback, session: session, pendingText: $pendingText, pendingHome: $pendingHome, incomingEbooks: incomingEbooks).id(session.generation)
+            case .signedIn: BrowserWorkspaceView(client: session.client, namespace: session.state.accountID ?? "", playback: playback, session: session, pendingText: $pendingText, pendingHome: $pendingHome, pendingWebPage: $pendingWebPage, incomingEbooks: incomingEbooks).id(session.generation)
             case .unavailable(let message):
                 LeximoryUnavailableView("暂时无法连接", systemImage: "wifi.exclamationmark", message: message) {
                     Button("重试") { Task { await session.restore() } }

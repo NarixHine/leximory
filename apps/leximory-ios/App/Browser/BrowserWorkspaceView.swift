@@ -11,6 +11,7 @@ struct BrowserWorkspaceView: View {
     var guest: GuestSession?
     @Binding var pendingText: TextID?
     @Binding var pendingHome: Bool
+    @Binding var pendingWebPage: URL?
     let incomingEbooks: IncomingEbookInbox?
     @State private var workspace: BrowserWorkspaceModel
     @State private var wallpapers: HomeWallpaperStore
@@ -51,8 +52,9 @@ struct BrowserWorkspaceView: View {
     @Environment(\.displayScale) private var displayScale
     @Namespace private var chromeNamespace
 
-    init(client: MobileClient, namespace: String, playback: PlaybackController, session: AccountSession? = nil, guest: GuestSession? = nil, pendingText: Binding<TextID?>, pendingHome: Binding<Bool> = .constant(false), incomingEbooks: IncomingEbookInbox? = nil, initialWorkspace: BrowserWorkspaceModel? = nil) {
+    init(client: MobileClient, namespace: String, playback: PlaybackController, session: AccountSession? = nil, guest: GuestSession? = nil, pendingText: Binding<TextID?>, pendingHome: Binding<Bool> = .constant(false), pendingWebPage: Binding<URL?> = .constant(nil), incomingEbooks: IncomingEbookInbox? = nil, initialWorkspace: BrowserWorkspaceModel? = nil) {
         self.client = client; self.playback = playback; self.session = session; self.guest = guest; _pendingText = pendingText; _pendingHome = pendingHome
+        _pendingWebPage = pendingWebPage
         self.incomingEbooks = incomingEbooks
         _workspace = State(initialValue: initialWorkspace ?? BrowserWorkspaceModel(client: client, namespace: namespace, localOnly: guest != nil))
         _wallpapers = State(initialValue: HomeWallpaperStore(namespace: namespace))
@@ -144,8 +146,8 @@ struct BrowserWorkspaceView: View {
         workspaceNavigation
         .ignoresSafeArea(keepsReadingViewport ? .keyboard : [], edges: .bottom)
         .overlay(alignment: .bottom) {
-                // Like Safari's, the collapsed pill settles a little lower than the full bar.
-                controls.padding(.horizontal, BrowserWorkspaceMeasure.horizontalInset).padding(.bottom, minimized ? 2 : 8)
+                controls.padding(.horizontal, BrowserWorkspaceMeasure.horizontalInset)
+                    .padding(.bottom, minimized ? BrowserChromeMetrics.compactBottom : BrowserChromeMetrics.fullBottom)
                     .opacity(finding ? 0 : 1).allowsHitTesting(!finding).accessibilityHidden(finding)
                     // Content keeps the full bar's clearance while it is collapsed, so pages, ebook
                     // pagination and floating reader controls never reflow as the bar steps aside.
@@ -271,6 +273,14 @@ struct BrowserWorkspaceView: View {
             finishEditing()
             workspace.visit(.home)
             pendingHome = false
+        }
+        // Pages shared from other apps open here; a shared Leximory article opens natively for its owner.
+        .task(id: pendingWebPage) {
+            guard let page = pendingWebPage else { return }
+            pendingWebPage = nil
+            if guest == nil, let id = TextLink.textID(from: page, webURL: client.webURL) { pendingText = id; return }
+            finishEditing()
+            workspace.openURL(page)
         }
     }
     private func openFile(_ file: BrowserEbookFile) throws {
@@ -470,14 +480,28 @@ struct BrowserWorkspaceView: View {
                     }
                 }
             }
+            // Holds More's place in the row; More itself is drawn in the overlay below.
             if !editingAddress && !minimized {
-                more.transition(.opacity.combined(with: .scale(scale: 0.6)))
+                Color.clear.frame(width: BrowserChromeMetrics.moreWidth, height: BrowserChromeMetrics.fullHeight)
+                    .accessibilityHidden(true)
             }
-        }.overlay(alignment: .topTrailing) {
-            if !editingAddress && !minimized {
-                annotationBadge.allowsHitTesting(false).accessibilityHidden(true)
-            }
-        }.frame(maxWidth: BrowserWorkspaceMeasure.maximumWidth).tint(.primary)
+        }
+        // More cannot join the glass container, so it cannot morph like its neighbours. It stays mounted over
+        // the row instead: trailing while the bar is full, centred once it collapses. The row itself shrinks
+        // into the pill, so More travels along the bar's real geometry into the pill's centre and back out,
+        // whatever the window width, Dynamic Type size or set of buttons.
+        .overlay(alignment: minimized ? .center : .trailing) {
+            let hidden = editingAddress || minimized
+            more
+                .overlay(alignment: .topTrailing) {
+                    annotationBadge.allowsHitTesting(false).accessibilityHidden(true)
+                }
+                .scaleEffect(hidden ? 0.3 : 1)
+                .opacity(hidden ? 0 : 1)
+                .allowsHitTesting(!hidden)
+                .accessibilityHidden(hidden)
+        }
+        .frame(maxWidth: BrowserWorkspaceMeasure.maximumWidth).tint(.primary)
             .animation(motion, value: editingAddress)
     }
     private var addressControl: some View {
@@ -500,11 +524,11 @@ struct BrowserWorkspaceView: View {
                         Text(LeximoryTypography.addressText(workspace.addressLabel, size: addressTextSize * (minimized ? 0.8 : 1)))
                             .lineLimit(1).truncationMode(.middle)
                             .contentTransition(.interpolate)
-                    }.frame(maxWidth: minimized ? nil : .infinity, minHeight: minimized ? 34 : 48).contentShape(Capsule())
+                    }.frame(maxWidth: minimized ? nil : .infinity, minHeight: minimized ? BrowserChromeMetrics.compactHeight : 48).contentShape(Capsule())
                 }.buttonStyle(.plain).accessibilityLabel("地址").accessibilityIdentifier("browser-address")
             }
         }.addressFont().padding(.horizontal, minimized ? 14 : 12)
-            .frame(maxWidth: minimized ? 260 : .infinity, minHeight: minimized ? 34 : 48)
+            .frame(maxWidth: minimized ? 260 : .infinity, minHeight: minimized ? BrowserChromeMetrics.compactHeight : 48)
             .simultaneousGesture(DragGesture(minimumDistance: 35).onEnded { value in
                 guard !editingAddress, abs(value.translation.width) > 60 else { return }
                 let distance = value.translation.width > 0 ? -1 : 1
@@ -595,7 +619,8 @@ struct BrowserWorkspaceView: View {
         #endif
     }
     private var moreLabel: some View {
-        Image(systemName: "ellipsis").font(.system(size: 17, weight: .medium)).frame(width: 44, height: 48).contentShape(Circle())
+        Image(systemName: "ellipsis").font(.system(size: 17, weight: .medium))
+            .frame(width: BrowserChromeMetrics.moreWidth, height: BrowserChromeMetrics.fullHeight).contentShape(Circle())
             .glassEffect(chromeGlass, in: .circle)
     }
     private var annotationActivityValue: String {
@@ -847,4 +872,13 @@ struct BrowserChromeScrollObserver: UIViewRepresentable {
             state = .failed
         }
     }
+}
+
+enum BrowserChromeMetrics {
+    static let moreWidth: CGFloat = 44
+    static let fullHeight: CGFloat = 48
+    static let compactHeight: CGFloat = 34
+    static let fullBottom: CGFloat = 8
+    /// Like Safari's, the collapsed pill settles a little lower than the full bar.
+    static let compactBottom: CGFloat = 2
 }

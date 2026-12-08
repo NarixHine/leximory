@@ -21,9 +21,14 @@ targets:
     Leximory:
         type: application
         platform: iOS
-        sources: [App, Shared]
+        sources:
+            - path: App
+            - path: Shared
+            - path: ShareExtension/BrowserShareLink.swift
         dependencies:
             - target: LeximoryWidgets
+              embed: true
+            - target: LeximoryShare
               embed: true
             - package: LeximoryCore
             - package: Supabase
@@ -134,6 +139,31 @@ targets:
                 UIAppFonts: [EBGaramond.ttf, Urbanist-Regular.ttf, ChillDuanHeiSongRegular.otf]
                 NSExtension:
                     NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    LeximoryShare:
+        type: app-extension
+        platform: iOS
+        sources: [ShareExtension]
+        settings:
+            base:
+                PRODUCT_BUNDLE_IDENTIFIER: com.leximory.reader.share
+                'PRODUCT_BUNDLE_IDENTIFIER[sdk=macosx*]': com.leximory.reader.mac.share
+                CODE_SIGN_ENTITLEMENTS: Leximory.entitlements
+                APPLICATION_EXTENSION_API_ONLY: YES
+                SKIP_INSTALL: YES
+                MARKETING_VERSION: 0.1.0
+                CURRENT_PROJECT_VERSION: 1
+        info:
+            path: ShareExtension/Info.plist
+            properties:
+                CFBundleDisplayName: Leximory
+                CFBundleDevelopmentRegion: zh_CN
+                CFBundleLocalizations: [zh-Hans]
+                NSExtension:
+                    NSExtensionPointIdentifier: com.apple.share-services
+                    NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+                    NSExtensionAttributes:
+                        NSExtensionActivationRule:
+                            NSExtensionActivationSupportsWebURLWithMaxCount: 1
     LeximoryTests:
         type: bundle.unit-test
         platform: iOS

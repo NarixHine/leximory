@@ -4,6 +4,10 @@
 
 Share a PDF or EPUB from Files or another app, then tap Leximory in the app row (under More if needed). Leximory opens the existing book review with an editable title and folder. Signed-out readers open files up to 4.5 MB locally, as with the in-app picker. Signed-in readers can import files up to 4.5 MB on the free plan and up to 15 MB with an active paid subscription. Incoming files wait through account restoration and an open import draft, preserving the original filename and contents.
 
+## Open web pages from the share sheet
+
+Share a web page from Safari or another app, then tap Leximory in the app row. Leximory comes forward and opens the page in its browser; a shared Leximory article link opens the article natively for signed-in readers. The `LeximoryShare` extension accepts one web URL, hands it to the app as `leximory://browse?url=…`, and finishes without interface of its own. If iOS declines to bring the app forward, the extension keeps the page in the `group.com.leximory.reader` app group for a day and asks the reader to open Leximory, which then opens the page.
+
 ### Larger ebook uploads
 
 When a free account tries to import or replace an ebook above 4.5 MB that fits within 15 MB, show one inline “升级” action that opens the existing membership sheet. Keep the file and draft so the reader can confirm the import or replacement after returning. Show size guidance alone for files over 15 MB. On the pricing page and in the membership sheet, list the limit alongside the other paid benefits.
