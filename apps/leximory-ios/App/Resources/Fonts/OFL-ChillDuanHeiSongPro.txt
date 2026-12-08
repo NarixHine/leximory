@@ -3,7 +3,8 @@ ChillDuanHeiSongBold.otf
 © 2023 ChillType, with Reserved Font Name 'DuanHei'.
 © 2017-2022 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.
 
-ChillDuanHeiSongProJP_Regular.otf
+LeximorySongJP-Regular.otf (Leximory Song JP), a Modified Version of 寒蝉端黑宋Pro JP 1.500
+that removes its mis-tagged GSUB mark feature; renamed because the original names are reserved.
 © 2023 ChillType, with Reserved Font Name 'DuanHei'.
 © 2017-2022 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.
 

@@ -922,7 +922,7 @@ struct ReadingTextView: UIViewRepresentable {
                 addSubview(label)
             }
             label.text = ruby.pronunciation
-            label.font = LeximoryTypography.face("ChillDuanHeiSongProJP_Regular", size: LeximoryPalette.readingFont.pointSize * 0.48)
+            label.font = LeximoryTypography.face("LeximorySongJP-Regular", size: LeximoryPalette.readingFont.pointSize * 0.48)
             let width = max(base.width, label.sizeThatFits(.zero).width)
             label.frame = CGRect(x: base.midX - width / 2, y: base.minY - label.font.lineHeight + 1,
                                  width: width, height: label.font.lineHeight)

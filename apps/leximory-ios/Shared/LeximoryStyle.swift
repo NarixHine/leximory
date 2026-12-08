@@ -20,10 +20,7 @@ enum LeximoryPalette {
     static let annotationSurface = Color(uiColor: adaptive(light: 0xFAFAFA, dark: 0x18181B))
     static let illustration = Color(uiColor: adaptive(light: 0x9CAEA1, dark: 0x878580))
 
-    static let annotationUnderlineUI: UIColor = {
-        let rgb: UInt32 = 0xD8D8A8
-        return adaptive(light: rgb, dark: rgb, lightAlpha: 0.85, darkAlpha: 0.75)
-    }()
+    static let annotationUnderlineUI = adaptive(light: 0x9DB840, dark: 0x8E9A62, lightAlpha: 1, darkAlpha: 0.75)
     static let annotationPressUI = adaptive(light: 0x5A715A, dark: 0xA1A1AA, lightAlpha: 0.15, darkAlpha: 0.24)
     static let evaluationPraiseUI = adaptive(light: 0xE0EADC, dark: 0x344238)
     static let evaluationCorrectionUI = adaptive(light: 0xF0E5C5, dark: 0x4B4330)
@@ -145,11 +142,11 @@ enum LeximoryTypography {
         let garamond = face(italic ? "EBGaramondItalic-Italic" : "EBGaramond-Regular", size: size)
         var cascade = [UIFontDescriptor(name: "AppleColorEmoji", size: size)]
         if language == "Japanese" {
-            cascade += ["ChillDuanHeiSongProJP_Regular", "ChillDuanHeiSongRegular"].map { UIFontDescriptor(name: $0, size: size) }
+            cascade += ["LeximorySongJP-Regular", "ChillDuanHeiSongRegular"].map { UIFontDescriptor(name: $0, size: size) }
         } else {
             cascade.append(UIFontDescriptor(name: "Fontquan-XinYiJiXiangSong-Regular", size: size)
                 .addingAttributes([.matrix: NSValue(cgAffineTransform: CGAffineTransform(scaleX: chineseDisplayScale, y: chineseDisplayScale))]))
-            cascade += ["ChillDuanHeiSongRegular", "ChillDuanHeiSongProJP_Regular"].map { UIFontDescriptor(name: $0, size: size) }
+            cascade += ["ChillDuanHeiSongRegular", "LeximorySongJP-Regular"].map { UIFontDescriptor(name: $0, size: size) }
         }
         return UIFont(descriptor: garamond.fontDescriptor.addingAttributes([.cascadeList: cascade]), size: size)
     }
@@ -171,11 +168,11 @@ enum LeximoryTypography {
         switch language {
         case "Chinese":
             return cascade(face(bold ? "ChillDuanHeiSongBold" : "ChillDuanHeiSongRegular", size: size),
-                           ["ChillDuanHeiSongProJP_Regular"], size: size)
+                           ["LeximorySongJP-Regular"], size: size)
         case "Japanese":
-            return cascade(face("ChillDuanHeiSongProJP_Regular", size: size), ["ChillDuanHeiSongRegular"], size: size)
+            return cascade(face("LeximorySongJP-Regular", size: size), ["ChillDuanHeiSongRegular"], size: size)
         default:
-            let cjk = [bold ? "ChillDuanHeiSongBold" : "ChillDuanHeiSongRegular", "ChillDuanHeiSongProJP_Regular"]
+            let cjk = [bold ? "ChillDuanHeiSongBold" : "ChillDuanHeiSongRegular", "LeximorySongJP-Regular"]
             if italic { return cascade(face("EBGaramondItalic-Italic", size: size), cjk, size: size) }
             var font = face("EBGaramond-Regular", size: size)
             let weight = bold ? proseBoldWeight : printInk ? printInkWeight : nil
@@ -195,7 +192,7 @@ enum LeximoryTypography {
 
     /// Definitions and headwords keep Libre Baskerville with the Chill serifs.
     static func annotationUI(_ size: CGFloat, language: String? = nil, bold: Bool = false) -> UIFont {
-        let name = language == "Japanese" ? "ChillDuanHeiSongProJP_Regular" : language == "Chinese" ? (bold ? "ChillDuanHeiSongBold" : "ChillDuanHeiSongRegular") : "LibreBaskerville-Regular"
+        let name = language == "Japanese" ? "LeximorySongJP-Regular" : language == "Chinese" ? (bold ? "ChillDuanHeiSongBold" : "ChillDuanHeiSongRegular") : "LibreBaskerville-Regular"
         var font = face(name, size: size)
         if bold, language != "Chinese",
            let descriptor = font.fontDescriptor.withSymbolicTraits(.traitBold) {
@@ -218,8 +215,8 @@ enum LeximoryTypography {
 
     static func addressFace(_ size: CGFloat, japanese: Bool = false) -> UIFont {
         let fallbacks = japanese
-            ? ["ChillDuanHeiSongProJP_Regular", "ChillDuanHeiSongRegular"]
-            : ["ChillDuanHeiSongRegular", "ChillDuanHeiSongProJP_Regular"]
+            ? ["LeximorySongJP-Regular", "ChillDuanHeiSongRegular"]
+            : ["ChillDuanHeiSongRegular", "LeximorySongJP-Regular"]
         return cascade(face("EBGaramond-Regular", size: size), fallbacks, size: size)
     }
 
@@ -266,8 +263,8 @@ enum LeximoryTypography {
     private static func addressCJK(_ size: CGFloat, japanese: Bool) -> UIFont {
         let scaled = size * addressGlyphScale
         return japanese
-            ? cascade(face("ChillDuanHeiSongProJP_Regular", size: scaled), ["ChillDuanHeiSongRegular"], size: scaled)
-            : cascade(face("ChillDuanHeiSongRegular", size: scaled), ["ChillDuanHeiSongProJP_Regular"], size: scaled)
+            ? cascade(face("LeximorySongJP-Regular", size: scaled), ["ChillDuanHeiSongRegular"], size: scaled)
+            : cascade(face("ChillDuanHeiSongRegular", size: scaled), ["LeximorySongJP-Regular"], size: scaled)
     }
 
     private static func containsKana(_ string: String) -> Bool {

@@ -142,7 +142,7 @@ struct BrowserEntry: Identifiable {
         case .review: "每日复习"
         case .reviewSession(let model):
             model.selection.date.split(separator: "-").suffix(2).joined(separator: "/") + " 每日复习"
-        case .web(let page): page.item?.title ?? page.url.host ?? "网页"
+        case .web(let page): page.item?.title ?? BrowserAddressDisplay.host(page.url) ?? "网页"
         case .document(let document): document.text.title
         }
     }
@@ -227,7 +227,7 @@ struct AnnotationActivity: Identifiable, Codable {
         if let id = current.textID { return documents[id]?.text.title ?? current.title }
         if case .web(let page) = current.resource {
             let liveURL = page.item != nil && page.item === browser.web.backForwardList.currentItem ? browser.url : nil
-            return (liveURL ?? page.url).host ?? "网页"
+            return BrowserAddressDisplay.host(liveURL ?? page.url) ?? "网页"
         }
         return current.title
     }
@@ -256,7 +256,7 @@ struct AnnotationActivity: Identifiable, Codable {
         }
         for visit in webVisits where visit.isRecent(at: now) {
             let page = visit.page
-            let fields = [page.title, page.url.host, page.url.absoluteString].compactMap { $0 }
+            let fields = [page.title, BrowserAddressDisplay.host(page.url), BrowserAddressDisplay.editable(page.url)].compactMap { $0 }
             guard let rank = fields.compactMap(score).min(by: { $0 < $1 }) else { continue }
             matches.append((.webpage(page), rank.0, rank.1, rank.2, matches.count))
         }
@@ -354,7 +354,7 @@ struct AnnotationActivity: Identifiable, Codable {
         case .web(let page):
             let url = page.url
             destination = .webpage(url, bookmarkID: page.bookmarkID)
-            title = (browser.url == url ? RecentWebpage.normalizedTitle(browser.title) : nil) ?? url.host ?? "网页"
+            title = (browser.url == url ? RecentWebpage.normalizedTitle(browser.title) : nil) ?? BrowserAddressDisplay.host(url) ?? "网页"
         case .document(let document):
             destination = .document(document.text)
             title = document.text.title

@@ -354,7 +354,7 @@ struct BrowserHomeView: View {
                 VStack(alignment: .leading, spacing: 5) {
                     if let page {
                         Button { openWebpage(page) } label: {
-                            recentRow(title: page.displayTitle, byline: page.url.host ?? "", identity: page.url.absoluteString) {
+                            recentRow(title: page.displayTitle, byline: BrowserAddressDisplay.host(page.url) ?? "", identity: page.url.absoluteString) {
                                 if let url = page.iconURL, let image = recentImages[url] {
                                     Image(uiImage: image).resizable().scaledToFit()
                                 } else {
@@ -363,7 +363,7 @@ struct BrowserHomeView: View {
                             }
                         }
                         .buttonStyle(BrowserHomeButtonStyle())
-                        .accessibilityLabel("\(page.displayTitle)，网页").accessibilityValue(page.url.host ?? "")
+                        .accessibilityLabel("\(page.displayTitle)，网页").accessibilityValue(BrowserAddressDisplay.host(page.url) ?? "")
                         .accessibilityIdentifier("browser-recent-webpage-" + page.url.absoluteString)
                         .contextMenu {
                             Button("从主页隐藏", systemImage: "eye.slash") { hideRecentWebpage(page) }
@@ -521,7 +521,7 @@ struct BrowserPinEditor: View {
         self.pin = pin
         self.save = save
         _title = State(initialValue: pin.title)
-        if case .webpage(let url, _) = pin.destination { _address = State(initialValue: url.absoluteString) }
+        if case .webpage(let url, _) = pin.destination { _address = State(initialValue: BrowserAddressDisplay.editable(url)) }
         else { _address = State(initialValue: "") }
     }
     private var isWebpage: Bool { if case .webpage = pin.destination { true } else { false } }

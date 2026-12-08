@@ -284,10 +284,32 @@ final class BrowserWebView: WKWebView {
     static func address(_ input: String) -> URL? {
         let input = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !input.isEmpty, !input.contains(where: \.isWhitespace),
-              let url = URL(string: input.contains("://") ? input : "https://" + input),
+              let url = URL(string: encodingInvalidCharacters(input.contains("://") ? input : "https://" + input)),
               ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
               url.host != nil, url.user == nil, url.password == nil else { return nil }
         return url
+    }
+    /// Percent-encodes what a URL cannot contain after its authority while keeping existing escapes,
+    /// as browsers do. Foundation would otherwise re-encode every `%` once any character needs
+    /// encoding, so a readable `?q=中%20文` would become `%E4%B8%AD%2520…`. The host is left to
+    /// Foundation, which applies IDNA.
+    private static func encodingInvalidCharacters(_ address: String) -> String {
+        guard let separator = address.range(of: "://") else { return address }
+        let afterScheme = address[separator.upperBound...]
+        let restStart = afterScheme.firstIndex(where: { "/?#".contains($0) }) ?? afterScheme.endIndex
+        let rest = Array(afterScheme[restStart...].unicodeScalars)
+        var encoded = String(address[..<restStart])
+        for (index, scalar) in rest.enumerated() {
+            if scalar == "%" {
+                let escape = index + 2 < rest.count && rest[index + 1].properties.isASCIIHexDigit && rest[index + 2].properties.isASCIIHexDigit
+                encoded += escape ? "%" : "%25"
+            } else if scalar.isASCII && scalar.value > 0x20 && scalar.value < 0x7F && !"\"<>[\\]^`{|}".unicodeScalars.contains(scalar) {
+                encoded.unicodeScalars.append(scalar)
+            } else {
+                encoded += String(scalar).utf8.map { String(format: "%%%02X", $0) }.joined()
+            }
+        }
+        return encoded
     }
     static func destination(_ input: String, engine: BrowserSearchEngine = .bing) -> URL? {
         let input = input.trimmingCharacters(in: .whitespacesAndNewlines)

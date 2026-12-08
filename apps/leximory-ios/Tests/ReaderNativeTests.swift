@@ -398,9 +398,9 @@ private struct AnnotationPopoverProbeView: View {
         let dark = UIColor(cgColor: try #require(marker.fillColor))
         var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
         #expect(dark.getRed(&red, green: &green, blue: &blue, alpha: &alpha))
-        #expect(abs(red - 216.0 / 255) < 0.001)
-        #expect(abs(green - 216.0 / 255) < 0.001)
-        #expect(abs(blue - 168.0 / 255) < 0.001)
+        #expect(abs(red - 142.0 / 255) < 0.001)
+        #expect(abs(green - 154.0 / 255) < 0.001)
+        #expect(abs(blue - 98.0 / 255) < 0.001)
         #expect(abs(alpha - 0.75) < 0.001)
         #expect(marker.path?.boundingBox == path)
         #expect(view.contentOffset == offset)
@@ -1044,12 +1044,12 @@ private struct AnnotationPopoverProbeView: View {
         #expect(UIFont(name: "EBGaramond-Regular", size: 36) != nil)
         #expect(LeximoryTypography.displayUI(38).fontName == "EBGaramond-Regular")
         #expect(UIFont(name: "EBGaramondItalic-Italic", size: 20) != nil)
-        #expect(UIFont(name: "ChillDuanHeiSongProJP_Regular", size: 29) != nil)
+        #expect(UIFont(name: "LeximorySongJP-Regular", size: 29) != nil)
         #expect(UIFont(name: "ChillDuanHeiSongRegular", size: 18) != nil)
         #expect(UIFont(name: "ChillDuanHeiSongBold", size: 18) != nil)
         #expect(LeximoryTypography.proseUI(18, language: "Chinese", bold: true).fontName == "ChillDuanHeiSongBold")
         #expect(LeximoryTypography.proseUI(18, language: "Chinese").fontName == "ChillDuanHeiSongRegular")
-        #expect(LeximoryTypography.proseUI(18, language: "Japanese").fontName == "ChillDuanHeiSongProJP_Regular")
+        #expect(LeximoryTypography.proseUI(18, language: "Japanese").fontName == "LeximorySongJP-Regular")
     }
 
     @Test func attributedTextKeepsCanonicalOffsetsAndEmbeddedDefinitions() throws {
@@ -1331,13 +1331,13 @@ private struct AnnotationLayoutProbeView: View {
 
     @Test func japaneseDisplayNeverUsesJixiangSong() {
         let names = fonts("東京カフェの本 Garamond", LeximoryTypography.displayUI(28, language: "Japanese"), language: "ja")
-        #expect(names.contains("ChillDuanHeiSongProJP_Regular"))
+        #expect(names.contains("LeximorySongJP-Regular"))
         #expect(names.contains("EBGaramond-Regular"))
         #expect(!names.contains { $0.contains("XinYiJiXiangSong") })
     }
 
     @Test(arguments: [("English", "EBGaramond-Regular"), ("French", "EBGaramond-Regular"),
-                      ("Chinese", "ChillDuanHeiSongRegular"), ("Japanese", "ChillDuanHeiSongProJP_Regular")])
+                      ("Chinese", "ChillDuanHeiSongRegular"), ("Japanese", "LeximorySongJP-Regular")])
     func proseLeadsWithTheLanguageFace(language: String, face: String) {
         let font = LeximoryTypography.proseUI(18, language: language)
         #expect(font.fontName == face)
@@ -1398,6 +1398,28 @@ private struct AnnotationLayoutProbeView: View {
             #expect(Bundle.main.url(forResource: name, withExtension: "ttf") == nil)
             #expect(UIFont(name: name, size: 20) == nil)
         }
+        #expect(Bundle.main.url(forResource: "ChillDuanHeiSongProJP_Regular", withExtension: "otf") == nil)
+        #expect(UIFont(name: "ChillDuanHeiSongProJP_Regular", size: 20) == nil)
+    }
+
+    /// Upstream 寒蝉端黑宋 JP applied its width and kanji alternates through a required `mark` feature.
+    @Test func japaneseSerifKeepsDefaultWidthsAndKanjiForms() throws {
+        let font = LeximoryTypography.proseUI(100, language: "Japanese")
+        let text = "剥（ご）A("
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: font]))
+        var shaped: [(glyph: CGGlyph, advance: CGFloat)] = []
+        for run in CTLineGetGlyphRuns(line) as! [CTRun] {
+            let count = CTRunGetGlyphCount(run)
+            var glyphs = [CGGlyph](repeating: 0, count: count), advances = [CGSize](repeating: .zero, count: count)
+            CTRunGetGlyphs(run, CFRange(), &glyphs); CTRunGetAdvances(run, CFRange(), &advances)
+            shaped += zip(glyphs, advances).map { ($0, $1.width) }
+        }
+        try #require(shaped.count == 6)
+        var characters = Array(text.utf16), mapped = [CGGlyph](repeating: 0, count: characters.count)
+        #expect(CTFontGetGlyphsForCharacters(font, &characters, &mapped, characters.count))
+        #expect(shaped.map(\.glyph) == mapped, "No substitution replaces the default glyphs")
+        #expect(shaped[1].advance == 100 && shaped[3].advance == 100, "Full-width brackets keep a full em")
+        #expect(shaped[4].advance < 80 && shaped[5].advance < 50, "ASCII stays proportional")
     }
 
     @Test func exportTypeSpecimen() throws {

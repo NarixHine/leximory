@@ -112,8 +112,8 @@ import WebKit
     func highlightTapsRetainIdentityAndColorsWithPublisherHeadings(japanese: Bool) async throws {
         let page = try #require(Bundle.main.url(forResource: "ebook-reader", withExtension: "html"))
         let book = try #require(Bundle.main.url(forResource: "reader-fixture", withExtension: "epub"))
-        let prose = try #require(Bundle.main.url(forResource: japanese ? "ChillDuanHeiSongProJP_Regular" : "LibreBaskerville", withExtension: japanese ? "otf" : "ttf"))
-        let display = try #require(Bundle.main.url(forResource: japanese ? "ChillDuanHeiSongProJP_Regular" : "EBGaramond", withExtension: japanese ? "otf" : "ttf"))
+        let prose = try #require(Bundle.main.url(forResource: japanese ? "LeximorySongJP-Regular" : "LibreBaskerville", withExtension: japanese ? "otf" : "ttf"))
+        let display = try #require(Bundle.main.url(forResource: japanese ? "LeximorySongJP-Regular" : "EBGaramond", withExtension: japanese ? "otf" : "ttf"))
         let config = WKWebViewConfiguration(); config.websiteDataStore = .nonPersistent()
         let probe = EbookBridgeProbe(); config.userContentController.add(probe, name: "reader")
         let web = WKWebView(frame: CGRect(x: 0, y: 0, width: 820, height: 1180), configuration: config)
@@ -452,7 +452,7 @@ import WebKit
         let reader = EbookReaderState(); let turns = EPUBPageTurn(web: web, reader: reader)
         defer { turns.stop(); window.isHidden = true; config.userContentController.removeScriptMessageHandler(forName: "reader") }
         web.navigationDelegate = probe; try await probe.load(web, url: page)
-        let font = try #require(Bundle.main.url(forResource: rightToLeft ? "ChillDuanHeiSongProJP_Regular":"LibreBaskerville", withExtension: rightToLeft ? "otf":"ttf"))
+        let font = try #require(Bundle.main.url(forResource: rightToLeft ? "LeximorySongJP-Regular":"LibreBaskerville", withExtension: rightToLeft ? "otf":"ttf"))
         let fontURL = "data:font/ttf;base64," + (try Data(contentsOf: font)).base64EncodedString()
         _ = try await web.callAsyncJavaScript("""
             const zip = await JSZip.loadAsync(Uint8Array.from(atob(bytes), c => c.charCodeAt(0)));
@@ -530,7 +530,7 @@ import WebKit
         }
         web.navigationDelegate = probe
         try await probe.load(web, url: page)
-        let font = try #require(Bundle.main.url(forResource: "ChillDuanHeiSongProJP_Regular", withExtension: "otf"))
+        let font = try #require(Bundle.main.url(forResource: "LeximorySongJP-Regular", withExtension: "otf"))
         let fontURL = "data:font/otf;base64," + (try Data(contentsOf: font)).base64EncodedString()
         let source = try #require(try await web.callAsyncJavaScript("""
             await window.openBook(bytes, '', fonts, theme, []);
@@ -585,7 +585,7 @@ import WebKit
         let turns = EPUBPageTurn(web: web, reader: reader)
         defer { turns.stop(); window.isHidden = true; config.userContentController.removeScriptMessageHandler(forName: "reader") }
         web.navigationDelegate = probe; try await probe.load(web, url: page)
-        let font = try #require(Bundle.main.url(forResource: rightToLeft ? "ChillDuanHeiSongProJP_Regular" : "LibreBaskerville", withExtension: rightToLeft ? "otf" : "ttf"))
+        let font = try #require(Bundle.main.url(forResource: rightToLeft ? "LeximorySongJP-Regular" : "LibreBaskerville", withExtension: rightToLeft ? "otf" : "ttf"))
         let fontURL = "data:font/ttf;base64," + (try Data(contentsOf: font)).base64EncodedString()
         reader.location = try await web.callAsyncJavaScript("""
             const zip = await JSZip.loadAsync(Uint8Array.from(atob(bytes), c => c.charCodeAt(0)));
@@ -686,7 +686,7 @@ import WebKit
         defer { window.isHidden = true; config.userContentController.removeScriptMessageHandler(forName: "reader") }
         web.navigationDelegate = probe
         try await probe.load(web, url: page)
-        let font = try #require(Bundle.main.url(forResource: japanese ? "ChillDuanHeiSongProJP_Regular" : "LibreBaskerville", withExtension: japanese ? "otf" : "ttf"))
+        let font = try #require(Bundle.main.url(forResource: japanese ? "LeximorySongJP-Regular" : "LibreBaskerville", withExtension: japanese ? "otf" : "ttf"))
         let fontURL = "data:font/ttf;base64," + (try Data(contentsOf: font)).base64EncodedString()
         _ = try await web.callAsyncJavaScript("""
             const archive = await JSZip.loadAsync(Uint8Array.from(atob(bytes), c => c.charCodeAt(0)));
@@ -776,7 +776,7 @@ import WebKit
         let environment = ProcessInfo.processInfo.environment
         guard let path = environment["LEXIMORY_EXAMPLE_EPUB"] ?? environment["TEST_RUNNER_LEXIMORY_EXAMPLE_EPUB"] else { return }
         let page = try #require(Bundle.main.url(forResource: "ebook-reader", withExtension: "html"))
-        let font = try #require(Bundle.main.url(forResource: "ChillDuanHeiSongProJP_Regular", withExtension: "otf"))
+        let font = try #require(Bundle.main.url(forResource: "LeximorySongJP-Regular", withExtension: "otf"))
         let config = WKWebViewConfiguration(); config.websiteDataStore = .nonPersistent()
         let probe = EbookBridgeProbe(); config.userContentController.add(probe, name: "reader")
         let web = WKWebView(frame: CGRect(x: 0, y: 0, width: 820, height: 1180), configuration: config)
@@ -828,7 +828,7 @@ import WebKit
     func japanesePaginationRubySelectionAndCancelledTurn(size: CGSize) async throws {
         let page = try #require(Bundle.main.url(forResource: "ebook-reader", withExtension: "html"))
         let book = try #require(Bundle.main.url(forResource: "japanese-fixture", withExtension: "epub"))
-        let font = try #require(Bundle.main.url(forResource: "ChillDuanHeiSongProJP_Regular", withExtension: "otf"))
+        let font = try #require(Bundle.main.url(forResource: "LeximorySongJP-Regular", withExtension: "otf"))
         let config = WKWebViewConfiguration(); config.websiteDataStore = .nonPersistent()
         let probe = EbookBridgeProbe(); config.userContentController.add(probe, name: "reader")
         let web = WKWebView(frame: CGRect(origin: .zero, size: size), configuration: config)
@@ -942,7 +942,7 @@ import WebKit
     func rotationKeepsTheSameTextVisible(japanese: Bool) async throws {
         let page = try #require(Bundle.main.url(forResource: "ebook-reader", withExtension: "html"))
         let book = try #require(Bundle.main.url(forResource: "japanese-fixture", withExtension: "epub"))
-        let font = try #require(Bundle.main.url(forResource: "ChillDuanHeiSongProJP_Regular", withExtension: "otf"))
+        let font = try #require(Bundle.main.url(forResource: "LeximorySongJP-Regular", withExtension: "otf"))
         let fontURL = "data:font/otf;base64," + (try Data(contentsOf: font)).base64EncodedString()
         let config = WKWebViewConfiguration(); config.websiteDataStore = .nonPersistent()
         let probe = EbookBridgeProbe(); config.userContentController.add(probe, name: "reader")
@@ -1045,7 +1045,7 @@ import WebKit
     @Test func resizingKeepsChapterPosition() async throws {
         let page = try #require(Bundle.main.url(forResource: "ebook-reader", withExtension: "html"))
         let book = try #require(Bundle.main.url(forResource: "japanese-fixture", withExtension: "epub"))
-        let font = try #require(Bundle.main.url(forResource: "ChillDuanHeiSongProJP_Regular", withExtension: "otf"))
+        let font = try #require(Bundle.main.url(forResource: "LeximorySongJP-Regular", withExtension: "otf"))
         let config = WKWebViewConfiguration(); config.websiteDataStore = .nonPersistent()
         let probe = EbookBridgeProbe(); config.userContentController.add(probe, name: "reader")
         let web = WKWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 844), configuration: config)

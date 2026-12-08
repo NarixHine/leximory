@@ -277,13 +277,13 @@ struct TextBrowserScreen: View {
                     .frame(maxWidth: .infinity).frame(height: 48)
             } else {
                 Button {
-                    address = browser.url?.absoluteString ?? ""
+                    address = browser.url.map(BrowserAddressDisplay.editable) ?? ""
                     withAnimation(motion) { editingAddress = true }
                 } label: {
                     HStack(spacing: 8) {
                         if browser.loading { ProgressView().controlSize(.small) }
                         else { Image(systemName: "globe").foregroundStyle(.secondary) }
-                        Text(LeximoryTypography.addressText(browser.url?.host ?? "输入网址或搜索", size: addressTextSize)).lineLimit(1)
+                        Text(LeximoryTypography.addressText(browser.url.flatMap(BrowserAddressDisplay.host) ?? "输入网址或搜索", size: addressTextSize)).lineLimit(1)
                     }.frame(maxWidth: .infinity, minHeight: 48).contentShape(Capsule())
                 }.buttonStyle(.plain).accessibilityLabel("地址").accessibilityIdentifier("browser-address")
             }
@@ -580,7 +580,7 @@ struct ExternalLinkConfirmation: ViewModifier {
             Button("取消", role: .cancel) { url = nil }
             Button("打开") { url = nil; openURL(destination) }
         } message: { destination in
-            Text(destination.host ?? destination.absoluteString)
+            Text(BrowserAddressDisplay.host(destination) ?? destination.absoluteString)
         }
     }
 }

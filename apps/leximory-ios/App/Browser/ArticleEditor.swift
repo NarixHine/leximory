@@ -121,7 +121,7 @@ struct ArticleEditorWebView: UIViewRepresentable {
                 let family: String
                 switch parent.language {
                 case "Chinese": family = "ChillDuanHeiSong, Songti SC, serif"
-                case "Japanese": family = "ChillDuanHeiSongProJP, Hiragino Mincho ProN, serif"
+                case "Japanese": family = "Leximory Song JP, Hiragino Mincho ProN, serif"
                 default: family = "Libre Baskerville, Georgia, serif"
                 }
                 Task {

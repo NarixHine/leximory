@@ -20,7 +20,8 @@ Use system backgrounds, grouped surfaces, primary and secondary labels, and sepa
 ```yaml
 colors:
   primary: "#5A715A"
-  annotation-underline: "#D8D8A8"
+  annotation-underline: "#9DB840"
+  annotation-underline-dark: "#8E9A62"
   light:
     paper: "#FFFFFF"
     reading-ink: "#434943"
@@ -49,7 +50,7 @@ Three families, chosen by what the copy does, not by how important it should loo
 - **Interface** sets rows, buttons, fields, menus, tabs, toolbars, group headers, footers, captions, metadata, topics, errors and inline loading. Library or text names inside a row, picker, chip or recent item are interface too: a list is a list, whatever it contains.
 - **Display** sets page, sheet and navigation titles; library and text titles on cards and reader headers; Home card and panel headings; empty-state titles; slogans; hero numerals; and the only caption on an otherwise empty loading page. Keep it to a line or two. A control takes display type only as an accent for Leximory's signature actions: Home cards, and 猫忆查 and 荧光笔 in the selection menu.
 - **Prose** sets articles and EPUBs, passages quoted from texts, saved words, the learner's own writing, and introductory paragraphs. Latin-script languages lead with Garamond. Chinese and Japanese lead with 寒蝉端黑宋, so CJK punctuation keeps its full width, as in EPUB.
-- **Annotations keep their own type**: Libre Baskerville with 寒蝉端黑宋 for definitions, headwords and review word pills, Source Code Pro for IPA and code.
+- **Annotations keep their own type**: Libre Baskerville with 寒蝉端黑宋 for definitions, headwords and review exercises (word pills, prompts, the keyword, answers and the composer), Source Code Pro for IPA and code. Its open forms stay legible at the 15–18 pt these surfaces use, where Garamond turns faint.
 - **The address bar keeps its serif**: Garamond with 寒蝉端黑宋 at 18 pt for the label, placeholder and input, and 17 pt for autocomplete. Han, CJK punctuation and full-width forms set at 85% to match Garamond's optical size. A string with kana takes 寒蝉端黑宋 JP, and its kana shrink too, except in autocomplete. Marked and committed IME text keep one size.
 
 Content passes its library language. Japanese display copy swaps 吉祥宋 for 寒蝉端黑宋 JP, since 吉祥宋 has no kana. Characters outside 吉祥宋's GB 2312 set fall back to 寒蝉端黑宋, keeping serif with serif.

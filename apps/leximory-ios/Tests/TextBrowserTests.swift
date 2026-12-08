@@ -299,7 +299,7 @@ import Network
             let runs = CTLineGetGlyphRuns(CTLineCreateWithAttributedString(kanji)) as! [CTRun]
             let run = try #require(runs.first)
             let font = try #require((CTRunGetAttributes(run) as NSDictionary)[kCTFontAttributeName] as? UIFont)
-            #expect(font.fontName == (kana.isEmpty ? "ChillDuanHeiSongRegular" : "ChillDuanHeiSongProJP_Regular"))
+            #expect(font.fontName == (kana.isEmpty ? "ChillDuanHeiSongRegular" : "LeximorySongJP-Regular"))
             let placeholder = try #require(field.attributedPlaceholder)
             let placeholderFont = try #require(placeholder.attribute(.font, at: 0, effectiveRange: nil) as? UIFont)
             #expect(abs(placeholderFont.pointSize - base * 0.85) < 0.001)
@@ -653,4 +653,100 @@ private final class BrowserLinkRedirectServer: Sendable {
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { continuation?.resume(); continuation = nil }
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) { continuation?.resume(throwing: error); continuation = nil }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) { continuation?.resume(throwing: error); continuation = nil }
+}
+
+@MainActor @Suite struct BrowserAddressDisplayTests {
+    private func editable(_ string: String) throws -> String {
+        BrowserAddressDisplay.editable(try #require(URL(string: string)))
+    }
+
+    @Test(arguments: [
+        ("https://www.google.com/search?q=%E4%B8%AD%E6%96%87&hl=zh-CN", "https://www.google.com/search?q=中文&hl=zh-CN"),
+        ("https://www.bing.com/search?q=%e6%97%a5%e6%9c%ac%e8%aa%9e", "https://www.bing.com/search?q=日本語"),
+        ("https://zh.wikipedia.org/wiki/%E7%8C%AB#%E5%8E%86%E5%8F%B2", "https://zh.wikipedia.org/wiki/猫#历史"),
+        ("https://fr.wikipedia.org/wiki/Caf%C3%A9", "https://fr.wikipedia.org/wiki/Café"),
+        ("https://example.com/%F0%9F%90%88", "https://example.com/🐈"),
+    ])
+    func encodedTextReadsAsItsCharacters(encoded: String, readable: String) throws {
+        #expect(try editable(encoded) == readable)
+    }
+
+    /// Escapes whose decoding would change the URL's structure or hide what it says stay encoded.
+    @Test(arguments: [
+        "https://a.com/a%2Fb?x=1%26y%3D2&z=%23%25%2B%3F",           // ASCII delimiters
+        "https://a.com/?q=a%20b%E3%80%80c",                         // spaces, ideographic space
+        "https://a.com/%E2%80%AEtxt.exe%E2%80%8B%EF%BB%BF",         // bidi override, zero-width characters
+        "https://a.com/%D8%B9%D8%B1%D8%A8%D9%8A?q=%D7%A9%D7%9C%D7%95%D7%9D", // right-to-left scripts
+        "https://a.com/%E2%88%95google.com%EF%BC%8F%E3%80%82%EF%BC%8E", // slash and full-stop look-alikes
+        "https://a.com/%F0%9F%94%92secure",                         // lock
+        "https://a.com/%CC%B8%2F%CC%81",                            // combining marks on delimiters
+        "https://a.com/%E4%B8?x=%C0%AF&y=%ED%A0%80&z=%FF",          // invalid UTF-8
+        "https://a.com/%EE%80%80%F3%A0%80%81",                      // private use, tag characters
+    ])
+    func unsafeOrAmbiguousEscapesStayEncoded(url: String) throws {
+        #expect(try editable(url) == url)
+    }
+
+    @Test func mixedEscapesDecodeOnlyTheSafeCharacters() throws {
+        #expect(try editable("https://a.com/s?q=%E4%B8%AD%20%E6%96%87%2B1&x=%E2%80%8B%E7%8C%AB")
+                == "https://a.com/s?q=中%20文%2B1&x=%E2%80%8B猫")
+    }
+
+    @Test(arguments: [("https://例子.中国/路径", "https://例子.中国/路径", "例子.中国"),
+                      ("https://日本語.jp/", "https://日本語.jp/", "日本語.jp"),
+                      ("https://bücher.de/", "https://bücher.de/", "bücher.de"),
+                      ("https://한국.kr/", "https://한국.kr/", "한국.kr")])
+    func internationalDomainsReadInUnicode(input: String, readable: String, host: String) throws {
+        let url = try #require(URL(string: input))
+        #expect(url.host?.hasPrefix("xn--") == true)
+        #expect(BrowserAddressDisplay.editable(url) == readable)
+        #expect(BrowserAddressDisplay.host(url) == host)
+    }
+
+    /// Spoofs stay in punycode: whole-script Cyrillic look-alikes, Latin mixed with Cyrillic or Greek, IPA letters.
+    @Test(arguments: ["https://аррӏе.com/", "https://раураӏ.com/", "https://аpple.com/", "https://gοοgle.com/",
+                      "https://ɡoogle.com/", "https://عربي.example/"])
+    func spoofableDomainsStayInPunycode(input: String) throws {
+        let url = try #require(URL(string: input))
+        let host = try #require(url.host)
+        #expect(host.contains("xn--"))
+        #expect(BrowserAddressDisplay.host(url) == host)
+        #expect(BrowserAddressDisplay.editable(url).contains(host))
+    }
+
+    @Test(arguments: [
+        "https://www.google.com/search?q=%E4%B8%AD%E6%96%87&hl=zh-CN", "https://xn--fsqu00a.xn--fiqs8s/%E8%B7%AF?q=%e4%b8%ad#%E7%89%87",
+        "https://a.com:8443/%F0%9F%90%88?q=%E2%80%8B%E7%8C%AB%20", "https://a.com/a%2Fb?x=1%26y%3D2", "http://[::1]:8080/%E7%8C%AB",
+        "https://user@a.com/%E7%8C%AB",
+    ])
+    func readableAddressSubmitsTheSameURL(url: String) throws {
+        let original = try #require(URL(string: url))
+        let shown = BrowserAddressDisplay.editable(original)
+        if let submitted = TextBrowserModel.destination(shown) {
+            #expect(submitted.absoluteString.uppercased() == original.absoluteString.uppercased())
+        } else {
+            // Addresses the browser does not accept are shown exactly as they are.
+            #expect(shown == original.absoluteString)
+        }
+    }
+
+    /// Typed or edited addresses keep their escapes when other characters need encoding.
+    @Test(arguments: [
+        ("https://a.com/s?q=中%20文%2B1", "https://a.com/s?q=%E4%B8%AD%20%E6%96%87%2B1"),
+        ("a.com/100%?x=%zz&y=猫", "https://a.com/100%25?x=%25zz&y=%E7%8C%AB"),
+        ("https://a.com/a|b?q=%E7%8C%AB", "https://a.com/a%7Cb?q=%E7%8C%AB"),
+        ("https://例子.中国/a%20b#猫", "https://xn--fsqu00a.xn--fiqs8s/a%20b#%E7%8C%AB"),
+        ("https://www.google.com/search?q=hello%20world", "https://www.google.com/search?q=hello%20world"),
+    ])
+    func addressesEncodeOnlyWhatNeedsEncoding(input: String, expected: String) {
+        #expect(TextBrowserModel.address(input)?.absoluteString == expected)
+    }
+
+    @Test func punycodeMatchesRFC3492Samples() {
+        #expect(Punycode.decode("fsqu00a") == "例子")
+        #expect(Punycode.decode("bcher-kva") == "bücher")
+        #expect(Punycode.decode("ihqwcrb4cv8a8dqg056pqjye") == "他们为什么不说中文")
+        #expect(Punycode.decode("not valid!") == nil)
+        #expect(Punycode.decode("99999999999999999999") == nil)
+    }
 }

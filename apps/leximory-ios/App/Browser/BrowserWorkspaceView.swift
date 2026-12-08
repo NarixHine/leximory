@@ -585,7 +585,7 @@ struct BrowserWorkspaceView: View {
             .buttonStyle(.plain).accessibilityLabel(title)
     }
     private func beginEditing() {
-        if case .web(let page) = workspace.current.resource { address = page.url.absoluteString } else { address = "" }
+        if case .web(let page) = workspace.current.resource { address = BrowserAddressDisplay.editable(page.url) } else { address = "" }
         addressQuery = address
         withAnimation(motion) { editingAddress = true }
     }

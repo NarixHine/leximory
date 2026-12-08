@@ -99,7 +99,7 @@ Use the lawn and cat together for spacious loading scenes, at 80% width up to 56
 
 EPUB selection uses WebKit gestures, handles, and the system edit menu. Leximory adds learning actions and reads the selected range. See [Reading and ebooks](../../docs/native-ios/design/reading.md) for selection, typography, and annotation details.
 
-Static annotations highlight on touch-down and open on touch-up, anchored to the selected line. Use a native fitted popover on iPhone and iPad, with a maximum 400 pt measure and 24 pt insets. Keep actions below the definition. Annotated words in articles and ebooks use thin, translucent pale yellow underlines fitted to each line.
+Static annotations highlight on touch-down and open on touch-up, anchored to the selected line. Use a native fitted popover on iPhone and iPad, with a maximum 400 pt measure and 24 pt insets. Keep actions below the definition. Annotated words in articles and ebooks use thin, yellow-green underlines fitted to each line.
 
 Dynamic definitions overlay the reader in a top-anchored card. Content determines height, capped at 78% of the viewport. Use 36 pt corners and the web's drawer easing. Drag upward or tap outside to dismiss; downward dragging resists. Streaming must preserve the reading viewport and offset.
 

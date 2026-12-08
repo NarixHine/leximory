@@ -94,10 +94,10 @@ import LeximoryCore
         let darkColor = UIColor(cgColor: try #require(line.strokeColor))
         var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
         #expect(darkColor.getRed(&red, green: &green, blue: &blue, alpha: &alpha))
-        #expect(abs(red * 255 - 48) < 1)
-        #expect(abs(green * 255 - 48) < 1)
-        #expect(abs(blue * 255) < 1)
-        #expect(abs(alpha - 0.756) < 0.001)
+        #expect(abs(red * 255 - 102) < 1)
+        #expect(abs(green * 255 - 114) < 1)
+        #expect(abs(blue * 255 - 58) < 1)
+        #expect(abs(alpha - 0.75) < 0.001)
         #expect(line.superlayer === surface.layer)
         window.overrideUserInterfaceStyle = .light
         try await wait { line.strokeColor == lightColor }
@@ -274,10 +274,10 @@ import LeximoryCore
         #expect(result["tapped"] as? Bool == true)
         #expect(result["highlightTapped"] as? Bool == true)
         #expect(result["immediateFeedback"] as? Bool == true)
-        #expect(result["lightColor"] as? [Double] == [216, 216, 168, 0.85])
-        #expect(result["darkColor"] as? [Double] == [216, 216, 168, 0.75])
+        #expect(result["lightColor"] as? [Double] == [157, 184, 64, 1])
+        #expect(result["darkColor"] as? [Double] == [142, 154, 98, 0.75])
         #expect(result["darkPress"] as? [Double] == [161, 161, 170, 0.24])
-        #expect(result["restoredColor"] as? [Double] == [216, 216, 168, 0.85])
+        #expect(result["restoredColor"] as? [Double] == [157, 184, 64, 1])
         #expect(result["appearancePreservesStroke"] as? Bool == true)
         #expect(result["survivesHighlightRemoval"] as? Bool == true)
         #expect(result["visible"] as? Bool == true)

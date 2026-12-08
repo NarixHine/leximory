@@ -17,7 +17,7 @@ struct ReviewAnnotatedAnswer: View {
                     Text(note.title).displayFont(.headline)
                         .foregroundStyle(ReviewStyle.word)
                         .accessibilityAddTraits(.isHeader)
-                    Text(note.original).font(LeximoryTypography.prose(20, language: language))
+                    Text(note.original).font(LeximoryTypography.annotation(ReviewStyle.promptSize, language: language))
                     AnnotationMarkdownText(content: note.content, size: 17, language: language)
                 }.padding(24).frame(idealWidth: 320, maxWidth: 360)
                     .presentationCompactAdaptation(.popover)
@@ -34,9 +34,9 @@ struct ReviewAnnotatedAnswer: View {
     }
     private var attributed: NSAttributedString {
         let paragraph = NSMutableParagraphStyle()
-        paragraph.lineSpacing = 8
+        paragraph.lineSpacing = 3
         let value = NSMutableAttributedString(string: content, attributes: [
-            .font: LeximoryTypography.proseUI(18 * scale, language: language),
+            .font: LeximoryTypography.annotationUI(ReviewStyle.answerSize * scale, language: language),
             .foregroundColor: LeximoryPalette.readingInkUI, .paragraphStyle: paragraph
         ])
         func highlight(_ original: String, color: UIColor, url: String) {

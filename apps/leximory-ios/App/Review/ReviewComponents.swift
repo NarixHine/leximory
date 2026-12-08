@@ -4,6 +4,9 @@ enum ReviewStyle {
     static let symbol = "text.rectangle"
     static let filledSymbol = "text.rectangle.fill"
     static let timelineGap: CGFloat = 8
+    /// Exercise text uses the annotation faces, whose open forms stay legible at these sizes.
+    static let promptSize: CGFloat = 18
+    static let answerSize: CGFloat = 17
 
     // Exercises follow the web's muted vocabulary palette.
     static let word = color(0x455745, 0xCECDC3)
