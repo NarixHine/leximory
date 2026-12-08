@@ -4,6 +4,10 @@ enum ReviewStyle {
     static let symbol = "text.rectangle"
     static let filledSymbol = "text.rectangle.fill"
     static let timelineGap: CGFloat = 8
+    /// Space between date groups.
+    static let dayGap: CGFloat = 20
+    /// Vertical padding inside each review row's touch target; the visible gap between rows is twice this.
+    static let progressRowInset: CGFloat = 6
     /// Exercise text uses the annotation faces, whose open forms stay legible at these sizes.
     static let promptSize: CGFloat = 18
     static let answerSize: CGFloat = 17
@@ -11,7 +15,6 @@ enum ReviewStyle {
     // Exercises follow the web's muted vocabulary palette.
     static let word = color(0x455745, 0xCECDC3)
     static let segment = color(0xE7ECE7, 0x3F3F46)
-    static let composer = LeximoryPalette.cover
     static let success = LeximoryPalette.sage
 
     private static func color(_ light: UInt32, _ dark: UInt32) -> Color {
@@ -77,7 +80,7 @@ struct ReviewProgressRow: View {
                 }
             }
         }
-        .padding(.vertical, ReviewStyle.timelineGap / 2)
+        .padding(.vertical, ReviewStyle.progressRowInset)
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(.rect)
     }

@@ -109,9 +109,12 @@ struct EbookBookmarkColorRequest: Equatable {
         if point.x > pageBounds.maxX { return true }
         return nil
     }
+    /// Counts page turns the reader asked for, so surrounding chrome can step aside while reading.
+    var pageTurns = 0
     func navigate(_ action: String, value: String? = nil) {
         selection = nil
         menuSelection = nil
+        if action == "next" || action == "previous" { pageTurns += 1 }
         command = (UUID(), action, value)
     }
 }

@@ -117,13 +117,12 @@ struct ReviewExerciseView: View {
             }.labelStyle(ReviewHeadingLabelStyle()).foregroundStyle(ReviewStyle.word)
                 .accessibilityAddTraits(.isHeader)
             if let translation {
-                AnnotationMarkdownText(content: translation.prompt, size: ReviewStyle.promptSize, language: "Chinese")
-                // The word to use, drawn like the lawn pill that opened this exercise.
-                Text(translation.keyword)
-                    .font(LeximoryTypography.annotation(15, language: learningLanguage)).foregroundStyle(ReviewStyle.word)
-                    .padding(.horizontal, 12).padding(.vertical, 3)
-                    .overlay { Capsule().strokeBorder(ReviewStyle.segment, lineWidth: 1) }
-                    .accessibilityLabel("要用到的词：\(translation.keyword)")
+                // The word to use follows the sentence; only the instruction around it recedes.
+                AnnotationMarkdownText(content: translation.prompt, size: ReviewStyle.promptSize, language: "Chinese", trailing: [
+                    AnnotationTrailingRun(text: "（使用 ", language: "Chinese", secondary: true),
+                    AnnotationTrailingRun(text: translation.keyword, language: learningLanguage),
+                    AnnotationTrailingRun(text: " 翻译）", language: "Chinese", secondary: true)
+                ])
             } else {
                 AnnotationMarkdownText(content: conversation?.prompt ?? "", size: ReviewStyle.promptSize, language: learningLanguage)
                 if let keywords = conversation?.keywords, !keywords.isEmpty {
@@ -170,13 +169,13 @@ struct ReviewExerciseView: View {
             Button(action: submit) {
                 Group {
                     if model.submitting || model.awaitingConfirmation { ProgressView().tint(LeximoryPalette.paper) }
-                    else { Image(systemName: "arrow.up").font(.system(size: 16)) }
-                }.foregroundStyle(LeximoryPalette.paper).frame(width: 32, height: 32)
-                    .background(ReviewStyle.word, in: .circle).frame(width: 44, height: 44)
-            }.buttonStyle(.plain).disabled(!canSubmit).opacity(canSubmit ? 1 : 0.4).accessibilityLabel("提交")
-        }.padding(12).frame(maxWidth: 640)
-            .background(ReviewStyle.composer, in: .rect(cornerRadius: 32))
-            .overlay { RoundedRectangle(cornerRadius: 32).strokeBorder(ReviewStyle.segment, lineWidth: 1) }
+                    else { Image(systemName: "arrow.up").font(.system(size: 17, weight: .semibold)) }
+                }.frame(width: 40, height: 40)
+            }.buttonStyle(.leximoryProminentCircle).disabled(!canSubmit).accessibilityLabel("提交")
+        }
+            // A floating glass field over the lawn, distinct from the opaque paper card that holds the task.
+            .padding(.leading, 14).padding(.trailing, 6).padding(.vertical, 6).frame(maxWidth: 640)
+            .glassEffect(.regular, in: .rect(cornerRadius: 26))
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("review-composer")
     }

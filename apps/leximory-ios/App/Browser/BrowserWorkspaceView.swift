@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit.UIGestureRecognizerSubclass
 import UniformTypeIdentifiers
 import LeximoryCore
 
@@ -38,6 +39,9 @@ struct BrowserWorkspaceView: View {
     @State private var ebookAnnotationSheet = false
     @State private var externalURL: URL?
     @State private var chromeHeight: CGFloat = 64
+    /// Reading collapses the bar into a compact address pill, as Safari does; see `collapsesChrome`.
+    @State private var chromeMinimized = false
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @State private var completionNotice = false
     @Environment(\.nativeSync) private var sync
     @Environment(\.scenePhase) private var scenePhase
@@ -140,10 +144,17 @@ struct BrowserWorkspaceView: View {
         workspaceNavigation
         .ignoresSafeArea(keepsReadingViewport ? .keyboard : [], edges: .bottom)
         .overlay(alignment: .bottom) {
-                controls.padding(.horizontal, BrowserWorkspaceMeasure.horizontalInset).padding(.bottom, 8)
+                // Like Safari's, the collapsed pill settles a little lower than the full bar.
+                controls.padding(.horizontal, BrowserWorkspaceMeasure.horizontalInset).padding(.bottom, minimized ? 2 : 8)
                     .opacity(finding ? 0 : 1).allowsHitTesting(!finding).accessibilityHidden(finding)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { chromeHeight = $0 }
+                    // Content keeps the full bar's clearance while it is collapsed, so pages, ebook
+                    // pagination and floating reader controls never reflow as the bar steps aside.
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if !minimized { chromeHeight = $0 } }
             }
+        .background {
+            BrowserChromeScrollObserver(enabled: collapsesChrome) { intent in setChromeMinimized(intent == .collapse) }
+                .allowsHitTesting(false).accessibilityHidden(true)
+        }
         .environment(\.browserWorkspace, workspace)
         .environment(\.browserChromeHeight, chromeHeight)
         .environment(\.openURL, OpenURLAction { url in
@@ -325,13 +336,38 @@ struct BrowserWorkspaceView: View {
             }
         }
         .onChange(of: workspace.current.id) { _, _ in
+            chromeMinimized = false
             workspace.error = nil
             findDismissal?.stop(); findDismissal = nil
             workspace.browser.web.findInteraction?.dismissFindNavigator()
             findInteraction?.dismissFindNavigator()
             findRequest = nil; finding = false; findInteraction = nil
         }
-        .onChange(of: workspace.browser.navigationID) { if case .savePDF = workspace.error { workspace.error = nil } }
+        .onChange(of: workspace.browser.navigationID) {
+            if case .savePDF = workspace.error { workspace.error = nil }
+            if workspace.current.isWeb { setChromeMinimized(false) }
+        }
+        // Ebooks page rather than scroll: turning a page collapses the bar, and the reader's tools bring it back.
+        .onChange(of: ebookChromeSignal) { previous, signal in
+            guard let signal, previous?.reader == signal.reader else { return }
+            if previous?.toolsVisible != signal.toolsVisible { setChromeMinimized(!signal.toolsVisible) }
+            else if !signal.toolsVisible { setChromeMinimized(true) }
+        }
+    }
+    private var ebookChromeSignal: EbookChromeSignal? {
+        guard let reader = workspace.ebookReader, workspace.current.textID != nil,
+              workspace.ebookTextID == workspace.current.textID else { return nil }
+        return EbookChromeSignal(reader: ObjectIdentifier(reader), toolsVisible: reader.chromeVisible, pageTurns: reader.pageTurns)
+    }
+    /// Home and the review lawn are places to act rather than read, and VoiceOver users keep every control.
+    /// iPhone and iPad collapse as Safari does on each; the Mac keeps a persistent toolbar like Safari there.
+    private var collapsesChrome: Bool {
+        !ProcessInfo.processInfo.isMacCatalystApp && !isHome && !editingAddress && !finding && !voiceOver && !workspace.current.isReviewLawn
+    }
+    private var minimized: Bool { chromeMinimized && collapsesChrome }
+    private func setChromeMinimized(_ value: Bool) {
+        guard chromeMinimized != value, !value || collapsesChrome else { return }
+        withAnimation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.88)) { chromeMinimized = value }
     }
     private var recentArtworkTaskID: [String] {
         let state = [scenePhase == .active ? "active" : "inactive", sync?.online == false ? "offline" : "online"]
@@ -410,13 +446,13 @@ struct BrowserWorkspaceView: View {
                 HStack(spacing: 6) {
                     if editingAddress {
                         chromeButton("后退", symbol: "chevron.left", action: finishEditing)
-                    } else {
+                    } else if !minimized {
                         if workspace.history.canGoBack { chromeButton("后退", symbol: "chevron.left") { workspace.go(-1) } }
                         if workspace.history.canGoForward { chromeButton("前进", symbol: "chevron.right") { workspace.go(1) } }
                     }
                     addressControl.glassEffect(chromeGlass, in: .capsule)
                         .glassEffectID("workspace-address", in: chromeNamespace)
-                    if !editingAddress {
+                    if !editingAddress && !minimized {
                         if !isHome { chromeButton("首页", symbol: "house") { workspace.visit(.home) } }
                         if workspace.current.isWeb {
                             Button { Task { await extract() } } label: {
@@ -427,15 +463,18 @@ struct BrowserWorkspaceView: View {
                                         Color(red: 52 / 255.0, green: 138 / 255.0, blue: 167 / 255.0)
                                     ], startPoint: .topLeading, endPoint: .bottomTrailing))
                                     .frame(width: 44, height: 48).contentShape(Circle()).glassEffect(chromeGlass, in: .circle)
+                                    .glassEffectID("保存", in: chromeNamespace)
                             }.buttonStyle(.plain).disabled(extracting || sync?.online == false || workspace.browser.loading || workspace.browser.error != nil)
                                 .accessibilityLabel(workspace.browser.isPDF ? "保存 PDF" : "保存网页").accessibilityIdentifier("browser-magic-save")
                         }
                     }
                 }
             }
-            if !editingAddress { more }
+            if !editingAddress && !minimized {
+                more.transition(.opacity.combined(with: .scale(scale: 0.6)))
+            }
         }.overlay(alignment: .topTrailing) {
-            if !editingAddress {
+            if !editingAddress && !minimized {
                 annotationBadge.allowsHitTesting(false).accessibilityHidden(true)
             }
         }.frame(maxWidth: BrowserWorkspaceMeasure.maximumWidth).tint(.primary)
@@ -450,19 +489,22 @@ struct BrowserWorkspaceView: View {
                 }, draftChanged: { addressQuery = $0 }, editingEnded: { editingAddress = false })
                     .frame(height: 48)
             } else {
-                Button(action: beginEditing) {
-                    HStack(spacing: 6) {
+                // Collapsed, the first tap brings the controls back, as in Safari; the next one edits.
+                Button { if minimized { setChromeMinimized(false) } else { beginEditing() } } label: {
+                    HStack(spacing: minimized ? 4 : 6) {
                         Group {
                             if case .document(let document) = workspace.current.resource { BrowserTextIcon(text: document.text) }
                             else if let id = webBookmarkID, let text = workspace.documents[id]?.text { BrowserTextIcon(text: text) }
                             else { Image(systemName: workspace.current.symbol) }
-                        }.foregroundStyle(.secondary)
-                        Text(LeximoryTypography.addressText(workspace.addressLabel, size: addressTextSize))
+                        }.foregroundStyle(.secondary).scaleEffect(minimized ? 0.8 : 1)
+                        Text(LeximoryTypography.addressText(workspace.addressLabel, size: addressTextSize * (minimized ? 0.8 : 1)))
                             .lineLimit(1).truncationMode(.middle)
-                    }.frame(maxWidth: .infinity, minHeight: 48).contentShape(Capsule())
+                            .contentTransition(.interpolate)
+                    }.frame(maxWidth: minimized ? nil : .infinity, minHeight: minimized ? 34 : 48).contentShape(Capsule())
                 }.buttonStyle(.plain).accessibilityLabel("地址").accessibilityIdentifier("browser-address")
             }
-        }.addressFont().padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 48)
+        }.addressFont().padding(.horizontal, minimized ? 14 : 12)
+            .frame(maxWidth: minimized ? 260 : .infinity, minHeight: minimized ? 34 : 48)
             .simultaneousGesture(DragGesture(minimumDistance: 35).onEnded { value in
                 guard !editingAddress, abs(value.translation.width) > 60 else { return }
                 let distance = value.translation.width > 0 ? -1 : 1
@@ -687,4 +729,122 @@ private struct BrowserAnnotationSheet: View {
         window.addSubview(backdrop)
     }
     func stop() { backdrop.removeFromSuperview() }
+}
+
+private struct EbookChromeSignal: Equatable {
+    let reader: ObjectIdentifier
+    let toolsVisible: Bool
+    let pageTurns: Int
+}
+
+enum BrowserChromeScrollIntent { case collapse, expand }
+
+/// Follows whichever vertical scroll view the reader drags, as Safari does: scrolling down through content
+/// collapses the bar, scrolling back up or reaching either end restores it. It watches the window passively,
+/// so webpages, articles, PDFs and SwiftUI lists all qualify without adopting anything, and it never takes a
+/// touch from them. Programmatic scrolling, such as restoring a position, zooming and presented sheets are ignored.
+struct BrowserChromeScrollObserver: UIViewRepresentable {
+    let enabled: Bool
+    let changed: (BrowserChromeScrollIntent) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+    func makeUIView(context: Context) -> Probe {
+        let view = Probe()
+        view.isUserInteractionEnabled = false
+        view.coordinator = context.coordinator
+        return view
+    }
+    func updateUIView(_ view: Probe, context: Context) {
+        context.coordinator.enabled = enabled
+        context.coordinator.changed = changed
+    }
+    static func dismantleUIView(_ view: Probe, coordinator: Coordinator) { coordinator.detach() }
+
+    final class Probe: UIView {
+        weak var coordinator: Coordinator?
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            coordinator?.attach(to: window)
+        }
+    }
+
+    @MainActor final class Coordinator: NSObject {
+        var enabled = true
+        var changed: (BrowserChromeScrollIntent) -> Void = { _ in }
+        private var recognizer: TouchDownObserver?
+        private weak var scrollView: UIScrollView?
+        private var observation: NSKeyValueObservation?
+        private var lastOffset: CGFloat = 0
+        private var travel: CGFloat = 0
+
+        func attach(to window: UIWindow?) {
+            if let window, recognizer?.view === window { return }
+            detach()
+            guard let window else { return }
+            let recognizer = TouchDownObserver { [weak self] touch in self?.touchBegan(touch) }
+            window.addGestureRecognizer(recognizer)
+            self.recognizer = recognizer
+        }
+        func detach() {
+            if let recognizer { recognizer.view?.removeGestureRecognizer(recognizer) }
+            recognizer = nil
+            observation?.invalidate(); observation = nil
+            scrollView = nil
+        }
+
+        private func touchBegan(_ touch: UITouch) {
+            // Sheets and popovers scroll their own content; the bar behind them stays as it is.
+            guard enabled, let window = touch.window, window.rootViewController?.presentedViewController == nil else { return }
+            var view = touch.view
+            while let current = view {
+                if let scroll = current as? UIScrollView, Self.scrollsVertically(scroll) { follow(scroll); return }
+                view = current.superview
+            }
+        }
+        private func follow(_ scroll: UIScrollView) {
+            lastOffset = scroll.contentOffset.y
+            travel = 0
+            guard scroll !== scrollView else { return }
+            observation?.invalidate()
+            scrollView = scroll
+            observation = scroll.observe(\.contentOffset, options: [.new]) { [weak self] scroll, _ in
+                MainActor.assumeIsolated { self?.scrolled(scroll) }
+            }
+        }
+        private func scrolled(_ scroll: UIScrollView) {
+            let offset = scroll.contentOffset.y
+            let delta = offset - lastOffset
+            lastOffset = offset
+            guard enabled, scroll.window != nil, scroll.isTracking || scroll.isDecelerating,
+                  !scroll.isZooming, !scroll.isZoomBouncing, Self.scrollsVertically(scroll) else { travel = 0; return }
+            let top = -scroll.adjustedContentInset.top
+            let bottom = scroll.contentSize.height + scroll.adjustedContentInset.bottom - scroll.bounds.height
+            if offset <= top + 4 || offset >= bottom - 4 { travel = 0; changed(.expand); return }
+            guard delta != 0 else { return }
+            if (delta > 0) != (travel > 0) { travel = 0 }
+            travel += delta
+            if travel > 16, offset > top + 44 { changed(.collapse) }
+            else if travel < -24 { changed(.expand) }
+        }
+        private static func scrollsVertically(_ scroll: UIScrollView) -> Bool {
+            scroll.isScrollEnabled && scroll.contentSize.height + scroll.adjustedContentInset.top
+                + scroll.adjustedContentInset.bottom > scroll.bounds.height + 44
+        }
+    }
+
+    /// Reports where each touch begins, then fails at once so it never delays or cancels another gesture.
+    final class TouchDownObserver: UIGestureRecognizer {
+        private let began: (UITouch) -> Void
+        init(began: @escaping (UITouch) -> Void) {
+            self.began = began
+            super.init(target: nil, action: nil)
+            cancelsTouchesInView = false
+            delaysTouchesBegan = false
+            delaysTouchesEnded = false
+        }
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+            if state == .possible, let touch = touches.first { began(touch) }
+            state = .failed
+        }
+    }
 }

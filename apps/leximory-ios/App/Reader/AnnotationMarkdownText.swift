@@ -6,11 +6,20 @@ struct AnnotationMarkdownText: View {
     let size: CGFloat
     let language: String
     var blockFormatting = false
+    /// Plain runs set after the content in the same paragraph, such as an exercise's instruction.
+    var trailing: [AnnotationTrailingRun] = []
     @ScaledMetric(relativeTo: .body) private var scale = 1.0
 
     var body: some View {
-        RubyAnnotationText(content: content, size: size * scale, language: language, blockFormatting: blockFormatting)
+        RubyAnnotationText(content: content, size: size * scale, language: language, blockFormatting: blockFormatting, trailing: trailing)
     }
+}
+
+struct AnnotationTrailingRun: Equatable {
+    let text: String
+    let language: String
+    /// Supporting copy takes the secondary label color; otherwise the run keeps the reading ink.
+    var secondary = false
 }
 
 @MainActor struct AnnotationMarkdownLayout {
@@ -18,7 +27,7 @@ struct AnnotationMarkdownText: View {
     let attributed: NSAttributedString
     let rubies: [Ruby]
 
-    init(content: String, size: CGFloat, language: String, blockFormatting: Bool = false) {
+    init(content: String, size: CGFloat, language: String, blockFormatting: Bool = false, trailing: [AnnotationTrailingRun] = []) {
         let pattern = #"<ruby\b[^>]*>([\s\S]*?)<rt\b[^>]*>([\s\S]*?)</rt>([\s\S]*?)</ruby>"#
         let regex = try! NSRegularExpression(pattern: pattern, options: .caseInsensitive)
         let source = content as NSString
@@ -75,6 +84,15 @@ struct AnnotationMarkdownText: View {
             output.replaceCharacters(in: next.0, with: next.1)
             rubies.append(Ruby(range: NSRange(location: next.0.location, length: next.1.utf16.count), text: next.2))
         }
+        for run in trailing {
+            let color: UIColor = run.secondary ? .secondaryLabel : LeximoryPalette.readingInkUI
+            for segment in Self.scriptSegments(run.text) {
+                let face = segment.cjk && run.language != "Japanese" ? "Chinese" : run.language
+                output.append(NSAttributedString(string: segment.text, attributes: [
+                    .font: LeximoryTypography.annotationUI(size, language: face), .foregroundColor: color
+                ]))
+            }
+        }
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineSpacing = rubies.isEmpty ? 3 : size * 0.65
         output.addAttribute(.paragraphStyle, value: paragraph, range: NSRange(location: 0, length: output.length))
@@ -120,6 +138,7 @@ private struct RubyAnnotationText: UIViewRepresentable {
     let size: CGFloat
     let language: String
     let blockFormatting: Bool
+    let trailing: [AnnotationTrailingRun]
     @Environment(\.browserWorkspace) private var workspace
 
     func makeUIView(context: Context) -> AnnotationRubyTextView {
@@ -134,7 +153,7 @@ private struct RubyAnnotationText: UIViewRepresentable {
     }
     func updateUIView(_ view: AnnotationRubyTextView, context: Context) {
         view.workspace = workspace
-        let layout = AnnotationMarkdownLayout(content: content, size: size, language: language, blockFormatting: blockFormatting)
+        let layout = AnnotationMarkdownLayout(content: content, size: size, language: language, blockFormatting: blockFormatting, trailing: trailing)
         view.rubies = layout.rubies
         view.rubyFont = LeximoryTypography.annotationUI(size * 0.48, language: "Japanese")
         view.textContainerInset = UIEdgeInsets(top: layout.rubies.isEmpty ? 0 : view.rubyFont.lineHeight, left: 0, bottom: 0, right: 0)

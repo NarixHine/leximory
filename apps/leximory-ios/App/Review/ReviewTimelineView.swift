@@ -64,7 +64,7 @@ struct ReviewTimelineView: View {
                     if hasLoaded && !loading && days.isEmpty {
                         LeximoryUnavailableView("还没有可复习的词汇", systemImage: ReviewStyle.symbol, message: "阅读时保存词汇，明天在这里回忆旧知。")
                     }
-                    LazyVStack(alignment: .leading, spacing: 14) {
+                    LazyVStack(alignment: .leading, spacing: ReviewStyle.dayGap) {
                         ForEach(days) { day in
                             dayRow(day)
                         }
@@ -152,7 +152,7 @@ struct ReviewTimelineView: View {
                 RoundedRectangle(cornerRadius: 24).fill(Color(uiColor: .secondarySystemGroupedBackground))
             }
         }
-        .padding(.bottom, day.isToday ? ReviewStyle.timelineGap / 2 : 0)
+        .padding(.bottom, day.isToday ? ReviewStyle.progressRowInset : 0)
     }
 
     private func wordPill(_ word: ReviewDay.Word, today: Bool) -> some View {

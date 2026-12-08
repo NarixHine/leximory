@@ -771,6 +771,7 @@ struct PageTurnSpring {
             guard advancing ? !reader.atEnd : !reader.atStart else { return }
         }
         pendingTaps.append(advancing)
+        reader.pageTurns += 1
         snapshotID = UUID(); snapshot = nil; preparedNeighbors = nil
         neighborPreparation?.cancel()
         renderPendingTaps()
