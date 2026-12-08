@@ -95,11 +95,6 @@ function proseCSS(theme, latinHeadings = false) {
   a:any-link{color:${isDarkTheme(theme) ? "#a1a1aa" : "#5a715a"}!important}`;
   if (book.package.metadata.layout === 'pre-paginated') return palette;
   const narrow = innerWidth < 760 || innerHeight < 500;
-  const width = document.getElementById('book').clientWidth;
-  const measure = textMeasure(width, width >= 672);
-  // Justify only where a line holds enough words to absorb the slack
-  // (about 60 Garamond characters). Narrower columns set ragged-right.
-  const justify = !latinHeadings || measure / Number(theme.size) >= 26;
   return `${palette}
   html{font-size:calc(${theme.size}px * var(--leximory-scale, 1))!important}
   body{padding-block:12px!important;
@@ -111,10 +106,11 @@ function proseCSS(theme, latinHeadings = false) {
   :where(p,[data-leximory-paragraph]){margin-block:0 ${latinHeadings ? '0.22em' : '0.6em'}}
   ${latinHeadings ? `
     :where(p:not(${headings}),[data-leximory-paragraph]){text-align:justify}
-    :where(p:not(${headings}) + p:not(${headings}),[data-leximory-paragraph] + [data-leximory-paragraph]){text-indent:1.15em}
+    :where(p:not(${headings}) + p:not(${headings}),[data-leximory-paragraph] + [data-leximory-paragraph]){text-indent:1.5em}
   ` : ''}
   ${printInk ? '[data-leximory-regular]{font-weight:440!important}' : ''}
-  [data-leximory-justified]{${justify ? 'hyphens:auto!important' : 'text-align:start!important;text-align-last:auto!important;hyphens:manual!important'}}
+  [data-leximory-justified]{hyphens:auto!important;-webkit-hyphens:auto!important}
+  [data-leximory-indent]{text-indent:1.5em!important}
   [data-leximory-run]{margin-block-start:0!important}
   :is(p,[data-leximory-paragraph]):has(+ [data-leximory-run]){margin-block-end:0!important}
   :where(h1,h2,h3,h4,h5,h6){line-height:1.18;margin-block:${narrow ? '0.95em 0.4em' : '1.25em 0.55em'};text-wrap:balance}
@@ -151,7 +147,7 @@ function markProseParagraphs(doc) {
 // centred lines and hanging indents keep the publisher's spacing.
 function normalizeProse(doc) {
   const root = doc.documentElement, view = doc.defaultView;
-  for (const name of ['data-leximory-run', 'data-leximory-justified', 'data-leximory-body', 'data-leximory-regular']) {
+  for (const name of ['data-leximory-run', 'data-leximory-indent', 'data-leximory-justified', 'data-leximory-body', 'data-leximory-regular']) {
     doc.querySelectorAll(`[${name}]`).forEach(element => {
       element.removeAttribute(name);
       if (name === 'data-leximory-body') element.style.removeProperty('font-size');
@@ -202,6 +198,8 @@ function normalizeProse(doc) {
     if (previous?.matches(prose) && !previous.matches(headingElements) &&
         parseFloat(style.textIndent) > 0 && !['center','right','end'].includes(style.textAlign)) {
       paragraph.setAttribute('data-leximory-run', '');
+      // A sub-em indent vanishes on screen; book convention is an em and a half.
+      if (parseFloat(style.textIndent) < parseFloat(style.fontSize) * 1.5) paragraph.setAttribute('data-leximory-indent', '');
     }
   }
 }
@@ -421,11 +419,10 @@ function pageKey(event) {
 document.addEventListener('keydown', pageKey);
 // epub.js reserves width/12 as the column gap (none on compact screens), so a
 // page's text is 11/12 of a single frame and 5/12 of a spread.
-const textMeasure = (frame, spread) => spread ? frame * 5 / 12 : innerWidth < 760 ? frame : frame * 11 / 12;
 // Size a single page from the type, not the device. A comfortable book line
 // holds 60 to 75 characters: about 30em of Garamond (Little.pdf sets 29em).
 // The single frame stays below epub.js's 672px spread threshold. Landscape
-// screens keep the two-page spread; its narrower columns are set ragged.
+// screens keep the two-page spread, justified and hyphenated like a book.
 function fitFrame() {
   const body = document.body;
   if (!currentTheme || currentTheme.writing === 'vertical-rl') { body.style.removeProperty('--leximory-frame'); return; }

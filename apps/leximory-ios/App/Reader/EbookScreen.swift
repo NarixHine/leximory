@@ -149,12 +149,16 @@ struct EbookScreen: View {
     @AppStorage("ebook.prose.leading") private var lineHeight = 1.6
     @AppStorage("ebook.compact.prose.size") private var compactFontSize: Double?
     @AppStorage("ebook.compact.prose.leading") private var compactLineHeight: Double?
+    @AppStorage("ebook.latin.prose.size") private var latinFontSize: Double?
     @AppStorage("ebook.latin.prose.leading") private var latinLineHeight: Double?
     @AppStorage("ebook.japanese.prose.size") private var japaneseFontSize = 24.0
     @AppStorage("ebook.japanese.prose.leading") private var japaneseLineHeight = 1.7
     private var proseSize: Binding<Double> {
         if language == "Japanese" { return $japaneseFontSize }
-        if !usesCompactTypography { return $fontSize }
+        if !usesCompactTypography {
+            guard language != "Chinese" else { return $fontSize }
+            return Binding(get: { latinFontSize ?? (fontSize != 18 ? fontSize : 20) }, set: { latinFontSize = $0 })
+        }
         return Binding(get: {
             if let compactFontSize { return compactFontSize }
             if fontSize != 18 { return fontSize }
@@ -175,7 +179,7 @@ struct EbookScreen: View {
         let latin = language != "Chinese"
         if !usesCompactTypography {
             guard latin else { return $lineHeight }
-            return Binding(get: { latinLineHeight ?? (lineHeight != 1.6 ? lineHeight : 1.3) }, set: { latinLineHeight = $0 })
+            return Binding(get: { latinLineHeight ?? (lineHeight != 1.6 ? lineHeight : 1.45) }, set: { latinLineHeight = $0 })
         }
         return Binding(get: {
             if let compactLineHeight { return compactLineHeight }
@@ -537,8 +541,8 @@ struct EbookScreen: View {
                             }
                         }
                         EbookThemePicker(selection: $appearance)
-                        VStack(alignment: .leading, spacing: 12) { Text("字号"); Slider(value: proseSize, in: 16...30, step: 1).accessibilityLabel("字号") }
-                        VStack(alignment: .leading, spacing: 12) { Text("行距"); Slider(value: proseLeading, in: language == "Japanese" ? 1.5...2.2 : 1.2...2.2, step: language == "Japanese" ? 0.1 : 0.05).accessibilityLabel("行距") }
+                        VStack(alignment: .leading, spacing: 12) { Text("字号"); EbookStepPicker(title: "字号", value: proseSize, range: 16...30, step: 1) }
+                        VStack(alignment: .leading, spacing: 12) { Text("行距"); EbookStepPicker(title: "行距", value: proseLeading, range: language == "Japanese" ? 1.5...2.2 : 1.2...2.2, step: language == "Japanese" ? 0.1 : 0.05) }
                     }
                 }.interfaceFont(17).foregroundStyle(LeximoryPalette.ink)
                     .padding(24).frame(maxWidth: .infinity, alignment: .leading)
@@ -1242,5 +1246,29 @@ struct PDFReaderView: UIViewRepresentable {
             reader.menuSelection = reader.selection
         }
         deinit { NotificationCenter.default.removeObserver(self) }
+    }
+}
+
+/// Five segments centred on the current value. Choosing a neighbour recentres
+/// the row, so the closest alternatives are always one tap away; at either end
+/// of the range the row stops instead of showing empty slots.
+private struct EbookStepPicker: View {
+    let title: LocalizedStringKey
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    let step: Double
+
+    private var count: Int { Int(((range.upperBound - range.lowerBound) / step).rounded()) }
+    private func index(of value: Double) -> Int { min(count, max(0, Int(((value - range.lowerBound) / step).rounded()))) }
+    private func amount(at index: Int) -> Double { ((range.lowerBound + Double(index) * step) * 100).rounded() / 100 }
+    private var options: [Int] {
+        let start = min(max(0, index(of: value) - 2), max(0, count - 4))
+        return Array(start...min(count, start + 4))
+    }
+
+    var body: some View {
+        Picker(title, selection: Binding(get: { index(of: value) }, set: { value = amount(at: $0) })) {
+            ForEach(options, id: \.self) { Text(amount(at: $0).formatted(.number.precision(.fractionLength(0...2)))).monospacedDigit().tag($0) }
+        }.pickerStyle(.segmented).accessibilityLabel(title)
     }
 }
