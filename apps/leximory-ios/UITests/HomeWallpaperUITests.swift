@@ -9,8 +9,7 @@ final class HomeWallpaperUITests: XCTestCase {
         XCTAssertTrue(app.buttons["browser-more"].waitForExistence(timeout: 15))
         let home = XCTAttachment(screenshot: app.screenshot())
         home.name = "Restored Home"; home.lifetime = .keepAlways; add(home)
-        app.buttons["browser-more"].tap()
-        app.buttons["主页壁纸"].tap()
+        openWallpaper(app)
         XCTAssertTrue(app.otherElements["wallpaper-preview"].waitForExistence(timeout: 5))
         let light = XCTAttachment(screenshot: app.screenshot())
         light.name = "Light wallpaper preview"; light.lifetime = .keepAlways; add(light)
@@ -19,7 +18,7 @@ final class HomeWallpaperUITests: XCTestCase {
         XCTAssertTrue(picker.buttons["深色"].isSelected)
         let dark = XCTAttachment(screenshot: app.screenshot())
         dark.name = "Dark wallpaper preview"; dark.lifetime = .keepAlways; add(dark)
-        app.buttons["wallpaper-close"].tap()
+        closeWallpaper(app)
     }
 
     @MainActor func testWallpaperSelectionPersistsBothAppearancesAndResetsIndependently() throws {
@@ -28,9 +27,8 @@ final class HomeWallpaperUITests: XCTestCase {
         app.launch()
         defer { app.terminate(); app.launchArguments = []; app.launch() }
         XCTAssertTrue(app.buttons["browser-more"].waitForExistence(timeout: 15))
-        app.buttons["browser-more"].tap()
-        app.buttons["主页壁纸"].tap()
-        XCTAssertTrue(app.buttons["wallpaper-close"].waitForExistence(timeout: 5))
+        openWallpaper(app)
+        XCTAssertTrue(app.otherElements["wallpaper-preview"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["wallpaper-reset"].isEnabled)
         let picker = app.segmentedControls["wallpaper-appearance"]
         XCTAssertFalse(app.buttons["wallpaper-solid"].exists)
@@ -44,7 +42,7 @@ final class HomeWallpaperUITests: XCTestCase {
         picker.buttons["深色"].tap()
         XCTAssertEqual(app.otherElements["wallpaper-preview"].value as? String, "默认")
         try choosePhoto(in: app, index: 1)
-        app.buttons["wallpaper-close"].tap()
+        closeWallpaper(app)
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "Home with custom wallpaper"; screenshot.lifetime = .keepAlways; add(screenshot)
         app.terminate()
@@ -53,9 +51,8 @@ final class HomeWallpaperUITests: XCTestCase {
         XCTAssertTrue(app.buttons["browser-more"].waitForExistence(timeout: 15))
         let darkScreenshot = XCTAttachment(screenshot: app.screenshot())
         darkScreenshot.name = "Dark Home with separate wallpaper"; darkScreenshot.lifetime = .keepAlways; add(darkScreenshot)
-        app.buttons["browser-more"].tap()
-        app.buttons["主页壁纸"].tap()
-        XCTAssertTrue(app.buttons["wallpaper-close"].waitForExistence(timeout: 5))
+        openWallpaper(app)
+        XCTAssertTrue(app.otherElements["wallpaper-preview"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.otherElements["wallpaper-preview"].value as? String, "自选照片")
         XCTAssertTrue(picker.buttons["深色"].isSelected)
         app.buttons["wallpaper-reset"].tap()
@@ -64,10 +61,23 @@ final class HomeWallpaperUITests: XCTestCase {
         XCTAssertEqual(app.otherElements["wallpaper-preview"].value as? String, "自选照片")
         app.buttons["wallpaper-reset"].tap()
         XCTAssertEqual(app.otherElements["wallpaper-preview"].value as? String, "默认")
-        app.buttons["wallpaper-close"].tap()
-        app.buttons["browser-bookmarks"].tap()
+        closeWallpaper(app)
+    }
+
+    /// 主页壁纸 is a page of 设定.
+    @MainActor private func openWallpaper(_ app: XCUIApplication) {
         app.buttons["browser-more"].tap()
-        XCTAssertFalse(app.buttons["主页壁纸"].exists)
+        let settings = app.buttons["设定"].firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 5)); settings.tap()
+        let wallpaper = app.buttons["settings-wallpaper"]
+        XCTAssertTrue(wallpaper.waitForExistence(timeout: 5)); wallpaper.tap()
+    }
+
+    @MainActor private func closeWallpaper(_ app: XCUIApplication) {
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["settings-close"].waitForExistence(timeout: 5))
+        app.buttons["settings-close"].tap()
+        XCTAssertTrue(app.buttons["browser-more"].waitForExistence(timeout: 5))
     }
 
     @MainActor private func choosePhoto(in app: XCUIApplication, index: Int) throws {

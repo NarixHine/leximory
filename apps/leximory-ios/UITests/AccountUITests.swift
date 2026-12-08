@@ -7,8 +7,9 @@ final class AccountUITests: XCTestCase {
         app.launchArguments = ["--account-fixtures"]
         app.launch()
         XCTAssertTrue(app.buttons["account-subscription"].waitForExistence(timeout: 10))
+        openAccount(app)
         let username = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "用户名")).firstMatch
-        for _ in 0..<4 where !username.isHittable { app.swipeUp() }
+        XCTAssertTrue(username.waitForExistence(timeout: 5))
         XCTAssertTrue(username.isHittable)
         XCTAssertFalse(app.staticTexts["2026-10-12，入库词汇 36 个，今天"].exists)
         XCTAssertFalse(app.staticTexts["2026-10-11，入库词汇 33 个"].exists)
@@ -21,7 +22,7 @@ final class AccountUITests: XCTestCase {
         app.launchArguments = ["--account-fixtures"]
         app.launch()
         XCTAssertTrue(app.buttons["account-subscription"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["account-close"].exists)
+        XCTAssertTrue(app.buttons["settings-close"].exists)
         let definitions = quotaRow("definitions", in: app)
         let audio = quotaRow("audio", in: app)
         XCTAssertTrue(definitions.exists)
@@ -46,8 +47,8 @@ final class AccountUITests: XCTestCase {
         XCTAssertTrue(app.buttons["membership-purchase"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["membership-purchase"].label.contains("US$4.49"))
         app.buttons["membership-close"].tap()
+        openAccount(app)
         let username = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "用户名")).firstMatch
-        for _ in 0..<5 where !username.isHittable { app.swipeUp() }
         XCTAssertTrue(username.waitForExistence(timeout: 5)); username.tap()
         XCTAssertTrue(app.textFields["你的用户名"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.textFields["你的用户名"].value as? String, "猫忆读者")
@@ -95,6 +96,13 @@ final class AccountUITests: XCTestCase {
         capture("Available quota in dark appearance")
     }
 
+    /// The account details sit behind the card that leads 设定.
+    @MainActor private func openAccount(_ app: XCUIApplication) {
+        let card = app.buttons["settings-account"]
+        for _ in 0..<4 where !card.isHittable { app.swipeDown() }
+        XCTAssertTrue(card.waitForExistence(timeout: 5)); card.tap()
+        XCTAssertTrue(app.navigationBars["账号"].waitForExistence(timeout: 5))
+    }
     @MainActor private func quotaRow(_ name: String, in app: XCUIApplication) -> XCUIElement {
         app.descendants(matching: .any)["account-quota-summary-\(name)"].firstMatch
     }

@@ -686,6 +686,7 @@ final class ReaderUITests: XCTestCase {
         XCTAssertTrue(app.buttons["ebook-contents"].waitForExistence(timeout: 15))
         XCTAssertFalse(app.staticTexts["ebook-running-title"].exists)
         XCTAssertEqual(app.staticTexts["ebook-page-position"].frame.midY, app.buttons["ebook-contents"].frame.midY, accuracy: 1)
+        XCTAssertEqual(app.staticTexts["ebook-page-position"].frame.midX, app.frame.midX, accuracy: 1)
         let reader = app.descendants(matching: .any).matching(identifier: "ebook-reader").firstMatch
         for _ in 0..<3 where app.staticTexts["ebook-page-position"].value as? String != "第2页，共2页" {
             reader.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).press(forDuration: 0.05, thenDragTo: reader.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.24)))
@@ -850,13 +851,15 @@ final class ReaderUITests: XCTestCase {
         XCTAssertTrue(pagination.waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["ebook-running-title"].exists)
         XCTAssertLessThan(pagination.frame.maxY, app.frame.height * 0.2)
+        XCTAssertEqual(pagination.frame.midX, app.frame.midX, accuracy: 1)
         let originalPosition = pagination.frame
         revealEbookControls(app)
         XCTAssertEqual(pagination.frame.midY, originalPosition.midY, accuracy: 1)
+        XCTAssertEqual(pagination.frame.midX, app.frame.midX, accuracy: 1)
         let settings = app.buttons["ebook-settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 5))
         settings.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.9)).tap()
-        XCTAssertTrue(app.sliders["字号"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.segmentedControls["字号"].waitForExistence(timeout: 5))
         app.navigationBars["阅读选项"].swipeDown()
         XCTAssertTrue(app.buttons["ebook-settings"].waitForExistence(timeout: 5))
         XCTAssertEqual(pagination.frame.midY, originalPosition.midY, accuracy: 1)
@@ -873,18 +876,27 @@ final class ReaderUITests: XCTestCase {
         app.buttons["The garden"].tap()
         XCTAssertTrue(app.webViews.staticTexts["The garden"].waitForExistence(timeout: 10))
         app.buttons["ebook-settings"].tap()
-        let size = app.sliders["字号"]
+        let size = app.segmentedControls["字号"], leading = app.segmentedControls["行距"]
         XCTAssertTrue(size.waitForExistence(timeout: 5))
+        XCTAssertEqual(size.buttons.count, 5)
+        XCTAssertEqual(leading.buttons.count, 5)
         capture(app, name: "Native reading options")
-        size.adjust(toNormalizedSliderPosition: 0.65)
-        app.sliders["行距"].adjust(toNormalizedSliderPosition: 0.6)
-        app.buttons["完成"].tap()
+        let larger = size.buttons["较大"].frame
+        size.buttons["较大"].tap()
+        leading.buttons["较松"].tap()
+        XCTAssertTrue(size.buttons["较大"].isSelected)
+        XCTAssertEqual(size.buttons["较大"].frame, larger, "The choices must not move when one is picked")
+        app.navigationBars["阅读选项"].swipeDown()
         XCTAssertTrue(app.webViews.staticTexts["The garden"].waitForExistence(timeout: 10))
         capture(app, name: "EPUB reading preferences")
+        if !app.buttons["ebook-settings"].isHittable { revealEbookControls(app) }
+        XCTAssertTrue(app.buttons["ebook-settings"].waitForExistence(timeout: 5))
         app.buttons["ebook-settings"].tap()
-        app.sliders["字号"].adjust(toNormalizedSliderPosition: 2.0 / 14.0)
-        app.sliders["行距"].adjust(toNormalizedSliderPosition: 1.0 / 7.0)
-        app.buttons["完成"].tap()
+        XCTAssertTrue(app.segmentedControls["字号"].waitForExistence(timeout: 5))
+        app.segmentedControls["字号"].buttons["默认"].tap()
+        app.segmentedControls["行距"].buttons["默认"].tap()
+        XCTAssertTrue(app.segmentedControls["字号"].buttons["默认"].isSelected)
+        app.navigationBars["阅读选项"].swipeDown()
     }
     @MainActor func testLibrarySwitchNeverDisplaysPreviousLanguageTexts() throws {
         guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("Sidebar switching check") }

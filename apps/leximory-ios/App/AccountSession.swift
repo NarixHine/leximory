@@ -220,8 +220,12 @@ struct SignInFailure: LocalizedError {
     let guest: GuestSession
     let deletion: AccountDeletionModel
     var entry: AccountEntryContext?
-    /// Account settings appear as a sheet over the current resource, never in Back/Forward history.
+    /// 设定 appears as a sheet over the current resource, never in Back/Forward history.
     var settingsPresented = false
+    /// The open 设定 page, kept while sign-in or account deletion covers the sheet.
+    var settingsPath: [SettingsPage] = []
+    /// The workspace on screen, which 设定 adjusts.
+    var settingsWorkspace: SettingsWorkspace?
     var callbackFailure: String?
     private(set) var passwordRecovery = false
     private(set) var authCallbackRevision = 0
@@ -444,6 +448,7 @@ struct SignInFailure: LocalizedError {
         if let id = state.accountID { UserDefaults.standard.removeObject(forKey: "recent-access.\(id)") }
         membership.stop()
         settingsPresented = false
+        settingsPath = []
         generation += 1
         let expiredGeneration = generation
         state = .restoring
@@ -462,6 +467,7 @@ struct SignInFailure: LocalizedError {
         passwordRecovery = false
         entry = nil
         settingsPresented = false
+        settingsPath = []
         if let id = state.accountID { UserDefaults.standard.removeObject(forKey: "recent-access.\(id)") }
         membership.stop()
         generation += 1

@@ -82,9 +82,16 @@ final class GuestAccountUITests: XCTestCase {
         XCTAssertFalse(app.textFields["sign-in-email"].exists)
         let home = XCTAttachment(screenshot: app.screenshot()); home.name = "Guest Home"; home.lifetime = .keepAlways; add(home)
         account.tap()
-        let destination = app.buttons["账号"].firstMatch
-        XCTAssertTrue(destination.waitForExistence(timeout: 5)); destination.tap()
+        let settings = app.buttons["设定"].firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 5)); settings.tap()
+        let signIn = app.buttons["settings-sign-in"]
+        XCTAssertTrue(signIn.waitForExistence(timeout: 5))
+        let guestSettings = XCTAttachment(screenshot: app.screenshot()); guestSettings.name = "Guest settings"; guestSettings.lifetime = .keepAlways; add(guestSettings)
+        signIn.tap()
         XCTAssertTrue(app.textFields["sign-in-email"].waitForExistence(timeout: 5))
+        // Closing sign-in returns to 设定.
+        app.buttons["account-entry-close"].tap()
+        XCTAssertTrue(signIn.waitForExistence(timeout: 5))
     }
 
     @MainActor func testContextualEntryRegistrationAndRecoveryKeepTheReadingContext() {

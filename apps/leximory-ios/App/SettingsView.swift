@@ -1,0 +1,473 @@
+import SwiftUI
+import LeximoryCore
+
+/// What 设定 changes in the workspace behind it.
+@MainActor struct SettingsWorkspace {
+    let owner: ObjectIdentifier
+    let wallpapers: HomeWallpaperStore
+    /// The webpage open now, so ad blocking can offer that site's exception.
+    let webPage: () -> TextBrowserModel?
+    let clearHistory: () -> Void
+}
+
+enum SettingsPage: Hashable {
+    case account, wallpaper
+    #if !targetEnvironment(macCatalyst)
+    case screenAnnotation
+    #endif
+}
+
+/// 设定, after the iOS Settings app: the account card first, then grouped rows that each carry a
+/// colored symbol tile. A chevron opens a page or a sheet; clearing data comes last.
+struct SettingsView: View {
+    @Bindable var session: AccountSession
+    let workspace: SettingsWorkspace?
+    @State private var account: AccountSettingsModel
+    @State private var showsPlans = false
+    @State private var showsAdBlocking = false
+    @State private var confirmsClearing = false
+    @State private var clearing = false
+    @AppStorage("browser.searchEngine") private var searchEngine = BrowserSearchEngine.bing
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.colorScheme) private var colorScheme
+
+    init(session: AccountSession, workspace: SettingsWorkspace?, preview: AccountSettings? = nil) {
+        self.session = session
+        self.workspace = workspace
+        _account = State(initialValue: AccountSettingsModel(session: session, preview: preview))
+        #if DEBUG && targetEnvironment(simulator)
+        _showsPlans = State(initialValue: preview != nil && ProcessInfo.processInfo.arguments.contains("--account-plans-preview"))
+        #endif
+    }
+
+    private var signedIn: Bool { account.preview || session.state.isSignedIn }
+    private var failurePresented: Binding<Bool> {
+        Binding(get: { account.failure != nil }, set: { if !$0 { account.failure = nil } })
+    }
+
+    var body: some View {
+        NavigationStack(path: $session.settingsPath) {
+            Form {
+                accountSection
+                if signedIn, let details = account.details { membership(details) }
+                if signedIn { learning }
+                browser
+                if workspace != nil {
+                    Section {
+                        Button(role: .destructive) { confirmsClearing = true } label: {
+                            HStack {
+                                Text("清除浏览数据")
+                                if clearing { Spacer(); ProgressView() }
+                            }
+                        }
+                        .disabled(clearing)
+                        .accessibilityIdentifier("settings-clear-browsing-data")
+                    }
+                }
+            }
+            .navigationTitle("设定")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    LeximorySheetCloseButton { dismiss() }.accessibilityIdentifier("settings-close")
+                }
+            }
+            .navigationDestination(for: SettingsPage.self) { page in
+                switch page {
+                case .account: AccountView(model: account)
+                case .wallpaper:
+                    if let workspace { HomeWallpaperEditor(store: workspace.wallpapers, appearance: HomeWallpaperAppearance(colorScheme)) }
+                #if !targetEnvironment(macCatalyst)
+                case .screenAnnotation: ScreenAnnotationGuide()
+                #endif
+                }
+            }
+        }
+        .task(id: session.state.accountID) { await account.load() }
+        .onReceive(NotificationCenter.default.publisher(for: .pdfOutlineUsageChanged)) { _ in Task { await account.load() } }
+        .onReceive(NotificationCenter.default.publisher(for: .ebookPreannotationUsageChanged)) { _ in Task { await account.load() } }
+        .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await account.load() } } }
+        .sheet(isPresented: $showsPlans, onDismiss: { Task { await account.load() } }) {
+            if let details = account.details { MembershipView(details: details, session: session, store: account.purchaseStore) }
+        }
+        .sheet(isPresented: $showsAdBlocking) {
+            BrowserAdBlockingSettings(blocker: .shared, browser: workspace?.webPage())
+        }
+        .confirmationDialog("清除所有浏览数据？", isPresented: $confirmsClearing, titleVisibility: .visible) {
+            Button("清除浏览数据", role: .destructive, action: clearBrowsingData)
+            Button("取消", role: .cancel) {}
+        } message: { Text("将清除浏览记录、Cookie 和网站数据，并退出网站登录。书签和词汇会保留。") }
+        .alert("操作未完成", isPresented: failurePresented) {
+            Button("好", role: .cancel) { account.failure = nil }
+        } message: { Text(account.failure ?? "") }
+        .leximorySheetStyle()
+    }
+
+    // MARK: Account
+
+    @ViewBuilder private var accountSection: some View {
+        Section {
+            if !signedIn {
+                Button { session.entry = AccountEntryContext() } label: {
+                    SettingsProfileCard(title: "登录 Leximory", subtitle: "同步文库、词汇和复习进度", chevron: true) {
+                        Image(systemName: "person.crop.circle.fill").resizable().foregroundStyle(Color(uiColor: .systemGray3))
+                    }
+                }
+                .accessibilityIdentifier("settings-sign-in")
+                if session.deletion.accepted {
+                    Button { session.deletion.presented = true } label: {
+                        SettingsRow("账号删除状态", symbol: "person.crop.circle.badge.xmark", color: .gray)
+                    }
+                }
+            } else if let details = account.details {
+                NavigationLink(value: SettingsPage.account) {
+                    SettingsProfileCard(title: details.username ?? "你好 👋", subtitle: "个人资料、邮箱与密码") {
+                        AccountAvatar(session: session, image: details.image)
+                    }
+                }
+                .accessibilityIdentifier("settings-account")
+            } else if account.attemptedLoad && !account.loading {
+                Button { Task { await account.load() } } label: {
+                    SettingsProfileCard(title: "账号暂时无法载入", subtitle: "轻点重试") {
+                        Image(systemName: "person.crop.circle.fill").resizable().foregroundStyle(Color(uiColor: .systemGray3))
+                    }
+                }
+            } else {
+                SettingsProfileCard(title: "正在载入账号", subtitle: " ", loading: true) {
+                    Image(systemName: "person.crop.circle.fill").resizable().foregroundStyle(Color(uiColor: .systemGray3))
+                }
+            }
+        }
+    }
+
+    private func membership(_ details: AccountSettings) -> some View {
+        Section {
+            Button { showsPlans = true } label: {
+                SettingsRow("订阅计划", symbol: "crown.fill", color: .orange) {
+                    Text(details.membershipTitle)
+                }
+            }
+            .disabled(account.editingUnavailable)
+            .accessibilityLabel("订阅计划，\(details.membershipTitle)")
+            .accessibilityHint(details.hasPaidMembership ? "管理当前订阅" : "查看会员方案")
+            .accessibilityIdentifier("account-subscription")
+            SettingsQuotaRow(title: "AI 注解", symbol: "character.book.closed.fill", color: .green,
+                             allowance: details.definitions, tint: LeximoryPalette.quotaDefinitions)
+                .accessibilityIdentifier("account-quota-summary-definitions")
+            SettingsQuotaRow(title: "AI 朗读", symbol: "speaker.wave.2.fill", color: .cyan,
+                             allowance: details.audio, tint: LeximoryPalette.quotaAudio)
+                .accessibilityIdentifier("account-quota-summary-audio")
+        } footer: {
+            if let notice = details.membershipNotice {
+                Text(notice).interfaceFont(13, style: .footnote).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    // MARK: Learning and browsing
+
+    @ViewBuilder private var learning: some View {
+        Section {
+            if account.details != nil {
+                Picker(selection: Binding(get: { account.details?.accent ?? "AmE" }, set: { accent in
+                    account.perform { try await session.client.setAccountAccent(accent) }
+                })) {
+                    Text("美式英语").tag("AmE")
+                    Text("英式英语").tag("BrE")
+                } label: {
+                    SettingsLabel("英语偏好", symbol: "globe", color: .indigo)
+                }
+                .pickerStyle(.menu).tint(.secondary).disabled(account.editingUnavailable)
+                .accessibilityIdentifier("settings-accent")
+            }
+            #if !targetEnvironment(macCatalyst)
+            NavigationLink(value: SettingsPage.screenAnnotation) {
+                SettingsLabel("随时随地猫忆查", symbol: "pawprint.fill", color: LeximoryPalette.sage)
+            }
+            .accessibilityIdentifier("account-screen-annotation")
+            #endif
+        }
+    }
+
+    private var browser: some View {
+        Section {
+            Picker(selection: $searchEngine) {
+                ForEach(BrowserSearchEngine.allCases) { engine in Text(engine.name).tag(engine) }
+            } label: {
+                SettingsLabel("搜索引擎", symbol: "magnifyingglass", color: .gray)
+            }
+            .pickerStyle(.menu).tint(.secondary)
+            .accessibilityIdentifier("settings-search-engine")
+            Button { showsAdBlocking = true } label: {
+                SettingsRow("广告拦截", symbol: "hand.raised.fill", color: .blue) {
+                    Text(BrowserAdBlocker.shared.preferences.enabled ? "打开" : "关闭")
+                }
+            }
+            .accessibilityIdentifier("settings-ad-blocking")
+            if workspace != nil {
+                NavigationLink(value: SettingsPage.wallpaper) {
+                    SettingsLabel("主页壁纸", symbol: "photo.fill", color: .purple)
+                }
+                .accessibilityIdentifier("settings-wallpaper")
+            }
+        }
+    }
+
+    private func clearBrowsingData() {
+        clearing = true
+        Task {
+            defer { clearing = false }
+            await TextBrowserModel.clearBrowsingData()
+            workspace?.clearHistory()
+        }
+    }
+}
+
+// MARK: - Shared model
+
+/// Account details shared by 设定 and its 账号 page.
+@MainActor @Observable final class AccountSettingsModel {
+    let session: AccountSession
+    var details: AccountSettings?
+    private(set) var loading = false
+    private(set) var attemptedLoad = false
+    private(set) var busy = false
+    var failure: String?
+    /// Fixture details never load or write.
+    let preview: Bool
+    let purchaseStore: MembershipStore
+
+    init(session: AccountSession, preview: AccountSettings? = nil) {
+        self.session = session
+        details = preview
+        self.preview = preview != nil
+        #if DEBUG && targetEnvironment(simulator)
+        purchaseStore = preview != nil ? MembershipStore(preview: true) : session.membership
+        #else
+        purchaseStore = session.membership
+        #endif
+    }
+
+    var editingUnavailable: Bool { busy || session.sync?.online == false }
+
+    func load() async {
+        guard !preview, session.state.isSignedIn, !loading else { return }
+        loading = true
+        defer { loading = false; attemptedLoad = true }
+        if details?.userId != session.state.accountID { details = nil }
+        if details == nil, let cached = await session.client.localStore?.value(AccountSettings.self, for: "account-settings"), cached.userId == session.state.accountID {
+            await session.avatar.restore(url: cached.image.flatMap(URL.init(string:)), store: session.client.localStore)
+            guard !Task.isCancelled, cached.userId == session.state.accountID else { return }
+            details = cached
+        }
+        do {
+            let result = try await session.client.accountSettings()
+            guard !Task.isCancelled, result.userId == session.state.accountID else { return }
+            await session.avatar.restore(url: result.image.flatMap(URL.init(string:)), store: session.client.localStore)
+            guard !Task.isCancelled, result.userId == session.state.accountID else { return }
+            details = result
+        } catch { }
+    }
+
+    func perform(_ action: @escaping @MainActor () async throws -> Void) {
+        guard !preview, !editingUnavailable else { return }
+        busy = true
+        Task {
+            defer { busy = false }
+            do { try await action(); await load() }
+            catch { failure = (error as? AccountActionError)?.message ?? "操作未完成，请稍后重试。" }
+        }
+    }
+}
+
+struct AccountActionError: Error { let message: String }
+
+// MARK: - Rows
+
+/// A Settings icon: a white symbol on a rounded tile of system color.
+struct SettingsIcon: View {
+    let symbol: String
+    let color: Color
+    @ScaledMetric private var side: CGFloat
+
+    init(_ symbol: String, color: Color, size: CGFloat = 30) {
+        self.symbol = symbol; self.color = color
+        _side = ScaledMetric(wrappedValue: size, relativeTo: .body)
+    }
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: side * 0.55, weight: .medium))
+            .symbolRenderingMode(.monochrome)
+            .foregroundStyle(.white)
+            .frame(width: side, height: side)
+            .background(color.gradient, in: .rect(cornerRadius: side * 0.24, style: .continuous))
+            .accessibilityHidden(true)
+    }
+}
+
+/// A row title with its icon; separators start at the title, as in Settings.
+struct SettingsLabel: View {
+    let title: String
+    let symbol: String
+    let color: Color
+    @Environment(\.isEnabled) private var isEnabled
+
+    init(_ title: String, symbol: String, color: Color) {
+        self.title = title; self.symbol = symbol; self.color = color
+    }
+
+    var body: some View {
+        Label {
+            Text(title).foregroundStyle(isEnabled ? .primary : .secondary)
+                .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+        } icon: {
+            SettingsIcon(symbol, color: color)
+        }
+    }
+}
+
+/// A row that opens a sheet or acts: the label, an optional value, and a trailing chevron or symbol.
+struct SettingsRow<Value: View>: View {
+    let title: String
+    let symbol: String
+    let color: Color
+    let accessory: String?
+    let value: Value
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    init(_ title: String, symbol: String, color: Color, accessory: String? = "chevron.forward", @ViewBuilder value: () -> Value) {
+        self.title = title; self.symbol = symbol; self.color = color; self.accessory = accessory; self.value = value()
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            LabeledContent {
+                value.foregroundStyle(.secondary).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+            } label: {
+                SettingsLabel(title, symbol: symbol, color: color)
+            }
+            if accessory == "chevron.forward" { SettingsChevron() }
+            else if let accessory {
+                Image(systemName: accessory)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+            }
+        }
+        .contentShape(.rect)
+    }
+}
+
+/// The disclosure chevron of a row that opens a sheet, drawn to match the one navigation links show.
+struct SettingsChevron: View {
+    var body: some View {
+        Image(systemName: "chevron.forward")
+            .font(.body.weight(.semibold)).imageScale(.small)
+            .foregroundStyle(Color(uiColor: .tertiaryLabel))
+            .padding(.trailing, 1.5)
+            .accessibilityHidden(true)
+    }
+}
+
+extension SettingsRow where Value == EmptyView {
+    init(_ title: String, symbol: String, color: Color, accessory: String? = "chevron.forward") {
+        self.init(title, symbol: symbol, color: color, accessory: accessory) { EmptyView() }
+    }
+}
+
+/// The account card that leads 设定, as the Apple Account card leads Settings.
+private struct SettingsProfileCard<Avatar: View>: View {
+    let title: String
+    let subtitle: String
+    var chevron = false
+    var loading = false
+    @ViewBuilder let avatar: Avatar
+
+    var body: some View {
+        HStack(spacing: 14) {
+            avatar.frame(width: 60, height: 60).clipShape(Circle())
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).interfaceFont(20, semibold: true, style: .title3)
+                    .foregroundStyle(.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(subtitle).interfaceFont(13, style: .footnote).foregroundStyle(.secondary)
+            }
+            .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+            Spacer(minLength: 0)
+            if loading { ProgressView() }
+            if chevron { SettingsChevron() }
+        }
+        .padding(.vertical, 4)
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The account's photo, or the system placeholder until it loads.
+struct AccountAvatar: View {
+    let session: AccountSession
+    let image: String?
+
+    var body: some View {
+        Group {
+            if let image = session.avatar.image(for: image.flatMap(URL.init(string:))) {
+                Image(uiImage: image).resizable().scaledToFill()
+            } else {
+                Image(systemName: "person.crop.circle.fill").resizable().foregroundStyle(Color(uiColor: .systemGray3))
+            }
+        }
+        .overlay(Circle().strokeBorder(LeximoryPalette.secondaryBorder, lineWidth: 1))
+        .task(id: image) {
+            await session.avatar.load(url: image.flatMap(URL.init(string:)), store: session.client.localStore)
+        }
+    }
+}
+
+/// An allowance in the manner of iCloud storage: the name and its reset, a bar of what remains, and the share left.
+private struct SettingsQuotaRow: View {
+    let title: String
+    let symbol: String
+    let color: Color
+    let allowance: Account.Allowance
+    let tint: Color
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var available: Double {
+        guard allowance.limit > 0 else { return 0 }
+        return min(max(1 - allowance.used / allowance.limit, 0), 1)
+    }
+    private var reset: String? {
+        guard allowance.resetsIn > 0 else { return nil }
+        return allowance.resetsIn >= 86_400 ? "\((allowance.resetsIn - 1) / 86_400 + 1)天后重置" : "1天内重置"
+    }
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
+        layout {
+            Label {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                    if let reset { Text(reset).interfaceFont(13, style: .footnote).foregroundStyle(.secondary) }
+                }
+                .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+            } icon: {
+                SettingsIcon(symbol, color: color)
+            }
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+            HStack(spacing: 10) {
+                ProgressView(value: available).tint(tint)
+                    .frame(width: typeSize.isAccessibilitySize ? nil : 64)
+                    .accessibilityHidden(true)
+                Text("剩余 \(available.formatted(.percent.precision(.fractionLength(0))))")
+                    .monospacedDigit().foregroundStyle(.secondary)
+            }
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(title)可用额度")
+        .accessibilityValue([available.formatted(.percent.precision(.fractionLength(0))), reset].compactMap { $0 }.joined(separator: "，"))
+    }
+}

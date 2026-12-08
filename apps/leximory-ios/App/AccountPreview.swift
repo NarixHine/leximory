@@ -5,10 +5,12 @@ import LeximoryCore
 struct AccountPreview: View {
     let playback: PlaybackController
     @State private var session = AccountSession(configuration: AppConfiguration(apiURL: URL(string: "https://account-preview.invalid")!, supabaseURL: URL(string: "https://account-preview.invalid")!, anonKey: "preview"))
+    @State private var wallpapers = HomeWallpaperStore(namespace: "account-fixture")
     var body: some View {
         if let url = Bundle.main.url(forResource: "account-preview", withExtension: "json"),
            let data = try? Data(contentsOf: url), let details = try? previewDetails(data) {
-            AccountView(session: session, preview: details)
+            SettingsView(session: session, workspace: SettingsWorkspace(owner: ObjectIdentifier(wallpapers), wallpapers: wallpapers,
+                webPage: { nil }, clearHistory: {}), preview: details)
         }
     }
     private func previewDetails(_ data: Data) throws -> AccountSettings {

@@ -1,13 +1,13 @@
 import SwiftUI
 import PhotosUI
 
+/// 主页壁纸, a page of 设定. A new photo or reset applies at once, as in Settings.
 struct HomeWallpaperEditor: View {
     let store: HomeWallpaperStore
     @State private var appearance: HomeWallpaperAppearance
     @State private var selection: PhotosPickerItem?
     @State private var importing = false
     @State private var error: String?
-    @Environment(\.dismiss) private var dismiss
 
     init(store: HomeWallpaperStore, appearance: HomeWallpaperAppearance) {
         self.store = store
@@ -15,46 +15,38 @@ struct HomeWallpaperEditor: View {
     }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 24) {
-                    Picker("外观", selection: $appearance) {
-                        ForEach(HomeWallpaperAppearance.allCases) { Text($0.title).tag($0) }
-                    }.pickerStyle(.segmented).disabled(importing)
-                        .accessibilityIdentifier("wallpaper-appearance")
+        ScrollView {
+            VStack(spacing: 24) {
+                Picker("外观", selection: $appearance) {
+                    ForEach(HomeWallpaperAppearance.allCases) { Text($0.title).tag($0) }
+                }.pickerStyle(.segmented).disabled(importing)
+                    .accessibilityIdentifier("wallpaper-appearance")
 
-                    preview
+                preview
 
-                    VStack(spacing: 12) {
-                        photoPicker
+                VStack(spacing: 12) {
+                    photoPicker
 
-                        if let error {
-                            Text(error).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                                .accessibilityIdentifier("wallpaper-error")
-                        }
-
-                        Button("恢复默认") {
-                            do { try store.restoreDefault(appearance); error = nil }
-                            catch { self.error = "暂时无法恢复默认，请重试。" }
-                        }.disabled(store.choice(for: appearance) == .bundled || importing || !store.loaded)
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .tint(.primary)
-                            .accessibilityIdentifier("wallpaper-reset")
+                    if let error {
+                        Text(error).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("wallpaper-error")
                     }
-                }.padding(24).frame(maxWidth: 400).frame(maxWidth: .infinity)
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            .interfaceFont(17, style: .body)
-            .navigationTitle("主页壁纸").navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    LeximorySheetCloseButton { dismiss() }
-                        .disabled(importing).accessibilityIdentifier("wallpaper-close")
+
+                    Button("恢复默认") {
+                        do { try store.restoreDefault(appearance); error = nil }
+                        catch { self.error = "暂时无法恢复默认，请重试。" }
+                    }.disabled(store.choice(for: appearance) == .bundled || importing || !store.loaded)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .tint(.primary)
+                        .accessibilityIdentifier("wallpaper-reset")
                 }
-            }
+            }.padding(24).frame(maxWidth: 400).frame(maxWidth: .infinity)
         }
-        .leximorySheetStyle()
-        .interactiveDismissDisabled(importing)
+        .scrollBounceBehavior(.basedOnSize)
+        .background(Color(uiColor: .systemGroupedBackground))
+        .interfaceFont(17, style: .body)
+        .navigationTitle("主页壁纸").navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(importing)
         .task { await store.load() }
         .task(id: selection) {
             guard let selection else { return }

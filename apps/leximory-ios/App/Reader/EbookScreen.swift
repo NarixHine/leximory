@@ -140,6 +140,8 @@ struct EbookScreen: View {
     @State private var annotationRect = CGRect.zero
     private var positionSaver: EbookPositionSaver? { reader.positionSaver }
     @State private var scrubPosition: Double?
+    @State private var actionsWidth: CGFloat = 0
+    @State private var pageLabelWidth: CGFloat = 0
     @State private var opensAccountAfterContents = false
     @Environment(\.accountSession) private var accountSession
     @AppStorage("ebook.appearance") private var appearance = EbookAppearance.paper
@@ -186,6 +188,17 @@ struct EbookScreen: View {
             if lineHeight != 1.6 || !latin { return lineHeight }
             return 1.3
         }, set: { compactLineHeight = $0 })
+    }
+    /// The middle of the five size choices; matches the fallbacks above.
+    private var defaultProseSize: Double {
+        if language == "Japanese" { return 24 }
+        if language == "Chinese" { return 18 }
+        return usesCompactTypography ? 19 : 20
+    }
+    private var leadingOptions: [Double] {
+        if language == "Japanese" { return [1.5, 1.6, 1.7, 1.85, 2] }
+        if language == "Chinese" { return [1.4, 1.5, 1.6, 1.75, 1.9] }
+        return usesCompactTypography ? [1.2, 1.25, 1.3, 1.4, 1.5] : [1.25, 1.35, 1.45, 1.55, 1.7]
     }
     @Environment(\.nativeSync) private var sync
     @Environment(\.dismiss) private var dismiss
@@ -429,14 +442,22 @@ struct EbookScreen: View {
             .presentationCompactAdaptation(.sheet).presentationDetents([.medium, .large])
             .presentationBackground(LeximoryPalette.paper)
     }
+    /// The page position sits at the centre of the screen. The one-row layout
+    /// is chosen only when both sides fit beside it symmetrically.
     private var topControls: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 8) {
                 readerNavigation
-                if reader.chromeVisible || reader.drawingEnabled { readerActions.fixedSize(horizontal: true, vertical: false).transition(.opacity) }
+                if reader.chromeVisible || reader.drawingEnabled {
+                    readerActions.fixedSize(horizontal: true, vertical: false)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { actionsWidth = $0 }
+                        .transition(.opacity)
+                }
             }.frame(height: 44)
+                .frame(minWidth: 2 * (max(44, reader.chromeVisible || reader.drawingEnabled ? actionsWidth : 0) + 8) + pageLabelWidth)
+                .overlay { centeredPageLabel }
             VStack(alignment: .trailing, spacing: 4) {
-                HStack(spacing: 8) { readerNavigation }.frame(height: 44)
+                HStack(spacing: 8) { readerNavigation }.frame(height: 44).overlay { centeredPageLabel }
                 if reader.chromeVisible || reader.drawingEnabled { readerActions }
             }
         }.buttonStyle(.plain).foregroundStyle(LeximoryPalette.ink)
@@ -451,13 +472,17 @@ struct EbookScreen: View {
                     .frame(width: 44, height: 44).contentShape(Rectangle())
             }.accessibilityLabel("返回")
             }
+            Spacer(minLength: 0)
+    }
+    @ViewBuilder private var centeredPageLabel: some View {
+        Group {
             if format == "pdf" {
                 pageLabel.padding(.horizontal, 14).frame(height: 36)
                     .glassEffect(.regular, in: .capsule)
             } else {
                 pageLabel.padding(.horizontal, 8).frame(height: 36)
             }
-            Spacer(minLength: 0)
+        }.fixedSize().onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageLabelWidth = $0 }
     }
     private func trayBinding(_ item: EbookTray) -> Binding<Bool> {
         Binding(get: { tray == item }, set: { presented in
@@ -514,9 +539,17 @@ struct EbookScreen: View {
             .accessibilityValue("第\(Int(scrubPosition ?? Double(reader.location ?? "1") ?? 1))页，共\(reader.totalPages)页")
             .disabled(reader.totalPages < 2)
     }
+    /// Both numbers in full ink; only the slash recedes, so the separator
+    /// never reads as part of either number.
+    private var pageLabelText: Text {
+        let current = reader.totalPages > 0 ? reader.location ?? "1" : "\(reader.chapterPage)"
+        let total = reader.totalPages > 0 ? reader.totalPages : reader.chapterPages
+        guard total > 0 else { return Text(current) }
+        let slash = Text("\u{2009}/\u{2009}").foregroundStyle(readerLabelColor.opacity(0.35))
+        return Text("\(Text(current))\(slash)\(Text("\(total)"))")
+    }
     private var pageLabel: some View {
-        Text(reader.totalPages > 0 ? "\(reader.location ?? "1") / \(reader.totalPages)" : reader.chapterPages > 0 ? "\(reader.chapterPage) / \(reader.chapterPages)" : "\(reader.chapterPage)")
-            .interfaceFont(15).foregroundStyle(readerLabelColor)
+        pageLabelText.interfaceFont(15).monospacedDigit().foregroundStyle(readerLabelColor)
             .lineLimit(1).minimumScaleFactor(0.8).opacity(reader.ready ? 1 : 0)
             .accessibilityIdentifier("ebook-page-position")
             .accessibilityLabel("阅读位置")
@@ -541,8 +574,8 @@ struct EbookScreen: View {
                             }
                         }
                         EbookThemePicker(selection: $appearance)
-                        VStack(alignment: .leading, spacing: 12) { Text("字号"); EbookStepPicker(title: "字号", value: proseSize, range: 16...30, step: 1) }
-                        VStack(alignment: .leading, spacing: 12) { Text("行距"); EbookStepPicker(title: "行距", value: proseLeading, range: language == "Japanese" ? 1.5...2.2 : 1.2...2.2, step: language == "Japanese" ? 0.1 : 0.05) }
+                        VStack(alignment: .leading, spacing: 12) { Text("字号"); EbookStepPicker(title: "字号", kind: .size(language == "Japanese" ? "あ" : language == "Chinese" ? "文" : "A"), value: proseSize, options: [-4, -2, 0, 2, 4].map { defaultProseSize + $0 }) }
+                        VStack(alignment: .leading, spacing: 12) { Text("行距"); EbookStepPicker(title: "行距", kind: .leading, value: proseLeading, options: leadingOptions) }
                     }
                 }.interfaceFont(17).foregroundStyle(LeximoryPalette.ink)
                     .padding(24).frame(maxWidth: .infinity, alignment: .leading)
@@ -1249,26 +1282,51 @@ struct PDFReaderView: UIViewRepresentable {
     }
 }
 
-/// Five segments centred on the current value. Choosing a neighbour recentres
-/// the row, so the closest alternatives are always one tap away; at either end
-/// of the range the row stops instead of showing empty slots.
+/// Five fixed choices drawn as pictures, not numbers: the middle one is the
+/// default and the row never moves. Values saved before the picker existed
+/// select their nearest choice until the reader picks another.
 private struct EbookStepPicker: View {
+    enum Kind { case size(String), leading }
     let title: LocalizedStringKey
+    let kind: Kind
     @Binding var value: Double
-    let range: ClosedRange<Double>
-    let step: Double
+    let options: [Double]
 
-    private var count: Int { Int(((range.upperBound - range.lowerBound) / step).rounded()) }
-    private func index(of value: Double) -> Int { min(count, max(0, Int(((value - range.lowerBound) / step).rounded()))) }
-    private func amount(at index: Int) -> Double { ((range.lowerBound + Double(index) * step) * 100).rounded() / 100 }
-    private var options: [Int] {
-        let start = min(max(0, index(of: value) - 2), max(0, count - 4))
-        return Array(start...min(count, start + 4))
+    private var selection: Int {
+        options.indices.min { abs(options[$0] - value) < abs(options[$1] - value) } ?? options.count / 2
+    }
+    private var names: [LocalizedStringKey] {
+        switch kind {
+        case .size: ["最小", "较小", "默认", "较大", "最大"]
+        case .leading: ["最紧", "较紧", "默认", "较松", "最松"]
+        }
     }
 
     var body: some View {
-        Picker(title, selection: Binding(get: { index(of: value) }, set: { value = amount(at: $0) })) {
-            ForEach(options, id: \.self) { Text(amount(at: $0).formatted(.number.precision(.fractionLength(0...2)))).monospacedDigit().tag($0) }
+        Picker(title, selection: Binding(get: { selection }, set: { value = options[$0] })) {
+            ForEach(options.indices, id: \.self) { index in
+                Image(uiImage: Self.glyph(kind, index)).accessibilityLabel(names[index]).tag(index)
+            }
         }.pickerStyle(.segmented).accessibilityLabel(title)
+    }
+
+    private static func glyph(_ kind: Kind, _ index: Int) -> UIImage {
+        let step = CGFloat(index)
+        switch kind {
+        case .size(let letter):
+            let font = UIFont(name: "Georgia", size: 11 + step * 2.5) ?? .systemFont(ofSize: 11 + step * 2.5)
+            let text = NSAttributedString(string: letter, attributes: [.font: font, .foregroundColor: UIColor.black])
+            let size = text.size()
+            return UIGraphicsImageRenderer(size: CGSize(width: ceil(size.width), height: ceil(size.height))).image { _ in
+                text.draw(at: .zero)
+            }.withRenderingMode(.alwaysTemplate)
+        case .leading:
+            let line: CGFloat = 1.5, gap = 1.5 + step * 1.5
+            let size = CGSize(width: 18, height: line * 3 + gap * 2)
+            return UIGraphicsImageRenderer(size: size).image { context in
+                UIColor.black.setFill()
+                for row in 0..<3 { context.fill(CGRect(x: 0, y: CGFloat(row) * (line + gap), width: row == 2 ? 12 : 18, height: line)) }
+            }.withRenderingMode(.alwaysTemplate)
+        }
     }
 }

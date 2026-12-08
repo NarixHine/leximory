@@ -2,8 +2,8 @@
 import SwiftUI
 import UIKit
 
+/// 随时随地猫忆查, a page of 设定 that leads with its own icon and title, as Settings pages do.
 struct ScreenAnnotationGuide: View {
-    @Environment(\.dismiss) private var dismiss
     @AppStorage(ScreenAnnotationIntent.permissionKey) private var allowsSharingScreenshot = false
     @State private var openFailed = false
 
@@ -17,41 +17,36 @@ struct ScreenAnnotationGuide: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    introduction
-                }
+        Form {
+            Section {
+                introduction
+            }
 
-                Section {
-                    if let installURL {
-                        installButton("添加快捷指令", destination: installURL)
-                    } else {
-                        installButton("打开快捷指令", destination: URL(string: "shortcuts://create-shortcut")!)
-                    }
-                    DisclosureGroup("使用方法") { instructions }
-                } footer: {
-                    if openFailed {
-                        Text("打不开快捷指令，请稍后再试。")
-                            .interfaceFont(13, style: .footnote)
-                    }
+            Section {
+                if let installURL {
+                    installButton("添加快捷指令", destination: installURL)
+                } else {
+                    installButton("打开快捷指令", destination: URL(string: "shortcuts://create-shortcut")!)
                 }
-
-                if allowsSharingScreenshot {
-                    Section {
-                        Button("撤回截图发送许可", role: .destructive) {
-                            allowsSharingScreenshot = false
-                        }
-                    }
+                DisclosureGroup("使用方法") { instructions }
+            } footer: {
+                if openFailed {
+                    Text("打不开快捷指令，请稍后再试。")
+                        .interfaceFont(13, style: .footnote)
                 }
             }
-            .listSectionSpacing(.compact)
-            .contentMargins(.top, 8, for: .scrollContent)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) { LeximorySheetCloseButton { dismiss() } }
+
+            if allowsSharingScreenshot {
+                Section {
+                    Button("撤回截图发送许可", role: .destructive) {
+                        allowsSharingScreenshot = false
+                    }
+                }
             }
         }
-        .leximorySheetStyle()
+        .listSectionSpacing(.compact)
+        .contentMargins(.top, 8, for: .scrollContent)
+        .navigationBarTitleDisplayMode(.inline)
     }
 
     private func installButton(_ title: LocalizedStringKey, destination: URL) -> some View {
@@ -66,12 +61,7 @@ struct ScreenAnnotationGuide: View {
 
     private var introduction: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Image(systemName: "pawprint.fill")
-                .font(.title2.weight(.semibold))
-                .foregroundStyle(LeximoryPalette.paper)
-                .frame(width: 48, height: 48)
-                .background(LeximoryPalette.ink, in: .rect(cornerRadius: 12))
-                .accessibilityHidden(true)
+            SettingsIcon("pawprint.fill", color: LeximoryPalette.sage, size: 52)
             VStack(alignment: .leading, spacing: 6) {
                 Text("随时随地猫忆查")
                     .interfaceFont(24, semibold: true, style: .title2)

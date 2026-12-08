@@ -124,7 +124,10 @@ struct SignInView: View {
                     .labelStyle(.iconOnly).frame(width: 44, height: 44).disabled(submitting)
             }
             Spacer()
-            Button("关闭", systemImage: "xmark") { session.entry = nil; dismiss() }
+            Button("关闭", systemImage: "xmark") {
+                // Clearing the entry hands the root sheet back to 设定 when sign-in covered it.
+                if session.entry != nil { session.entry = nil } else { dismiss() }
+            }
                 .labelStyle(.iconOnly).font(.system(size: 22, weight: .light))
                 .frame(width: 44, height: 44).accessibilityIdentifier("account-entry-close")
         }

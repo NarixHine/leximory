@@ -154,12 +154,12 @@ private struct AccountRoot: View {
         Binding(get: {
             if let entry = session.entry { return .entry(entry) }
             if session.deletion.presented { return .deletion }
-            return session.settingsPresented && session.state.isSignedIn ? .settings : nil
+            return session.settingsPresented ? .settings : nil
         }, set: { value in
             guard value == nil else { return }
-            // Sign-in and deletion cover Account; dismissing them returns to it.
+            // Sign-in and deletion cover 设定; dismissing them returns to the same page of it.
             if session.entry != nil || session.deletion.presented { session.entry = nil; session.deletion.presented = false }
-            else { session.settingsPresented = false }
+            else { session.settingsPresented = false; session.settingsPath = [] }
         })
     }
     var body: some View {
@@ -185,7 +185,7 @@ private struct AccountRoot: View {
         .sheet(item: sheet) { destination in
             switch destination {
             case .settings:
-                AccountView(session: session)
+                SettingsView(session: session, workspace: session.settingsWorkspace)
                     .environment(\.nativeSync, session.sync)
                     .environment(\.accountSession, session)
             case .entry, .deletion:

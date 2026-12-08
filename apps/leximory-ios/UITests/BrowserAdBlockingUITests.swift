@@ -55,11 +55,17 @@ final class BrowserAdBlockingUITests: XCTestCase {
         control.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
     }
 
+    /// Ad blocking lives in 设定; after Cancel the sheet returns to 设定, so reuse it when it is open.
     @MainActor private func openSettings(_ app: XCUIApplication) {
-        let more = app.buttons["browser-more"]
-        XCTAssertTrue(more.waitForExistence(timeout: 15))
-        more.tap()
-        let entry = app.buttons["广告拦截"]
+        let entry = app.buttons["settings-ad-blocking"]
+        if !entry.exists {
+            let more = app.buttons["browser-more"]
+            XCTAssertTrue(more.waitForExistence(timeout: 15))
+            more.tap()
+            let settings = app.buttons["设定"].firstMatch
+            XCTAssertTrue(settings.waitForExistence(timeout: 5))
+            settings.tap()
+        }
         XCTAssertTrue(entry.waitForExistence(timeout: 5))
         entry.tap()
         let confirm = app.buttons["ad-blocking-confirm"]

@@ -25,9 +25,9 @@ struct PDFOutlineControls: View {
                     Text(reason).foregroundStyle(.secondary)
                 }
                 if model.exhausted {
-                    Button("账号设置", action: account)
+                    Button("查看额度与订阅", action: account)
                         .frame(minHeight: 44).contentShape(Rectangle())
-                        .accessibilityHint("查看额度和订阅计划")
+                        .accessibilityHint("在设定中查看额度和订阅计划")
                 }
             } else {
                 Text("暂时无法生成目录。").foregroundStyle(.secondary)

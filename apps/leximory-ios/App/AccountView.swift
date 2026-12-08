@@ -3,197 +3,95 @@ import PhotosUI
 import ImageIO
 import LeximoryCore
 
-/// Account and its preferences, presented as a settings sheet over whatever the reader is doing.
-/// Grouped native rows follow the iOS Settings app: a profile card first, then values with
-/// disclosure chevrons, and destructive actions last.
+/// 账号, opened from the card that leads 设定. As on the Apple Account page: the photo and name,
+/// the sign-in details, sharing, and signing out or deleting the account last.
 struct AccountView: View {
-    let session: AccountSession
-    @State private var details: AccountSettings?
-    @State private var loading = false
-    @State private var attemptedLoad = false
-    @State private var busy = false
-    @State private var failure: String?
+    let model: AccountSettingsModel
     @State private var editor: AccountEditor.Field?
-    @State private var showsPlans = false
-    #if !targetEnvironment(macCatalyst)
-    @State private var showsScreenAnnotation = false
-    #endif
     @State private var confirmsSignOut = false
     @State private var photo: PhotosPickerItem?
-    @State private var previewPurchaseStore = MembershipStore()
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.scenePhase) private var scenePhase
-    private var purchaseStore: MembershipStore {
-        #if DEBUG && targetEnvironment(simulator)
-        if fixtureMode { return previewPurchaseStore }
-        #endif
-        return session.membership
-    }
-    #if DEBUG && targetEnvironment(simulator)
-    private var fixtureMode = false
-    init(session: AccountSession, preview: AccountSettings? = nil) {
-        self.session = session
-        _details = State(initialValue: preview); fixtureMode = preview != nil
-        _previewPurchaseStore = State(initialValue: MembershipStore(preview: preview != nil))
-        _showsPlans = State(initialValue: preview != nil && ProcessInfo.processInfo.arguments.contains("--account-plans-preview"))
-        _editor = State(initialValue: preview != nil && ProcessInfo.processInfo.arguments.contains("--account-editor-preview") ? .username : nil)
-    }
-    #else
-    init(session: AccountSession) { self.session = session }
-    #endif
-
-    private var editingUnavailable: Bool { busy || session.sync?.online == false }
-    private var failurePresented: Binding<Bool> {
-        Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })
-    }
+    private var session: AccountSession { model.session }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                if let details { sections(details) }
-            }
-            .overlay { if details == nil { placeholder } }
-            .navigationTitle("账号")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    LeximorySheetCloseButton { dismiss() }.accessibilityIdentifier("account-close")
-                }
-            }
-            .task { await load() }
-            .onReceive(NotificationCenter.default.publisher(for: .pdfOutlineUsageChanged)) { _ in Task { await load() } }
-            .onReceive(NotificationCenter.default.publisher(for: .ebookPreannotationUsageChanged)) { _ in Task { await load() } }
-            .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await load() } } }
-            .onChange(of: photo) { _, item in
-                guard let item else { return }
-                perform {
-                    defer { photo = nil }
-                    guard let data = try await item.loadTransferable(type: Data.self),
-                          let encoded = await Self.avatarJPEG(data), encoded.count <= 1_048_576 else {
-                        throw AccountActionError(message: "请上传小于 1MB 的图片。")
-                    }
-                    // The new photo appears in the profile card; no separate confirmation.
-                    try await session.updateAvatar(encoded)
-                }
-            }
-            .sheet(item: $editor, onDismiss: { Task { await load() } }) { field in
-                AccountEditor(field: field, session: session, username: details?.username ?? "")
-            }
-            .sheet(isPresented: $showsPlans, onDismiss: { Task { await load() } }) {
-                if let details { MembershipView(details: details, session: session, store: purchaseStore) }
-            }
-            #if !targetEnvironment(macCatalyst)
-            .sheet(isPresented: $showsScreenAnnotation) { ScreenAnnotationGuide() }
-            #endif
-            .alert("退出登录？", isPresented: $confirmsSignOut) {
-                Button("退出登录", role: .destructive) { Task { await session.signOut() } }
-                Button("取消", role: .cancel) { }
-            }
-            .alert("操作未完成", isPresented: failurePresented) {
-                Button("好", role: .cancel) { failure = nil }
-            } message: { Text(failure ?? "") }
+        Form {
+            if let details = model.details { sections(details) }
         }
-        .leximorySheetStyle()
-    }
-
-    @ViewBuilder private var placeholder: some View {
-        if attemptedLoad && !loading {
-            LeximoryUnavailableView("暂时无法打开账号", systemImage: "person.crop.circle.badge.exclamationmark") {
-                Button("重试") { Task { await load() } }.buttonStyle(.leximoryProminentText)
+        .contentMargins(.top, 0, for: .scrollContent)
+        .navigationTitle("账号")
+        .navigationBarTitleDisplayMode(.inline)
+        .onChange(of: photo) { _, item in
+            guard let item else { return }
+            model.perform {
+                defer { photo = nil }
+                guard let data = try await item.loadTransferable(type: Data.self),
+                      let encoded = await Self.avatarJPEG(data), encoded.count <= 1_048_576 else {
+                    throw AccountActionError(message: "请上传小于 1MB 的图片。")
+                }
+                // The new photo replaces the old one in place; no separate confirmation.
+                try await session.updateAvatar(encoded)
             }
-        } else {
-            ProgressView("正在打开账号")
+        }
+        .sheet(item: $editor, onDismiss: { Task { await model.load() } }) { field in
+            AccountEditor(field: field, session: session, username: model.details?.username ?? "")
+        }
+        .alert("退出登录？", isPresented: $confirmsSignOut) {
+            Button("退出登录", role: .destructive) { Task { await session.signOut() } }
+            Button("取消", role: .cancel) { }
         }
     }
 
     @ViewBuilder private func sections(_ value: AccountSettings) -> some View {
         Section { profile(value) }
         Section {
-            Button { showsPlans = true } label: {
-                AccountRow("订阅计划", value: value.membershipTitle)
-            }
-            .disabled(editingUnavailable)
-            .accessibilityLabel("订阅计划，\(value.membershipTitle)")
-            .accessibilityHint(value.hasPaidMembership ? "管理当前订阅" : "查看会员方案")
-            .accessibilityIdentifier("account-subscription")
-        } footer: {
-            if let notice = value.membershipNotice {
-                Text(notice).interfaceFont(13, style: .footnote).foregroundStyle(.secondary)
-            }
+            editRow("用户名", symbol: "person.fill", color: .gray, value: value.username, field: .username)
+            editRow("邮箱", symbol: "envelope.fill", color: .blue, value: value.email, field: .email)
+            editRow("密码", symbol: "key.fill", color: .gray, value: nil, field: .password)
         }
         Section {
-            AccountQuotaRow(title: "AI 注解", allowance: value.definitions, tint: LeximoryPalette.quotaDefinitions)
-                .accessibilityIdentifier("account-quota-summary-definitions")
-            AccountQuotaRow(title: "AI 朗读", allowance: value.audio, tint: LeximoryPalette.quotaAudio)
-                .accessibilityIdentifier("account-quota-summary-audio")
-        } header: {
-            LeximorySectionHeader("可用额度")
-        }
-        Section {
-            Picker("英语偏好", selection: Binding(get: { details?.accent ?? "AmE" }, set: { accent in
-                perform { try await session.client.setAccountAccent(accent) }
-            })) {
-                Text("美式英语").tag("AmE")
-                Text("英式英语").tag("BrE")
-            }
-            .pickerStyle(.menu).tint(.secondary).disabled(editingUnavailable)
-            #if !targetEnvironment(macCatalyst)
-            Button { showsScreenAnnotation = true } label: { AccountRow("随时随地猫忆查") }
-                .accessibilityIdentifier("account-screen-annotation")
-            #endif
-        }
-        Section {
-            editRow("用户名", value: value.username, field: .username)
-            PhotosPicker(selection: $photo, matching: .images) { AccountRow("头像") }
-                .disabled(editingUnavailable)
-            editRow("邮箱", value: value.email, field: .email)
-            editRow("密码", value: nil, field: .password)
             ShareLink(item: session.client.webURL.appending(path: "profile/\(value.userId)"), subject: Text("Leximory"), message: Text("我在 Leximory 上学语言")) {
-                AccountRow("分享学习进度", accessory: "square.and.arrow.up")
+                SettingsRow("分享学习进度", symbol: "chart.line.uptrend.xyaxis", color: .green, accessory: "square.and.arrow.up")
             }
         }
         Section {
-            Button("退出登录", role: .destructive) { confirmsSignOut = true }.disabled(busy)
+            Button("退出登录", role: .destructive) { confirmsSignOut = true }.disabled(model.busy)
             Button("删除账号", role: .destructive) {
                 session.deletion.prepare(userID: value.userId)
                 session.deletion.presented = true
             }
-            .disabled(editingUnavailable)
+            .disabled(model.editingUnavailable)
         }
     }
 
     private func profile(_ value: AccountSettings) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Group {
-                if let image = session.avatar.image(for: value.image.flatMap(URL.init(string:))) {
-                    Image(uiImage: image).resizable().scaledToFill()
-                } else {
-                    Image(systemName: "person.crop.circle.fill").resizable().foregroundStyle(.secondary)
-                }
+        let session = session, image = value.image, uploading = photo != nil && model.busy
+        return VStack(spacing: 10) {
+            PhotosPicker(selection: $photo, matching: .images) {
+                AccountPhotoLabel(session: session, image: image, uploading: uploading)
             }
-            .frame(width: 64, height: 64).clipShape(Circle())
-            .overlay(Circle().strokeBorder(LeximoryPalette.secondaryBorder, lineWidth: 1))
-            .accessibilityHidden(true)
-            .task(id: value.image) {
-                await session.avatar.load(url: value.image.flatMap(URL.init(string:)), store: session.client.localStore)
-            }
-            VStack(alignment: .leading, spacing: 4) {
-                Text(value.username ?? "你好 👋").editorialFont(26, relativeTo: .title, language: "Chinese")
+            .buttonStyle(.plain)
+            .disabled(model.editingUnavailable)
+            .accessibilityLabel("更换头像")
+            .accessibilityIdentifier("account-avatar")
+            VStack(spacing: 2) {
+                Text(value.username ?? "你好 👋").interfaceFont(24, semibold: true, style: .title2)
                     .fixedSize(horizontal: false, vertical: true)
                 if let date = joinedDate(value.createdAt) {
                     Text("\(date.formatted(.dateTime.year().month().day().locale(Locale(identifier: "zh_CN")))) 加入")
                         .interfaceFont(15, style: .subheadline).foregroundStyle(.secondary)
                 }
             }
+            .multilineTextAlignment(.center)
+            .accessibilityElement(children: .combine)
         }
-        .padding(.vertical, 6)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
+        .frame(maxWidth: .infinity)
+        .listRowBackground(Color.clear)
     }
 
-    private func editRow(_ title: String, value: String?, field: AccountEditor.Field) -> some View {
-        Button { editor = field } label: { AccountRow(title, value: value) }
-            .disabled(editingUnavailable)
+    private func editRow(_ title: String, symbol: String, color: Color, value: String?, field: AccountEditor.Field) -> some View {
+        Button { editor = field } label: {
+            SettingsRow(title, symbol: symbol, color: color) { if let value { Text(value) } }
+        }
+        .disabled(model.editingUnavailable)
     }
 
     private func joinedDate(_ value: String) -> Date? {
@@ -213,114 +111,33 @@ struct AccountView: View {
             return UIImage(cgImage: thumbnail).jpegData(compressionQuality: 0.85)
         }.value
     }
-
-    private func load() async {
-        #if DEBUG && targetEnvironment(simulator)
-        if fixtureMode { return }
-        #endif
-        guard !loading else { return }
-        loading = true
-        defer { loading = false; attemptedLoad = true }
-        if details == nil, let cached = await session.client.localStore?.value(AccountSettings.self, for: "account-settings"), cached.userId == session.state.accountID {
-            await session.avatar.restore(url: cached.image.flatMap(URL.init(string:)), store: session.client.localStore)
-            guard !Task.isCancelled, cached.userId == session.state.accountID else { return }
-            details = cached
-        }
-        do {
-            let result = try await session.client.accountSettings()
-            guard !Task.isCancelled, result.userId == session.state.accountID else { return }
-            await session.avatar.restore(url: result.image.flatMap(URL.init(string:)), store: session.client.localStore)
-            guard !Task.isCancelled, result.userId == session.state.accountID else { return }
-            details = result
-        } catch { }
-    }
-
-    private func perform(_ action: @escaping @MainActor () async throws -> Void) {
-        #if DEBUG && targetEnvironment(simulator)
-        if fixtureMode { return }
-        #endif
-        guard !editingUnavailable else { return }
-        busy = true
-        Task {
-            defer { busy = false }
-            do { try await action(); await load() }
-            catch { failure = (error as? AccountActionError)?.message ?? "操作未完成，请稍后重试。" }
-        }
-    }
 }
 
-/// A settings row: the label, an optional value in secondary text, and a trailing accessory.
-private struct AccountRow: View {
-    let title: String
-    let value: String?
-    let accessory: String
-    @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.isEnabled) private var isEnabled
+/// The photo with an 编辑 band across its foot, as on the Apple Account page.
+private struct AccountPhotoLabel: View {
+    let session: AccountSession
+    let image: String?
+    let uploading: Bool
 
-    init(_ title: String, value: String? = nil, accessory: String = "chevron.forward") {
-        self.title = title; self.value = value; self.accessory = accessory
+    nonisolated init(session: AccountSession, image: String?, uploading: Bool) {
+        self.session = session; self.image = image; self.uploading = uploading
     }
 
     var body: some View {
-        HStack(spacing: 8) {
-            LabeledContent {
-                if let value {
-                    Text(value).foregroundStyle(.secondary)
-                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+        AccountAvatar(session: session, image: image)
+            .frame(width: 88, height: 88)
+            .overlay(alignment: .bottom) {
+                Group {
+                    if uploading { ProgressView().controlSize(.small).tint(.white) }
+                    else { Text("编辑").interfaceFont(11, semibold: true, style: .caption2) }
                 }
-            } label: {
-                Text(title).foregroundStyle(isEnabled ? .primary : .secondary)
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity, minHeight: 24)
+                .background(.black.opacity(0.45))
             }
-            Image(systemName: accessory)
-                .font(accessory == "chevron.forward" ? .footnote.weight(.semibold) : .subheadline.weight(.medium))
-                .imageScale(accessory == "chevron.forward" ? .small : .medium)
-                .foregroundStyle(.tertiary)
-                .accessibilityHidden(true)
-        }
-        .contentShape(.rect)
+            .clipShape(Circle())
     }
 }
-
-/// An allowance in the manner of iCloud storage: the name, its reset, a bar of what remains and the percentage.
-private struct AccountQuotaRow: View {
-    let title: String
-    let allowance: Account.Allowance
-    let tint: Color
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    private var available: Double {
-        guard allowance.limit > 0 else { return 0 }
-        return min(max(1 - allowance.used / allowance.limit, 0), 1)
-    }
-    private var reset: String? {
-        guard allowance.resetsIn > 0 else { return nil }
-        return allowance.resetsIn >= 86_400 ? "\((allowance.resetsIn - 1) / 86_400 + 1)天后重置" : "1天内重置"
-    }
-
-    var body: some View {
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
-        layout {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                if let reset { Text(reset).interfaceFont(13, style: .footnote).foregroundStyle(.secondary) }
-            }
-            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
-            HStack(spacing: 10) {
-                ProgressView(value: available).tint(tint)
-                    .frame(width: typeSize.isAccessibilitySize ? nil : 72)
-                    .accessibilityHidden(true)
-                Text(available, format: .percent.precision(.fractionLength(0)))
-                    .monospacedDigit().foregroundStyle(.secondary)
-            }
-        }
-        .padding(.vertical, 2)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(title)可用额度")
-        .accessibilityValue([available.formatted(.percent.precision(.fractionLength(0))), reset].compactMap { $0 }.joined(separator: "，"))
-    }
-}
-
-private struct AccountActionError: Error { let message: String }
 
 private struct AccountEditor: View {
     enum Field: String, Identifiable {

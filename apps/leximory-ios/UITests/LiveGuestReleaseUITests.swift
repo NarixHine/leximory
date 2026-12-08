@@ -18,12 +18,17 @@ final class LiveGuestReleaseUITests: XCTestCase {
         let more = app.buttons["browser-more"]
         XCTAssertTrue(more.waitForExistence(timeout: 10))
         more.tap()
-        let account = app.buttons["账号"].firstMatch
-        XCTAssertTrue(account.waitForExistence(timeout: 5)); account.tap()
-        guard app.textFields["sign-in-email"].waitForExistence(timeout: 5) else {
+        let settings = app.buttons["设定"].firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 5)); settings.tap()
+        let signIn = app.buttons["settings-sign-in"]
+        guard signIn.waitForExistence(timeout: 5) else {
             throw XCTSkip("This check requires a signed-out disposable simulator.")
         }
+        signIn.tap()
+        XCTAssertTrue(app.textFields["sign-in-email"].waitForExistence(timeout: 5))
         app.buttons["account-entry-close"].tap()
+        XCTAssertTrue(app.buttons["settings-close"].waitForExistence(timeout: 5))
+        app.buttons["settings-close"].tap()
         app.buttons["browser-address"].tap()
         let address = app.textFields["browser-address-input"]
         XCTAssertTrue(address.waitForExistence(timeout: 5)); address.typeText(page.url + "\n")

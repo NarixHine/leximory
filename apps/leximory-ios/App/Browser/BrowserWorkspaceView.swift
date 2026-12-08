@@ -13,8 +13,6 @@ struct BrowserWorkspaceView: View {
     let incomingEbooks: IncomingEbookInbox?
     @State private var workspace: BrowserWorkspaceModel
     @State private var wallpapers: HomeWallpaperStore
-    @State private var editingWallpaper = false
-    @State private var adBlockingSettings = false
     @State private var address = ""
     @State private var addressQuery = ""
     @AppStorage("browser.searchEngine") private var searchEngine = BrowserSearchEngine.bing
@@ -33,12 +31,14 @@ struct BrowserWorkspaceView: View {
     @State private var editingText: CatalogText?
     @State private var editingPin: BrowserHomePin?
     @State private var activitySheet = false
+    #if DEBUG && targetEnvironment(simulator)
+    @State private var fixtureSettings = false
+    @State private var fixtureSettingsSession: AccountSession?
+    #endif
     @State private var ebookAnnotationSheet = false
-    @State private var confirmingClear = false
     @State private var externalURL: URL?
     @State private var chromeHeight: CGFloat = 64
     @State private var completionNotice = false
-    @State private var clearingData = false
     @Environment(\.nativeSync) private var sync
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -56,8 +56,7 @@ struct BrowserWorkspaceView: View {
     private var webBookmarkID: String? { if case .web(let page) = workspace.current.resource { page.bookmarkID } else { nil } }
     private var incomingFileID: UUID? {
         guard importRequest == nil, !choosingFile, !readingFile, editingText == nil, editingPin == nil,
-              !activitySheet, !ebookAnnotationSheet, !adBlockingSettings, !editingWallpaper,
-              !confirmingClear, !clearingData, externalURL == nil, workspace.error == nil,
+              !activitySheet, !ebookAnnotationSheet, externalURL == nil, workspace.error == nil,
               session?.entry == nil, session?.deletion.presented != true, session?.settingsPresented != true else { return nil }
         return incomingEbooks?.nextID
     }
@@ -135,7 +134,6 @@ struct BrowserWorkspaceView: View {
             }
             .toolbar(.hidden, for: .navigationBar)
             .toolbar(.hidden, for: .tabBar)
-            .disabled(clearingData)
         }
     }
     private var workspacePresentation: some View {
@@ -168,13 +166,17 @@ struct BrowserWorkspaceView: View {
         .sheet(isPresented: $ebookAnnotationSheet) {
             EbookPreannotationSheet(model: workspace.ebookTextID == workspace.current.textID ? workspace.ebookReader?.preannotations : nil)
         }
-        .sheet(isPresented: $adBlockingSettings) {
-            BrowserAdBlockingSettings(blocker: workspace.browser.adBlocker, browser: workspace.current.isWeb ? workspace.browser : nil)
-        }
-        .sheet(isPresented: $editingWallpaper) {
-            HomeWallpaperEditor(store: wallpapers, appearance: HomeWallpaperAppearance(colorScheme))
-        }
         .task { await wallpapers.load() }
+        // 设定 is presented from the app root; it adjusts this workspace while it is on screen.
+        .onAppear { session?.settingsWorkspace = settingsWorkspace }
+        .onDisappear {
+            if session?.settingsWorkspace?.owner == ObjectIdentifier(workspace) { session?.settingsWorkspace = nil }
+        }
+        #if DEBUG && targetEnvironment(simulator)
+        .sheet(isPresented: $fixtureSettings) {
+            if let fixtureSettingsSession { SettingsView(session: fixtureSettingsSession, workspace: settingsWorkspace) }
+        }
+        #endif
         .fileImporter(isPresented: $choosingFile, allowedContentTypes: [.epub, .pdf]) { result in
             readingFile = true
             Task {
@@ -201,17 +203,6 @@ struct BrowserWorkspaceView: View {
             Button(failure.dismissal, role: .cancel) { }
         } message: { failure in Text(failure.message) }
         .modifier(ExternalLinkConfirmation(url: $externalURL))
-        .confirmationDialog("清除所有浏览数据？", isPresented: $confirmingClear, titleVisibility: .visible) {
-            Button("清除浏览数据", role: .destructive) {
-                Task {
-                    clearingData = true
-                    defer { clearingData = false }
-                    await TextBrowserModel.clearBrowsingData()
-                    workspace.clearHistory()
-                }
-            }
-            Button("取消", role: .cancel) {}
-        } message: { Text("将清除浏览记录、Cookie 和网站数据，并退出网站登录。书签和词汇会保留。") }
     }
     private var workspaceCaching: some View {
         workspacePresentation
@@ -412,33 +403,37 @@ struct BrowserWorkspaceView: View {
         return .regular.interactive()
     }
     private var controls: some View {
-        GlassEffectContainer(spacing: 6) {
-            HStack(spacing: 6) {
-                if editingAddress {
-                    chromeButton("后退", symbol: "chevron.left", action: finishEditing)
-                } else {
-                    if workspace.history.canGoBack { chromeButton("后退", symbol: "chevron.left") { workspace.go(-1) } }
-                    if workspace.history.canGoForward { chromeButton("前进", symbol: "chevron.right") { workspace.go(1) } }
-                }
-                addressControl.glassEffect(chromeGlass, in: .capsule)
-                    .glassEffectID("workspace-address", in: chromeNamespace)
-                if !editingAddress {
-                    if !isHome { chromeButton("首页", symbol: "house") { workspace.visit(.home) } }
-                    if workspace.current.isWeb {
-                        Button { Task { await extract() } } label: {
-                            Image(systemName: "bookmark.fill").font(.system(size: 17, weight: .medium))
-                                .foregroundStyle(LinearGradient(colors: [
-                                    Color(red: 188 / 255.0, green: 231 / 255.0, blue: 132 / 255.0),
-                                    Color(red: 93 / 255.0, green: 211 / 255.0, blue: 158 / 255.0),
-                                    Color(red: 52 / 255.0, green: 138 / 255.0, blue: 167 / 255.0)
-                                ], startPoint: .topLeading, endPoint: .bottomTrailing))
-                                .frame(width: 44, height: 48).contentShape(Circle()).glassEffect(chromeGlass, in: .circle)
-                        }.buttonStyle(.plain).disabled(extracting || sync?.online == false || workspace.browser.loading || workspace.browser.error != nil)
-                            .accessibilityLabel(workspace.browser.isPDF ? "保存 PDF" : "保存网页").accessibilityIdentifier("browser-magic-save")
+        // More stays outside the glass container: its menu grows over the bar, and glass in the same
+        // container would take the taps meant for the menu's lowest rows.
+        HStack(spacing: 6) {
+            GlassEffectContainer(spacing: 6) {
+                HStack(spacing: 6) {
+                    if editingAddress {
+                        chromeButton("后退", symbol: "chevron.left", action: finishEditing)
+                    } else {
+                        if workspace.history.canGoBack { chromeButton("后退", symbol: "chevron.left") { workspace.go(-1) } }
+                        if workspace.history.canGoForward { chromeButton("前进", symbol: "chevron.right") { workspace.go(1) } }
                     }
-                    more
+                    addressControl.glassEffect(chromeGlass, in: .capsule)
+                        .glassEffectID("workspace-address", in: chromeNamespace)
+                    if !editingAddress {
+                        if !isHome { chromeButton("首页", symbol: "house") { workspace.visit(.home) } }
+                        if workspace.current.isWeb {
+                            Button { Task { await extract() } } label: {
+                                Image(systemName: "bookmark.fill").font(.system(size: 17, weight: .medium))
+                                    .foregroundStyle(LinearGradient(colors: [
+                                        Color(red: 188 / 255.0, green: 231 / 255.0, blue: 132 / 255.0),
+                                        Color(red: 93 / 255.0, green: 211 / 255.0, blue: 158 / 255.0),
+                                        Color(red: 52 / 255.0, green: 138 / 255.0, blue: 167 / 255.0)
+                                    ], startPoint: .topLeading, endPoint: .bottomTrailing))
+                                    .frame(width: 44, height: 48).contentShape(Circle()).glassEffect(chromeGlass, in: .circle)
+                            }.buttonStyle(.plain).disabled(extracting || sync?.online == false || workspace.browser.loading || workspace.browser.error != nil)
+                                .accessibilityLabel(workspace.browser.isPDF ? "保存 PDF" : "保存网页").accessibilityIdentifier("browser-magic-save")
+                        }
+                    }
                 }
             }
+            if !editingAddress { more }
         }.overlay(alignment: .topTrailing) {
             if !editingAddress {
                 annotationBadge.allowsHitTesting(false).accessibilityHidden(true)
@@ -477,12 +472,6 @@ struct BrowserWorkspaceView: View {
     }
     private var more: some View {
         Menu {
-            if isHome {
-                Section {
-                    Button("主页壁纸", systemImage: "photo") { editingWallpaper = true }
-                        .accessibilityIdentifier("browser-home-wallpaper")
-                }
-            }
             if case .document(let document) = workspace.current.resource, document.library.owned && !document.library.shadow {
                 Section {
                     Button("编辑", systemImage: "pencil") { editingText = workspace.documents[document.text.id]?.text ?? document.text }
@@ -528,44 +517,40 @@ struct BrowserWorkspaceView: View {
                 }
             }
             Section {
-                Button("账号", systemImage: "person.crop.circle") {
-                    finishEditing()
-                    if guest != nil { session?.entry = AccountEntryContext() }
-                    else { session?.settingsPresented = true }
-                }
-                .accessibilityIdentifier("browser-account")
                 if guest == nil {
                     Button { activitySheet = true } label: {
                         Label { Text("文章注释队列") } icon: { annotationQueueIcon }
                     }
                     .accessibilityValue(annotationActivityValue)
                 }
-                if let session, guest != nil, session.deletion.accepted {
-                    Button("账号删除状态", systemImage: "person.crop.circle.badge.minus") { session.deletion.presented = true }
+                // Preferences, the account and browsing data live in 设定, never among page actions.
+                Button("设定", systemImage: "gear") {
+                    finishEditing()
+                    if let session { session.settingsPresented = true } else { openFixtureSettings() }
                 }
-                Button("广告拦截", systemImage: "hand.raised") { adBlockingSettings = true }
-                    .accessibilityIdentifier("browser-ad-blocking")
-                Picker(selection: $searchEngine) {
-                    ForEach(BrowserSearchEngine.allCases) { engine in Text(engine.name).tag(engine) }
-                } label: {
-                    Label("搜索引擎", systemImage: "slider.horizontal.3")
-                }.pickerStyle(.menu)
-            }
-            if workspace.current.isWeb {
-                Section {
-                    Button(role: .destructive) { confirmingClear = true } label: {
-                        Label { Text("清除浏览数据") } icon: {
-                            Image(uiImage: UIImage(systemName: "trash")?.withTintColor(.systemRed, renderingMode: .alwaysOriginal) ?? UIImage())
-                                .renderingMode(.original)
-                        }.foregroundStyle(.red)
-                    }
-                }
+                .accessibilityIdentifier("browser-settings")
             }
         } label: { moreLabel }
         .menuOrder(.fixed)
         .buttonStyle(.plain).accessibilityLabel("更多")
             .accessibilityIdentifier("browser-more")
             .accessibilityValue(annotationActivityValue)
+    }
+    private var settingsWorkspace: SettingsWorkspace {
+        SettingsWorkspace(owner: ObjectIdentifier(workspace), wallpapers: wallpapers,
+            webPage: { [workspace] in workspace.current.isWeb ? workspace.browser : nil },
+            clearHistory: { [workspace] in workspace.clearHistory() })
+    }
+    private func openFixtureSettings() {
+        #if DEBUG && targetEnvironment(simulator)
+        // Workspace fixtures run without an account; they open 设定 as a guest would.
+        if fixtureSettingsSession == nil {
+            fixtureSettingsSession = AccountSession(configuration: AppConfiguration(apiURL: URL(string: "https://settings-fixture.invalid")!,
+                supabaseURL: URL(string: "https://settings-fixture.invalid")!, anonKey: "preview"))
+        }
+        fixtureSettingsSession?.settingsPath = []
+        fixtureSettings = true
+        #endif
     }
     private var moreLabel: some View {
         Image(systemName: "ellipsis").font(.system(size: 17, weight: .medium)).frame(width: 44, height: 48).contentShape(Circle())

@@ -760,7 +760,7 @@ final class BrowserWorkspaceUITests: XCTestCase {
         XCTAssertFalse(app.buttons["前进"].exists)
         XCTAssertTrue(app.buttons["我的书签"].isHittable)
         XCTAssertTrue(app.buttons["打开电子书"].isHittable)
-        XCTAssertFalse(app.buttons["browser-account"].exists)
+        XCTAssertFalse(app.buttons["设定"].firstMatch.exists)
         XCTAssertFalse(app.staticTexts["Leximory Browser"].exists)
         XCTAssertTrue(app.buttons["browser-browse"].isHittable)
         let address = app.buttons["browser-address"]
@@ -826,23 +826,30 @@ final class BrowserWorkspaceUITests: XCTestCase {
         landscape.name = "Home in narrow landscape"; landscape.lifetime = .keepAlways; add(landscape)
     }
 
-    @MainActor func testAccountIsAvailableFromTheMoreMenuWithoutEnteringHistory() {
+    @MainActor func testSettingsHoldPreferencesOutsideTheMoreMenuAndHistory() {
         let app = launch(); defer { restore(app) }
-        XCTAssertFalse(app.buttons["browser-account"].exists)
+        XCTAssertFalse(app.buttons["设定"].firstMatch.exists)
         app.buttons["browser-more"].tap()
-        let account = app.buttons["账号"]
-        XCTAssertTrue(account.waitForExistence(timeout: 5))
-        account.tap()
-        // Account is a sheet over the current resource, so Back never returns to it.
-        XCTAssertFalse(app.buttons["后退"].waitForExistence(timeout: 2))
-        XCTAssertTrue(app.buttons["browser-browse"].exists)
-        app.buttons["browser-more"].tap()
-        XCTAssertTrue(app.buttons["广告拦截"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["账号"].exists)
-        app.buttons["广告拦截"].tap()
+        let settings = app.buttons["设定"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        // Preferences moved to 设定; the menu keeps page actions only.
+        for preference in ["广告拦截", "搜索引擎", "主页壁纸", "清除浏览数据", "账号"] {
+            XCTAssertFalse(app.buttons[preference].exists, preference)
+        }
+        settings.tap()
+        XCTAssertTrue(app.buttons["settings-close"].waitForExistence(timeout: 5))
+        for row in ["settings-sign-in", "settings-search-engine", "settings-ad-blocking", "settings-wallpaper", "settings-clear-browsing-data"] {
+            XCTAssertTrue(app.descendants(matching: .any)[row].firstMatch.exists, row)
+        }
+        let capture = XCTAttachment(screenshot: app.screenshot()); capture.name = "Guest settings"; capture.lifetime = .keepAlways; add(capture)
+        app.buttons["settings-ad-blocking"].tap()
         XCTAssertTrue(app.buttons["ad-blocking-cancel"].waitForExistence(timeout: 5))
         app.buttons["ad-blocking-cancel"].tap()
+        XCTAssertTrue(app.buttons["settings-close"].waitForExistence(timeout: 5))
+        app.buttons["settings-close"].tap()
+        // 设定 is a sheet over the current resource, so Back never returns to it.
         XCTAssertTrue(app.buttons["browser-browse"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["后退"].exists)
     }
 
     @MainActor func testIPadHomeBentoUsesTwoColumns() throws {
