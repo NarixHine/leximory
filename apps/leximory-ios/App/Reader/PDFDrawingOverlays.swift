@@ -77,9 +77,6 @@ import LeximoryCore
     private weak var activeCanvas: PKCanvasView?
     private var presentationUpdate: Task<Void, Never>?
     private var stopped = false
-    private weak var navigationPan: UIPanGestureRecognizer?
-    private var originalMinimum = 1
-    private var originalTouchTypes: [NSNumber] = []
     init(model: PDFNotesModel, pdf: PDFView) {
         self.model = model; self.pdf = pdf
         picker = Self.makeToolPicker()
@@ -215,30 +212,9 @@ import LeximoryCore
         canvas.resignFirstResponder()
     }
     private func configureNavigation() {
-        if navigationPan == nil {
-            var parent = pdf?.documentView?.superview
-            while let view = parent {
-                if let scroll = view as? UIScrollView {
-                    navigationPan = scroll.panGestureRecognizer
-                    originalMinimum = scroll.panGestureRecognizer.minimumNumberOfTouches
-                    originalTouchTypes = scroll.panGestureRecognizer.allowedTouchTypes
-                    break
-                }
-                parent = view.superview
-            }
-        }
-        let minimum: Int
-        let touchTypes: [NSNumber]
-        if model.drawing {
-            let pencilOnly = UIDevice.current.userInterfaceIdiom == .pad && UIPencilInteraction.prefersPencilOnlyDrawing
-            minimum = pencilOnly ? 1 : 2
-            touchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue), NSNumber(value: UITouch.TouchType.indirectPointer.rawValue)]
-        } else {
-            minimum = originalMinimum
-            touchTypes = originalTouchTypes
-        }
-        if navigationPan?.minimumNumberOfTouches != minimum { navigationPan?.minimumNumberOfTouches = minimum }
-        if navigationPan?.allowedTouchTypes != touchTypes { navigationPan?.allowedTouchTypes = touchTypes }
+        guard let pdf = pdf as? LearningPDFView else { return }
+        pdf.drawingNavigation = model.drawing
+        pdf.configureNavigation()
     }
     func toolPickerSelectedToolItemDidChange(_ toolPicker: PKToolPicker) { configureNavigation() }
     func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) { if model.drawing { activate(canvasView) } }
@@ -263,7 +239,7 @@ import LeximoryCore
         presentationUpdate?.cancel(); presentationUpdate = nil
         for overlay in overlays.values { capture(overlay); overlay.load?.cancel(); picker.removeObserver(overlay.canvas) }
         model.flush(); hidePicker()
-        navigationPan?.minimumNumberOfTouches = originalMinimum; navigationPan?.allowedTouchTypes = originalTouchTypes
+        if let pdf = pdf as? LearningPDFView { pdf.drawingNavigation = false; pdf.configureNavigation() }
         if pdf?.isInMarkupMode == true { pdf?.isInMarkupMode = false }
         picker.removeObserver(self); overlays.removeAll()
     }

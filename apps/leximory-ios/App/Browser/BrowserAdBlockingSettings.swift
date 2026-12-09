@@ -1,12 +1,10 @@
 import SwiftUI
 
-/// Ad blocking. From the browser's page menu it is a sheet that applies with 应用, reloading the
-/// page when its blocking changes. As a page of 设定 (`embedded`) it applies each change at once,
-/// like every other 设定 choice, and leaves the open page to pick it up on its next load.
+/// Ad blocking for the standalone browser's page menu: a sheet that applies with 应用, reloading the
+/// page when its blocking changes. 设定 offers the same choices as switches that apply at once.
 struct BrowserAdBlockingSettings: View {
     let blocker: BrowserAdBlocker
     let browser: TextBrowserModel?
-    let embedded: Bool
     @State private var documentID: UUID?
     @State private var pageURL: URL?
     @State private var initial: BrowserBlockingPreferences
@@ -17,10 +15,9 @@ struct BrowserAdBlockingSettings: View {
     @State private var application: Task<Void, Never>?
     @Environment(\.dismiss) private var dismiss
 
-    init(blocker: BrowserAdBlocker, browser: TextBrowserModel? = nil, embedded: Bool = false) {
+    init(blocker: BrowserAdBlocker, browser: TextBrowserModel? = nil) {
         self.blocker = blocker
         self.browser = browser
-        self.embedded = embedded
         _documentID = State(initialValue: browser?.navigationID)
         _pageURL = State(initialValue: browser?.url)
         _initial = State(initialValue: blocker.preferences)
@@ -30,17 +27,12 @@ struct BrowserAdBlockingSettings: View {
 
     private var host: String? { pageURL.flatMap(BrowserBlockingPreferences.host) }
     private var reloadsPage: Bool {
-        guard !embedded, let browser, let pageURL, browser.navigationID == documentID, browser.canReloadForBlocking else { return false }
+        guard let browser, let pageURL, browser.navigationID == documentID, browser.canReloadForBlocking else { return false }
         return initial.blocks(pageURL) != draft.blocks(pageURL)
     }
     private var changed: Bool { draft != initial }
 
     var body: some View {
-        if embedded {
-            form
-                .task(id: draft) { if changed { apply() } }
-                .onDisappear { application?.cancel() }
-        } else {
             NavigationStack {
                 form.toolbar {
                     ToolbarItem(placement: .cancellationAction) {
@@ -58,7 +50,6 @@ struct BrowserAdBlockingSettings: View {
             .interactiveDismissDisabled(applying)
             .presentationSizing(.form)
             .onDisappear { application?.cancel() }
-        }
     }
 
     private var form: some View {
@@ -67,7 +58,7 @@ struct BrowserAdBlockingSettings: View {
                     Toggle("拦截广告", isOn: $draft.enabled)
                         .accessibilityIdentifier("ad-blocking-enabled")
                 } footer: {
-                    Text(embedded && pageURL != nil ? "减少网页中的广告与跟踪。更改将在网页重新载入后生效。" : "减少网页中的广告与跟踪。")
+                    Text("减少网页中的广告与跟踪。")
                         .interfaceFont(.footnote)
                 }
                 if let host {
@@ -96,7 +87,7 @@ struct BrowserAdBlockingSettings: View {
                         }.accessibilityIdentifier("ad-blocking-exceptions")
                     }
                 }
-                if !embedded, changed, pageURL != nil {
+                if changed, pageURL != nil {
                     Section {} footer: {
                         Text(reloadsPage ? "更改后将重新载入当前网页，请先保存网页中填写的内容。" : "更改将在下次打开网页时生效。")
                             .interfaceFont(.footnote)
@@ -116,12 +107,12 @@ struct BrowserAdBlockingSettings: View {
                 }
             }
             .interfaceFont(.body)
-            .disabled(applying && !embedded)
+            .disabled(applying)
             .navigationTitle("广告拦截").navigationBarTitleDisplayMode(.inline)
     }
 
     private func apply() {
-        guard changed || blocker.unavailable else { if !embedded { dismiss() }; return }
+        guard changed || blocker.unavailable else { dismiss(); return }
         let shouldReload = reloadsPage
         applying = true
         error = nil
@@ -133,11 +124,6 @@ struct BrowserAdBlockingSettings: View {
                 let policy = try await blocker.prepare(target)
                 try Task.checkCancellation()
                 try blocker.commit(policy, expectedRevision: revision)
-                if embedded {
-                    initial = target
-                    revision = blocker.revision
-                    return
-                }
                 if let browser, browser.navigationID == documentID, shouldReload {
                     browser.installBlocking(policy)
                     browser.web.reload()

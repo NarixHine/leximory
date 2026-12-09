@@ -32,6 +32,8 @@ struct EbookBookmarkColorRequest: Equatable {
     }
     @ObservationIgnored weak var annotationView: UIView?
     @ObservationIgnored var requestPreannotations: (() -> Void)?
+    /// Releases the words a Pencil trace marked once their lookup closes.
+    @ObservationIgnored var endLookup: (() -> Void)?
     private var annotationUnits: [EbookAnnotationUnit] = []
     private var annotationOrigin: String?
     func receiveAnnotationUnits(_ units: [EbookAnnotationUnit], origin: String?, neighbor: Bool = false) {
@@ -325,6 +327,7 @@ struct EbookScreen: View {
             definition = DefinitionPresentation(source: .ebookAnnotation(textID: article.id.rawValue, unitID: tap.prepared.unitID, annotation: tap.prepared.annotation), definition: tap.prepared.annotation.definition, sourceTitle: article.title, requestID: tap.id)
         }
         .onChange(of: reader.selectionAction?.id) { _, _ in handleSelectionAction() }
+        .onChange(of: definition?.id) { _, id in if id == nil { reader.endLookup?() } }
         .onChange(of: reader.bookmarkColorRequest) { _, request in
             reader.bookmarkColorRequest = nil
             guard let request, let previous = reader.beginBookmarkColorChange(request) else { return }
@@ -1101,6 +1104,12 @@ struct PDFReaderView: UIViewRepresentable {
         reader.requestPreannotations = { [weak coordinator = context.coordinator] in coordinator?.requestAnnotations() }
         view.isFindInteractionEnabled = true
         context.coordinator.gestures.install(on: view, centerTap: true)
+        #if !targetEnvironment(macCatalyst)
+        let scribble = PDFScribbleLookup(pdf: view, reader: reader)
+        scribble.willBegin = { [weak coordinator = context.coordinator] in coordinator?.gestures.cancelTracking() }
+        view.scribble = scribble
+        reader.endLookup = { [weak scribble] in scribble?.endLookup() }
+        #endif
         view.backgroundColor = .white
         view.autoScales = true; view.displayMode = .singlePageContinuous
         view.displayDirection = .vertical
@@ -1160,6 +1169,7 @@ struct PDFReaderView: UIViewRepresentable {
     }
     static func dismantleUIView(_ uiView: PDFView, coordinator: Coordinator) {
         coordinator.drawingOverlays?.tearDown()
+        (uiView as? LearningPDFView)?.scribble?.tearDown()
         coordinator.removeUnderlines()
         (uiView as? LearningPDFView)?.onAnnotationLayout = nil
         uiView.pageOverlayViewProvider = nil
@@ -1272,20 +1282,11 @@ struct PDFReaderView: UIViewRepresentable {
             requestAnnotations()
         }
         @objc func selectionChanged() {
-            guard let selection = view?.currentSelection, let quote = selection.string?.trimmingCharacters(in: .whitespacesAndNewlines), !quote.isEmpty, quote.count <= 1024 else { reader.selection = nil; return }
-            guard let selectedPage = selection.pages.first, let pageText = selectedPage.string,
-                  selection.numberOfTextRanges(on: selectedPage) > 0 else { reader.selection = nil; return }
-            let selectedRange = selection.range(at: 0, on: selectedPage)
-            let text = pageText as NSString
-            guard selectedRange.location != NSNotFound, NSMaxRange(selectedRange) <= text.length else { reader.selection = nil; return }
-            let start = max(0, selectedRange.location - 1400)
-            let end = min(text.length, NSMaxRange(selectedRange) + 1400)
-            let context = text.substring(with: NSRange(location: start, length: end - start))
-            let offset = selectedRange.location - start
-            if offset + (quote as NSString).length <= (context as NSString).length, (context as NSString).substring(with: NSRange(location: offset, length: (quote as NSString).length)) == quote {
-                reader.selection = EbookSelection(quote: quote, context: context, offset: offset, location: String((view?.document?.index(for: selectedPage) ?? 0) + 1), rect: view.map { $0.convert($0.convert(selection.bounds(for: selectedPage), from: selectedPage), to: nil) } ?? .zero)
-            } else { reader.selection = EbookSelection(quote: quote, context: quote, offset: 0, location: String((view?.document?.index(for: selectedPage) ?? 0) + 1), rect: view.map { $0.convert($0.convert(selection.bounds(for: selectedPage), from: selectedPage), to: nil) } ?? .zero) }
-            reader.menuSelection = reader.selection
+            guard let view, let current = view.currentSelection, let selection = EbookSelection.pdf(current, in: view) else {
+                reader.selection = nil; return
+            }
+            reader.selection = selection
+            reader.menuSelection = selection
         }
         deinit { NotificationCenter.default.removeObserver(self) }
     }

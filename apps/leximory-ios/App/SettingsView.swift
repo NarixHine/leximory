@@ -5,13 +5,13 @@ import LeximoryCore
 @MainActor struct SettingsWorkspace {
     let owner: ObjectIdentifier
     let wallpapers: HomeWallpaperStore
-    /// The webpage open now, so ad blocking can offer that site's exception.
+    /// The webpage open now, so 网页广告拦截 can offer that site's switch.
     let webPage: () -> TextBrowserModel?
     let clearHistory: () -> Void
 }
 
 enum SettingsPage: Hashable {
-    case account, wallpaper, adBlocking
+    case account, wallpaper
     #if !targetEnvironment(macCatalyst)
     case screenAnnotation
     #endif
@@ -27,6 +27,11 @@ struct SettingsView: View {
     @State private var confirmsClearing = false
     @State private var clearing = false
     @AppStorage("browser.searchEngine") private var searchEngine = BrowserSearchEngine.bing
+    @AppStorage(PDFScribblePreference.key) private var scribbleLookup = true
+    /// A 网页广告拦截 choice still compiling its rules; the switches show it meanwhile.
+    @State private var adBlockingChoice: BrowserBlockingPreferences?
+    @State private var adBlockingFailed = false
+    @State private var adBlockingChange: Task<Void, Never>?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
@@ -50,8 +55,10 @@ struct SettingsView: View {
             Form {
                 accountSection
                 if signedIn, let details = account.details { membership(details) }
-                if signedIn { learning }
+                learning
+                if PDFScribblePreference.isSupported { scribble }
                 browser
+                adBlocking
                 if workspace != nil {
                     Section {
                         Button(role: .destructive) { confirmsClearing = true } label: {
@@ -82,7 +89,6 @@ struct SettingsView: View {
             .navigationDestination(for: SettingsPage.self) { page in
                 switch page {
                 case .account: AccountView(model: account)
-                case .adBlocking: BrowserAdBlockingSettings(blocker: .shared, browser: workspace?.webPage(), embedded: true)
                 case .wallpaper:
                     if let workspace { HomeWallpaperEditor(store: workspace.wallpapers, appearance: HomeWallpaperAppearance(colorScheme)) }
                 #if !targetEnvironment(macCatalyst)
@@ -172,26 +178,42 @@ struct SettingsView: View {
 
     // MARK: Learning and browsing
 
+    /// 英语偏好 and 随时随地猫忆查 need an account.
     @ViewBuilder private var learning: some View {
-        Section {
-            if account.details != nil {
-                Picker(selection: Binding(get: { account.details?.accent ?? "AmE" }, set: { accent in
-                    account.perform { try await session.client.setAccountAccent(accent) }
-                })) {
-                    Text("美式英语").tag("AmE")
-                    Text("英式英语").tag("BrE")
-                } label: {
-                    SettingsLabel("英语偏好", symbol: "globe", color: .blue)
+        if signedIn {
+            Section {
+                if account.details != nil {
+                    Picker(selection: Binding(get: { account.details?.accent ?? "AmE" }, set: { accent in
+                        account.perform { try await session.client.setAccountAccent(accent) }
+                    })) {
+                        Text("美式英语").tag("AmE")
+                        Text("英式英语").tag("BrE")
+                    } label: {
+                        SettingsLabel("英语偏好", symbol: "globe", color: .blue)
+                    }
+                    .pickerStyle(.menu).tint(.secondary).disabled(account.editingUnavailable)
+                    .accessibilityIdentifier("settings-accent")
                 }
-                .pickerStyle(.menu).tint(.secondary).disabled(account.editingUnavailable)
-                .accessibilityIdentifier("settings-accent")
+                #if !targetEnvironment(macCatalyst)
+                NavigationLink(value: SettingsPage.screenAnnotation) {
+                    SettingsLabel("随时随地猫忆查", symbol: "pawprint.fill", color: LeximoryPalette.brandTile)
+                }
+                .accessibilityIdentifier("account-screen-annotation")
+                #endif
             }
-            #if !targetEnvironment(macCatalyst)
-            NavigationLink(value: SettingsPage.screenAnnotation) {
-                SettingsLabel("随时随地猫忆查", symbol: "pawprint.fill", color: LeximoryPalette.brandTile)
+        }
+    }
+
+    /// A small Apple Pencil assist for every iPad reader, with its explanation as the group's footer.
+    private var scribble: some View {
+        Section {
+            Toggle(isOn: $scribbleLookup) {
+                SettingsLabel("圈选查词", symbol: "applepencil.and.scribble", color: .gray)
             }
-            .accessibilityIdentifier("account-screen-annotation")
-            #endif
+            .accessibilityIdentifier("settings-scribble-lookup")
+        } footer: {
+            Text("阅读 PDF 时，用 Apple Pencil 圈出字词即可查询，手指照常滚动。")
+                .interfaceFont(.footnote).foregroundStyle(.secondary)
         }
     }
 
@@ -204,17 +226,72 @@ struct SettingsView: View {
             }
             .pickerStyle(.menu).tint(.secondary)
             .accessibilityIdentifier("settings-search-engine")
-            NavigationLink(value: SettingsPage.adBlocking) {
-                SettingsRow("广告拦截", symbol: "hand.raised.fill", color: .blue, accessory: nil) {
-                    Text(BrowserAdBlocker.shared.preferences.enabled ? "打开" : "关闭")
-                }
-            }
-            .accessibilityIdentifier("settings-ad-blocking")
             if workspace != nil {
                 NavigationLink(value: SettingsPage.wallpaper) {
                     SettingsLabel("主页壁纸", symbol: "photo.fill", color: .cyan)
                 }
                 .accessibilityIdentifier("settings-wallpaper")
+            }
+        }
+    }
+
+    // MARK: Ad blocking
+
+    private var blockingChoice: BrowserBlockingPreferences { adBlockingChoice ?? BrowserAdBlocker.shared.preferences }
+    private var webHost: String? { workspace?.webPage()?.url.flatMap(BrowserBlockingPreferences.host) }
+
+    /// Each switch applies at once; the open webpage picks the change up on its next load. Over a
+    /// webpage, that site's own switch follows while blocking is on.
+    private var adBlocking: some View {
+        Section {
+            Toggle(isOn: Binding(get: { blockingChoice.enabled }, set: { enabled in changeBlocking { $0.enabled = enabled } })) {
+                SettingsLabel("网页广告拦截", symbol: "hand.raised.fill", color: .blue)
+            }
+            .accessibilityIdentifier("settings-ad-blocking")
+            if let host = webHost, blockingChoice.enabled {
+                Toggle(isOn: Binding(get: { !blockingChoice.excludedHosts.contains(host) }, set: { blocks in
+                    changeBlocking { if blocks { $0.excludedHosts.remove(host) } else { $0.excludedHosts.insert(host) } }
+                })) {
+                    HStack(spacing: 15) {
+                        SettingsIcon("network", color: .blue)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("在此网站拦截")
+                            Text(host).interfaceFont(.footnote).foregroundStyle(.secondary)
+                        }
+                        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+                    }
+                    .padding(.leading, -2)
+                    .accessibilityElement(children: .combine)
+                }
+                .accessibilityIdentifier("settings-ad-blocking-site")
+            }
+        } footer: {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(webHost == nil ? "减少网页中的广告与跟踪。" : "减少网页中的广告与跟踪。更改将在网页重新载入后生效。")
+                if adBlockingFailed { Text("网页广告拦截未能更改，请重试。") }
+            }
+            .interfaceFont(.footnote).foregroundStyle(.secondary)
+        }
+        .onDisappear { adBlockingChange?.cancel() }
+    }
+
+    private func changeBlocking(_ change: (inout BrowserBlockingPreferences) -> Void) {
+        var choice = blockingChoice
+        change(&choice)
+        adBlockingChoice = choice
+        adBlockingFailed = false
+        adBlockingChange?.cancel()
+        adBlockingChange = Task {
+            do {
+                try await BrowserAdBlocker.shared.apply(choice)
+                if adBlockingChoice == choice { adBlockingChoice = nil }
+            } catch is CancellationError {
+                // Superseded by a newer switch, or changed elsewhere: show what is in force.
+                if !Task.isCancelled { adBlockingChoice = nil }
+            } catch {
+                guard !Task.isCancelled else { return }
+                adBlockingChoice = nil
+                adBlockingFailed = true
             }
         }
     }

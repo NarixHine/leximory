@@ -152,6 +152,31 @@ struct EbookThemePicker: View {
         }
         return [palette] + (includeSearch ? [searchAction(reader: reader)] : []) + [remove]
     }
+    /// The glass menu for a range Leximory selected itself, where no system menu supplies 辞典 or 复制.
+    static func composedActions(reader: EbookReaderState, selection: EbookSelection, source: UIView) -> [UIMenuElement] {
+        let copy = UIAction(title: "复制") { _ in UIPasteboard.general.string = selection.quote }
+        return actions(reader: reader, includeBookmark: true, includeSearch: false)
+            + [dictionaryAction(for: selection, source: source), copy, searchAction(reader: reader)]
+    }
+    /// The system dictionary for a captured selection, presented from the view that holds it.
+    static func dictionaryAction(for selection: EbookSelection, source: UIView) -> UIAction {
+        UIAction(title: "辞典", image: ReadingSelectionMenu.dictionaryImage) { [weak source] _ in
+            guard let source, !selection.quote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+            var responder: UIResponder? = source
+            while let current = responder {
+                if let controller = current as? UIViewController {
+                    guard controller.presentedViewController == nil else { return }
+                    let dictionary = UIReferenceLibraryViewController(term: selection.quote)
+                    dictionary.view.accessibilityIdentifier = "ebook-dictionary"
+                    dictionary.popoverPresentationController?.sourceView = source
+                    dictionary.popoverPresentationController?.sourceRect = source.convert(selection.rect, from: nil)
+                    controller.present(dictionary, animated: true)
+                    return
+                }
+                responder = current.next
+            }
+        }
+    }
     fileprivate static func searchAction(reader: EbookReaderState) -> UIAction {
         let selected = reader.selection ?? reader.menuSelection
         return UIAction(title: BrowserSearchEngine.selected().name, image: UIImage(systemName: "magnifyingglass"), identifier: ReadingSelectionMenu.searchIdentifier, attributes: reader.search == nil ? .disabled : []) { _ in
@@ -177,10 +202,8 @@ final class LearningWebView: WKWebView, @MainActor UIEditMenuInteractionDelegate
             // Let WebKit finish moving the selection handles before anchoring the menu.
             try? await Task.sleep(for: .milliseconds(100))
             guard !Task.isCancelled, let self, let reader = self.reader, reader.selection == selection else { return }
-            let copy = UIAction(title: "复制") { _ in UIPasteboard.general.string = selection.quote }
-            let actions = EbookLearningMenu.actions(reader: reader, includeBookmark: true, includeSearch: false)
-                + [self.dictionaryAction(for: selection), copy, EbookLearningMenu.searchAction(reader: reader)]
-            ReadingGlassMenu.present(from: self, rect: self.convert(selection.rect, from: nil), elements: actions)
+            ReadingGlassMenu.present(from: self, rect: self.convert(selection.rect, from: nil),
+                elements: EbookLearningMenu.composedActions(reader: reader, selection: selection, source: self))
         }
     }
 
@@ -190,25 +213,6 @@ final class LearningWebView: WKWebView, @MainActor UIEditMenuInteractionDelegate
         ReadingGlassMenu.dismiss(from: self)
     }
 
-    func dictionaryAction(for selection: EbookSelection) -> UIAction {
-        // Use the captured EPUB selection for the dictionary fallback.
-        UIAction(title: "辞典", image: ReadingSelectionMenu.dictionaryImage) { [weak self] _ in
-            guard let self, !selection.quote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-            var responder: UIResponder? = self
-            while let current = responder {
-                if let controller = current as? UIViewController {
-                    guard controller.presentedViewController == nil else { return }
-                    let dictionary = UIReferenceLibraryViewController(term: selection.quote)
-                    dictionary.view.accessibilityIdentifier = "ebook-dictionary"
-                    dictionary.popoverPresentationController?.sourceView = self
-                    dictionary.popoverPresentationController?.sourceRect = convert(selection.rect, from: nil)
-                    controller.present(dictionary, animated: true)
-                    return
-                }
-                responder = current.next
-            }
-        }
-    }
     func presentHighlightMenu(selection: EbookSelection) {
         guard let reader, EbookLearningMenu.bookmark(reader: reader, selection: selection) != nil else { return }
         reader.annotationSelection = nil
@@ -232,7 +236,7 @@ final class LearningWebView: WKWebView, @MainActor UIEditMenuInteractionDelegate
     func editMenuInteraction(_ interaction: UIEditMenuInteraction, menuFor configuration: UIEditMenuConfiguration, suggestedActions: [UIMenuElement]) -> UIMenu? {
         guard let reader, let highlight = activeHighlight else { return nil }
         return ReadingSelectionMenu.menu(children: EbookLearningMenu.highlightActions(reader: reader, selection: highlight.selection,
-            dismiss: { [weak self] in self?.dismissHighlightMenu() }) + [dictionaryAction(for: highlight.selection)])
+            dismiss: { [weak self] in self?.dismissHighlightMenu() }) + [EbookLearningMenu.dictionaryAction(for: highlight.selection, source: self)])
     }
     func editMenuInteraction(_ interaction: UIEditMenuInteraction, targetRectFor configuration: UIEditMenuConfiguration) -> CGRect { activeHighlight?.rect ?? .null }
     func editMenuInteraction(_ interaction: UIEditMenuInteraction, willDismissMenuFor configuration: UIEditMenuConfiguration, animator: any UIEditMenuInteractionAnimating) {
@@ -371,21 +375,8 @@ final class EbookPDFPreannotation: PDFAnnotation {
         path.addLine(to: CGPoint(x: end.x - frame.minX, y: end.y - frame.minY))
         let stroke = underline ?? CAShapeLayer()
         let traits = view.traitCollection
-        let tint = LeximoryPalette.annotationUnderlineUI.resolvedColor(with: traits)
-        if traits.userInterfaceStyle == .dark {
-            // The dark-mode filter turns white paper black. Blend the inverse tint into white
-            // and raise the source opacity as needed to keep the stroke color in gamut.
-            var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
-            tint.getRed(&red, green: &green, blue: &blue, alpha: &alpha)
-            let twiceLuminance = 2 * (0.213 * red + 0.715 * green + 0.072 * blue)
-            let opacityScale = max(1, twiceLuminance - min(red, green, blue))
-            color = UIColor(red: 1 - (twiceLuminance - red) / opacityScale,
-                            green: 1 - (twiceLuminance - green) / opacityScale,
-                            blue: 1 - (twiceLuminance - blue) / opacityScale,
-                            alpha: alpha * opacityScale)
-        } else {
-            color = tint
-        }
+        color = LeximoryPalette.annotationUnderlineUI.resolvedColor(with: traits)
+            .compensatingPDFPageFilter(dark: traits.userInterfaceStyle == .dark)
         let origin = surface.convert(CGPoint.zero, to: view)
         let unit = surface.convert(CGPoint(x: 1, y: 0), to: view)
         CATransaction.begin(); CATransaction.setDisableActions(true)
@@ -433,7 +424,47 @@ final class LearningPDFView: PDFView, @MainActor UIEditMenuInteractionDelegate {
     }
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         guard let hit = super.hitTest(point, with: event) else { return nil }
+        configureNavigation(at: point)
         return (pageOverlayViewProvider as? PDFDrawingOverlays)?.readingTouchTarget(for: hit) ?? hit
+    }
+    /// 圈选查词, when Apple Pencil traces words in reading mode.
+    var scribble: PDFScribbleLookup?
+    /// Handwriting owns single-finger or Pencil input; set by the drawing overlays.
+    var drawingNavigation = false
+    private weak var navigationScroll: UIScrollView?
+    private var navigationDefaults: (minimum: Int, touchTypes: [NSNumber])?
+    /// Decides which touches scroll the pages. Handwriting leaves scrolling to fingers (two, unless
+    /// only Apple Pencil draws); 圈选查词 leaves it to fingers wherever a page has text to trace.
+    func configureNavigation(at point: CGPoint? = nil) {
+        if navigationScroll == nil {
+            var parent = documentView?.superview
+            while let view = parent {
+                if let scroll = view as? UIScrollView {
+                    navigationScroll = scroll
+                    navigationDefaults = (scroll.panGestureRecognizer.minimumNumberOfTouches, scroll.panGestureRecognizer.allowedTouchTypes)
+                    break
+                }
+                parent = view.superview
+            }
+        }
+        guard let pan = navigationScroll?.panGestureRecognizer, let defaults = navigationDefaults else { return }
+        var minimum = defaults.minimum
+        var touchTypes = defaults.touchTypes
+        if drawingNavigation {
+            let pencilOnly = UIDevice.current.userInterfaceIdiom == .pad && UIPencilInteraction.prefersPencilOnlyDrawing
+            minimum = pencilOnly ? 1 : 2
+            touchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue), NSNumber(value: UITouch.TouchType.indirectPointer.rawValue)]
+        } else if scribble?.armed(at: point) == true {
+            touchTypes = defaults.touchTypes.filter { $0.intValue != UITouch.TouchType.pencil.rawValue }
+        }
+        if pan.minimumNumberOfTouches != minimum { pan.minimumNumberOfTouches = minimum }
+        if pan.allowedTouchTypes != touchTypes { pan.allowedTouchTypes = touchTypes }
+    }
+    /// Holds the pages still while a trace is drawn, so a resting palm cannot scroll or zoom them.
+    func setScrollingSuspended(_ suspended: Bool) {
+        configureNavigation()
+        navigationScroll?.panGestureRecognizer.isEnabled = !suspended
+        navigationScroll?.pinchGestureRecognizer?.isEnabled = !suspended
     }
     private lazy var highlightMenu = UIEditMenuInteraction(delegate: self)
     var reader: EbookReaderState?
@@ -521,17 +552,28 @@ final class LearningPDFView: PDFView, @MainActor UIEditMenuInteractionDelegate {
     let reader: EbookReaderState
     private var pdfSelectionActiveAtTouchDown = false
     private var annotationTouchStarted: CFTimeInterval = 0
+    private weak var chromeTap: UITapGestureRecognizer?
+    private weak var annotationPress: UILongPressGestureRecognizer?
     init(reader: EbookReaderState) { self.reader = reader }
+    /// A Pencil trace began: the touch is no longer a tap or an annotation press.
+    func cancelTracking() {
+        for recognizer in [chromeTap, annotationPress].compactMap({ $0 }) where recognizer.isEnabled {
+            recognizer.isEnabled = false; recognizer.isEnabled = true
+        }
+        (annotationPress?.view as? LearningPDFView)?.clearPressedPreannotation()
+    }
     @discardableResult func install(on view: UIView, centerTap: Bool) -> UIScreenEdgePanGestureRecognizer {
         if centerTap {
             let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
             tap.cancelsTouchesInView = false; tap.delegate = self
             view.addGestureRecognizer(tap)
+            chromeTap = tap
             if view is LearningPDFView {
                 let press = UILongPressGestureRecognizer(target: self, action: #selector(annotationPressed))
                 press.minimumPressDuration = 0; press.allowableMovement = 8
                 press.cancelsTouchesInView = false; press.delegate = self
                 view.addGestureRecognizer(press)
+                annotationPress = press
             }
             for recognizer in view.gestureRecognizers ?? [] where recognizer !== tap {
                 if let other = recognizer as? UITapGestureRecognizer, other.numberOfTapsRequired > 1 { tap.require(toFail: other) }
@@ -597,7 +639,8 @@ final class LearningPDFView: PDFView, @MainActor UIEditMenuInteractionDelegate {
         return true
     }
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
-        (gestureRecognizer.view as? LearningPDFView)?.highlightAtTouchDown == nil
+        guard !(otherGestureRecognizer is PencilTraceGestureRecognizer) else { return false }
+        return (gestureRecognizer.view as? LearningPDFView)?.highlightAtTouchDown == nil
     }
 }
 

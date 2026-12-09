@@ -1,31 +1,33 @@
 import XCTest
 
 final class BrowserAdBlockingUITests: XCTestCase {
-    /// A page of 设定: a change applies at once, with no 应用 or 取消, and the row shows it on return.
+    /// 网页广告拦截 is a switch in 设定: it applies at once, with no page, 应用 or 取消, and holds
+    /// when 设定 opens again. Away from a webpage there is no site switch.
     @MainActor func testHomeSettingsApplyAtOnceAndKeepWebsiteControlsOutOfHome() {
         let app = XCUIApplication()
         app.launchArguments = ["--browser-workspace-fixtures"]
         app.launch()
         defer { app.terminate(); app.launchArguments = []; app.launch() }
         openSettings(app)
-        let global = app.switches["ad-blocking-enabled"]
+        let global = app.switches["settings-ad-blocking"]
         let initial = global.value as? String
-        XCTAssertFalse(app.switches["ad-blocking-site"].exists)
-        XCTAssertFalse(app.buttons["ad-blocking-confirm"].exists)
-        XCTAssertFalse(app.buttons["ad-blocking-cancel"].exists)
+        XCTAssertFalse(app.switches["settings-ad-blocking-site"].exists)
+        XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "重新载入后生效")).firstMatch.exists)
         toggle(global)
-        back(app)
-        let entry = app.buttons["settings-ad-blocking"]
-        XCTAssertTrue(entry.waitForExistence(timeout: 5))
-        let changed = initial == "1" ? "关闭" : "打开"
-        expectation(for: NSPredicate(format: "label CONTAINS %@", changed), evaluatedWith: entry)
-        waitForExpectations(timeout: 10)
+        XCTAssertFalse(app.navigationBars["广告拦截"].exists)
         let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = "Ad blocking row after a change"; attachment.lifetime = .keepAlways; add(attachment)
+        attachment.name = "网页广告拦截 after a change"; attachment.lifetime = .keepAlways; add(attachment)
+        // Wait for the rules to apply before reopening, then check the choice held.
+        expectation(for: NSPredicate(format: "value != %@", initial ?? ""), evaluatedWith: global)
+        waitForExpectations(timeout: 10)
+        closeSettings(app)
         openSettings(app)
         XCTAssertNotEqual(global.value as? String, initial)
+        XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "未能更改")).firstMatch.exists)
         toggle(global)
-        back(app)
+        expectation(for: NSPredicate(format: "value == %@", initial ?? ""), evaluatedWith: global)
+        waitForExpectations(timeout: 10)
+        closeSettings(app)
     }
 
     @MainActor func testWebsiteSettingsShowTheExactHostAndApplyOnNextLoad() throws {
@@ -38,47 +40,52 @@ final class BrowserAdBlockingUITests: XCTestCase {
         XCTAssertTrue(app.buttons["browser-magic-save"].waitForExistence(timeout: 20))
         XCTAssertTrue(app.webViews.staticTexts["A quiet forest"].waitForExistence(timeout: 15))
         openSettings(app)
-        let global = app.switches["ad-blocking-enabled"]
+        let global = app.switches["settings-ad-blocking"]
         let initiallyEnabled = global.value as? String == "1"
         if !initiallyEnabled { toggle(global) }
-        let site = app.switches["ad-blocking-site"]
+        let site = app.switches["settings-ad-blocking-site"]
         XCTAssertTrue(site.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["127.0.0.1"].exists)
+        XCTAssertTrue(site.label.contains("127.0.0.1"), site.label)
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "重新载入后生效")).firstMatch.exists)
         let initialSiteValue = site.value as? String
         toggle(site)
-        XCTAssertTrue(app.buttons["ad-blocking-exceptions"].waitForExistence(timeout: 5))
+        expectation(for: NSPredicate(format: "value != %@", initialSiteValue ?? ""), evaluatedWith: site)
+        waitForExpectations(timeout: 10)
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = "Website ad blocking in 设定"; attachment.lifetime = .keepAlways; add(attachment)
+        // Turning blocking off hides the site switch; the site's choice waits for it.
+        toggle(global)
+        XCTAssertTrue(site.waitForNonExistence(timeout: 5))
+        toggle(global)
+        XCTAssertTrue(site.waitForExistence(timeout: 5))
+        XCTAssertNotEqual(site.value as? String, initialSiteValue)
         toggle(site)
-        XCTAssertEqual(site.value as? String, initialSiteValue)
+        expectation(for: NSPredicate(format: "value == %@", initialSiteValue ?? ""), evaluatedWith: site)
+        waitForExpectations(timeout: 10)
         if !initiallyEnabled { toggle(global) }
-        back(app)
-    }
-
-    @MainActor private func back(_ app: XCUIApplication) {
-        let back = app.navigationBars["广告拦截"].buttons.firstMatch
-        XCTAssertTrue(back.waitForExistence(timeout: 5))
-        back.tap()
+        closeSettings(app)
     }
 
     @MainActor private func toggle(_ control: XCUIElement) {
         control.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
     }
 
-    /// Ad blocking is a page of 设定; reuse 设定 when it is already open.
     @MainActor private func openSettings(_ app: XCUIApplication) {
-        let entry = app.buttons["settings-ad-blocking"]
-        if !entry.exists {
-            let more = app.buttons["browser-more"]
-            XCTAssertTrue(more.waitForExistence(timeout: 15))
-            more.tap()
-            let settings = app.buttons["设定"].firstMatch
-            XCTAssertTrue(settings.waitForExistence(timeout: 5))
-            settings.tap()
-        }
+        let more = app.buttons["browser-more"]
+        XCTAssertTrue(more.waitForExistence(timeout: 15))
+        more.tap()
+        let settings = app.buttons["设定"].firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        settings.tap()
+        let entry = app.switches["settings-ad-blocking"]
+        if !entry.waitForExistence(timeout: 5) { app.swipeUp() }
         XCTAssertTrue(entry.waitForExistence(timeout: 5))
-        entry.tap()
-        XCTAssertTrue(app.switches["ad-blocking-enabled"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor private func closeSettings(_ app: XCUIApplication) {
+        let close = app.buttons["settings-close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 5))
     }
 }

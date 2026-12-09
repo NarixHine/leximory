@@ -104,6 +104,15 @@ struct BrowserBlockingPreferences: Codable, Hashable, Sendable {
         unavailable = false
     }
 
+    /// Applies a choice from 设定 at once. Rules compile before the choice is saved, so a failure
+    /// leaves the previous choice in force. A change saved elsewhere meanwhile wins and cancels this one.
+    func apply(_ choice: BrowserBlockingPreferences) async throws {
+        let version = revision
+        let policy = try await prepare(choice)
+        try Task.checkCancellation()
+        try commit(policy, expectedRevision: version)
+    }
+
     func clearExceptions() {
         preferences.excludedHosts = []
         defaults.set(try? JSONEncoder().encode(preferences), forKey: Self.preferencesKey)

@@ -833,7 +833,7 @@ final class BrowserWorkspaceUITests: XCTestCase {
         let settings = app.buttons["设定"]
         XCTAssertTrue(settings.waitForExistence(timeout: 5))
         // Preferences moved to 设定; the menu keeps page actions only.
-        for preference in ["广告拦截", "搜索引擎", "主页壁纸", "清除浏览数据", "账号"] {
+        for preference in ["广告拦截", "网页广告拦截", "搜索引擎", "主页壁纸", "清除浏览数据", "账号"] {
             XCTAssertFalse(app.buttons[preference].exists, preference)
         }
         settings.tap()
@@ -842,12 +842,8 @@ final class BrowserWorkspaceUITests: XCTestCase {
             XCTAssertTrue(app.descendants(matching: .any)[row].firstMatch.exists, row)
         }
         let capture = XCTAttachment(screenshot: app.screenshot()); capture.name = "Guest settings"; capture.lifetime = .keepAlways; add(capture)
-        // Ad blocking opens as a page inside 设定, like 主页壁纸, not as another sheet.
-        app.buttons["settings-ad-blocking"].tap()
-        XCTAssertTrue(app.switches["ad-blocking-enabled"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["ad-blocking-cancel"].exists)
-        app.navigationBars["广告拦截"].buttons.firstMatch.tap()
-        XCTAssertTrue(app.buttons["settings-close"].waitForExistence(timeout: 5))
+        // 网页广告拦截 is a switch in place, not another page or sheet.
+        XCTAssertTrue(app.switches["settings-ad-blocking"].exists)
         app.buttons["settings-close"].tap()
         // 设定 is a sheet over the current resource, so Back never returns to it.
         XCTAssertTrue(app.buttons["browser-browse"].waitForExistence(timeout: 5))
