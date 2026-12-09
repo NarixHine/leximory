@@ -118,6 +118,23 @@ extension FixtureLibrary {
 }
 
 
+extension CatalogLibrary {
+    var preview: FixtureLibrary {
+        let language = learningLanguageName(language)
+        return FixtureLibrary(id: LibraryID(rawValue: id), name: name, language: language,
+            articles: [], isRemote: true, archived: archived, shadow: shadow, owned: owned)
+    }
+}
+extension CatalogText {
+    var preview: FixtureArticle {
+        let motifs: [CoverMotif] = [.leaf, .bubbles, .orbit, .waves]
+        let seed = id.utf8.reduce(0) { ($0 &* 31) &+ Int($1) }
+        return FixtureArticle(id: TextID(rawValue: id), title: title,
+            subtitle: bookmarkURL.flatMap { URL(string: $0)?.host } ?? "", resource: "", topics: topics,
+            cover: motifs[Int(seed.magnitude % 4)], coverEmoji: emoji ?? (format == "ebook" ? "📖" : format == "bookmark" ? "🌐" : nil), format: format, bookmarkURL: bookmarkURL)
+    }
+}
+
 extension FixtureLibrary {
     static let layoutSamples = [FixtureLibrary(id: LibraryID(rawValue: "fixture-layout"), name: "Field notes", language: "English", articles: (0..<9).map { index in
         FixtureArticle(id: TextID(rawValue: "fixture-layout-\(index)"), title: "Field notes \(index + 1)", subtitle: "", resource: "reader", topics: ["阅读"], cover: .bubbles)

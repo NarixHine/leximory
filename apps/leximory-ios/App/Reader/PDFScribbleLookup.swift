@@ -285,7 +285,7 @@ final class PencilTraceGestureRecognizer: UIGestureRecognizer {
 /// 猫忆查 chosen. While the reader is offline, the traced words get the selection menu instead, so
 /// 辞典, 荧光笔 and 复制 still answer.
 ///
-/// The words being traced, and then explained, carry a selection mark on the page until the
+/// The words being traced, and then explained, carry a rounded outline on the page until the
 /// lookup or its menu closes. PDFKit does not draw a selection set from code, so the mark is ours.
 @MainActor final class PDFScribbleLookup: NSObject, UIGestureRecognizerDelegate {
     private weak var pdf: LearningPDFView?
@@ -434,21 +434,32 @@ final class PencilTraceGestureRecognizer: UIGestureRecognizer {
 
     // MARK: Mark
 
-    /// The words the trace caught, marked exactly as a text selection for 猫忆查 would be: the blue
-    /// dotted loop settles onto what it will look up. Painted on the page surface under the dark-mode
-    /// filter, like PDFKit's own selection, so both appearances match it.
+    /// The words the trace caught, held as if the lasso had tightened around them: a rounded selection-
+    /// blue outline hugging each line over a faint tint. It must never pass for a highlight, which is a
+    /// flat, square-ended fill and may itself be blue, so the outline carries the mark and the tint
+    /// stays too light to read as ink. Painted on the page surface under the dark-mode filter, like
+    /// PDFKit's own selection, so the blue matches it in both appearances.
     private func showMark(_ selection: PDFSelection?) {
         guard let pdf, let surface = pdf.documentView else { return }
         let layer = mark ?? CAShapeLayer()
         if mark == nil {
-            layer.fillColor = PDFScribbleTraceView.ink.withAlphaComponent(0.25).cgColor
+            layer.fillColor = PDFScribbleTraceView.ink.withAlphaComponent(0.1).cgColor
+            layer.strokeColor = PDFScribbleTraceView.ink.cgColor
+            layer.lineJoin = .round
             layer.zPosition = 1
             surface.layer.addSublayer(layer)
             mark = layer
         }
+        // The surface scales with zoom; keep the outline and its clearance constant on screen.
+        let unit = surface.convert(CGRect(x: 0, y: 0, width: 1, height: 1), from: pdf).width
         let path = CGMutablePath()
-        for rect in selection.map(lineRects) ?? [] { path.addRect(surface.convert(rect, from: pdf)) }
+        for line in selection.map(lineRects) ?? [] {
+            let rect = surface.convert(line.insetBy(dx: -3, dy: -1.5), from: pdf)
+            let radius = min(rect.height / 2, 7 * unit)
+            path.addRoundedRect(in: rect, cornerWidth: radius, cornerHeight: radius)
+        }
         CATransaction.begin(); CATransaction.setDisableActions(true)
+        layer.lineWidth = 1.5 * unit
         layer.path = path
         CATransaction.commit()
     }

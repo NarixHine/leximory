@@ -9,8 +9,8 @@
     "allowance_correction": "Edit this Leximory allowance-exhausted reading design with one correction: remove the small letter-spaced LEXIMORY wordmark at the top and remove its thin horizontal rule. Leave that small top region as the same clean white page background. Keep the book title The river path, every paragraph, selected reeds highlight, definition bubble, all Chinese copy, action buttons and bottom browser bar exactly as they are. Do not add a replacement logo or illustration. Preserve all geometry below the deleted wordmark. Native reading content should not have a redundant app masthead."
   },
   "references": [
-    "apps/leximory-ios/App/Resources/Onboarding/lawn.png",
-    "apps/leximory-ios/App/Resources/Onboarding/cat.png"
+    "apps/leximory-ios/App/Resources/Loading/lawn.png",
+    "apps/leximory-ios/App/Resources/Loading/cat.png"
   ],
   "limitations": [
     "Raster studies do not establish exact bundled font rendering or native behavior.",

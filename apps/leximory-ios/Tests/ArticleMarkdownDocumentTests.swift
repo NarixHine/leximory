@@ -4,7 +4,7 @@ import SwiftUI
 import LeximoryCore
 @testable import Leximory
 
-@MainActor struct ArticleMarkdownPreviewTests {
+@MainActor struct ArticleMarkdownDocumentTests {
     @Test func snippetUsesSystemFontsForBothChineseAndEnglish() throws {
         let document = ArticleMarkdownDocument(content: "**测试 test** 与 *example* 和 `code`。", size: 17, language: "English", typography: .system)
         let text = try #require(document.blocks.first).text

@@ -535,7 +535,7 @@ final class ReaderUITests: XCTestCase {
     @MainActor func testPhoneLibrariesUseOneColumn() throws {
         guard UIDevice.current.userInterfaceIdiom == .phone else { throw XCTSkip("Phone library columns") }
         let app = XCUIApplication()
-        app.launchArguments = ["--fixtures", "--tab-fixtures"]
+        app.launchArguments = ["--fixtures"]
         app.launch()
         let first = app.buttons["library-fixture-field-notes"]
         let second = app.buttons["library-fixture-japanese"]
@@ -918,53 +918,6 @@ final class ReaderUITests: XCTestCase {
         capture(app, name: "Library switch retains the selected language")
     }
 
-    @MainActor func testIPadTabGutterDoesNotChangeAfterReading() throws {
-        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("iPad tab gutter check") }
-        let app = XCUIApplication()
-        app.launchArguments = ["--fixtures", "--tab-fixtures", "--remote-gallery-fixtures"]
-        app.launch()
-        let library = app.buttons["library-fixture-field-notes"]
-        XCTAssertTrue(library.waitForExistence(timeout: 10))
-        library.tap()
-        let article = app.buttons["text-fixture-forest"]
-        XCTAssertTrue(article.waitForExistence(timeout: 10))
-        let sidebarHeading = app.staticTexts["MY LIBRARIES"]
-        let tabs = app.buttons["文库"].firstMatch
-        XCTAssertTrue(sidebarHeading.exists)
-        XCTAssertTrue(tabs.exists)
-        XCTAssertTrue(tabs.isHittable)
-        XCTAssertGreaterThan(sidebarHeading.frame.minY, tabs.frame.maxY)
-        let firstTitle = app.buttons["text-fixture-reader"].staticTexts["The art of noticing"].firstMatch
-        XCTAssertLessThan(firstTitle.frame.minY, app.frame.height / 3)
-        XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == %@", "Field notes")).count, 1)
-        let initialSidebarY = sidebarHeading.frame.minY
-        let initialTextY = article.frame.minY
-        capture(app, name: "Live gallery path after delayed API loading")
-        article.tap()
-        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "reading-document").firstMatch.waitForExistence(timeout: 10))
-        XCTAssertFalse(tabs.isHittable)
-        app.buttons["BackButton"].tap()
-        XCTAssertTrue(article.waitForExistence(timeout: 10))
-        XCTAssertTrue(tabs.waitForExistence(timeout: 5))
-        XCTAssertEqual(sidebarHeading.frame.minY, initialSidebarY, accuracy: 2)
-        XCTAssertEqual(article.frame.minY, initialTextY, accuracy: 2)
-        app.buttons["冲浪"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["browser-address"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["关闭"].exists)
-        tabs.tap()
-        XCTAssertTrue(article.waitForExistence(timeout: 5))
-        XCTAssertEqual(sidebarHeading.frame.minY, initialSidebarY, accuracy: 2)
-        XCTAssertEqual(article.frame.minY, initialTextY, accuracy: 2)
-        app.buttons["账号"].firstMatch.tap()
-        XCTAssertTrue(tabs.isHittable)
-        tabs.tap()
-        XCTAssertTrue(article.waitForExistence(timeout: 5))
-        capture(app, name: "Library gutter after returning from text")
-        XCUIDevice.shared.orientation = .landscapeLeft
-        XCTAssertTrue(article.waitForExistence(timeout: 5))
-        XCTAssertTrue(tabs.isHittable)
-        capture(app, name: "Library sidebar in landscape")
-    }
     @MainActor func testIPadTextRailCounts() throws {
         guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("iPad gallery check") }
         XCUIDevice.shared.orientation = .portrait
@@ -983,33 +936,6 @@ final class ReaderUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "reading-document").firstMatch.waitForExistence(timeout: 10))
         capture(app, name: "iPad reading cover title wash")
         XCUIDevice.shared.orientation = .portrait
-    }
-    @MainActor func testOnboardingOpensAndDismissesSignInTray() {
-        let app = XCUIApplication()
-        app.launchArguments = ["--onboarding"]
-        app.launch()
-        XCTAssertTrue(app.buttons["onboarding-start"].waitForExistence(timeout: 10))
-        capture(app, name: "Chinese onboarding")
-        app.buttons["onboarding-start"].coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)).tap()
-        XCTAssertTrue(app.textFields["sign-in-email"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.secureTextFields["sign-in-password"].exists)
-        capture(app, name: "Sign-in tray")
-        app.buttons["取消"].tap()
-        XCTAssertTrue(app.buttons["onboarding-start"].waitForExistence(timeout: 5))
-    }
-
-    @MainActor func testOnboardingAccessibilityAndDarkAppearance() {
-        let app = XCUIApplication()
-        app.launchArguments = ["--onboarding", "--dark-appearance", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
-        app.launch()
-        XCTAssertTrue(app.buttons["onboarding-start"].waitForExistence(timeout: 10))
-        capture(app, name: "Onboarding dark accessibility text")
-        app.buttons["onboarding-start"].coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
-        XCTAssertTrue(app.textFields["sign-in-email"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["取消"].exists)
-        capture(app, name: "Sign-in tray dark accessibility text")
-        app.buttons["取消"].tap()
-        XCTAssertTrue(app.buttons["onboarding-start"].waitForExistence(timeout: 5))
     }
     @MainActor func testNavigationAndFinalSection() throws {
         let app = XCUIApplication()

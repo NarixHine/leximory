@@ -102,10 +102,7 @@ struct FixtureLibraryView: View {
         case .library(let library):
             textGallery(library: library) { path.append(.article($0)) }
         case .article(let article):
-            if article.format == "bookmark", let client {
-                TextBrowserScreen(client: client, bookmarkID: article.id.rawValue, initialURL: article.bookmarkURL,
-                    close: { if case .article = path.last { path.removeLast() } })
-            } else if article.format == "ebook" {
+            if article.format == "ebook" {
                 EbookScreen(article: article, client: client, language: library?.language ?? "English")
             } else if let client {
                 ReaderScreen(article: article, playback: playback, language: library?.language ?? "English", client: client, loadDocument: { id in

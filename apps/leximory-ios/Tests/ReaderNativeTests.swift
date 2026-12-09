@@ -683,26 +683,6 @@ private struct AnnotationPopoverProbeView: View {
         #expect(svg?.contains("script") == false)
         #expect(svg?.contains("onload") == false)
     }
-    @Test func lawnCatFacesItsActualTravelDirectionAndTurnsBeforeWalking() {
-        let size = CGSize(width: 350, height: 438)
-        for time in [3.0, 11.0] {
-            let pose = LawnCatPose(time: time, size: size)
-            let next = LawnCatPose(time: time + 0.01, size: size)
-            let dx = next.position.x - pose.position.x
-            let dy = next.position.y - pose.position.y
-            let rotation = pose.rotation * .pi / 180
-            let facing = cos(pose.facingAngle * .pi / 180)
-            let dot = (facing * cos(rotation) * dx + facing * sin(rotation) * dy) / hypot(dx, dy)
-            #expect(dot > 0.999)
-        }
-        for start in [1.6, 9.6] {
-            let before = LawnCatPose(time: start, size: size)
-            let after = LawnCatPose(time: start + 0.2, size: size)
-            #expect(before.position == after.position)
-            #expect(!before.moving && !after.moving)
-            #expect(abs(before.facingAngle - after.facingAngle) > 179)
-        }
-    }
     @Test func darkReadingInkAndEbookPaperRetainTheirAuthoredColors() throws {
         let traits = UITraitCollection(userInterfaceStyle: .dark)
         let surfaces: [(UIColor, UInt32)] = [

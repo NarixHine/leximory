@@ -24,7 +24,7 @@ Two-row white group with persistent 邮箱 and 密码 labels, email placeholder 
 
 Closing returns to the original reading selection or draft. No Apple, GitHub or Google buttons in this baseline, no upsell, illustration, decorative badges, feature lists or shadows.
 
-Reference: `apps/leximory-ios/App/Resources/Onboarding/leximory-icon.png`.
+Reference: `apps/leximory-ios/App/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png`.
 
 ## Deletion prompt
 
@@ -38,7 +38,7 @@ Section 你的订阅: 删除账号不会取消 Apple 订阅。 Secondary 请先�
 
 Bottom action 删除账号 in system red text on a white native grouped row. This opens the final confirmation; do not draw an alert overlay. No forced cancellation checkbox, password field, survey, countdown, sad cats, manipulation or warning illustration.
 
-Reference: `apps/leximory-ios/App/Resources/Onboarding/leximory-icon.png`.
+Reference: `apps/leximory-ios/App/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png`.
 
 The final correction prompt was: "Edit this Leximory DELETE ACCOUNT UI concept with precisely one correction: the top left back chevron and 账号 navigation label must be neutral near-black primary label color, matching the screen's black navigation title. They must NOT be blue. Keep everything else unchanged including all Chinese text, exact layout, sizes, typography, white rows, gray background, red bottom delete action, and subscription warning. Do not add or remove any element. This is semantic neutral navigation to match this app's established styling."
 

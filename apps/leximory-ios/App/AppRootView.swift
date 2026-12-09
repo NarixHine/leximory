@@ -9,7 +9,6 @@ struct AppRootView: View {
     let fixturePlayback: PlaybackController
     @State private var session: AccountSession?
     @State private var livePlayback: PlaybackController?
-    @State private var fixtureTab = 0
     @State private var incomingEbooks = IncomingEbookInbox()
     @State private var pendingText: TextID?
     @State private var pendingHome = false
@@ -28,7 +27,7 @@ struct AppRootView: View {
             where key.hasSuffix(".workspace-fixture") && (key.hasPrefix("browser.home-pins.") || key.hasPrefix("browser.pin-sync.") || key.hasPrefix("browser.guest-pins.")) {
             UserDefaults.standard.removeObject(forKey: key)
         }
-        if ProcessInfo.processInfo.arguments.contains("--account-fixtures") || ProcessInfo.processInfo.arguments.contains("--fixtures") || ProcessInfo.processInfo.arguments.contains("--authoring-fixtures") {
+        if ProcessInfo.processInfo.arguments.contains("--account-fixtures") || ProcessInfo.processInfo.arguments.contains("--fixtures") {
             if ProcessInfo.processInfo.arguments.contains("--remote-gallery-fixtures") {
                 fixtureClient = MobileClient(baseURL: URL(string: "https://catalog-fixture.invalid")!, transport: GalleryFixtureTransport(), token: { _ in "fixture" })
             }
@@ -40,10 +39,6 @@ struct AppRootView: View {
         if ProcessInfo.processInfo.arguments.contains("--account-entry-preview") || ProcessInfo.processInfo.arguments.contains("--account-deletion-preview") || ProcessInfo.processInfo.arguments.contains("--guest-home-preview") {
             configuration = AppConfiguration(apiURL: URL(string: "https://account-preview.invalid")!,
                 supabaseURL: URL(string: "https://account-preview.invalid")!, anonKey: "preview")
-        }
-        if configuration == nil && ProcessInfo.processInfo.arguments.contains("--onboarding") {
-            configuration = AppConfiguration(apiURL: URL(string: "http://localhost:3001")!,
-                supabaseURL: URL(string: "https://onboarding-preview.invalid")!, anonKey: "preview")
         }
         #endif
         guard let configuration else { return }
@@ -63,34 +58,15 @@ struct AppRootView: View {
     var body: some View {
         Group {
             if let session, let livePlayback {
-                #if DEBUG && targetEnvironment(simulator)
-                if ProcessInfo.processInfo.arguments.contains("--onboarding") {
-                    WelcomeGate(session: session)
-                } else {
-                    AccountRoot(session: session, playback: livePlayback, incomingEbooks: incomingEbooks, pendingText: $pendingText, pendingHome: $pendingHome, pendingWebPage: $pendingWebPage)
-                }
-                #else
                 AccountRoot(session: session, playback: livePlayback, incomingEbooks: incomingEbooks, pendingText: $pendingText, pendingHome: $pendingHome, pendingWebPage: $pendingWebPage)
-                #endif
             } else {
                 #if DEBUG && targetEnvironment(simulator)
                 if ProcessInfo.processInfo.arguments.contains("--browser-workspace-fixtures") {
                     BrowserWorkspacePreview(playback: fixturePlayback, incomingEbooks: incomingEbooks)
                 } else if ProcessInfo.processInfo.arguments.contains("--account-fixtures") {
                     AccountPreview(playback: fixturePlayback)
-                } else if ProcessInfo.processInfo.arguments.contains("--authoring-fixtures") {
-                    AuthoringPreview(playback: fixturePlayback)
                 } else if ProcessInfo.processInfo.arguments.contains("--fixtures") {
-                    if ProcessInfo.processInfo.arguments.contains("--tab-fixtures") {
-                        LibraryTabShell(selection: $fixtureTab) {
-                            fixtureBrowser
-                        } browser: {
-                            if let fixtureClient { TextBrowserScreen(client: fixtureClient) }
-                            else { LeximoryUnavailableView("浏览网页", systemImage: "globe") }
-                        } account: {
-                            Text("账号").displayFont(.title2)
-                        }
-                    } else { fixtureBrowser }
+                    fixtureBrowser
                 } else {
                     LeximoryUnavailableView("暂时无法连接", systemImage: "wifi.exclamationmark", message: "请稍后重试。")
                 }

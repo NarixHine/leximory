@@ -67,7 +67,7 @@ struct CorpusWordTray: View {
                 }
             }
             if let dictionaryURL {
-                DictionaryLink(url: dictionaryURL, client: client) { dismiss() }
+                DictionaryLink(url: dictionaryURL) { dismiss() }
             }
         }
     }

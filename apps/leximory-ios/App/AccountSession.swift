@@ -477,3 +477,10 @@ struct SignInFailure: LocalizedError {
         state = .signedOut
     }
 }
+
+extension AccountSession.State {
+    var isSignedIn: Bool {
+        if case .signedIn = self { return true }
+        return false
+    }
+}

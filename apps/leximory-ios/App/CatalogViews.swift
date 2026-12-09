@@ -140,10 +140,8 @@ private struct LibraryCard: View {
 }
 
 struct TextGallery: View {
-    @Environment(\.nativeSync) private var sync
     let library: FixtureLibrary
     var showsNavigationBar = true
-    var importText: (() -> Void)? = nil
     let open: (FixtureArticle) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
@@ -152,25 +150,10 @@ struct TextGallery: View {
             let railCount = geometry.size.width > geometry.size.height ? 5 : 3
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
-                    if showsNavigationBar || importText != nil {
-                        HStack(alignment: .top, spacing: 16) {
-                            if showsNavigationBar {
-                                Text(library.name).displayFont(.title, language: library.language)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .foregroundStyle(LeximoryPalette.ink).accessibilityAddTraits(.isHeader)
-                            }
-                            Spacer(minLength: 0)
-                            GlassEffectContainer(spacing: 16) {
-                                HStack(spacing: 16) {
-                                    if let importText {
-                                        Button("导入", systemImage: "plus", action: importText)
-                                            .labelStyle(.iconOnly).buttonStyle(.glass).buttonBorderShape(.circle)
-                                            .frame(minWidth: 44, minHeight: 44)
-                                            .disabled(sync?.online == false)
-                                    }
-                                }
-                            }
-                        }.tint(.primary)
+                    if showsNavigationBar {
+                        Text(library.name).displayFont(.title, language: library.language)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .foregroundStyle(LeximoryPalette.ink).accessibilityAddTraits(.isHeader)
                     }
                     if wide, let first = library.articles.first {
                         HStack(alignment: .top, spacing: 32) {

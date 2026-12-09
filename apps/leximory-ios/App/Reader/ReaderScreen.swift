@@ -267,10 +267,8 @@ struct ReaderScreen: View {
 
 struct DictionaryLink: View {
     let url: URL
-    let client: MobileClient?
     var closeAnnotation: (() -> Void)? = nil
     @Environment(\.browserWorkspace) private var workspace
-    @State private var showsBrowser = false
 
     var body: some View {
         Link(destination: url) {
@@ -279,27 +277,11 @@ struct DictionaryLink: View {
         }
         .accessibilityLabel("在词典中查看")
         .environment(\.openURL, OpenURLAction { destination in
-            if let workspace {
-                closeAnnotation?()
-                workspace.openURL(destination)
-            } else {
-                showsBrowser = true
-            }
+            guard let workspace else { return .systemAction }
+            closeAnnotation?()
+            workspace.openURL(destination)
             return .handled
         })
-        .disabled(workspace == nil && client == nil)
-        .sheet(isPresented: $showsBrowser) {
-            if let client {
-                NavigationStack {
-                    TextBrowserScreen(client: client, initialURL: url.absoluteString)
-                        .toolbar {
-                            ToolbarItem(placement: .topBarTrailing) {
-                                LeximorySheetCloseButton { showsBrowser = false }
-                            }
-                        }
-                }.leximorySheetStyle()
-            }
-        }
     }
 }
 

@@ -80,7 +80,7 @@ struct BrowserWorkspaceView: View {
                 HomeWallpaperSurface(wallpaper: isHome ? wallpapers[HomeWallpaperAppearance(colorScheme)] : nil,
                     usesSystemBackground: isHome && wallpapers.choice(for: HomeWallpaperAppearance(colorScheme)) == .solid) {
                     ZStack {
-                        TextBrowserScreen(client: client, bookmarkID: webBookmarkID, sharedBrowser: workspace.browser, showsControls: false, restoresSession: false)
+                        TextBrowserScreen(client: client, bookmarkID: webBookmarkID, browser: workspace.browser)
                             .environment(\.openURL, openURL)
                             .id(ObjectIdentifier(workspace.browser))
                             .opacity(workspace.current.isWeb ? 1 : 0)
