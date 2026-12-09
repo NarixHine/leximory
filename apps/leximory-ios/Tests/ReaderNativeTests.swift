@@ -378,6 +378,14 @@ private struct AnnotationPopoverProbeView: View {
 }
 
 @MainActor struct ReaderNativeTests {
+    @Test func underlineBreaksAtDescendersEvenWhenAGapCrossesItsEnds() {
+        let span: ClosedRange<CGFloat> = 11...91
+        // A descender just left of the first letter used to make an inverted range and crash.
+        #expect(EbookPDFPreannotation.underlinePieces(span, around: [8...14, 40...44, 88...95]) == [14...40, 44...88])
+        #expect(EbookPDFPreannotation.underlinePieces(span, around: [5...100]).isEmpty)
+        #expect(EbookPDFPreannotation.underlinePieces(span, around: [11.1...20, 90.9...93]) == [20...90.9])
+        #expect(EbookPDFPreannotation.underlinePieces(span, around: []) == [span])
+    }
     @Test func articleMarksRefreshForDarkAppearanceWithoutScrolling() async throws {
         let article = FixtureArticle.samples[0], document = try article.document()
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)

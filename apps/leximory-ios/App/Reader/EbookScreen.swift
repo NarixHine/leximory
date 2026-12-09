@@ -1189,9 +1189,6 @@ struct PDFReaderView: UIViewRepresentable {
             case "next": view.goToNextPage(nil)
             case "previous": view.goToPreviousPage(nil)
             case "display": if let index = Int(command.value ?? ""), let page = view.document?.page(at: index - 1) { view.go(to: page) }
-            case "fit": view.scaleFactor = view.scaleFactorForSizeToFit
-            case "width":
-                if let page = view.currentPage { view.scaleFactor = view.bounds.width / max(1, page.bounds(for: view.displayBox).width) }
             default: break
             }
         }

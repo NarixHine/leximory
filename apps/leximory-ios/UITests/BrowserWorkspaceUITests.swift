@@ -748,7 +748,7 @@ final class BrowserWorkspaceUITests: XCTestCase {
         XCTAssertTrue(drawing.waitForExistence(timeout: 5)); drawing.tap()
         XCTAssertEqual(drawing.label, "完成手写")
         reader.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)).tap()
-        for identifier in ["pdf-drawing-toggle", "ebook-contents", "ebook-bookmarks", "ebook-settings"] {
+        for identifier in ["pdf-drawing-toggle", "ebook-contents", "ebook-bookmarks"] {
             XCTAssertTrue(app.buttons[identifier].isHittable)
         }
         func beginFind() {

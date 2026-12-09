@@ -379,14 +379,7 @@ final class EbookPDFPreannotation: PDFAnnotation {
             // Like native text decoration, the underline breaks where descenders cross it.
             let gaps = inkGaps ?? descenderGaps(on: page)
             inkGaps = gaps
-            var pieces = [bounds.minX + 1...max(bounds.minX + 2, bounds.maxX - 1)]
-            for gap in gaps {
-                pieces = pieces.flatMap { piece -> [ClosedRange<CGFloat>] in
-                    guard piece.overlaps(gap) else { return [piece] }
-                    return [piece.lowerBound...gap.lowerBound, gap.upperBound...piece.upperBound].filter { $0.upperBound - $0.lowerBound > 0.2 }
-                }
-            }
-            for piece in pieces {
+            for piece in Self.underlinePieces(bounds.minX + 1...max(bounds.minX + 2, bounds.maxX - 1), around: gaps) {
                 path.move(to: local(convert(CGPoint(x: piece.lowerBound, y: bounds.minY + 3.5))))
                 path.addLine(to: local(convert(CGPoint(x: piece.upperBound, y: bounds.minY + 3.5))))
             }
@@ -410,6 +403,21 @@ final class EbookPDFPreannotation: PDFAnnotation {
         underline?.removeFromSuperlayer(); underline = nil
     }
     /// Page-space spans where glyph ink crosses the underline, widened by the gap and the round caps.
+    /// The parts of `span` outside `gaps`, dropping slivers too short to read as a line.
+    /// A gap can start before the span or end after it, which leaves one side or neither.
+    static func underlinePieces(_ span: ClosedRange<CGFloat>, around gaps: [ClosedRange<CGFloat>]) -> [ClosedRange<CGFloat>] {
+        var pieces = [span]
+        for gap in gaps {
+            pieces = pieces.flatMap { piece -> [ClosedRange<CGFloat>] in
+                guard piece.overlaps(gap) else { return [piece] }
+                var kept: [ClosedRange<CGFloat>] = []
+                if gap.lowerBound - piece.lowerBound > 0.2 { kept.append(piece.lowerBound...gap.lowerBound) }
+                if piece.upperBound - gap.upperBound > 0.2 { kept.append(gap.upperBound...piece.upperBound) }
+                return kept
+            }
+        }
+        return pieces
+    }
     private func descenderGaps(on page: PDFPage) -> [ClosedRange<CGFloat>] {
         let scale: CGFloat = 8, clearance: CGFloat = 1.5 + 0.9
         let band = CGRect(x: bounds.minX, y: bounds.minY + 2.6 - 1.5, width: bounds.width, height: 1.8 + 3)

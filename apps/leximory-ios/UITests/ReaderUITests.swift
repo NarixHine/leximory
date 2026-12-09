@@ -650,27 +650,21 @@ final class ReaderUITests: XCTestCase {
         capture(app, name: "EPUB final chapter landscape")
         XCUIDevice.shared.orientation = .portrait
     }
-    @MainActor func testPDFZoomActionsAreAlignedAndUsable() {
+    /// PDFs have no reading options; zoom belongs to the native double-tap and pinch.
+    @MainActor func testPDFControlsOmitReadingOptions() {
         let app = XCUIApplication()
+        defer { app.terminate(); app.launchArguments = []; app.launch() }
         app.launchArguments = ["--fixtures", "--ebook-fixtures"]
         app.launch()
         app.buttons["library-fixture-ebooks"].tap()
         let pdf = app.buttons["text-fixture-pdf"]
-        XCTAssertTrue(pdf.waitForExistence(timeout: 10)); pdf.tap()
+        for _ in 0..<4 where !pdf.isHittable { app.swipeUp() }
+        pdf.tap()
         revealEbookControls(app)
-        app.buttons["ebook-settings"].tap()
-        let page = app.buttons["适合页面"], width = app.buttons["适合宽度"]
-        XCTAssertTrue(page.waitForExistence(timeout: 5)); XCTAssertTrue(width.exists)
-        XCTAssertGreaterThanOrEqual(page.frame.height, 44)
-        XCTAssertGreaterThanOrEqual(width.frame.height, 44)
-        XCTAssertEqual(page.frame.minX, width.frame.minX, accuracy: 1)
-        XCTAssertEqual(page.frame.width, width.frame.width, accuracy: 1)
-        capture(app, name: "PDF aligned zoom choices")
-        page.tap()
-        XCTAssertFalse(page.exists)
-        app.buttons["ebook-settings"].tap(); width.tap()
-        XCTAssertFalse(width.exists)
-        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "ebook-reader").firstMatch.exists)
+        XCTAssertTrue(app.buttons["ebook-contents"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["ebook-bookmarks"].exists)
+        XCTAssertFalse(app.buttons["ebook-settings"].exists)
+        XCTAssertFalse(app.buttons["阅读选项"].exists)
     }
 
     @MainActor func testPDFNavigation() {

@@ -142,6 +142,8 @@ struct ReviewTimelineView: View {
                             .accessibilityHint("打开当天的复习练习")
                         }
                     }
+                    // Pills already contribute half a timeline gap below; top up to the gap between progress rows.
+                    .padding(.top, day.words.isEmpty ? 0 : ReviewStyle.progressRowInset - ReviewStyle.timelineGap / 2)
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
         }
