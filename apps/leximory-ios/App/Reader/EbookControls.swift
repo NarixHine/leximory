@@ -339,6 +339,7 @@ final class EbookPDFPreannotation: PDFAnnotation {
     let prepared: PreparedEbookAnnotation
     let vertical: Bool
     @MainActor private var underline: CAShapeLayer?
+    @MainActor private var inkGaps: [ClosedRange<CGFloat>]?
     init(bounds: CGRect, prepared: PreparedEbookAnnotation, vertical: Bool) {
         self.prepared = prepared
         self.vertical = vertical
@@ -371,8 +372,25 @@ final class EbookPDFPreannotation: PDFAnnotation {
         let width = hypot(thickness.x - start.x, thickness.y - start.y)
         let frame = CGRect(x: min(start.x, end.x), y: min(start.y, end.y), width: abs(end.x - start.x), height: abs(end.y - start.y)).insetBy(dx: -width, dy: -width)
         let path = CGMutablePath()
-        path.move(to: CGPoint(x: start.x - frame.minX, y: start.y - frame.minY))
-        path.addLine(to: CGPoint(x: end.x - frame.minX, y: end.y - frame.minY))
+        func local(_ point: CGPoint) -> CGPoint { CGPoint(x: point.x - frame.minX, y: point.y - frame.minY) }
+        if vertical {
+            path.move(to: local(start)); path.addLine(to: local(end))
+        } else {
+            // Like native text decoration, the underline breaks where descenders cross it.
+            let gaps = inkGaps ?? descenderGaps(on: page)
+            inkGaps = gaps
+            var pieces = [bounds.minX + 1...max(bounds.minX + 2, bounds.maxX - 1)]
+            for gap in gaps {
+                pieces = pieces.flatMap { piece -> [ClosedRange<CGFloat>] in
+                    guard piece.overlaps(gap) else { return [piece] }
+                    return [piece.lowerBound...gap.lowerBound, gap.upperBound...piece.upperBound].filter { $0.upperBound - $0.lowerBound > 0.2 }
+                }
+            }
+            for piece in pieces {
+                path.move(to: local(convert(CGPoint(x: piece.lowerBound, y: bounds.minY + 3.5))))
+                path.addLine(to: local(convert(CGPoint(x: piece.upperBound, y: bounds.minY + 3.5))))
+            }
+        }
         let stroke = underline ?? CAShapeLayer()
         let traits = view.traitCollection
         color = LeximoryPalette.annotationUnderlineUI.resolvedColor(with: traits)
@@ -390,6 +408,28 @@ final class EbookPDFPreannotation: PDFAnnotation {
     }
     @MainActor func removeUnderline() {
         underline?.removeFromSuperlayer(); underline = nil
+    }
+    /// Page-space spans where glyph ink crosses the underline, widened by the gap and the round caps.
+    private func descenderGaps(on page: PDFPage) -> [ClosedRange<CGFloat>] {
+        let scale: CGFloat = 8, clearance: CGFloat = 1.5 + 0.9
+        let band = CGRect(x: bounds.minX, y: bounds.minY + 2.6 - 1.5, width: bounds.width, height: 1.8 + 3)
+        let width = Int((band.width * scale).rounded(.up)), height = Int((band.height * scale).rounded(.up))
+        guard page.rotation == 0, width > 0, height > 0, let document = page.pageRef,
+              let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+                                      space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue),
+              let pixels = context.data?.assumingMemoryBound(to: UInt8.self) else { return [] }
+        context.setFillColor(gray: 1, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        context.scaleBy(x: scale, y: scale); context.translateBy(x: -band.minX, y: -band.minY)
+        context.drawPDFPage(document)
+        var gaps: [ClosedRange<CGFloat>] = []
+        for column in 0..<width where (0..<height).contains(where: { pixels[$0 * width + column] < 128 }) {
+            let x = band.minX + CGFloat(column) / scale
+            let gap = x - clearance...x + 1 / scale + clearance
+            if let last = gaps.last, last.upperBound >= gap.lowerBound { gaps[gaps.count - 1] = last.lowerBound...gap.upperBound }
+            else { gaps.append(gap) }
+        }
+        return gaps
     }
 }
 

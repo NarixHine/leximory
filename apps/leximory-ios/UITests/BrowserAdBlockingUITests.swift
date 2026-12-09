@@ -12,7 +12,6 @@ final class BrowserAdBlockingUITests: XCTestCase {
         let global = app.switches["settings-ad-blocking"]
         let initial = global.value as? String
         XCTAssertFalse(app.switches["settings-ad-blocking-site"].exists)
-        XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "重新载入后生效")).firstMatch.exists)
         toggle(global)
         XCTAssertFalse(app.navigationBars["广告拦截"].exists)
         let attachment = XCTAttachment(screenshot: app.screenshot())
@@ -20,10 +19,11 @@ final class BrowserAdBlockingUITests: XCTestCase {
         // Wait for the rules to apply before reopening, then check the choice held.
         expectation(for: NSPredicate(format: "value != %@", initial ?? ""), evaluatedWith: global)
         waitForExpectations(timeout: 10)
+        // Away from a webpage there is nothing to reload, so the switch adds no note.
+        XCTAssertEqual(global.label, "网页广告拦截")
         closeSettings(app)
         openSettings(app)
         XCTAssertNotEqual(global.value as? String, initial)
-        XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "未能更改")).firstMatch.exists)
         toggle(global)
         expectation(for: NSPredicate(format: "value == %@", initial ?? ""), evaluatedWith: global)
         waitForExpectations(timeout: 10)
@@ -46,11 +46,13 @@ final class BrowserAdBlockingUITests: XCTestCase {
         let site = app.switches["settings-ad-blocking-site"]
         XCTAssertTrue(site.waitForExistence(timeout: 5))
         XCTAssertTrue(site.label.contains("127.0.0.1"), site.label)
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "重新载入后生效")).firstMatch.exists)
+        XCTAssertFalse(site.label.contains("重新载入后生效"))
         let initialSiteValue = site.value as? String
         toggle(site)
         expectation(for: NSPredicate(format: "value != %@", initialSiteValue ?? ""), evaluatedWith: site)
         waitForExpectations(timeout: 10)
+        // The changed switch says when it takes effect, beneath its own title.
+        XCTAssertTrue(site.label.contains("重新载入后生效"), site.label)
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = "Website ad blocking in 设定"; attachment.lifetime = .keepAlways; add(attachment)
         // Turning blocking off hides the site switch; the site's choice waits for it.
@@ -62,6 +64,8 @@ final class BrowserAdBlockingUITests: XCTestCase {
         toggle(site)
         expectation(for: NSPredicate(format: "value == %@", initialSiteValue ?? ""), evaluatedWith: site)
         waitForExpectations(timeout: 10)
+        // Undone, there is nothing to reload.
+        XCTAssertFalse(site.label.contains("重新载入后生效"), site.label)
         if !initiallyEnabled { toggle(global) }
         closeSettings(app)
     }

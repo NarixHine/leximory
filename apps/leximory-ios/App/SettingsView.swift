@@ -30,7 +30,10 @@ struct SettingsView: View {
     @AppStorage(PDFScribblePreference.key) private var scribbleLookup = true
     /// A 网页广告拦截 choice still compiling its rules; the switches show it meanwhile.
     @State private var adBlockingChoice: BrowserBlockingPreferences?
-    @State private var adBlockingFailed = false
+    /// The 网页广告拦截 switch changed last, and whether that change failed, for its note.
+    @State private var adBlockingNote: (site: Bool, failed: Bool)?
+    /// What was in force before the first change, so a change undone needs no reload.
+    @State private var adBlockingBaseline: BrowserBlockingPreferences?
     @State private var adBlockingChange: Task<Void, Never>?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
@@ -58,7 +61,6 @@ struct SettingsView: View {
                 learning
                 if PDFScribblePreference.isSupported { scribble }
                 browser
-                adBlocking
                 if workspace != nil {
                     Section {
                         Button(role: .destructive) { confirmsClearing = true } label: {
@@ -226,6 +228,7 @@ struct SettingsView: View {
             }
             .pickerStyle(.menu).tint(.secondary)
             .accessibilityIdentifier("settings-search-engine")
+            adBlocking
             if workspace != nil {
                 NavigationLink(value: SettingsPage.wallpaper) {
                     SettingsLabel("主页壁纸", symbol: "photo.fill", color: .cyan)
@@ -233,6 +236,7 @@ struct SettingsView: View {
                 .accessibilityIdentifier("settings-wallpaper")
             }
         }
+        .onDisappear { adBlockingChange?.cancel() }
     }
 
     // MARK: Ad blocking
@@ -242,44 +246,39 @@ struct SettingsView: View {
 
     /// Each switch applies at once; the open webpage picks the change up on its next load. Over a
     /// webpage, that site's own switch follows while blocking is on.
-    private var adBlocking: some View {
-        Section {
-            Toggle(isOn: Binding(get: { blockingChoice.enabled }, set: { enabled in changeBlocking { $0.enabled = enabled } })) {
-                SettingsLabel("网页广告拦截", symbol: "hand.raised.fill", color: .blue)
-            }
-            .accessibilityIdentifier("settings-ad-blocking")
-            if let host = webHost, blockingChoice.enabled {
-                Toggle(isOn: Binding(get: { !blockingChoice.excludedHosts.contains(host) }, set: { blocks in
-                    changeBlocking { if blocks { $0.excludedHosts.remove(host) } else { $0.excludedHosts.insert(host) } }
-                })) {
-                    HStack(spacing: 15) {
-                        SettingsIcon("network", color: .blue)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("在此网站拦截")
-                            Text(host).interfaceFont(.footnote).foregroundStyle(.secondary)
-                        }
-                        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
-                    }
-                    .padding(.leading, -2)
-                    .accessibilityElement(children: .combine)
-                }
-                .accessibilityIdentifier("settings-ad-blocking-site")
-            }
-        } footer: {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(webHost == nil ? "减少网页中的广告与跟踪。" : "减少网页中的广告与跟踪。更改将在网页重新载入后生效。")
-                if adBlockingFailed { Text("网页广告拦截未能更改，请重试。") }
-            }
-            .interfaceFont(.footnote).foregroundStyle(.secondary)
+    /// Each switch applies at once and the open webpage picks it up on its next load, which the
+    /// changed switch notes beneath its title. Over a webpage, that site's switch follows while
+    /// blocking is on.
+    @ViewBuilder private var adBlocking: some View {
+        Toggle(isOn: Binding(get: { blockingChoice.enabled }, set: { enabled in
+            changeBlocking(site: false) { $0.enabled = enabled }
+        })) {
+            SettingsSwitchLabel("网页广告拦截", detail: adBlockingDetail(site: false), symbol: "hand.raised.fill", color: .blue)
         }
-        .onDisappear { adBlockingChange?.cancel() }
+        .accessibilityIdentifier("settings-ad-blocking")
+        if let host = webHost, blockingChoice.enabled {
+            Toggle(isOn: Binding(get: { !blockingChoice.excludedHosts.contains(host) }, set: { blocks in
+                changeBlocking(site: true) { if blocks { $0.excludedHosts.remove(host) } else { $0.excludedHosts.insert(host) } }
+            })) {
+                SettingsSwitchLabel("在此网站拦截", detail: [host, adBlockingDetail(site: true)].compactMap(\.self).joined(separator: " · "),
+                                    symbol: "network", color: .blue)
+            }
+            .accessibilityIdentifier("settings-ad-blocking-site")
+        }
     }
 
-    private func changeBlocking(_ change: (inout BrowserBlockingPreferences) -> Void) {
+    private func adBlockingDetail(site: Bool) -> String? {
+        guard let note = adBlockingNote, note.site == site else { return nil }
+        if note.failed { return "未能更改，请重试" }
+        return webHost != nil && blockingChoice != adBlockingBaseline ? "重新载入后生效" : nil
+    }
+
+    private func changeBlocking(site: Bool, _ change: (inout BrowserBlockingPreferences) -> Void) {
         var choice = blockingChoice
+        if adBlockingBaseline == nil { adBlockingBaseline = choice }
         change(&choice)
         adBlockingChoice = choice
-        adBlockingFailed = false
+        adBlockingNote = (site, false)
         adBlockingChange?.cancel()
         adBlockingChange = Task {
             do {
@@ -291,7 +290,7 @@ struct SettingsView: View {
             } catch {
                 guard !Task.isCancelled else { return }
                 adBlockingChoice = nil
-                adBlockingFailed = true
+                adBlockingNote = (site, true)
             }
         }
     }
@@ -414,6 +413,35 @@ struct SettingsLabel: View {
         // Settings sets its tiles 14 pt into the group; a form row starts content at 16.
         .padding(.leading, -2)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// A switch's title with its icon and a secondary line beneath, when there is one.
+struct SettingsSwitchLabel: View {
+    let title: String
+    let detail: String?
+    let symbol: String
+    let color: Color
+
+    init(_ title: String, detail: String?, symbol: String, color: Color) {
+        self.title = title; self.detail = detail; self.symbol = symbol; self.color = color
+    }
+
+    var body: some View {
+        if let detail {
+            HStack(spacing: 15) {
+                SettingsIcon(symbol, color: color)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                    Text(detail).interfaceFont(.footnote).foregroundStyle(.secondary)
+                }
+                .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+            }
+            .padding(.leading, -2)
+            .accessibilityElement(children: .combine)
+        } else {
+            SettingsLabel(title, symbol: symbol, color: color)
+        }
     }
 }
 

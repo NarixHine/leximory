@@ -230,7 +230,7 @@
                 continue
             }
             // Measure only base-text runs, so ruby pronunciation receives no underline.
-            const rectangles = []
+            const rectangles = [], parts = []
             for (const run of mapped.runs) {
                 const start = Math.max(mark.start, run.offset)
                 const end = Math.min(mark.start + mark.length, run.offset + run.end - run.start)
@@ -238,7 +238,8 @@
                 const part = doc.createRange()
                 part.setStart(run.node, run.start + start - run.offset)
                 part.setEnd(run.node, run.start + end - run.offset)
-                for (const rect of part.getClientRects()) if (intersects(rect, viewport, frame)) rectangles.push(rect)
+                for (const rect of part.getClientRects())
+                    if (intersects(rect, viewport, frame)) { rectangles.push(rect); parts.push(part) }
             }
             for (const [index, rect] of rectangles.entries()) {
                 const key = `${mark.id}:${index}`
@@ -262,6 +263,7 @@
                               height: '2px',
                           },
                 )
+                if (!vertical) skipInk(doc, stroke, parts[index], rect)
                 state.layer.appendChild(stroke)
                 state.strokes.set(key, stroke)
                 if (!previous.has(key) && entering.has(mark.id) && !matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -279,6 +281,46 @@
             }
         }
         for (const [key, stroke] of previous) if (!state.strokes.has(key)) stroke.remove()
+    }
+    // Like native text decoration, the underline breaks where descenders cross it.
+    // Glyphs are drawn from the book's document so publisher fonts apply.
+    const skipInk = (doc, stroke, part, line) => {
+        const band = { left: line.left + 1, top: line.top + line.height - 3, width: Math.max(1, line.width - 2), height: 2 }
+        const glyphs = []
+        const text = part.startContainer.data ?? ''
+        const style = doc.defaultView.getComputedStyle(part.startContainer.parentElement)
+        for (let index = part.startOffset; index < part.endOffset; index++) {
+            const character = doc.createRange()
+            character.setStart(part.startContainer, index)
+            character.setEnd(part.startContainer, Math.min(part.endOffset, index + 1))
+            const rect = character.getBoundingClientRect()
+            if (rect.width && rect.top + rect.height / 2 >= line.top && rect.top + rect.height / 2 <= line.bottom)
+                glyphs.push({ character: text[index], left: rect.left - band.left, bottom: rect.bottom - band.top })
+        }
+        const key = JSON.stringify([band.width, style.font, glyphs])
+        if (stroke.inkKey !== key) {
+            stroke.inkKey = key
+            stroke.inkMask = inkMask(doc, band, style, glyphs)
+        }
+        stroke.style.webkitMaskImage = stroke.inkMask
+        stroke.style.webkitMaskSize = '100% 100%'
+    }
+    const inkMask = (doc, band, style, glyphs) => {
+        const scale = Math.max(2, devicePixelRatio)
+        const canvas = doc.createElement('canvas')
+        canvas.width = Math.ceil(band.width * scale); canvas.height = Math.ceil(band.height * scale)
+        const context = canvas.getContext('2d')
+        context.scale(scale, scale)
+        context.fillRect(0, 0, band.width, band.height)
+        context.globalCompositeOperation = 'destination-out'
+        context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+        context.lineWidth = 3; context.lineJoin = 'round'
+        for (const glyph of glyphs) {
+            const baseline = glyph.bottom - context.measureText(glyph.character).fontBoundingBoxDescent
+            context.fillText(glyph.character, glyph.left, baseline)
+            context.strokeText(glyph.character, glyph.left, baseline)
+        }
+        return `url(${canvas.toDataURL()})`
     }
     window.readerRefreshAnnotationPage = () => {
         if (!rendition?.manager?.container) return

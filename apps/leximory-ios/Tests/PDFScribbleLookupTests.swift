@@ -83,10 +83,9 @@ import PDFKit
     }
 
     @Test func compensationRoundTripsThroughTheDarkPageFilter() {
-        // What the trace paints in dark appearance: the 猫忆查 surface, its glyph, the dark annotation green and paper.
+        // What the trace's paw paints in dark appearance: the 猫忆查 surface, its glyph and paper.
         let dark = UITraitCollection(userInterfaceStyle: .dark)
         let colors: [UIColor] = [UIColor(red: 67 / 255, green: 73 / 255, blue: 67 / 255, alpha: 1), .white,
-                                 LeximoryPalette.annotationUnderlineUI.resolvedColor(with: dark).withAlphaComponent(1),
                                  LeximoryPalette.paperUI.resolvedColor(with: dark)]
         for color in colors {
             var source = (r: CGFloat(0), g: CGFloat(0), b: CGFloat(0), a: CGFloat(0))

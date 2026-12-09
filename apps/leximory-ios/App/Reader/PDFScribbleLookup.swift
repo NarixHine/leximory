@@ -285,7 +285,7 @@ final class PencilTraceGestureRecognizer: UIGestureRecognizer {
 /// 猫忆查 chosen. While the reader is offline, the traced words get the selection menu instead, so
 /// 辞典, 荧光笔 and 复制 still answer.
 ///
-/// The words being traced, and then explained, carry a selection-blue mark on the page until the
+/// The words being traced, and then explained, carry a selection mark on the page until the
 /// lookup or its menu closes. PDFKit does not draw a selection set from code, so the mark is ours.
 @MainActor final class PDFScribbleLookup: NSObject, UIGestureRecognizerDelegate {
     private weak var pdf: LearningPDFView?
@@ -434,13 +434,14 @@ final class PencilTraceGestureRecognizer: UIGestureRecognizer {
 
     // MARK: Mark
 
-    /// Painted on the page surface under the dark-mode filter, like PDFKit's own selection.
+    /// The words the trace caught, marked exactly as a text selection for 猫忆查 would be: the blue
+    /// dotted loop settles onto what it will look up. Painted on the page surface under the dark-mode
+    /// filter, like PDFKit's own selection, so both appearances match it.
     private func showMark(_ selection: PDFSelection?) {
         guard let pdf, let surface = pdf.documentView else { return }
         let layer = mark ?? CAShapeLayer()
         if mark == nil {
-            layer.fillColor = UIColor.systemBlue.resolvedColor(with: UITraitCollection(userInterfaceStyle: .light))
-                .withAlphaComponent(0.25).cgColor
+            layer.fillColor = PDFScribbleTraceView.ink.withAlphaComponent(0.25).cgColor
             layer.zPosition = 1
             surface.layer.addSublayer(layer)
             mark = layer
@@ -521,17 +522,22 @@ final class PencilTraceGestureRecognizer: UIGestureRecognizer {
 
 // MARK: - Trace view
 
-/// The trace of 圈选查词, unlike handwriting in every way: a fine dotted lasso in annotation green
-/// that marches toward the Pencil, a light wash over the area it closes, and the 猫忆查 paw at its
+/// The trace of 圈选查词, unlike handwriting in every way: a fine dotted lasso in selection blue,
+/// the color of selection-based 猫忆查, that marches toward the Pencil, a light wash over the area it closes, and the 猫忆查 paw at its
 /// clasp, just outside where it began. It never stays on the page; it fades as the lookup opens.
 ///
-/// It lives inside the PDF view, under the dark-mode page filter, so its colors are compensated.
+/// It lives inside the PDF view, under the dark-mode page filter. Its blue goes through the filter
+/// unchanged, as PDFKit's selection does; the paw's colors are compensated to match the menu.
 @MainActor final class PDFScribbleTraceView: UIView {
     private static let dotSpacing: CGFloat = 7
     private let area = CAShapeLayer()
     private let lasso = CAShapeLayer()
     private let badge = UIView()
     private var showsArea = false
+
+    /// Selection blue, shared by the lasso, its area and the mark on the words it catches. Resolved
+    /// for light: under the dark page filter it turns into the same blue PDFKit's selection shows.
+    static let ink = UIColor.systemBlue.resolvedColor(with: UITraitCollection(userInterfaceStyle: .light))
 
     init(frame: CGRect, dark: Bool) {
         super.init(frame: frame)
@@ -540,13 +546,12 @@ final class PencilTraceGestureRecognizer: UIGestureRecognizer {
         autoresizingMask = [.flexibleWidth, .flexibleHeight]
         accessibilityElementsHidden = true
         let traits = UITraitCollection(userInterfaceStyle: dark ? .dark : .light)
-        let green = LeximoryPalette.annotationUnderlineUI.resolvedColor(with: traits).withAlphaComponent(1)
         func paint(_ color: UIColor) -> CGColor { color.compensatingPDFPageFilter(dark: dark).cgColor }
 
-        area.fillColor = paint(green.withAlphaComponent(dark ? 0.16 : 0.12))
+        area.fillColor = Self.ink.withAlphaComponent(0.1).cgColor
         area.opacity = 0
         lasso.fillColor = nil
-        lasso.strokeColor = paint(green)
+        lasso.strokeColor = Self.ink.cgColor
         lasso.lineWidth = 3
         lasso.lineCap = .round
         lasso.lineJoin = .round

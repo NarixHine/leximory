@@ -574,7 +574,10 @@ struct ReadingTextView: UIViewRepresentable {
     }
     private var annotationsByTag: [String: ReaderLayout.Annotation] = [:]
     private var annotationsByBlock: [String: [ReaderLayout.Annotation]] = [:]
-    private var annotationSegments: [String: [CGRect]] = [:]
+    private var annotationSegments: [String: [CGRect]] = [:] {
+        didSet { annotationClearances = annotationClearances.filter { annotationSegments[$0.key] != nil } }
+    }
+    private var annotationClearances: [String: CGPath] = [:]
     private var markerViewport: NSRange?
     private var headerWidth: CGFloat?
     private var attachmentWidth: CGFloat?
@@ -721,7 +724,7 @@ struct ReadingTextView: UIViewRepresentable {
         if markerLayer.superlayer == nil { layer.insertSublayer(markerLayer, at: 0) }
         let path = UIBezierPath()
         var visibleTags = Set<String>()
-        var revealUnderlines: [CGRect] = []
+        var revealUnderlines: [(rect: CGRect, path: CGPath)] = []
         let newRanges = window != nil && !UIAccessibility.isReduceMotionEnabled ? pendingReveal : []
         pendingReveal.removeAll()
         for entry in layout.entries(intersecting: visible) {
@@ -731,13 +734,17 @@ struct ReadingTextView: UIViewRepresentable {
                 visibleTags.insert(tag)
                 let segments = annotationSegments[tag] ?? segments(for: occurrence.range)
                 annotationSegments[tag] = segments
+                let clearance = annotationClearances[tag] ?? inkClearance(for: occurrence.range)
+                annotationClearances[tag] = clearance
                 for rect in segments {
                     let underline = CGRect(x: rect.minX + 1, y: rect.maxY - 3, width: max(1, rect.width - 2), height: 2)
+                    // Like native text decoration, the underline breaks where descenders cross it.
+                    let stroke = UIBezierPath(roundedRect: underline, cornerRadius: underline.height / 2).cgPath.subtracting(clearance)
                     if newRanges.contains(occurrence.range), bounds.intersects(rect) {
                         revealingRanges.insert(occurrence.range)
-                        revealUnderlines.append(underline)
+                        revealUnderlines.append((underline, stroke))
                     } else if !revealingRanges.contains(occurrence.range) {
-                        path.append(UIBezierPath(roundedRect: underline, cornerRadius: underline.height / 2))
+                        path.append(UIBezierPath(cgPath: stroke))
                     }
                 }
             }
@@ -751,16 +758,17 @@ struct ReadingTextView: UIViewRepresentable {
     func queueAnnotationReveal(_ ranges: Set<NSRange>) {
         pendingReveal.formUnion(ranges)
     }
-    private func revealAnnotations(_ newUnderlines: [CGRect]) {
-        let underlines = newUnderlines.sorted { (left: CGRect, right: CGRect) -> Bool in
-            if left.minY == right.minY { return left.minX < right.minX }
-            return left.minY < right.minY
+    private func revealAnnotations(_ newUnderlines: [(rect: CGRect, path: CGPath)]) {
+        let underlines = newUnderlines.sorted { left, right in
+            if left.rect.minY == right.rect.minY { return left.rect.minX < right.rect.minX }
+            return left.rect.minY < right.rect.minY
         }
-        for (index, underline) in underlines.enumerated() {
+        for (index, (underline, stroke)) in underlines.enumerated() {
             let marker = CAShapeLayer()
             marker.bounds = CGRect(origin: .zero, size: underline.size)
             marker.anchorPoint = .zero; marker.position = underline.origin
-            marker.path = UIBezierPath(roundedRect: marker.bounds, cornerRadius: underline.height / 2).cgPath
+            var origin = CGAffineTransform(translationX: -underline.minX, y: -underline.minY)
+            marker.path = stroke.copy(using: &origin)
             marker.fillColor = markerLayer.fillColor
             layer.insertSublayer(marker, at: 0); revealLayers.append(marker)
             let animation = CABasicAnimation(keyPath: "transform.scale.x")
@@ -884,6 +892,37 @@ struct ReadingTextView: UIViewRepresentable {
         textStorage.enumerateAttribute(.attachment, in: NSRange(location: 0, length: textStorage.length)) { value, _, _ in
             if let attachment = value as? NSTextAttachment { attachments.append(attachment) }
         }
+    }
+    /// Glyph ink in `range`, widened by a native-looking gap for underlines to skip.
+    private func inkClearance(for range: NSRange) -> CGPath {
+        let ink = CGMutablePath()
+        guard let manager = textLayoutManager, let storage = manager.textContentManager,
+              let start = storage.location(storage.documentRange.location, offsetBy: range.location),
+              let end = storage.location(start, offsetBy: range.length) else { return ink }
+        manager.enumerateTextLayoutFragments(from: start, options: [.ensuresLayout]) { fragment in
+            guard fragment.rangeInElement.location.compare(end) == .orderedAscending else { return false }
+            let base = storage.offset(from: storage.documentRange.location, to: fragment.rangeInElement.location)
+            let frame = fragment.layoutFragmentFrame.offsetBy(dx: textContainerInset.left, dy: textContainerInset.top)
+            for line in fragment.textLineFragments {
+                let text = line.attributedString, string = text.string as NSString
+                let local = NSIntersectionRange(line.characterRange, NSRange(location: range.location - base, length: range.length))
+                var index = local.location
+                while index < NSMaxRange(local) {
+                    let composed = string.rangeOfComposedCharacterSequence(at: index)
+                    defer { index = NSMaxRange(composed) }
+                    guard let font = text.attribute(.font, at: index, effectiveRange: nil) as? UIFont else { continue }
+                    var characters = Array(string.substring(with: composed).utf16)
+                    var glyphs = [CGGlyph](repeating: 0, count: characters.count)
+                    guard CTFontGetGlyphsForCharacters(font, &characters, &glyphs, characters.count), glyphs[0] != 0 else { continue }
+                    var placement = CGAffineTransform(a: 1, b: 0, c: 0, d: -1,
+                        tx: frame.minX + line.typographicBounds.minX + line.locationForCharacter(at: index).x,
+                        ty: frame.minY + line.typographicBounds.minY + line.glyphOrigin.y)
+                    if let glyph = CTFontCreatePathForGlyph(font, glyphs[0], &placement) { ink.addPath(glyph) }
+                }
+            }
+            return true
+        }
+        return ink.copy(strokingWithWidth: 3, lineCap: .round, lineJoin: .round, miterLimit: 1).union(ink)
     }
     func segments(for range: NSRange) -> [CGRect] {
         guard let manager = textLayoutManager, let storage = manager.textContentManager,
