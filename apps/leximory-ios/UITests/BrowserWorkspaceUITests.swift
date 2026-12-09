@@ -103,6 +103,64 @@ final class BrowserWorkspaceUITests: XCTestCase {
         XCTAssertEqual(position.value as? String, "第2页，共2页")
     }
 
+    /// Resizing fits the pages to a new width; the page being read must stay the one shown and reported.
+    @MainActor func testPDFKeepsReadingPageThroughRotationAndBackground() {
+        let pages = 40
+        let data = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 612, height: 792)).pdfData { context in
+            for number in 1...pages {
+                context.beginPage()
+                ("Page \(number)" as NSString).draw(at: CGPoint(x: 40, y: 40), withAttributes: [.font: UIFont.systemFont(ofSize: 28)])
+            }
+        }
+        let app = launch(extraEnvironment: ["LEXIMORY_FIXTURE_PDF": data.base64EncodedString()])
+        defer { XCUIDevice.shared.orientation = .portrait; restore(app) }
+        XCUIDevice.shared.orientation = .portrait
+        app.buttons["我的书签"].tap()
+        let folder = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Field notes")).firstMatch
+        XCTAssertTrue(folder.waitForExistence(timeout: 10)); folder.tap()
+        let pdf = app.buttons["browser-resource-workspace-pdf"].firstMatch
+        XCTAssertTrue(pdf.waitForExistence(timeout: 10))
+        if !pdf.isHittable { app.swipeUp() }
+        pdf.tap()
+        let reader = app.otherElements["ebook-reader"]
+        XCTAssertTrue(app.staticTexts["Page 1"].waitForExistence(timeout: 15), app.debugDescription)
+        let position = app.staticTexts["ebook-page-position"]
+        func page() -> Int? {
+            guard let value = position.value as? String, let start = value.firstIndex(of: "第"), let end = value.firstIndex(of: "页") else { return nil }
+            return Int(value[value.index(after: start)..<end])
+        }
+        func settledPage() -> Int? {
+            var last = page()
+            for _ in 0..<10 {
+                Thread.sleep(forTimeInterval: 0.5)
+                let next = page()
+                if next == last { return next }
+                last = next
+            }
+            return last
+        }
+        for _ in 0..<12 where (page() ?? 0) < 12 {
+            reader.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+                .press(forDuration: 0.05, thenDragTo: reader.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))
+        }
+        let reading = try? XCTUnwrap(settledPage())
+        XCTAssertGreaterThanOrEqual(reading ?? 0, 12, app.debugDescription)
+        XCTAssertTrue(app.staticTexts["Page \(reading ?? 0)"].exists, app.debugDescription)
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertEqual(settledPage(), reading, "Rotating to a wider view must keep the page being read")
+        XCTAssertTrue(app.staticTexts["Page \(reading ?? 0)"].exists, app.debugDescription)
+        XCUIDevice.shared.orientation = .portrait
+        XCTAssertEqual(settledPage(), reading, "Rotating back must keep the page being read")
+
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 2)
+        app.activate()
+        XCTAssertTrue(reader.waitForExistence(timeout: 10))
+        XCTAssertEqual(settledPage(), reading, "Returning to the app must keep the page being read")
+        XCTAssertTrue(app.staticTexts["Page \(reading ?? 0)"].exists, app.debugDescription)
+    }
+
     @MainActor func testSavedPDFSelectionAtPrintScaleAndAfterFingerDrawing() {
         let data = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 612, height: 792)).pdfData { context in
             context.beginPage()

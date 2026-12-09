@@ -74,8 +74,8 @@ struct LocalReadingStoreTests {
         let transport = PositionTransport()
         let client = MobileClient(baseURL: origin, transport: transport, token: { _ in "test" }, localStore: store)
         let exit = "epubcfi(/6/4!/4/2/1:812)"
-        await client.recordEpubPosition(textID: "book", url: url, location: exit)
-        await #expect(throws: (any Error).self) { try await client.synchronizeEpubPosition(textID: "book") }
+        await client.recordEbookPosition(textID: "book", url: url, location: exit)
+        await #expect(throws: (any Error).self) { try await client.synchronizeEbookPosition(textID: "book") }
         #expect(await transport.saved.isEmpty)
 
         let reopened = try LocalReadingStore(root: root, origin: origin, accountID: "first")
@@ -83,10 +83,67 @@ struct LocalReadingStoreTests {
         #expect(await reopened.ebookLocation(descriptor, textID: "book") == exit, "Reopening must not fall back to the older server position")
 
         let online = MobileClient(baseURL: origin, transport: transport, token: { _ in "test" }, localStore: reopened)
-        try await online.synchronizeEpubPosition(textID: "book")
+        try await online.synchronizeEbookPosition(textID: "book")
         #expect(await transport.saved == [exit])
         #expect(await reopened.value(EbookDescriptor.self, for: "ebook/book")?.location == exit)
         #expect(await reopened.data(for: "ebook-position/book") == nil, "A confirmed position must leave no pending checkpoint")
+    }
+    @Test func pdfPositionSurvivesRelaunchAndReplacesTheServerPositionOnceConfirmed() async throws {
+        let root = try root(); defer { try? FileManager.default.removeItem(at: root) }
+        let store = try LocalReadingStore(root: root, origin: origin, accountID: "first")
+        let text = CatalogText(id: "book", libraryId: "library", title: "Book", topics: [], emoji: nil, createdAt: nil, format: "ebook")
+        let library = CatalogLibrary(id: "library", name: "Books", language: "en", owned: true, archived: false, shadow: false)
+        let url = origin.appending(path: "book.pdf").appending(queryItems: [.init(name: "v", value: "one"), .init(name: "token", value: "a")])
+        await store.save(EbookDescriptor(text: text, library: library, url: url, format: "pdf",
+                                        expiresAt: .distantFuture, location: "4", bookmarks: []), for: "ebook/book")
+        try await store.saveBook(Data("%PDF".utf8), source: MobileClient.bookSource(url), textID: "book", ifUnchanged: 0)
+        await store.setOnline(false)
+        let transport = PositionTransport()
+        let client = MobileClient(baseURL: origin, transport: transport, token: { _ in "test" }, localStore: store)
+        // A freshly signed URL for the same edition records against the same book.
+        let resigned = origin.appending(path: "book.pdf").appending(queryItems: [.init(name: "v", value: "one"), .init(name: "token", value: "b")])
+        await client.recordEbookPosition(textID: "book", url: resigned, location: "37")
+        await #expect(throws: (any Error).self) { try await client.synchronizeEbookPosition(textID: "book") }
+        #expect(await transport.saved.isEmpty)
+
+        let reopened = try LocalReadingStore(root: root, origin: origin, accountID: "first")
+        let offline = MobileClient(baseURL: origin, transport: transport, token: { _ in "test" }, localStore: reopened)
+        #expect(await offline.cachedEbook(textID: "book")?.location == "37", "Reopening must not fall back to the older server position")
+
+        let spot = PDFReadingSpot(page: 37, x: 0.5, y: 0.82)
+        await offline.recordPDFReadingSpot(textID: "book", url: resigned, spot: spot)
+        #expect(await offline.pdfReadingSpot(textID: "book", url: url, page: 37) == spot)
+        #expect(await offline.pdfReadingSpot(textID: "book", url: url, page: 36) == nil, "A spot only refines the page it was read on")
+        let nextEdition = origin.appending(path: "book.pdf").appending(queryItems: [.init(name: "v", value: "two")])
+        #expect(await offline.pdfReadingSpot(textID: "book", url: nextEdition, page: 37) == nil)
+
+        await reopened.setOnline(true)
+        try await offline.synchronizeEbookPosition(textID: "book")
+        #expect(await transport.saved == ["37"])
+        #expect(await reopened.value(EbookDescriptor.self, for: "ebook/book")?.location == "37")
+        #expect(await reopened.data(for: "ebook-position/book") == nil, "A confirmed position must leave no pending checkpoint")
+    }
+    @Test func positionFromAnotherEditionIsNeitherRestoredNorSent() async throws {
+        let root = try root(); defer { try? FileManager.default.removeItem(at: root) }
+        let store = try LocalReadingStore(root: root, origin: origin, accountID: "first")
+        let text = CatalogText(id: "book", libraryId: "library", title: "Book", topics: [], emoji: nil, createdAt: nil, format: "ebook")
+        let library = CatalogLibrary(id: "library", name: "Books", language: "en", owned: true, archived: false, shadow: false)
+        let first = origin.appending(path: "book.pdf").appending(queryItems: [.init(name: "v", value: "one")])
+        let second = origin.appending(path: "book.pdf").appending(queryItems: [.init(name: "v", value: "two")])
+        let transport = PositionTransport()
+        let client = MobileClient(baseURL: origin, transport: transport, token: { _ in "test" }, localStore: store)
+        await store.save(EbookDescriptor(text: text, library: library, url: first, format: "pdf",
+                                        expiresAt: .distantFuture, location: nil, bookmarks: []), for: "ebook/book")
+        await store.setOnline(false)
+        await client.recordEbookPosition(textID: "book", url: first, location: "12")
+        let replaced = EbookDescriptor(text: text, library: library, url: second, format: "pdf",
+                                       expiresAt: .distantFuture, location: nil, bookmarks: [])
+        await store.save(replaced, for: "ebook/book")
+        #expect(await store.ebookLocation(replaced, textID: "book") == nil)
+        await client.recordEbookPosition(textID: "book", url: first, location: "13")
+        await store.setOnline(true)
+        try await client.synchronizeEbookPosition(textID: "book")
+        #expect(await transport.saved.isEmpty)
     }
     private actor PositionTransport: ClientTransport {
         var saved: [String] = []

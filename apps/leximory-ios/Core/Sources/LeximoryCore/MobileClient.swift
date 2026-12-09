@@ -727,11 +727,20 @@ public struct MobileClient: Sendable {
     func saveRemoteEbookPosition(textID: String, location: String) async throws {
         _ = try await client.ebookPosition(path: .init(textId: textID), body: .json(.init(location: location))).ok
     }
-    public func recordEpubPosition(textID: String, url: URL, location: String) async {
-        await localStore?.recordEpubPosition(textID: textID, source: Self.bookSource(url), location: location)
+    /// Keeps the position on this device until `synchronizeEbookPosition` confirms it with the server.
+    public func recordEbookPosition(textID: String, url: URL, location: String) async {
+        await localStore?.recordEbookPosition(textID: textID, source: Self.bookSource(url), location: location)
     }
-    public func synchronizeEpubPosition(textID: String) async throws {
-        try await localStore?.syncEpubPosition(textID: textID, client: self)
+    public func synchronizeEbookPosition(textID: String) async throws {
+        try await localStore?.syncEbookPosition(textID: textID, client: self)
+    }
+    public func recordPDFReadingSpot(textID: String, url: URL, spot: PDFReadingSpot) async {
+        await localStore?.recordReadingSpot(textID: textID, source: Self.bookSource(url), spot: spot)
+    }
+    /// The spot last read on `page` of this edition, if this device remembers one.
+    public func pdfReadingSpot(textID: String, url: URL, page: Int) async -> PDFReadingSpot? {
+        guard let spot = await localStore?.readingSpot(textID: textID, source: Self.bookSource(url)), spot.page == page else { return nil }
+        return spot
     }
     public func pdfNotes(textID: String, pdfVersion: String, after: Int? = nil) async throws -> PDFNotePage {
         try mapped(try await client.pdfNotes(path: .init(textId: textID), query: .init(pdfVersion: pdfVersion, after: after)).ok.body.json, to: PDFNotePage.self)
@@ -906,7 +915,10 @@ public struct MobileClient: Sendable {
     public func cachedEbook(textID: String) async -> LocalEbook? {
         guard let descriptor = await localStore?.value(EbookDescriptor.self, for: "ebook/\(textID)"),
               let data = await localStore?.data(for: "book/\(textID)"),
-              await localStore?.value(String.self, for: "book-source/\(textID)") == Self.bookSource(descriptor.url) else { return try? await notesStore?.retainedBook(textID: textID) }
+              await localStore?.value(String.self, for: "book-source/\(textID)") == Self.bookSource(descriptor.url) else {
+            guard let retained = try? await notesStore?.retainedBook(textID: textID) else { return nil }
+            return await withPendingLocation(retained, textID: textID)
+        }
         return await localEbook(descriptor: descriptor, data: data, textID: textID)
     }
     public func downloadEbook(textID: String) async throws -> LocalEbook {
@@ -920,7 +932,7 @@ public struct MobileClient: Sendable {
         if let retained = try? await notesStore?.retainedBook(textID: textID),
            retained.descriptor.pdfSourceVersion == descriptor.pdfSourceVersion,
            retained.descriptor.outlineRevision == descriptor.outlineRevision {
-            return LocalEbook(descriptor: descriptor, data: retained.data, location: descriptor.location)
+            return await localEbook(descriptor: descriptor, data: retained.data, textID: textID)
         }
         let data = try await LocalAssetDownloads.shared.load(descriptor.url, limit: 80 * 1024 * 1024)
         try Task.checkCancellation()
@@ -932,9 +944,24 @@ public struct MobileClient: Sendable {
         let location = if let localStore { await localStore.ebookLocation(descriptor, textID: textID) } else { descriptor.location }
         return LocalEbook(descriptor: descriptor, data: data, location: location)
     }
+    /// A book kept with its notes carries the position from when it was kept; one recorded since wins.
+    private func withPendingLocation(_ book: LocalEbook, textID: String) async -> LocalEbook {
+        guard let pending = await localStore?.pendingEbookLocation(textID: textID, source: Self.bookSource(book.descriptor.url)) else { return book }
+        return LocalEbook(descriptor: book.descriptor, data: book.data, location: pending)
+    }
 }
 
 extension MobileClient: PDFNotesRemote {}
+
+/// Where on a PDF page the reader was: the point in the middle of the view, in
+/// fractions of the page from its top-left corner. It stays on this device; the
+/// server keeps the page number.
+public struct PDFReadingSpot: Codable, Sendable, Equatable {
+    public let page: Int
+    public let x: Double
+    public let y: Double
+    public init(page: Int, x: Double, y: Double) { self.page = page; self.x = x; self.y = y }
+}
 
 public struct LocalEbook: Sendable {
     public let descriptor: EbookDescriptor

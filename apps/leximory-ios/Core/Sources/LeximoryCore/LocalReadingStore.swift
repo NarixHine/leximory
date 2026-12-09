@@ -4,7 +4,7 @@ import CryptoKit
 /// One backend/account partition. Closing a partition prevents late requests from recreating it.
 public actor LocalReadingStore {
     private var syncingHighlights = false
-    private var syncingEpubPositions: Set<String> = []
+    private var syncingPositions: Set<String> = []
     public struct Status: Sendable {
         public let online: Bool
         public let bytes: Int
@@ -123,7 +123,7 @@ public actor LocalReadingStore {
         versions[key, default: 0] += 1
         manifest.entries[key] = Entry(digest: digest, bytes: data.count, accessed: Date(), readable: readable)
         while manifest.entries.values.reduce(0, { $0 + $1.bytes }) > budget,
-              let oldest = manifest.entries.filter({ $0.key != key && $0.key != "account" && $0.key != "highlight-edits" }).min(by: {
+              let oldest = manifest.entries.filter({ $0.key != key && $0.key != "account" && $0.key != "highlight-edits" && !$0.key.hasPrefix("ebook-position/") }).min(by: {
                   let left = Self.isCatalog($0.key), right = Self.isCatalog($1.key)
                   return left == right ? $0.value.accessed < $1.value.accessed : !left
               })?.key {
@@ -142,7 +142,7 @@ public actor LocalReadingStore {
         try? FileManager.default.removeItem(at: file(key)); try? persist(); notify()
     }
     public func removeText(_ id: String) {
-        for key in ["document/\(id)", "ebook/\(id)", "book/\(id)", "book-source/\(id)", "ebook-position/\(id)"] { remove(key) }
+        for key in ["document/\(id)", "ebook/\(id)", "book/\(id)", "book-source/\(id)", "ebook-position/\(id)", "pdf-spot/\(id)"] { remove(key) }
     }
     public func saveBook(_ data: Data, source: String, textID: String, ifUnchanged version: Int) throws {
         guard versions["book/\(textID)", default: 0] == version else { throw CancellationError() }
@@ -248,33 +248,56 @@ public actor LocalReadingStore {
         save(EbookDescriptor(text: book.text, library: book.library, url: book.url, format: book.format,
                              expiresAt: book.expiresAt, location: location, bookmarks: book.bookmarks, outlineRevision: book.outlineRevision, sourceVersion: book.sourceVersion), for: "ebook/\(textID)")
     }
-    private struct EpubPosition: Codable, Equatable {
+    /// A reading position recorded on this device and not yet confirmed by the
+    /// server. It belongs to one edition of the book (`source`), so a replaced
+    /// file never restores a position from the previous one.
+    private struct PendingPosition: Codable, Equatable {
         let source: String
         let location: String
     }
-    func recordEpubPosition(textID: String, source: String, location: String) {
-        guard let descriptor = value(EbookDescriptor.self, for: "ebook/\(textID)"),
-              descriptor.format == "epub", MobileClient.bookSource(descriptor.url) == source else { return }
-        save(EpubPosition(source: source, location: location), for: "ebook-position/\(textID)")
+    /// Records the reader's position before any request is made, so leaving
+    /// the reader, losing the connection or a failed upload cannot lose it.
+    func recordEbookPosition(textID: String, source: String, location: String) {
+        if let descriptor = value(EbookDescriptor.self, for: "ebook/\(textID)"),
+           MobileClient.bookSource(descriptor.url) != source { return }
+        save(PendingPosition(source: source, location: location), for: "ebook-position/\(textID)")
+    }
+    /// The position this device last recorded for that edition, if the server has not confirmed it yet.
+    func pendingEbookLocation(textID: String, source: String) -> String? {
+        guard let pending = value(PendingPosition.self, for: "ebook-position/\(textID)"), pending.source == source else { return nil }
+        return pending.location
+    }
+    private struct StoredReadingSpot: Codable {
+        let source: String
+        let spot: PDFReadingSpot
+    }
+    func recordReadingSpot(textID: String, source: String, spot: PDFReadingSpot) {
+        if let descriptor = value(EbookDescriptor.self, for: "ebook/\(textID)"),
+           MobileClient.bookSource(descriptor.url) != source { return }
+        save(StoredReadingSpot(source: source, spot: spot), for: "pdf-spot/\(textID)")
+    }
+    func readingSpot(textID: String, source: String) -> PDFReadingSpot? {
+        guard let stored = value(StoredReadingSpot.self, for: "pdf-spot/\(textID)"), stored.source == source else { return nil }
+        return stored.spot
     }
     func ebookLocation(_ descriptor: EbookDescriptor, textID: String) -> String? {
-        if descriptor.format == "epub", let pending = value(EpubPosition.self, for: "ebook-position/\(textID)"),
-           pending.source == MobileClient.bookSource(descriptor.url) { return pending.location }
-        return descriptor.location
+        pendingEbookLocation(textID: textID, source: MobileClient.bookSource(descriptor.url)) ?? descriptor.location
     }
-    func syncEpubPosition(textID: String, client: MobileClient) async throws {
-        guard syncingEpubPositions.insert(textID).inserted else { return }
-        defer { syncingEpubPositions.remove(textID) }
+    func syncEbookPosition(textID: String, client: MobileClient) async throws {
+        guard syncingPositions.insert(textID).inserted else { return }
+        defer { syncingPositions.remove(textID) }
         let key = "ebook-position/\(textID)"
-        while let pending = value(EpubPosition.self, for: key),
-              let descriptor = value(EbookDescriptor.self, for: "ebook/\(textID)"),
-              descriptor.format == "epub", MobileClient.bookSource(descriptor.url) == pending.source {
+        while let pending = value(PendingPosition.self, for: key) {
+            // A position from another edition stays unsent; the next position recorded replaces it.
+            if let descriptor = value(EbookDescriptor.self, for: "ebook/\(textID)"),
+               MobileClient.bookSource(descriptor.url) != pending.source { return }
             try requireOnline()
             try await client.saveRemoteEbookPosition(textID: textID, location: pending.location)
-            guard value(EpubPosition.self, for: key) == pending else { continue }
-            guard let current = value(EbookDescriptor.self, for: "ebook/\(textID)"),
-                  current.format == "epub", MobileClient.bookSource(current.url) == pending.source else { return }
-            updateEbookLocation(textID: textID, location: pending.location)
+            guard value(PendingPosition.self, for: key) == pending else { continue }
+            if let current = value(EbookDescriptor.self, for: "ebook/\(textID)"),
+               MobileClient.bookSource(current.url) == pending.source {
+                updateEbookLocation(textID: textID, location: pending.location)
+            }
             remove(key)
         }
     }

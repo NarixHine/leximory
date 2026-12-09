@@ -45,6 +45,10 @@ struct EbookBookmarkColorRequest: Equatable {
     }
     var positionSaver: EbookPositionSaver?
     var resumeLocation: String?
+    /// Where on the opening page a PDF opens, when this device remembers it.
+    var pdfOpeningSpot: PDFReadingSpot?
+    /// Where on the page the PDF last came to rest.
+    var pdfReadingSpot: PDFReadingSpot?
     var bookmarks: [EbookBookmark] = []
     var location: String?
     var chapter: String?
@@ -293,7 +297,7 @@ struct EbookScreen: View {
             reader.preannotations?.resume(online: !readOnly, active: resourceActive && scenePhase == .active)
             if !readOnly {
                 Task { await reader.pdfOutline?.refreshAllowance() }
-                retryEpubPosition()
+                retryPosition()
             }
         }
         .task(id: notes?.document) { await notes?.run() }
@@ -303,7 +307,7 @@ struct EbookScreen: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { positionSaver?.flush(); notes?.flush() }
-            else { retryEpubPosition() }
+            else { retryPosition() }
             reader.preannotations?.resume(online: !reader.readOnly, active: resourceActive && phase == .active)
         }
         .onChange(of: reader.backRequest) { _, _ in if let workspace { workspace.go(-1) } else { dismiss() } }
@@ -350,14 +354,22 @@ struct EbookScreen: View {
         .onChange(of: reader.loadFailure) { _, failure in if let failure { loading = false; refreshingContent = false; loadError = failure } }
         .onChange(of: reader.ready) { _, ready in if ready { loading = false; refreshingContent = false } }
         .onChange(of: reader.location) { previous, location in
-            guard reader.format == "pdf", !reader.readOnly, reader.ready, previous != location, let location else { return }
+            // Only pages the reader settled on while reading here are saved; offline ones wait on this device.
+            guard reader.format == "pdf", !reader.readOnly || reader.offline, reader.ready, resourceActive,
+                  previous != location, let location else { return }
             positionSaver?.schedule(location)
+        }
+        .onChange(of: reader.pdfReadingSpot) { _, spot in
+            guard reader.format == "pdf", !reader.readOnly || reader.offline, reader.ready, resourceActive,
+                  let spot, let client, let url = reader.book?.descriptor.url else { return }
+            let textID = article.id.rawValue
+            Task { await client.recordPDFReadingSpot(textID: textID, url: url, spot: spot) }
         }
     }
     private func updateResourceActivity(_ active: Bool) {
         reader.preannotations?.resume(online: !reader.readOnly, active: active && scenePhase == .active)
         if active {
-            retryEpubPosition()
+            retryPosition()
             workspace?.ebookReader = reader
             workspace?.ebookTextID = article.id.rawValue
             if let workspace {
@@ -370,10 +382,11 @@ struct EbookScreen: View {
             positionSaver?.flush(); notes?.deactivate()
         }
     }
-    private func retryEpubPosition() {
-        guard resourceActive, !reader.readOnly, reader.book?.descriptor.format == "epub", let client else { return }
+    /// Sends a position this device recorded while the server could not be reached.
+    private func retryPosition() {
+        guard resourceActive, !reader.readOnly, reader.book != nil, let client else { return }
         let textID = article.id.rawValue
-        Task { try? await client.synchronizeEpubPosition(textID: textID) }
+        Task { try? await client.synchronizeEbookPosition(textID: textID) }
     }
     private func handleSelectionAction() {
         guard let action = reader.selectionAction else { return }
@@ -599,6 +612,7 @@ struct EbookScreen: View {
         reader.pdfOutline = nil
         positionSaver?.flush()
         reader.positionSaver = nil; reader.location = nil; reader.resumeLocation = nil
+        reader.pdfOpeningSpot = nil; reader.pdfReadingSpot = nil
         reader.canBookmark = client != nil || ProcessInfo.processInfo.arguments.contains("--ebook-bookmark-fixtures")
         reader.offline = sync?.online == false && !ProcessInfo.processInfo.arguments.contains("--ebook-read-only")
         reader.readOnly = sync?.online == false || ProcessInfo.processInfo.arguments.contains("--ebook-read-only")
@@ -630,13 +644,15 @@ struct EbookScreen: View {
                 }
                 reader.location = book.location; reader.bookmarks = book.descriptor.bookmarks
                 if book.descriptor.format == "pdf" {
+                    reader.pdfOpeningSpot = await client.pdfReadingSpot(textID: article.id.rawValue, url: book.descriptor.url,
+                                                                        page: Int(book.location ?? "") ?? 1)
                     reader.pdfOutline = PDFOutlineModel(book: book, client: client)
                     reader.pdfOutline?.online = !reader.readOnly
                 }
                 reader.format = book.descriptor.format; data = book.data
                 reader.book = book
                 configurePositionSaver(book, client: client)
-                retryEpubPosition()
+                retryPosition()
                 await configurePreannotations(book, client: client)
                 if cached != nil { await refreshBook(book, client: client) }
             } else {
@@ -685,6 +701,7 @@ struct EbookScreen: View {
                refreshed.descriptor.pdfSourceVersion == book.descriptor.pdfSourceVersion,
                refreshed.descriptor.outlineRevision == outline.revision {
                 if reader.bookmarks == bookmarks { reader.bookmarks = refreshed.descriptor.bookmarks }
+                followRemotePosition(from: book, to: refreshed)
                 reader.book = refreshed
                 return
             }
@@ -695,6 +712,7 @@ struct EbookScreen: View {
                 notes?.deactivate(); notes = nil
                 reader.ready = false; loading = true; refreshingContent = true
                 reader.location = refreshed.location; reader.resumeLocation = nil; reader.format = refreshed.descriptor.format
+                reader.pdfOpeningSpot = nil; reader.pdfReadingSpot = nil
                 reader.bookmarks = refreshed.descriptor.bookmarks
                 if refreshed.descriptor.format == "pdf", refreshed.descriptor.pdfSourceVersion != nil, let store = client.notesStore {
                     notes = PDFNotesModel(book: refreshed, store: store, sync: sync)
@@ -703,8 +721,9 @@ struct EbookScreen: View {
                 reader.pdfOutline?.online = !reader.readOnly
                 configurePositionSaver(refreshed, client: client)
                 data = refreshed.data; contentID = UUID()
-            } else if reader.bookmarks == bookmarks {
-                reader.bookmarks = refreshed.descriptor.bookmarks
+            } else {
+                if reader.bookmarks == bookmarks { reader.bookmarks = refreshed.descriptor.bookmarks }
+                followRemotePosition(from: book, to: refreshed)
             }
             reader.book = refreshed
             await configurePreannotations(refreshed, client: client)
@@ -718,14 +737,21 @@ struct EbookScreen: View {
             }
         }
     }
+    /// A cached PDF opens at the position it was cached with. When the server has a newer
+    /// one (read further on another device) and this reader has not moved yet, go there.
+    private func followRemotePosition(from book: LocalEbook, to refreshed: LocalEbook) {
+        guard reader.format == "pdf", let remote = refreshed.location, remote != book.location, Int(remote) != nil,
+              (reader.location ?? "1") == (book.location ?? "1") else { return }
+        reader.navigate("display", value: remote)
+    }
     private func configurePositionSaver(_ book: LocalEbook, client: MobileClient) {
         let textID = article.id.rawValue
-        if book.descriptor.format == "epub", client.localStore != nil {
+        if client.localStore != nil {
             let url = book.descriptor.url
             reader.positionSaver = EbookPositionSaver(checkpoint: { location in
-                await client.recordEpubPosition(textID: textID, url: url, location: location)
+                await client.recordEbookPosition(textID: textID, url: url, location: location)
             }, save: { _ in
-                try await client.synchronizeEpubPosition(textID: textID)
+                try await client.synchronizeEbookPosition(textID: textID)
             })
         } else {
             reader.positionSaver = EbookPositionSaver { location in
@@ -1136,6 +1162,7 @@ struct PDFReaderView: UIViewRepresentable {
         }
         reader.totalPages = document.pageCount
         view.initialPageNumber = Int(reader.location ?? "")
+        view.initialSpot = reader.pdfOpeningSpot
         if let outline = reader.pdfOutline { outline.attach(document, reader: reader) }
         else { reader.chapters = PDFOutlineModel.chapters(document) }
         reader.findInteraction = view.findInteraction
@@ -1148,6 +1175,8 @@ struct PDFReaderView: UIViewRepresentable {
         view.onInitialLayout = {
             Task { reader.ready = true; context.coordinator.pageChanged() }
         }
+        view.onReadingPageChanged = { [weak coordinator = context.coordinator] in coordinator?.pageChanged() }
+        view.onReadingSpotSettled = { [weak reader] spot in reader?.pdfReadingSpot = spot }
         return view
     }
     func updateUIView(_ view: PDFView, context: Context) {
@@ -1275,8 +1304,15 @@ struct PDFReaderView: UIViewRepresentable {
         @objc func pageChanged() {
             drawingOverlays?.schedulePresentationUpdate()
             updateUnderlines()
-            guard reader.ready, let document = view?.document, let page = view?.currentPage else { return }
-            let index = document.index(for: page)
+            // While the view is relaid out, or the app is in the background (where the
+            // app switcher relays it out for snapshots), the page shown is not one the
+            // reader chose. The page is reported once layout settles.
+            guard reader.ready, let view, let document = view.document, let current = view.currentPage,
+                  (view as? LearningPDFView)?.holdingPosition != true,
+                  view.window?.windowScene?.activationState != .background else { return }
+            // The reading page is the one in the middle of the view, the text a resize keeps in place.
+            let index = (view as? LearningPDFView)?.readingPageIndex ?? document.index(for: current)
+            guard let page = document.page(at: index) else { return }
             reader.location = String(index + 1); reader.chapter = page.label ?? String(index + 1)
             reader.atStart = index == 0; reader.atEnd = index == document.pageCount - 1
             requestAnnotations()

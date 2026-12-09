@@ -1,4 +1,4 @@
-import Foundation
+import UIKit
 
 @MainActor final class EbookPositionSaver {
     private let save: (String) async throws -> Void
@@ -32,11 +32,17 @@ import Foundation
         }
     }
 
+    /// Saves the latest position now. Leaving the reader or the app starts this,
+    /// so it asks for background time instead of being suspended mid-request.
     func flush() {
         guard !suspended else { return }
         task?.cancel()
         guard let location = pendingLocation else { return }
-        task = Task { await persist(location) }
+        let background = BackgroundTime("Save reading position")
+        task = Task {
+            await persist(location)
+            background.end()
+        }
     }
 
     func suspend() async {
@@ -63,5 +69,17 @@ import Foundation
         }
         writes = write
         await write.value
+    }
+}
+
+/// Asks the system to keep the app running until `end()`, or until it runs out of time.
+@MainActor private final class BackgroundTime {
+    private var id = UIBackgroundTaskIdentifier.invalid
+    init(_ name: String) {
+        id = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in self?.end() }
+    }
+    func end() {
+        guard id != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(id); id = .invalid
     }
 }

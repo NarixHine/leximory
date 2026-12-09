@@ -559,17 +559,208 @@ final class LearningPDFView: PDFView, @MainActor UIEditMenuInteractionDelegate {
     var initialPageNumber: Int?
     var onInitialLayout: (() -> Void)?
     var onAnnotationLayout: (() -> Void)?
+
+    // MARK: Reading position
+    //
+    // PDFKit keeps the scroll offset, not the text, when the view changes size. Pages are
+    // fitted to the width, so a wider view makes every page taller and the same offset
+    // lands on an earlier page. Rotation, iPad multitasking, the app switcher's snapshots
+    // and presentation animations all resize the view, and that earlier page would then
+    // be reported, and saved, as the reader's position. Instead, the text in the middle
+    // of the view is pinned while the pages are relaid out, and the reading page is the
+    // page in the middle of the view, so pinning and reporting always agree.
+
+    /// The spot on a page to show when the reader opens, if this device remembers one for the page to open.
+    var initialSpot: PDFReadingSpot?
+    /// A point on a page held at a fixed place in the visible area (`reference`, in fractions of it).
+    private struct ReadingAnchor { let page: PDFPage; let point: CGPoint; let reference: CGPoint }
+    private var readingAnchor: ReadingAnchor?
+    /// True from opening and after each resize, until layout settles or the reader touches the pages.
+    private(set) var holdingPosition = true
+    /// The page in the middle of the visible area.
+    private(set) var readingPageIndex: Int?
+    /// Called when the reading page changes, or a hold ends, so the page shown is reported.
+    var onReadingPageChanged: (() -> Void)?
+    /// Called once the pages come to rest, with the spot in the middle of the view.
+    var onReadingSpotSettled: ((PDFReadingSpot) -> Void)?
+    private var laidOutSize = CGSize.zero
+    private var settleTask: Task<Void, Never>?
+    private var restTask: Task<Void, Never>?
+    private var scrollObservations: [NSKeyValueObservation] = []
+    private var restoreQueued = false
+    private var restoringAnchor = false
+    /// Nonzero while UIKit or PDFKit lays the view out, when PDFKit may navigate by itself.
+    private var layoutDepth = 0
+
+    override var frame: CGRect {
+        willSet { if newValue.size != frame.size { beginHold() }; layoutDepth += 1 }
+        didSet { layoutDepth -= 1 }
+    }
+    override var bounds: CGRect {
+        willSet { if newValue.size != bounds.size { beginHold() }; layoutDepth += 1 }
+        didSet { layoutDepth -= 1 }
+    }
     override func layoutSubviews() {
+        layoutDepth += 1; defer { layoutDepth -= 1 }
+        if laidOutSize != .zero, bounds.size != laidOutSize { beginHold() }
         super.layoutSubviews()
         onAnnotationLayout?()
-        guard bounds.width > 0, bounds.height > 0, let document, let onInitialLayout else { return }
-        self.onInitialLayout = nil
-        if let initialPageNumber {
-            let index = min(max(0, initialPageNumber - 1), document.pageCount - 1)
-            if let page = document.page(at: index) { go(to: page) }
+        guard bounds.width > 0, bounds.height > 0, let document, document.pageCount > 0 else { return }
+        guard laidOutSize != .zero else {
+            laidOutSize = bounds.size
+            let index = min(max(0, (initialPageNumber ?? 1) - 1), document.pageCount - 1)
+            if let page = document.page(at: index) {
+                super.go(to: page)
+                readingAnchor = openingAnchor(page, spot: initialSpot?.page == index + 1 ? initialSpot : nil)
+            }
+            observeScrolling()
+            restoreAnchor()
+            readingPageIndex = index
+            scheduleSettle()
+            let initialLayout = onInitialLayout; onInitialLayout = nil
+            initialLayout?()
+            return
         }
-        onInitialLayout()
+        laidOutSize = bounds.size
+        if holdingPosition { restoreAnchor() }
     }
+    /// The area the bars do not cover.
+    private var readingArea: CGRect { bounds.inset(by: safeAreaInsets) }
+    private func readingPoint(_ reference: CGPoint) -> CGPoint {
+        let area = readingArea
+        return CGPoint(x: area.minX + area.width * reference.x, y: area.minY + area.height * reference.y)
+    }
+    private static let middle = CGPoint(x: 0.5, y: 0.5)
+    /// Opens at the remembered spot, otherwise at the top of the page. A page shorter than
+    /// half the view is centred instead, so the page in the middle is the page opened.
+    private func openingAnchor(_ page: PDFPage, spot: PDFReadingSpot?) -> ReadingAnchor {
+        let box = page.bounds(for: displayBox)
+        if let spot {
+            let point = CGPoint(x: box.minX + box.width * min(max(spot.x, 0), 1), y: box.maxY - box.height * min(max(spot.y, 0), 1))
+            return ReadingAnchor(page: page, point: point, reference: Self.middle)
+        }
+        if convert(box, from: page).height < readingArea.height / 2 {
+            return ReadingAnchor(page: page, point: CGPoint(x: box.midX, y: box.midY), reference: Self.middle)
+        }
+        return ReadingAnchor(page: page, point: CGPoint(x: box.minX, y: box.maxY), reference: .zero)
+    }
+    private var documentScroll: UIScrollView? {
+        var parent = documentView?.superview
+        while let view = parent {
+            if let scroll = view as? UIScrollView { return scroll }
+            parent = view.superview
+        }
+        return nil
+    }
+    private func captureAnchor(reporting: Bool = true) {
+        guard laidOutSize != .zero, let document else { return }
+        let reference = readingPoint(Self.middle)
+        guard let page = page(for: reference, nearest: true) else { return }
+        readingAnchor = ReadingAnchor(page: page, point: convert(reference, to: page), reference: Self.middle)
+        let index = document.index(for: page)
+        guard index != NSNotFound, index != readingPageIndex else { return }
+        readingPageIndex = index
+        if reporting { onReadingPageChanged?() }
+    }
+    private var readingSpot: PDFReadingSpot? {
+        guard let anchor = readingAnchor, anchor.reference == Self.middle, let index = document?.index(for: anchor.page), index != NSNotFound else { return nil }
+        let box = anchor.page.bounds(for: displayBox)
+        guard box.width > 0, box.height > 0 else { return nil }
+        func rounded(_ value: CGFloat) -> Double { (Double(min(max(value, 0), 1)) * 1000).rounded() / 1000 }
+        return PDFReadingSpot(page: index + 1, x: rounded((anchor.point.x - box.minX) / box.width), y: rounded((box.maxY - anchor.point.y) / box.height))
+    }
+    private func restoreAnchor() {
+        guard let anchor = readingAnchor, let scroll = documentScroll, anchor.page.document === document else { return }
+        let current = convert(anchor.point, from: anchor.page), reference = readingPoint(anchor.reference)
+        let inset = scroll.adjustedContentInset
+        let maximum = CGPoint(x: max(-inset.left, scroll.contentSize.width + inset.right - scroll.bounds.width),
+                              y: max(-inset.top, scroll.contentSize.height + inset.bottom - scroll.bounds.height))
+        let offset = CGPoint(x: min(max(-inset.left, scroll.contentOffset.x + current.x - reference.x), maximum.x),
+                             y: min(max(-inset.top, scroll.contentOffset.y + current.y - reference.y), maximum.y))
+        guard abs(offset.x - scroll.contentOffset.x) > 0.5 || abs(offset.y - scroll.contentOffset.y) > 0.5 else { return }
+        restoringAnchor = true; defer { restoringAnchor = false }
+        scroll.setContentOffset(offset, animated: false)
+    }
+    private func beginHold() {
+        guard laidOutSize != .zero else { return }
+        if !holdingPosition { captureAnchor(reporting: false); holdingPosition = true }
+        restTask?.cancel()
+        scheduleSettle()
+    }
+    private func scheduleSettle() {
+        settleTask?.cancel()
+        settleTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled, let self, self.holdingPosition else { return }
+            self.restoreAnchor()
+            self.releaseHold()
+        }
+    }
+    private func releaseHold() {
+        settleTask?.cancel(); settleTask = nil
+        guard holdingPosition else { return }
+        holdingPosition = false
+        let opening = readingAnchor
+        captureAnchor(reporting: false)
+        // Opening at the top of a page reports that page, even where the middle shows the next one.
+        if let opening, opening.reference != Self.middle, let index = document?.index(for: opening.page), index != NSNotFound {
+            readingPageIndex = index
+        }
+        onReadingPageChanged?()
+        scheduleRest()
+    }
+    private func scheduleRest() {
+        restTask?.cancel()
+        restTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled, let self, !self.holdingPosition, let spot = self.readingSpot else { return }
+            self.onReadingSpotSettled?(spot)
+        }
+    }
+    private func observeScrolling() {
+        guard scrollObservations.isEmpty, let scroll = documentScroll else { return }
+        scrollObservations = [
+            scroll.observe(\.contentOffset, options: [.new]) { [weak self] scroll, _ in
+                MainActor.assumeIsolated { self?.scrollGeometryChanged(scroll) }
+            },
+            scroll.observe(\.contentSize, options: [.new]) { [weak self] scroll, _ in
+                MainActor.assumeIsolated { self?.scrollGeometryChanged(scroll) }
+            },
+        ]
+    }
+    private func scrollGeometryChanged(_ scroll: UIScrollView) {
+        guard !restoringAnchor else { return }
+        guard holdingPosition else { captureAnchor(); scheduleRest(); return }
+        if scroll.isTracking || scroll.isDragging || scroll.isZooming { releaseHold(); return }
+        // PDFKit can rescale after layout returns; pin the anchor again once it has.
+        scheduleSettle()
+        guard !restoreQueued else { return }
+        restoreQueued = true
+        Task { [weak self] in
+            guard let self else { return }
+            self.restoreQueued = false
+            if self.holdingPosition { self.restoreAnchor() }
+        }
+    }
+    /// Navigation the app asks for replaces a held position. PDFKit's own navigation during layout does not.
+    private func beginNavigation() {
+        guard laidOutSize != .zero, layoutDepth == 0 else { return }
+        releaseHold()
+    }
+    override func go(to page: PDFPage) {
+        guard laidOutSize != .zero else {
+            if let index = document?.index(for: page), index != NSNotFound { initialPageNumber = index + 1 }
+            return
+        }
+        beginNavigation(); super.go(to: page)
+    }
+    override func go(to destination: PDFDestination) { beginNavigation(); super.go(to: destination) }
+    override func go(to selection: PDFSelection) { beginNavigation(); super.go(to: selection) }
+    override func go(to rect: CGRect, on page: PDFPage) { beginNavigation(); super.go(to: rect, on: page) }
+    override func goToNextPage(_ sender: Any?) { beginNavigation(); super.goToNextPage(sender) }
+    override func goToPreviousPage(_ sender: Any?) { beginNavigation(); super.goToPreviousPage(sender) }
+    override func goToFirstPage(_ sender: Any?) { beginNavigation(); super.goToFirstPage(sender) }
+    override func goToLastPage(_ sender: Any?) { beginNavigation(); super.goToLastPage(sender) }
     @discardableResult func dismissSelection() -> Bool {
         ReadingGlassMenu.dismiss(from: self)
         highlightMenu.dismissMenu()
