@@ -85,11 +85,14 @@ struct TextManagementSheet: View {
                             if removalFailed { Text("删除未能完成，请重试。").interfaceFont(.footnote).accessibilityAddTraits(.updatesFrequently) }
                         }
                     }.disabled(busy).scrollDismissesKeyboard(.interactively)
-                } else if loading {
-                    ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
-                    LeximoryUnavailableView("暂时无法编辑", systemImage: "pencil") {
-                        Button("重试") { Task { await load() } }.disabled(unavailable)
+                    LeximorySheetPlaceholder {
+                        if loading { ProgressView() }
+                        else {
+                            LeximoryUnavailableView("暂时无法编辑", systemImage: "pencil") {
+                                Button("重试") { Task { await load() } }.disabled(unavailable)
+                            }
+                        }
                     }
                 }
             }

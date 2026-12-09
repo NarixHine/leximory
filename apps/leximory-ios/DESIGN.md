@@ -115,7 +115,7 @@ Name the action or result in the user's terms. Keep implementation details out o
 ## Components
 
 - **Buttons and forms.** Use native controls, SF Symbols, visible disabled states, and accessible names for icon-only actions. Primary actions are solid ink finished with Liquid Glass: use `LeximoryProminentButtonStyle`: `.leximoryProminentText` for text buttons, `.leximoryProminent` for custom-sized capsules and `.leximoryProminentCircle` for icon circles. It paints the fill itself, so it stays solid under every system glass appearance; do not rely on tinted glass alone for a solid fill.
-- **Sheets and popovers.** Use native presentation. Apply `leximorySheetStyle()` for ordinary sheets with grouped content and 17 pt interface text.
+- **Sheets and popovers.** Use native presentation. Apply `leximorySheetStyle()` for ordinary sheets with grouped content and 17 pt interface text. A form sheet that loads first shows its spinner or failure page in `LeximorySheetPlaceholder`, over the same grouped background as the form, never on a plain background or as a spinner row in the form.
 - **Inline loading.** Pair a small system activity indicator with a 15 pt interface label. Keep its type role when the surrounding content changes. A loading page whose caption is the only copy on screen uses the display headline instead.
 - **Type APIs.** Use `.interfaceFont(.role)`, `.displayFont(.role, language:)` and `.proseFont(size, language:)`, with their `LeximoryTypography` UIKit counterparts; the address bar uses `.addressFont()` with `addressText`, `addressSuggestion` and `addressInput`. Do not call `.font(.custom…)`, `.font(.body)` or `.system(size:)` for text; SF Symbols may keep system sizing.
 
