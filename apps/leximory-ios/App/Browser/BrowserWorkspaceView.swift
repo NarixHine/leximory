@@ -449,57 +449,40 @@ struct BrowserWorkspaceView: View {
         return .regular.interactive()
     }
     private var controls: some View {
-        // More stays outside the glass container: its menu grows over the bar, and glass in the same
-        // container would take the taps meant for the menu's lowest rows.
-        HStack(spacing: 6) {
-            GlassEffectContainer(spacing: 6) {
-                HStack(spacing: 6) {
-                    if editingAddress {
-                        chromeButton("后退", symbol: "chevron.left", action: finishEditing)
-                    } else if !minimized {
-                        if workspace.history.canGoBack { chromeButton("后退", symbol: "chevron.left") { workspace.go(-1) } }
-                        if workspace.history.canGoForward { chromeButton("前进", symbol: "chevron.right") { workspace.go(1) } }
-                    }
-                    addressControl.glassEffect(chromeGlass, in: .capsule)
-                        .glassEffectID("workspace-address", in: chromeNamespace)
-                    if !editingAddress && !minimized {
-                        if !isHome { chromeButton("首页", symbol: "house") { workspace.visit(.home) } }
-                        if workspace.current.isWeb {
-                            Button { Task { await extract() } } label: {
-                                Image(systemName: "bookmark.fill").font(.system(size: 17, weight: .medium))
-                                    .foregroundStyle(LinearGradient(colors: [
-                                        Color(red: 188 / 255.0, green: 231 / 255.0, blue: 132 / 255.0),
-                                        Color(red: 93 / 255.0, green: 211 / 255.0, blue: 158 / 255.0),
-                                        Color(red: 52 / 255.0, green: 138 / 255.0, blue: 167 / 255.0)
-                                    ], startPoint: .topLeading, endPoint: .bottomTrailing))
-                                    .frame(width: 44, height: 48).contentShape(Circle()).glassEffect(chromeGlass, in: .circle)
-                                    .glassEffectID("保存", in: chromeNamespace)
-                            }.buttonStyle(.plain).disabled(extracting || sync?.online == false || workspace.browser.loading || workspace.browser.error != nil)
-                                .accessibilityLabel(workspace.browser.isPDF ? "保存 PDF" : "保存网页").accessibilityIdentifier("browser-magic-save")
-                        }
-                    }
+        // More is split in two. Its glass face joins the container, so it morphs in and out of the address pill
+        // exactly like its neighbours; the Menu itself is a clear target laid over that face from outside the
+        // container, because a menu presented from inside it loses its lowest rows' taps to the bar's glass.
+        GlassEffectContainer(spacing: 6) {
+            HStack(spacing: 6) {
+                if editingAddress {
+                    chromeButton("后退", symbol: "chevron.left", action: finishEditing)
+                } else if !minimized {
+                    if workspace.history.canGoBack { chromeButton("后退", symbol: "chevron.left") { workspace.go(-1) } }
+                    if workspace.history.canGoForward { chromeButton("前进", symbol: "chevron.right") { workspace.go(1) } }
                 }
-            }
-            // Holds More's place in the row; More itself is drawn in the overlay below.
-            if !editingAddress && !minimized {
-                Color.clear.frame(width: BrowserChromeMetrics.moreWidth, height: BrowserChromeMetrics.fullHeight)
-                    .accessibilityHidden(true)
+                addressControl.glassEffect(chromeGlass, in: .capsule)
+                    .glassEffectID("workspace-address", in: chromeNamespace)
+                if !editingAddress && !minimized {
+                    if !isHome { chromeButton("首页", symbol: "house") { workspace.visit(.home) } }
+                    if workspace.current.isWeb {
+                        Button { Task { await extract() } } label: {
+                            Image(systemName: "bookmark.fill").font(.system(size: 17, weight: .medium))
+                                .foregroundStyle(LinearGradient(colors: [
+                                    Color(red: 188 / 255.0, green: 231 / 255.0, blue: 132 / 255.0),
+                                    Color(red: 93 / 255.0, green: 211 / 255.0, blue: 158 / 255.0),
+                                    Color(red: 52 / 255.0, green: 138 / 255.0, blue: 167 / 255.0)
+                                ], startPoint: .topLeading, endPoint: .bottomTrailing))
+                                .frame(width: 44, height: 48).contentShape(Circle()).glassEffect(chromeGlass, in: .circle)
+                                .glassEffectID("保存", in: chromeNamespace)
+                        }.buttonStyle(.plain).disabled(extracting || sync?.online == false || workspace.browser.loading || workspace.browser.error != nil)
+                            .accessibilityLabel(workspace.browser.isPDF ? "保存 PDF" : "保存网页").accessibilityIdentifier("browser-magic-save")
+                    }
+                    moreFace
+                }
             }
         }
-        // More cannot join the glass container, so it cannot morph like its neighbours. It stays mounted over
-        // the row instead: trailing while the bar is full, centred once it collapses. The row itself shrinks
-        // into the pill, so More travels along the bar's real geometry into the pill's centre and back out,
-        // whatever the window width, Dynamic Type size or set of buttons.
-        .overlay(alignment: minimized ? .center : .trailing) {
-            let hidden = editingAddress || minimized
-            more
-                .overlay(alignment: .topTrailing) {
-                    annotationBadge.allowsHitTesting(false).accessibilityHidden(true)
-                }
-                .scaleEffect(hidden ? 0.3 : 1)
-                .opacity(hidden ? 0 : 1)
-                .allowsHitTesting(!hidden)
-                .accessibilityHidden(hidden)
+        .overlay(alignment: .trailing) {
+            if !editingAddress && !minimized { more }
         }
         .frame(maxWidth: BrowserWorkspaceMeasure.maximumWidth).tint(.primary)
             .animation(motion, value: editingAddress)
@@ -618,10 +601,16 @@ struct BrowserWorkspaceView: View {
         fixtureSettings = true
         #endif
     }
+    /// The Menu's own label is only a hit target; ``moreFace`` draws the button inside the glass container.
     private var moreLabel: some View {
+        Color.clear.frame(width: BrowserChromeMetrics.moreWidth, height: BrowserChromeMetrics.fullHeight).contentShape(Circle())
+    }
+    private var moreFace: some View {
         Image(systemName: "ellipsis").font(.system(size: 17, weight: .medium))
-            .frame(width: BrowserChromeMetrics.moreWidth, height: BrowserChromeMetrics.fullHeight).contentShape(Circle())
-            .glassEffect(chromeGlass, in: .circle)
+            .frame(width: BrowserChromeMetrics.moreWidth, height: BrowserChromeMetrics.fullHeight)
+            .glassEffect(chromeGlass, in: .circle).glassEffectID("更多", in: chromeNamespace)
+            .overlay(alignment: .topTrailing) { annotationBadge }
+            .allowsHitTesting(false).accessibilityHidden(true)
     }
     private var annotationActivityValue: String {
         workspace.readyCount > 0 ? "\(workspace.readyCount) 篇预注释已完成" : workspace.hasPending ? "正在预注释" : ""
