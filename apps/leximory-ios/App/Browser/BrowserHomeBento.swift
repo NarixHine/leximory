@@ -10,6 +10,9 @@ enum BrowserHomePanelMetrics {
     static let sectionSpacing: CGFloat = 12
     static let pinSpacing: CGFloat = 8
     static let labelSpacing: CGFloat = 6
+    /// The background a system sheet shows in dark mode: the elevated system background.
+    static let sheetBackground = UIColor.systemBackground.resolvedColor(with: UITraitCollection(traitsFrom: [
+        UITraitCollection(userInterfaceStyle: .dark), UITraitCollection(userInterfaceLevel: .elevated)]))
 }
 
 struct BrowserHomeBento<Activity: View, Actions: View, Pins: View, Recents: View>: View {
@@ -72,7 +75,7 @@ struct BrowserHomePanel<Content: View>: View {
     var body: some View {
         let dark = colorScheme == .dark
         let shape = RoundedRectangle(cornerRadius: 20)
-        let tint = dark ? Color(white: 0.12) : Color(white: 0.985)
+        let tint = Color(white: 0.985)
         let solid = reduceTransparency || contrast == .increased
         let inkCenter = headingInkCenterAboveBaseline
 
@@ -97,7 +100,10 @@ struct BrowserHomePanel<Content: View>: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(identifier)
         .background {
-            if solid {
+            // In dark mode the cards take the surface of a system sheet, opaque over the wallpaper.
+            if dark {
+                shape.fill(Color(uiColor: BrowserHomePanelMetrics.sheetBackground))
+            } else if solid {
                 shape.fill(tint)
             } else {
                 ZStack {
@@ -106,8 +112,8 @@ struct BrowserHomePanel<Content: View>: View {
                     }
                     // A dense frosted card: the wallpaper only tints it, so the content reads as paper.
                     HomeWallpaperGlassBackdrop(cornerRadius: 20, blurRadius: 28)
-                    shape.fill(tint.opacity(dark ? 0.78 : 0.84))
-                    shape.strokeBorder(Color.white.opacity(dark ? 0.07 : 0.55), lineWidth: 0.75)
+                    shape.fill(tint.opacity(0.84))
+                    shape.strokeBorder(Color.white.opacity(0.55), lineWidth: 0.75)
                 }
                 .clipShape(shape)
                 .allowsHitTesting(false)
@@ -182,10 +188,11 @@ private struct BrowserHomeActivityPanel: View {
     private func heatmap(grid: BrowserHomeActivityGrid, dates: [Date], values: [Int?]) -> some View {
         let calendar = SavedWordsSnapshot.calendar
         let dark = colorScheme == .dark
-        let lowActivity = dark ? Color(red: 0.18, green: 0.36, blue: 0.29)
-            : Color(red: 0.73, green: 0.87, blue: 0.79)
-        let highActivity = dark ? Color(red: 0.51, green: 0.83, blue: 0.66)
-            : Color(red: 0.29, green: 0.65, blue: 0.46)
+        // Fresh spring growth: from new shoots to young leaves, near the annotation underline's green.
+        let lowActivity = dark ? Color(red: 0.27, green: 0.36, blue: 0.15)
+            : Color(red: 0.89, green: 0.94, blue: 0.71)
+        let highActivity = dark ? Color(red: 0.76, green: 0.88, blue: 0.40)
+            : Color(red: 0.58, green: 0.74, blue: 0.19)
         let noActivity = Color.primary.opacity(0.075)
         let cellShape = RoundedRectangle(cornerRadius: 4.5)
         let todayIndex = grid.dayCount - 1

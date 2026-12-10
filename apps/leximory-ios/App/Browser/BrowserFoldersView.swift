@@ -50,7 +50,6 @@ struct BrowserFoldersView: View {
                     } else { LeximoryUnavailableView("还没有书签", systemImage: "bookmark", message: "保存网页，或打开一本电子书。") }
                 }
             }
-            if workspace.loading { ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear) }
             if refreshFailed {
                 Section {
                     VStack(alignment: .leading, spacing: 8) {
@@ -67,6 +66,7 @@ struct BrowserFoldersView: View {
         .frame(maxWidth: .infinity)
         .background(Color(uiColor: .systemGroupedBackground))
         .safeAreaPadding(.bottom, chromeHeight)
+        .overlay { if workspace.loading { ReadingLoadingIndicator("正在加载书签").padding(.bottom, chromeHeight) } }
         .refreshable { await refreshBookmarks() }
         .sheet(item: $editor) { request in
             FolderEditorSheet(client: workspace.client, library: request.library) { workspace.upsertFolder($0) }

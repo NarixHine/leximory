@@ -75,7 +75,7 @@ struct ArticleEditorSurface: View {
             }.scrollIndicators(.hidden).disabled(!controller.ready || disabled)
             Divider()
             ArticleEditorWebView(source: content, language: language, fontSize: size, controller: controller, contentChanged: contentChanged)
-                .overlay { if !controller.ready && !controller.failed { ProgressView() } }
+                .overlay { if !controller.ready && !controller.failed { ReadingLoadingIndicator("正在打开全文", background: LeximoryPalette.paper) } }
         }.background(LeximoryPalette.paper).tint(.primary).allowsHitTesting(!disabled)
     }
     private func formatting(_ title: String, symbol: String, command: String) -> some View {

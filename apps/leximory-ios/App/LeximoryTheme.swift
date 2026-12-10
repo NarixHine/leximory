@@ -248,15 +248,20 @@ struct LeximoryFadeIn: ViewModifier {
     }
 }
 
-/// Shows a watercolor lawn and three running sprite frames.
+/// The loading page: a watercolor lawn with the cat running across it, above a display caption.
+/// Every full-page or sheet load uses it; only webpages keep the browser's own glass spinner.
+/// The scene waits 200 ms so fast loads never flash it. When one loading page hands over to another,
+/// as an opening text becomes its reader, the cat keeps running instead of blinking and restarting.
 struct ReadingLoadingIndicator: View {
     let label: String
+    /// Covers the content beneath once the scene appears, for loads layered over another page.
+    var background: Color?
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @State private var origin = Date()
     @State private var showsScene = false
-    init(_ label: String) { self.label = label }
+    init(_ label: String, background: Color? = nil) { self.label = label; self.background = background }
 
     var body: some View {
         GeometryReader { geometry in
@@ -266,15 +271,24 @@ struct ReadingLoadingIndicator: View {
             }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .background { if showsScene, let background { background.ignoresSafeArea() } }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
         .accessibilityIdentifier(showsScene ? "reading-loading-scene" : "reading-loading-pending")
         .task {
+            if let running = LoadingSceneHandoff.origin(at: .now) {
+                origin = running
+                showsScene = true
+                LoadingSceneHandoff.appeared(origin)
+                return
+            }
             do { try await Task.sleep(for: .milliseconds(200)) } catch { return }
             guard !Task.isCancelled else { return }
-            origin = Date()
+            origin = LoadingSceneHandoff.origin(at: .now) ?? Date()
             showsScene = true
+            LoadingSceneHandoff.appeared(origin)
         }
+        .onDisappear { if showsScene { LoadingSceneHandoff.disappeared(origin) } }
     }
     private var caption: some View {
         Text(label).displayFont(.headline)
@@ -305,5 +319,26 @@ struct ReadingLoadingIndicator: View {
                 }
             }.frame(width: width, height: height)
         }.accessibilityHidden(true)
+    }
+}
+
+/// Lets a loading scene that replaces a visible one continue its cat's run.
+@MainActor private enum LoadingSceneHandoff {
+    private static var visible = 0
+    private static var origin: Date?
+    private static var endedAt: Date?
+
+    static func origin(at now: Date) -> Date? {
+        if visible > 0 { return origin }
+        guard let endedAt, now.timeIntervalSince(endedAt) < 0.4 else { return nil }
+        return origin
+    }
+    static func appeared(_ start: Date) {
+        if visible == 0 { origin = start }
+        visible += 1
+    }
+    static func disappeared(_ start: Date) {
+        visible = max(0, visible - 1)
+        if visible == 0 { origin = start; endedAt = Date() }
     }
 }

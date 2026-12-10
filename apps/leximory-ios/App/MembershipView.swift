@@ -307,7 +307,7 @@ private struct EbookMembershipSheet: View {
                             Button("重试") { Task { await load() } }
                         }
                     } else {
-                        ProgressView().accessibilityLabel("正在打开会员方案")
+                        ReadingLoadingIndicator("正在打开会员方案")
                     }
                 }
                 .toolbar {

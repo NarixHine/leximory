@@ -60,7 +60,6 @@ struct ReviewTimelineView: View {
                         }
                         .accessibilityLabel("每日已存词汇数量")
                     }
-                    if !hasLoaded { ProgressView().frame(maxWidth: .infinity).padding(60) }
                     if hasLoaded && !loading && days.isEmpty {
                         LeximoryUnavailableView("还没有可复习的词汇", systemImage: ReviewStyle.symbol, message: "阅读时保存词汇，明天在这里回忆旧知。")
                     }
@@ -80,6 +79,7 @@ struct ReviewTimelineView: View {
                 .frame(maxWidth: .infinity)
             }
                 .safeAreaPadding(.bottom, chromeHeight)
+                .overlay { if !hasLoaded { ReadingLoadingIndicator("正在加载每日复习").padding(.bottom, chromeHeight) } }
                 .background(Color(uiColor: .systemGroupedBackground))
                 .scrollBounceBehavior(.basedOnSize)
                 .refreshable { await load(reset: true) }

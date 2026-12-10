@@ -108,7 +108,8 @@ struct BrowserWorkspaceView: View {
                                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
                                 .padding(.bottom, editingAddress ? chromeHeight + 12 : 0)
                         }
-                        if workspace.opening || extracting { ProgressView().padding(20).glassEffect(.regular, in: .circle).accessibilityLabel(extracting && !workspace.browser.isPDF ? "正在提取正文" : "正在打开") }
+                        if workspace.opening { ReadingLoadingIndicator("正在打开", background: LeximoryPalette.paper) }
+                        else if extracting { ProgressView().padding(20).glassEffect(.regular, in: .circle).accessibilityLabel(workspace.browser.isPDF ? "正在打开" : "正在提取正文") }
                     }
                 }
                 .simultaneousGesture(DragGesture(minimumDistance: 35).onEnded { gesture in

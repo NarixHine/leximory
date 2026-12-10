@@ -87,7 +87,7 @@ struct TextManagementSheet: View {
                     }.disabled(busy).scrollDismissesKeyboard(.interactively)
                 } else {
                     LeximorySheetPlaceholder {
-                        if loading { ProgressView() }
+                        if loading { ReadingLoadingIndicator("正在加载") }
                         else {
                             LeximoryUnavailableView("暂时无法编辑", systemImage: "pencil") {
                                 Button("重试") { Task { await load() } }.disabled(unavailable)
