@@ -20,7 +20,8 @@ enum LeximoryPalette {
     static let annotationSurface = Color(uiColor: adaptive(light: 0xFAFAFA, dark: 0x18181B))
     static let illustration = Color(uiColor: adaptive(light: 0x9CAEA1, dark: 0x878580))
 
-    static let annotationUnderlineUI = adaptive(light: 0x9DB840, dark: 0x8E9A62, lightAlpha: 1, darkAlpha: 0.75)
+    /// Light paper softens the lime so marks recede behind the text; dark paper keeps 3:1 against its grayest paper.
+    static let annotationUnderlineUI = adaptive(light: 0x9DB840, dark: 0x8E9A62, lightAlpha: 0.72, darkAlpha: 0.75)
     static let annotationPressUI = adaptive(light: 0x5A715A, dark: 0xA1A1AA, lightAlpha: 0.15, darkAlpha: 0.24)
     static let evaluationPraiseUI = adaptive(light: 0xE0EADC, dark: 0x344238)
     static let evaluationCorrectionUI = adaptive(light: 0xF0E5C5, dark: 0x4B4330)

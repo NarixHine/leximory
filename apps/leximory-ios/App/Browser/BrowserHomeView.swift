@@ -36,6 +36,9 @@ struct BrowserHomeView: View {
     @ScaledMetric(relativeTo: .headline) private var matchRowHeight: CGFloat = 44
     @Namespace private var cardNamespace
     @State private var compactCardsHeight: CGFloat = 256
+    private let homeTopPadding: CGFloat = 20
+    /// The last card clears the address bar by the same gap that separates the cards.
+    private let homeBottomPadding = BrowserHomePanelMetrics.sectionSpacing
 
     var body: some View {
         Group {
@@ -79,8 +82,9 @@ struct BrowserHomeView: View {
                 GeometryReader { geometry in
                     let inset = BrowserWorkspaceMeasure.horizontalInset
                     ScrollView {
-                        BrowserHomeBento(width: max(0, geometry.size.width - 2 * inset)) { width in
-                            BrowserHomeActivityCell(account: activityAccount, width: width)
+                        BrowserHomeBento(width: max(0, geometry.size.width - 2 * inset),
+                                         fitHeight: geometry.size.height - chromeHeight - homeTopPadding - homeBottomPadding) { width, rows in
+                            BrowserHomeActivityCell(account: activityAccount, width: width, rows: rows)
                         } actions: {
                             actionsPanel
                         } pins: {
@@ -89,7 +93,8 @@ struct BrowserHomeView: View {
                             recentsPanel
                         }
                         .padding(.horizontal, inset)
-                        .padding(.vertical, 20)
+                        .padding(.top, homeTopPadding)
+                        .padding(.bottom, homeBottomPadding)
                         .frame(minHeight: max(0, geometry.size.height - chromeHeight), alignment: .center)
                         .padding(.bottom, chromeHeight)
                     }.scrollBounceBehavior(.basedOnSize)

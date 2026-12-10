@@ -2,6 +2,55 @@ import 'server-only'
 import type { Lang } from '@repo/env/config'
 import { instruction, passageAnnotationGuide } from '@/lib/prompt'
 
+/**
+ * Ebook pre-annotation selection rules. The bar is the reader's level, not a quota: the format
+ * references below (capable, obsessed…) demonstrate syntax only and must not set the difficulty.
+ */
+const COMPACT_SELECTION: Record<Lang, { reader: string; include: string; skip: string }> = {
+    en: {
+        reader: '读者已掌握大学英语四级（约 B1–B2）词汇',
+        include:
+            '- 超出该水平的词汇\n- 常见词在此处的特殊、引申或文学义项\n- 含义不能从字面推出的短语动词、习语与固定搭配（注解整个搭配）\n- 中文读者可能不熟悉且影响理解的专有名词或文化指涉',
+        skip: '- 按常用义使用的高频词（如 house, decide, important, however, suddenly）\n- 由已知词加常见词缀构成、词义透明的派生词（如 unhappy, quickly）\n- 无需解释即可理解的人名、地名',
+    },
+    fr: {
+        reader: '读者为法语中级学习者（约 A2–B1）',
+        include:
+            '- 超出该水平的词汇\n- 常见词在此处的特殊义项\n- 代词式动词、习语与固定搭配（注解整个搭配）\n- 理解文意所需的文化专名',
+        skip: '- 按常用义使用的高频词（如 maison, parler, toujours, mais）\n- 与英语同形同义、一望即知的词\n- 无需解释的人名、地名',
+    },
+    ja: {
+        reader: '读者已掌握日语能力考 N3 左右词汇',
+        include:
+            '- 超出该水平的词汇与表达\n- 与中文同形但义异的汉字词\n- 惯用句、复合动词与关键语法搭配（注解整个搭配）',
+        skip: '- 按常用义使用的高频词（如 食べる, 学校, とても）\n- 与中文同形同义、中文读者一望即知的汉字词\n- 无需解释的人名、地名',
+    },
+    zh: {
+        reader: '读者为熟练的现代汉语母语者，正在阅读古汉语',
+        include: '- 古汉语实词、虚词的特殊用法\n- 古今异义、通假字、词类活用\n- 理解文意所需的典故与名物',
+        skip: '- 词义与现代汉语相同、一望即知的字词\n- 无需解释的人名、地名',
+    },
+    nl: {
+        reader: '读者为该语言中级学习者',
+        include: '- 超出中级水平的词汇\n- 常见词在此处的特殊义项\n- 习语与固定搭配（注解整个搭配）',
+        skip: '- 按常用义使用的初级高频词\n- 无需解释的人名、地名',
+    },
+}
+
+function compactSelection(lang: Lang) {
+    const { reader, include, skip } = COMPACT_SELECTION[lang]
+    return `为中文学习者注解影响理解或值得学习的词语与完整搭配。${reader}，以此为选词标准。
+
+应注解：
+${include}
+
+不注解：
+${skip}
+- 同一词语在本次文本中已注解后的重复出现；注释之间不得重叠
+
+数量由文本难度决定，不设目标：浅显段落只注少数几条，难段落相应增多，但不得遗漏上述应注解的内容。下方格式示例只示范格式，其中词语不代表选词难度。`
+}
+
 export function annotationPrompt({
     lang,
     input,
@@ -19,7 +68,7 @@ export function annotationPrompt({
 }) {
     if (compact)
         return {
-            instructions: `为中文学习者充分注解有学习价值的词语与完整搭配；避免重复和重叠。${lang === 'zh' ? '包括古汉语实词、虚词和古今异义。' : lang === 'fr' ? '' : '跳过初级词。'}${lang === 'en' ? '也包括中文读者可能不熟悉的专有名词。' : ''}\n\n${passageAnnotationGuide(lang)}\n按原文顺序添加注释，本次最多48条。逐字保留原文、空白与标点，只输出嵌入注释后的原文，不加前言、总结或代码围栏。`,
+            instructions: `${compactSelection(lang)}\n\n${passageAnnotationGuide(lang)}\n按原文顺序添加注释，48条为上限而非目标。逐字保留原文、空白与标点，只输出嵌入注释后的原文，不加前言、总结或代码围栏。`,
             prompt: accentPrompt ? `${accentPrompt}\n\n${input}` : input,
             maxOutputTokens: 12000,
         }

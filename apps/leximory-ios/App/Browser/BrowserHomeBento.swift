@@ -17,11 +17,15 @@ enum BrowserHomePanelMetrics {
 
 struct BrowserHomeBento<Activity: View, Actions: View, Pins: View, Recents: View>: View {
     let width: CGFloat
-    @ViewBuilder let activity: (CGFloat) -> Activity
+    /// The height the stacked layout should fit within, if it can by trimming the heat map.
+    var fitHeight: CGFloat?
+    /// The activity panel for a width and a number of heat map rows.
+    @ViewBuilder let activity: (CGFloat, Int) -> Activity
     @ViewBuilder let actions: () -> Actions
     @ViewBuilder let pins: () -> Pins
     @ViewBuilder let recents: () -> Recents
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var stackedFullHeight: CGFloat?
 
     var body: some View {
         let gap = BrowserHomePanelMetrics.sectionSpacing
@@ -35,7 +39,7 @@ struct BrowserHomeBento<Activity: View, Actions: View, Pins: View, Recents: View
                 VStack(spacing: gap) {
                     Grid(horizontalSpacing: gap) {
                         GridRow {
-                            activity(leading).frame(width: leading)
+                            activity(leading, BrowserHomeActivityGrid.fullRows).frame(width: leading)
                             recents().frame(width: trailing)
                         }
                     }
@@ -47,12 +51,18 @@ struct BrowserHomeBento<Activity: View, Actions: View, Pins: View, Recents: View
                     }
                 }
             } else {
+                // When the stack runs a little past the space it should fit, the heat map gives up a row or two.
+                let pitch = BrowserHomeActivityGrid.columnPitch(forWidth: measure - 2 * BrowserHomePanelMetrics.inset)
+                let rows = BrowserHomeActivityGrid.fittingRows(fullHeight: stackedFullHeight, fitHeight: fitHeight, rowPitch: pitch)
                 VStack(spacing: gap) {
                     actions().frame(width: measure)
                     pins().fixedSize(horizontal: false, vertical: true).frame(width: measure)
                     recents().frame(width: measure)
-                    activity(measure).frame(width: measure)
+                    activity(measure, rows).frame(width: measure)
                 }
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.size.height + CGFloat(BrowserHomeActivityGrid.fullRows - rows) * pitch
+                } action: { stackedFullHeight = $0 }
             }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -132,6 +142,7 @@ extension EnvironmentValues {
 struct BrowserHomeActivityCell: View {
     let account: (origin: URL, id: String)?
     let width: CGFloat
+    var rows = BrowserHomeActivityGrid.fullRows
     @AppStorage(SavedWordsWidgetStore.key, store: UserDefaults(suiteName: SavedWordsWidgetStore.appGroup))
     private var storedActivity: Data?
 #if DEBUG && targetEnvironment(simulator)
@@ -149,7 +160,7 @@ struct BrowserHomeActivityCell: View {
 #endif
         let calendar = SavedWordsSnapshot.calendar
         TimelineView(.periodic(from: calendar.startOfDay(for: .now), by: 24 * 60 * 60)) { _ in
-            BrowserHomeActivityPanel(snapshot: snapshot, today: .now, width: width)
+            BrowserHomeActivityPanel(snapshot: snapshot, today: .now, width: width, rows: rows)
         }
     }
 }
@@ -158,6 +169,7 @@ private struct BrowserHomeActivityPanel: View {
     let snapshot: SavedWordsSnapshot?
     let today: Date
     let width: CGFloat
+    let rows: Int
     @Environment(\.colorScheme) private var colorScheme
     @ScaledMetric(relativeTo: .caption2) private var monthLabelSize: CGFloat = 10
     private let monthLabelGap: CGFloat = 5
@@ -168,13 +180,13 @@ private struct BrowserHomeActivityPanel: View {
         let weekday = (calendar.component(.weekday, from: end) + 5) % 7
         let counts = Dictionary(snapshot?.days.map { ($0.date, $0.count) } ?? [], uniquingKeysWith: +)
         let contentWidth = max(0, width - 2 * BrowserHomePanelMetrics.inset)
-        let idealHeight = BrowserHomeActivityGrid(width: contentWidth, height: .infinity, weekday: weekday).height
+        let idealHeight = BrowserHomeActivityGrid(width: contentWidth, height: .infinity, weekday: weekday, rows: rows).height
         let monthFooterHeight = monthLabelGap + (monthLabelSize * 1.3).rounded(.up)
 
         BrowserHomePanel(title: "词汇足迹", symbol: "calendar", identifier: "browser-home-activity") {
             GeometryReader { geometry in
                 let grid = BrowserHomeActivityGrid(width: geometry.size.width,
-                    height: geometry.size.height - monthFooterHeight, weekday: weekday)
+                    height: geometry.size.height - monthFooterHeight, weekday: weekday, rows: rows)
                 let dates = grid.dates(through: end, calendar: calendar)
                 let values = dates.prefix(grid.dayCount).map { counts[$0] }
                 heatmap(grid: grid, dates: dates, values: values)
@@ -256,39 +268,61 @@ private struct BrowserHomeActivityPanel: View {
     }
 }
 
+/// Days run down columns. The full grid keeps a row for each weekday, starting on Monday and keeping
+/// empty slots for the rest of this week; a trimmed grid runs its days continuously and ends on today.
 struct BrowserHomeActivityGrid {
-    private static let daysPerWeek = 7
+    static let fullRows = 7
+    static let maximumTrimmedRows = 2
     private static let historyLimit = 100
     private static let gap: CGFloat = 3
+    private static let preferredColumnPitch: CGFloat = 15
     private let horizontalInset: CGFloat
     private let side: CGFloat
+    private let rows: Int
     let slotCount: Int
     let dayCount: Int
 
     var columnPitch: CGFloat { side + Self.gap }
-    var height: CGFloat { CGFloat(Self.daysPerWeek) * columnPitch - Self.gap }
+    var height: CGFloat { CGFloat(rows) * columnPitch - Self.gap }
 
-    init(width: CGFloat, height: CGFloat, weekday: Int) {
-        let daysPerWeek = Self.daysPerWeek
+    init(width: CGFloat, height: CGFloat, weekday: Int, rows: Int = fullRows) {
+        let rows = min(Self.fullRows, max(Self.fullRows - Self.maximumTrimmedRows, rows))
         let gap = Self.gap
-        let preferredColumnPitch: CGFloat = 15
-        let trailing = daysPerWeek - 1 - weekday
-        let historyColumns = Self.historyLimit / daysPerWeek
-        let fittingColumns = max(1, Int((width + gap) / preferredColumnPitch))
-        let columns = min(historyColumns, fittingColumns)
+        let columns = Self.columns(forWidth: width)
         let horizontalGaps = CGFloat(columns - 1) * gap
         let widthPerDay = (width - horizontalGaps) / CGFloat(columns)
-        let heightPerDay = (height - CGFloat(daysPerWeek - 1) * gap) / CGFloat(daysPerWeek)
+        let heightPerDay = (height - CGFloat(rows - 1) * gap) / CGFloat(rows)
+        self.rows = rows
         side = max(0, min(widthPerDay, heightPerDay))
         horizontalInset = (width - CGFloat(columns) * side - horizontalGaps) / 2
 
-        slotCount = columns * daysPerWeek
-        dayCount = slotCount - trailing
+        slotCount = columns * rows
+        dayCount = rows == Self.fullRows ? slotCount - (Self.fullRows - 1 - weekday) : slotCount
+    }
+
+    /// The spacing between rows when the grid takes its natural height at this width.
+    static func columnPitch(forWidth width: CGFloat) -> CGFloat {
+        BrowserHomeActivityGrid(width: width, height: .infinity, weekday: 0).columnPitch
+    }
+
+    /// The rows to show so content of `fullHeight` with a full grid fits `fitHeight`. The grid gives up at most
+    /// two rows; content that would still overflow keeps the full grid.
+    static func fittingRows(fullHeight: CGFloat?, fitHeight: CGFloat?, rowPitch: CGFloat) -> Int {
+        guard let fullHeight, let fitHeight, rowPitch > 0 else { return fullRows }
+        let excess = fullHeight - fitHeight
+        guard excess > 0.5 else { return fullRows }
+        let trimmed = Int((excess / rowPitch).rounded(.up))
+        return trimmed <= maximumTrimmedRows ? fullRows - trimmed : fullRows
+    }
+
+    private static func columns(forWidth width: CGFloat) -> Int {
+        let fittingColumns = max(1, Int((width + gap) / preferredColumnPitch))
+        return min(historyLimit / fullRows, fittingColumns)
     }
 
     func rect(for index: Int) -> CGRect {
-        let x = horizontalInset + CGFloat(index / Self.daysPerWeek) * columnPitch
-        let y = CGFloat(index % Self.daysPerWeek) * columnPitch
+        let x = horizontalInset + CGFloat(index / rows) * columnPitch
+        let y = CGFloat(index % rows) * columnPitch
         return CGRect(x: x, y: y, width: side, height: side)
     }
 

@@ -65,4 +65,31 @@ struct BrowserHomeActivityGridTests {
         #expect(grid.slotCount == 98)
         #expect(abs(grid.rect(for: 97).maxX - 379) < 0.01)
     }
+
+    @Test(arguments: 0...6) func trimmedHeatmapRunsContinuouslyToToday(weekday: Int) throws {
+        let calendar = SavedWordsSnapshot.calendar
+        let today = try #require(calendar.date(from: DateComponents(year: 2025, month: 12, day: 30)))
+        let full = BrowserHomeActivityGrid(width: 379, height: .infinity, weekday: weekday)
+        let grid = BrowserHomeActivityGrid(width: 379, height: .infinity, weekday: weekday, rows: 6)
+        let dates = grid.dates(through: today, calendar: calendar)
+
+        #expect(grid.slotCount == 84)
+        #expect(grid.dayCount == grid.slotCount)
+        #expect(dates.count == grid.dayCount)
+        #expect(dates.last == today)
+        #expect(grid.rect(for: 0).width == full.rect(for: 0).width)
+        #expect(abs(full.height - grid.height - full.columnPitch) < 0.01)
+        #expect(abs(grid.rect(for: 6).minX - grid.rect(for: 5).maxX - 3) < 0.01)
+        #expect(grid.rect(for: 6).minY == 0)
+    }
+
+    @Test func heatmapGivesUpAtMostTwoRowsToFit() {
+        let pitch: CGFloat = 27
+        #expect(BrowserHomeActivityGrid.fittingRows(fullHeight: 700, fitHeight: 720, rowPitch: pitch) == 7)
+        #expect(BrowserHomeActivityGrid.fittingRows(fullHeight: 730, fitHeight: 720, rowPitch: pitch) == 6)
+        #expect(BrowserHomeActivityGrid.fittingRows(fullHeight: 774, fitHeight: 720, rowPitch: pitch) == 5)
+        #expect(BrowserHomeActivityGrid.fittingRows(fullHeight: 775, fitHeight: 720, rowPitch: pitch) == 7)
+        #expect(BrowserHomeActivityGrid.fittingRows(fullHeight: nil, fitHeight: 720, rowPitch: pitch) == 7)
+        #expect(BrowserHomeActivityGrid.fittingRows(fullHeight: 730, fitHeight: nil, rowPitch: pitch) == 7)
+    }
 }
