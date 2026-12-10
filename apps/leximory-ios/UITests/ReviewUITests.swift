@@ -30,7 +30,7 @@ final class ReviewUITests: XCTestCase {
         XCTAssertTrue(laterWord.waitForExistence(timeout: 12))
         XCTAssertTrue(loading.exists)
         XCTAssertEqual(input.value as? String, "We found a quiet place.")
-        XCTAssertTrue(app.textViews["我们在河边发现了一个安静的地方。"].exists)
+        XCTAssertTrue(app.textViews.matching(NSPredicate(format: "label BEGINSWITH %@", "我们在河边发现了一个安静的地方。")).firstMatch.exists)
         XCTAssertTrue(loading.waitForNonExistence(timeout: 14))
         XCTAssertFalse(app.buttons["修改回答"].exists)
     }
@@ -67,7 +67,9 @@ final class ReviewUITests: XCTestCase {
         let composer = app.otherElements["review-composer"]
         let restingComposer = composer.frame
         XCTAssertLessThan(restingComposer.height, 100)
-        XCTAssertGreaterThanOrEqual(editor.frame.height, 60)
+        // A short answer rests at the send button's height.
+        let submit = composer.buttons["提交"]
+        XCTAssertEqual(editor.frame.height, submit.frame.height, accuracy: 1)
         editor.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
         let movedAboveKeyboard = expectation(for: NSPredicate { _, _ in
@@ -84,6 +86,16 @@ final class ReviewUITests: XCTestCase {
         }
         XCTAssertLessThan(composer.frame.maxY, restingComposer.maxY - 100)
         XCTAssertLessThanOrEqual(composer.frame.maxY, app.keyboards.firstMatch.frame.minY)
+        // Wrapping grows the field line by line, up to five lines.
+        editor.typeText("We find a quiet place by the river, where the water moves slowly")
+        XCTAssertGreaterThan(editor.frame.height, submit.frame.height + 10)
+        editor.typeText(" and the reeds lean toward the evening light while the birds settle in the fields beyond the bridge and the hills")
+        let longest = editor.frame.height
+        XCTAssertLessThan(longest, 160)
+        editor.typeText(" and the long road home over the meadow.")
+        XCTAssertEqual(editor.frame.height, longest, accuracy: 1, "The field scrolls once it reaches its limit")
+        editor.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 240))
+        XCTAssertEqual(editor.frame.height, submit.frame.height, accuracy: 1)
         editor.typeText("We find a quiet place by the river.\n")
         XCTAssertTrue(app.staticTexts["你的回答"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["参考译文"].waitForExistence(timeout: 12))

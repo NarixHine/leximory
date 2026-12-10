@@ -139,13 +139,81 @@ let editor
 let original = ''
 let changed = false
 const bridge = (kind, extra = {}) => window.webkit?.messageHandlers.editor.postMessage({ kind, ...extra })
+
+// Faces come from the app bundle, so the editor sets type exactly as the reader does.
+// Each face is its own family and the stacks below give the fallback order, as UIKit cascade lists do.
+function installFonts(fonts = {}, language) {
+    document.getElementById('lexi-fonts')?.remove()
+    const face = (family, url, descriptors = '') =>
+        url ? `@font-face{font-family:${family};src:url("${encodeURI(url)}");font-display:block;${descriptors}}` : ''
+    const latinRange = 'unicode-range:U+0000-024F,U+1E00-1EFF,U+2000-206F,U+20A0-20CF,U+2100-214F;'
+    const css = [
+        face('LexiLatin', fonts.latin, 'font-weight:400 800;' + latinRange),
+        face('LexiLatin', fonts.latinItalic, 'font-style:italic;font-weight:400 800;' + latinRange),
+        face('LexiChill', fonts.chinese, 'font-weight:400;'),
+        face('LexiChill', fonts.chineseBold, 'font-weight:700;'),
+        face('LexiJapanese', fonts.japanese),
+        face('LexiJixiang', fonts.display, 'size-adjust:120%;'),
+        face('LexiCode', fonts.code),
+    ].join('')
+    // Latin-script prose leads with Garamond; Chinese and Japanese lead with their own serif so full-width punctuation holds.
+    const prose =
+        language === 'Chinese'
+            ? 'LexiChill, LexiJapanese'
+            : language === 'Japanese'
+              ? 'LexiJapanese, LexiChill'
+              : 'LexiLatin, LexiChill, LexiJapanese'
+    // Display pairs Garamond with 吉祥宋 at 120%; Japanese takes 寒蝉端黑宋 JP, since 吉祥宋 has no kana.
+    const display =
+        language === 'Japanese' ? 'LexiLatin, LexiJapanese, LexiChill' : 'LexiLatin, LexiJixiang, LexiChill, LexiJapanese'
+    const style = document.createElement('style')
+    style.id = 'lexi-fonts'
+    style.textContent = `${css}:root{--prose:${prose}, serif;--display:${display}, serif;--code:LexiCode, LexiChill, ui-monospace, monospace}`
+    document.head.append(style)
+}
+
+function applyStyle(options = {}) {
+    const root = document.documentElement.style
+    root.setProperty('--size', `${options.size ?? 19}px`)
+    root.setProperty('--leading', String(options.leading ?? 1.3))
+    root.setProperty('--placeholder-text', JSON.stringify(options.placeholder ?? ''))
+    document.documentElement.lang = options.lang || 'en'
+    document.body.dataset.latin = String(options.latin !== false)
+    document.body.dataset.wide = String(!!options.wide)
+}
+
+function blockState() {
+    for (const level of [1, 2, 3]) if (editor.isActive('heading', { level })) return `heading${level}`
+    if (editor.isActive('heading')) return 'heading3'
+    if (editor.isActive('bulletList')) return 'bulletList'
+    if (editor.isActive('orderedList')) return 'orderedList'
+    if (editor.isActive('blockquote')) return 'quote'
+    return 'paragraph'
+}
+let lastState = ''
+function reportState() {
+    if (!editor) return
+    const state = {
+        bold: editor.isActive('bold'),
+        italic: editor.isActive('italic'),
+        block: blockState(),
+        canUndo: editor.can().undo(),
+        canRedo: editor.can().redo(),
+    }
+    const key = JSON.stringify(state)
+    if (key === lastState) return
+    lastState = key
+    bridge('state', state)
+}
+
 window.lexiEditor = {
-    load(markdown, fontSize, fontFamily) {
+    load(markdown, options = {}) {
         editor?.destroy()
         original = markdown
         changed = false
-        document.documentElement.style.setProperty('--size', `${fontSize}px`)
-        document.documentElement.style.setProperty('--font', fontFamily)
+        lastState = ''
+        installFonts(options.fonts, options.language)
+        applyStyle(options)
         editor = new Editor({
             element: document.getElementById('editor'),
             extensions: [
@@ -158,24 +226,43 @@ window.lexiEditor = {
             ],
             content: prepare(markdown),
             editorProps: {
-                attributes: { 'aria-label': '文章正文', spellcheck: 'false' },
+                attributes: { 'aria-label': options.label || '文章正文', spellcheck: 'false', autocapitalize: 'sentences' },
                 transformPastedHTML: safeHTML,
             },
             onUpdate() {
                 changed = true
                 bridge('change', { markdown: getMarkdownFromEditor(editor) })
             },
-            onSelectionUpdate() {
-                bridge('selection')
-            },
+            onTransaction: reportState,
         })
-        bridge('loaded')
+        reportState()
+        // Reveal once the bundled faces are in, so the article never reflows in front of the reader.
+        const reveal = () => {
+            document.body.classList.add('ready')
+            bridge('loaded')
+        }
+        Promise.race([document.fonts.ready, new Promise((resolve) => setTimeout(resolve, 600))]).then(reveal, reveal)
+    },
+    style(options) {
+        applyStyle(options)
     },
     markdown() {
         return changed ? getMarkdownFromEditor(editor) : original
     },
     command(name) {
+        if (name === 'blur') {
+            editor.commands.blur()
+            document.activeElement?.blur()
+            return
+        }
         const chain = editor.chain().focus()
+        const plain = () => {
+            let next = editor.chain().focus()
+            if (editor.isActive('bulletList')) next = next.toggleBulletList()
+            if (editor.isActive('orderedList')) next = next.toggleOrderedList()
+            if (editor.isActive('blockquote')) next = next.lift('blockquote')
+            return next.setParagraph()
+        }
         switch (name) {
             case 'bold':
                 chain.toggleBold().run()
@@ -183,14 +270,28 @@ window.lexiEditor = {
             case 'italic':
                 chain.toggleItalic().run()
                 break
+            case 'paragraph':
+                plain().run()
+                break
             case 'heading':
+            case 'heading2':
                 chain.toggleHeading({ level: 2 }).run()
+                break
+            case 'heading1':
+                chain.toggleHeading({ level: 1 }).run()
+                break
+            case 'heading3':
+                chain.toggleHeading({ level: 3 }).run()
                 break
             case 'quote':
                 chain.toggleBlockquote().run()
                 break
             case 'list':
+            case 'bulletList':
                 chain.toggleBulletList().run()
+                break
+            case 'orderedList':
+                chain.toggleOrderedList().run()
                 break
             case 'undo':
                 chain.undo().run()
@@ -199,6 +300,7 @@ window.lexiEditor = {
                 chain.redo().run()
                 break
         }
+        reportState()
     },
     insertText(text) {
         editor.commands.insertContentAt(editor.state.doc.content.size - 1, { type: 'text', text })

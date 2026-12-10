@@ -132,8 +132,7 @@ struct ReviewTimelineView: View {
                             let selection = ReviewSelection(date: day.date, language: lang)
                             let progress = progressOverrides[selection.id] ?? day.progressByLang[lang]
                             let row = ReviewProgressRow(value: progress?.percentage ?? 0,
-                                language: LearningLanguageLabels.chineseName(for: lang),
-                                conversationCompleted: progress?.conversationCompleted ?? false)
+                                language: LearningLanguageLabels.chineseName(for: lang))
                             Button { open(selection) } label: {
                                 row
                             }

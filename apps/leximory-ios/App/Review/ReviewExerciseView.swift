@@ -8,12 +8,10 @@ struct ReviewExerciseView: View {
     @State private var contentHeight: CGFloat = 160
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var focused = false
-    @FocusState private var writingFocused: Bool
+    @State private var composerHeight: CGFloat = 52
     @Environment(\.nativeSync) private var sync
-    @ScaledMetric(relativeTo: .body) private var editorHeight: CGFloat = 50
-    @ScaledMetric(relativeTo: .body) private var translationFontSize: CGFloat = ReviewStyle.answerSize
-    private var translationFont: UIFont { LeximoryTypography.annotationUI(translationFontSize, language: learningLanguageName(model.selection.language)) }
-    private var inputHeight: CGFloat { index == nil ? editorHeight : max(60, max(editorHeight, translationFont.lineHeight * 2 + 16)) }
+    @ScaledMetric(relativeTo: .body) private var answerFontSize: CGFloat = ReviewStyle.answerSize
+    private var answerFont: UIFont { LeximoryTypography.annotationUI(answerFontSize, language: learningLanguageName(model.selection.language)) }
 
     private var key: String {
         guard let translation else { return "conversation" }
@@ -86,13 +84,13 @@ struct ReviewExerciseView: View {
                     }
                 }.padding(24).frame(maxWidth: .infinity, alignment: .leading)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
-            }.frame(height: min(contentHeight, max(90, availableHeight - (savedSubmission == nil || status == .failed ? inputHeight + 48 : 0))))
+            }.frame(height: min(contentHeight, max(90, availableHeight - (showsComposer ? composerHeight + 12 : 0))))
                 .scrollBounceBehavior(.basedOnSize).scrollDismissesKeyboard(.interactively)
                 .background(LeximoryPalette.shell, in: .rect(cornerRadius: 32))
                 .overlay { RoundedRectangle(cornerRadius: 32).strokeBorder(ReviewStyle.segment, lineWidth: 1) }
                 .accessibilityIdentifier("review-translation-tray")
             Spacer(minLength: 0)
-            if savedSubmission == nil || status == .failed {
+            if showsComposer {
                 composer.transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }.frame(maxWidth: 640).frame(maxWidth: .infinity).tint(.primary)
@@ -101,6 +99,7 @@ struct ReviewExerciseView: View {
     }
 
     private var learningLanguage: String { learningLanguageName(model.selection.language) }
+    private var showsComposer: Bool { savedSubmission == nil || status == .failed }
     private var hasResponses: Bool {
         locked || savedSubmission != nil || model.error != nil
             || (status == .complete && (translation != nil || conversation?.reply != nil))
@@ -149,40 +148,30 @@ struct ReviewExerciseView: View {
 
     private var composer: some View {
         HStack(alignment: .bottom, spacing: 8) {
-            ZStack(alignment: .topLeading) {
-                if draft.wrappedValue.isEmpty {
-                    Text(index == nil ? "写给小黑猫的话……" : model.selection.language == "zh" ? "译成文言文……" : "Your translation here ...")
-                        .font(LeximoryTypography.annotation(ReviewStyle.answerSize, language: learningLanguage)).foregroundStyle(LeximoryPalette.secondaryLabel)
-                        .padding(.horizontal, 5).padding(.top, 8).allowsHitTesting(false)
-                }
-                if index != nil {
-                    ReviewTranslationInput(text: draft, focused: $focused, font: translationFont,
-                        enabled: sync?.online != false && !model.submitting && !model.awaitingConfirmation && status != .pending, submit: submit)
-                        .frame(height: inputHeight)
-                } else {
-                    TextEditor(text: draft).tint(.blue).font(LeximoryTypography.annotation(ReviewStyle.answerSize, language: learningLanguage)).frame(height: inputHeight)
-                        .scrollContentBackground(.hidden).focused($writingFocused)
-                        .disabled(sync?.online == false || locked || model.submitting || model.awaitingConfirmation || status == .pending)
-                        .accessibilityLabel("写给小黑猫的话")
-                }
-            }
+            ReviewComposerInput(text: draft, focused: $focused, font: answerFont,
+                placeholder: index == nil ? "写给小黑猫的话……" : model.selection.language == "zh" ? "译成文言文……" : "Your translation here ...",
+                minHeight: ReviewStyle.composerButton,
+                // A translation is a sentence, so return sends it; a letter keeps its paragraphs.
+                maxLines: index == nil ? 8 : 5, returnSubmits: index != nil,
+                enabled: sync?.online != false && !locked && !model.submitting && !model.awaitingConfirmation && status != .pending,
+                accessibilityLabel: index == nil ? "写给小黑猫的话" : "你的翻译", submit: submit)
             Button(action: submit) {
                 Group {
                     if model.submitting || model.awaitingConfirmation { ProgressView().tint(LeximoryPalette.paper) }
                     else { Image(systemName: "arrow.up").font(.system(size: 17, weight: .semibold)) }
-                }.frame(width: 40, height: 40)
+                }.frame(width: ReviewStyle.composerButton, height: ReviewStyle.composerButton)
             }.buttonStyle(.leximoryProminentCircle).disabled(!canSubmit).accessibilityLabel("提交")
         }
             // A floating glass field over the lawn, distinct from the opaque paper card that holds the task.
             .padding(.leading, 14).padding(.trailing, 6).padding(.vertical, 6).frame(maxWidth: 640)
             .glassEffect(.regular, in: .rect(cornerRadius: 26))
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { composerHeight = $0 }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("review-composer")
     }
     private func submit() {
         guard canSubmit else { return }
         focused = false
-        writingFocused = false
         let text = draft.wrappedValue
         Task { await model.submit(index: index, text: text) }
     }
@@ -195,11 +184,18 @@ private struct ReviewHeadingLabelStyle: LabelStyle {
     }
 }
 
-private struct ReviewTranslationInput: UIViewRepresentable {
+/// A field that rests at the send button's height and grows line by line as the answer wraps,
+/// then scrolls once it reaches `maxLines`.
+private struct ReviewComposerInput: UIViewRepresentable {
     @Binding var text: String
     @Binding var focused: Bool
     let font: UIFont
+    let placeholder: String
+    let minHeight: CGFloat
+    let maxLines: Int
+    let returnSubmits: Bool
     let enabled: Bool
+    let accessibilityLabel: String
     let submit: () -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -208,10 +204,10 @@ private struct ReviewTranslationInput: UIViewRepresentable {
         view.tintColor = .systemBlue
         view.delegate = context.coordinator
         view.backgroundColor = .clear
-        view.textContainerInset = UIEdgeInsets(top: 8, left: 0, bottom: 8, right: 0)
-        view.returnKeyType = .send
-        view.enablesReturnKeyAutomatically = true
-        view.accessibilityLabel = "你的翻译"
+        view.isScrollEnabled = false
+        view.textContainer.lineFragmentPadding = 0
+        view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        view.setContentHuggingPriority(.defaultLow, for: .horizontal)
         return view
     }
     func updateUIView(_ view: FocusView, context: Context) {
@@ -221,11 +217,21 @@ private struct ReviewTranslationInput: UIViewRepresentable {
         // UIKit owns live edits, selection and IME composition until focus leaves.
         if !view.isFirstResponder, view.text != text { view.text = text }
         view.wantsFocus = focused
-        if view.font != font { view.font = font }
+        if view.font != font { view.font = font; view.placeholder.font = font }
         view.textColor = .label
+        view.placeholder.text = placeholder
+        view.accessibilityLabel = accessibilityLabel
+        view.placeholder.isHidden = !view.text.isEmpty
+        view.minHeight = minHeight
+        view.returnKeyType = returnSubmits ? .send : .default
+        view.enablesReturnKeyAutomatically = returnSubmits
         if view.isEditable != enabled { view.isEditable = enabled }
         if focused, !view.isFirstResponder, view.window != nil { view.becomeFirstResponder() }
         else if !focused, view.isFirstResponder { view.resignFirstResponder() }
+    }
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView view: FocusView, context: Context) -> CGSize? {
+        guard let width = proposal.width, width.isFinite, width > 0 else { return nil }
+        return CGSize(width: width, height: view.fittingHeight(width: width, maxLines: maxLines))
     }
     static func dismantleUIView(_ view: FocusView, coordinator: Coordinator) {
         view.delegate = nil
@@ -233,20 +239,61 @@ private struct ReviewTranslationInput: UIViewRepresentable {
     }
     final class FocusView: UITextView {
         var wantsFocus = false
+        var minHeight: CGFloat = 40
+        let placeholder = UILabel()
+        override init(frame: CGRect, textContainer: NSTextContainer?) {
+            super.init(frame: frame, textContainer: textContainer)
+            placeholder.textColor = .secondaryLabel
+            placeholder.numberOfLines = 0
+            placeholder.isAccessibilityElement = false
+            addSubview(placeholder)
+        }
+        required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
         override func didMoveToWindow() {
             super.didMoveToWindow()
             if window != nil, wantsFocus, isEditable, !isFirstResponder { becomeFirstResponder() }
         }
+        /// One line sits centred in `minHeight`; further lines add their own height up to `maxLines`.
+        func fittingHeight(width: CGFloat, maxLines: Int) -> CGFloat {
+            let line = (font ?? .preferredFont(forTextStyle: .body)).lineHeight
+            let inset = max(4, ((minHeight - line) / 2).rounded(.down))
+            if textContainerInset.top != inset {
+                textContainerInset = UIEdgeInsets(top: inset, left: 0, bottom: inset, right: 0)
+            }
+            let available = CGSize(width: width, height: .greatestFiniteMagnitude)
+            let content = text.isEmpty ? placeholder.sizeThatFits(available).height + inset * 2 : super.sizeThatFits(available).height
+            let limit = line * CGFloat(maxLines) + inset * 2
+            let scrolls = content > limit + 0.5
+            if isScrollEnabled != scrolls {
+                isScrollEnabled = scrolls
+                if scrolls { DispatchQueue.main.async { [weak self] in self?.scrollToCaret() } }
+            }
+            return max(minHeight, min(content, limit)).rounded(.up)
+        }
+        func scrollToCaret() {
+            guard isScrollEnabled, let end = selectedTextRange?.end else { return }
+            scrollRectToVisible(caretRect(for: end).insetBy(dx: 0, dy: -textContainerInset.bottom), animated: false)
+        }
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            let width = bounds.width - textContainerInset.left - textContainerInset.right
+            let size = placeholder.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
+            placeholder.frame = CGRect(x: textContainerInset.left, y: textContainerInset.top, width: width, height: size.height)
+        }
     }
     final class Coordinator: NSObject, UITextViewDelegate {
-        var input: ReviewTranslationInput
+        var input: ReviewComposerInput
         var updating = false
-        init(_ input: ReviewTranslationInput) { self.input = input }
-        func textViewDidChange(_ view: UITextView) { if !updating { input.text = view.text } }
+        init(_ input: ReviewComposerInput) { self.input = input }
+        func textViewDidChange(_ view: UITextView) {
+            (view as? FocusView)?.placeholder.isHidden = !view.text.isEmpty
+            if !updating { input.text = view.text }
+            (view as? FocusView)?.scrollToCaret()
+        }
         func textViewDidBeginEditing(_ view: UITextView) { if !updating && !input.focused { input.focused = true } }
         func textViewDidEndEditing(_ view: UITextView) { if !updating && input.focused { input.focused = false } }
         func textView(_ view: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String) -> Bool {
-            if text == "\n", view.markedTextRange == nil { input.submit(); return false }
+            if input.returnSubmits, text == "\n", view.markedTextRange == nil { input.submit(); return false }
             return true
         }
     }

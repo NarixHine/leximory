@@ -11,6 +11,8 @@ enum ReviewStyle {
     /// Exercise text uses the annotation faces, whose open forms stay legible at these sizes.
     static let promptSize: CGFloat = 18
     static let answerSize: CGFloat = 17
+    /// The send button's diameter, which is also the composer field's resting height.
+    static let composerButton: CGFloat = 40
 
     // Exercises follow the web's muted vocabulary palette.
     static let word = color(0x455745, 0xCECDC3)
@@ -60,7 +62,6 @@ struct ReviewFlowLayout: Layout {
 struct ReviewProgressRow: View {
     let value: Int
     let language: String
-    let conversationCompleted: Bool
 
     private var verb: String { value == 0 ? "开始" : "继续" }
     var spokenLabel: String { "\(verb)\(language)词汇复习，复习进度 \(value)%" }
@@ -123,10 +124,6 @@ struct ReviewProgressRow: View {
                         }
                         .frame(width: 18, height: 8)
                 }
-            }
-            if state == 3 {
-                Image(systemName: conversationCompleted ? "star.fill" : "star")
-                    .font(.footnote)
             }
             Image(systemName: "chevron.forward")
                 .font(.footnote.weight(.semibold))

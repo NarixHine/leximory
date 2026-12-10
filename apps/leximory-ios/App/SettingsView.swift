@@ -118,7 +118,7 @@ struct SettingsView: View {
         Section {
             if !signedIn {
                 Button { session.entry = AccountEntryContext() } label: {
-                    SettingsProfileCard(title: "登录 Leximory", subtitle: "同步文库、词汇和复习进度", chevron: true) {
+                    SettingsProfileCard(title: "登录 Leximory", subtitle: "同步书签、词汇和复习进度", chevron: true) {
                         Image(systemName: "person.crop.circle.fill").resizable().foregroundStyle(Color(uiColor: .systemGray3))
                     }
                 }

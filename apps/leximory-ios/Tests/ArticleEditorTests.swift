@@ -65,6 +65,33 @@ import HTTPTypes
         #expect(markdown.contains("Added."))
         _ = session.coordinator
     }
+    @Test func blockStylesAndFormattingReportTheirState() async throws {
+        var draft = "A river."
+        let session = try await open(draft, contentChanged: { draft = $0 })
+        defer { session.web.configuration.userContentController.removeScriptMessageHandler(forName: "editor") }
+        func waitFor(_ condition: () -> Bool) async throws {
+            for _ in 0..<100 where !condition() { try await Task.sleep(for: .milliseconds(20)) }
+        }
+        session.controller.setBlock(.heading1)
+        try await waitFor { session.controller.format.block == .heading1 }
+        #expect(session.controller.format.block == .heading1)
+        #expect(draft == "# A river.")
+        #expect(session.controller.format.canUndo)
+        // Choosing the current style again returns the block to body text.
+        session.controller.setBlock(.heading1)
+        try await waitFor { session.controller.format.block == .paragraph }
+        #expect(draft == "A river.")
+        session.controller.setBlock(.bulletList)
+        try await waitFor { session.controller.format.block == .bulletList }
+        session.controller.setBlock(.paragraph)
+        try await waitFor { session.controller.format.block == .paragraph }
+        #expect(draft == "A river.")
+        _ = try await session.web.callAsyncJavaScript("window.lexiEditor.command('bold')", arguments: [:], in: nil, contentWorld: .page)
+        _ = try await session.web.callAsyncJavaScript("window.lexiEditor.insertText('Wide')", arguments: [:], in: nil, contentWorld: .page)
+        let fonts = try await session.web.callAsyncJavaScript("return getComputedStyle(document.querySelector('.tiptap p')).fontFamily", arguments: [:], in: nil, contentWorld: .page) as? String
+        #expect(fonts?.hasPrefix("LexiLatin") == true)
+        _ = session.coordinator
+    }
     @Test(arguments: [390.0, 1024.0], [UIUserInterfaceStyle.light, .dark])
     func editorReflowsAtPhoneAndTabletWidths(width: Double, style: UIUserInterfaceStyle) async throws {
         let source = "# A long heading that wraps comfortably on a small screen\n\nA **bold** paragraph with *italic* words.\n\n> A quotation.\n\n- First item\n- Second item"
@@ -146,7 +173,7 @@ import HTTPTypes
     }
     private func open(_ source: String, contentChanged: ((String) -> Void)? = nil) async throws -> (web: WKWebView, controller: ArticleEditorController, coordinator: ArticleEditorWebView.Coordinator) {
         let controller = ArticleEditorController()
-        let wrapper = ArticleEditorWebView(source: source, language: "English", fontSize: 17, controller: controller, contentChanged: contentChanged)
+        let wrapper = ArticleEditorWebView(source: source, language: "English", controller: controller, contentChanged: contentChanged)
         let coordinator = wrapper.makeCoordinator()
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
@@ -156,7 +183,7 @@ import HTTPTypes
         let host = try WebViewTestHost(web)
         defer { host.close() }
         let url = try #require(Bundle.main.url(forResource: "editor", withExtension: "html"))
-        web.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
+        web.loadFileURL(url, allowingReadAccessTo: Bundle.main.bundleURL)
         try await WebViewTestHost.waitUntil { controller.ready || controller.failed }
         #expect(controller.failed == false)
         try #require(controller.ready)

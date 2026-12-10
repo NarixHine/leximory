@@ -1220,10 +1220,21 @@ final class BrowserWorkspaceUITests: XCTestCase {
         let app = launch(extraArguments: ["--workspace-hold-annotations", "--workspace-webpage-url", page.url]); defer { restore(app) }
         XCTAssertTrue(app.webViews.staticTexts["A quiet forest"].firstMatch.waitForExistence(timeout: 15))
         app.buttons["browser-magic-save"].tap()
-        XCTAssertTrue(app.buttons["article-format-bold"].waitForExistence(timeout: 15), app.debugDescription)
+        let editor = app.descendants(matching: .any).matching(identifier: "browser-import-editor").firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 15), app.debugDescription)
+        // Formatting stays out of sight until the article has the caret, then rides above the keyboard.
+        XCTAssertFalse(app.buttons["article-format-bold"].exists)
+        editor.tap()
+        let bold = app.buttons["article-format-bold"]
+        XCTAssertTrue(bold.waitForExistence(timeout: 5), app.debugDescription)
+        app.buttons["article-format-done"].tap()
+        XCTAssertTrue(bold.waitForNonExistence(timeout: 5))
         app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "选择文件夹")).firstMatch.tap()
         app.buttons.matching(identifier: "browser-select-folder-workspace-folder").firstMatch.tap()
-        app.buttons["browser-import-submit"].tap()
+        let submit = app.buttons["browser-import-submit"]
+        expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: submit)
+        waitForExpectations(timeout: 10)
+        submit.tap()
         XCTAssertTrue(app.textViews["reading-document"].waitForExistence(timeout: 10))
         app.buttons["首页"].tap()
         let more = app.buttons["browser-more"]
