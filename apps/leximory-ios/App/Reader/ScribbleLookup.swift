@@ -24,10 +24,12 @@ import UIKit.UIGestureRecognizerSubclass
 /// How a Pencil trace becomes the words it means. Coordinates have y growing upward, as on a PDF
 /// page; surfaces measured in UIKit space pass `yDown`.
 ///
-/// A loop, closed or nearly so, takes the words it surrounds. A line takes the words it runs through
-/// or sits just beneath, so striking through or underlining works too. Latin words are taken whole once
-/// about a third of them is inside; CJK characters are taken one by one, as drawn. When the trace's
-/// main reading finds nothing, the other is tried before giving up.
+/// A loop, closed or nearly so, takes the words it surrounds, plus the words its own line runs through
+/// on the lines it surrounds, so a hurried loop that clips a letter still means that word, while
+/// brushing the line above or below does not. A line takes the words it runs through or sits just
+/// beneath, so striking through or underlining works too. Any word the trace touches is taken whole, as
+/// is one about a third inside; CJK characters are taken one by one, as drawn. When the trace's main
+/// reading finds nothing, the other is tried before giving up.
 enum ScribbleGeometry {
     struct Glyph: Equatable {
         let index: Int
@@ -61,23 +63,32 @@ enum ScribbleGeometry {
         let lineHeight = heights.isEmpty ? 12 : heights[heights.count / 2]
         let nearby = glyphs.filter { $0.bounds.intersects(reach.insetBy(dx: -lineHeight, dy: -lineHeight)) }
         guard !nearby.isEmpty else { return nil }
+        let vertical = runsDown(nearby)
+        // Through the ink, not the edge a loop runs along between characters, and through the body of
+        // the line, not the space it keeps above and below, so a line drawn between two lines reads as
+        // underlining the upper one. CJK characters sit edge to edge with no spaces between words, so
+        // a loop round some always runs along its neighbors' edges: theirs is a deeper core.
+        func touched(_ glyph: Glyph) -> Bool {
+            let box = glyph.bounds
+            let along: CGFloat = isIdeographic(text, NSRange(location: glyph.index, length: 1)) ? 0.3 : 0.2
+            let body = vertical ? box.insetBy(dx: box.width * 0.2, dy: box.height * along) : box.insetBy(dx: box.width * along, dy: box.height * 0.2)
+            return touches(body, trace: trace, tolerance: 0)
+        }
         func surrounded() -> [Int: CGFloat] {
             var scores: [Int: CGFloat] = [:]
             for glyph in nearby where glyph.bounds.intersects(reach) {
                 let covered = coverage(of: glyph.bounds, in: trace)
                 if covered > 0 { scores[glyph.index] = covered }
             }
+            let enclosed = nearby.filter { (scores[$0.index] ?? 0) >= 0.35 }.map(\.bounds)
+            for glyph in nearby where touched(glyph) && enclosed.contains(where: { sameLine($0, glyph.bounds, vertical: vertical) }) {
+                scores[glyph.index] = 1
+            }
             return scores
         }
         func crossed() -> [Int: CGFloat] {
-            let tolerance = lineHeight * 0.12
             var scores: [Int: CGFloat] = [:]
-            for glyph in nearby {
-                // Through the body of the glyph, not the empty space a line box keeps above and below,
-                // so a line drawn between two lines reads as underlining the upper one.
-                let body = glyph.bounds.insetBy(dx: -tolerance, dy: glyph.bounds.height * 0.2)
-                if touches(body, trace: trace, tolerance: 0) || underlines(glyph.bounds, trace: trace) { scores[glyph.index] = 1 }
-            }
+            for glyph in nearby where touched(glyph) || underlines(glyph.bounds, trace: trace) { scores[glyph.index] = 1 }
             return scores
         }
         let readings = shape(of: trace) == .loop ? [surrounded, crossed] : [crossed, surrounded]
@@ -85,6 +96,23 @@ enum ScribbleGeometry {
             if let range = range(scores: reading(), in: text) { return range }
         }
         return nil
+    }
+
+    /// Whether the text runs in columns: consecutive glyphs mostly step down rather than across.
+    static func runsDown(_ glyphs: [Glyph]) -> Bool {
+        let ordered = glyphs.sorted { $0.index < $1.index }
+        var down = 0, across = 0
+        for (a, b) in zip(ordered, ordered.dropFirst()) where b.index == a.index + 1 {
+            let dx = abs(b.bounds.midX - a.bounds.midX), dy = abs(b.bounds.midY - a.bounds.midY)
+            if dy > dx { down += 1 } else if dx > dy { across += 1 }
+        }
+        return down > across
+    }
+
+    /// Whether two glyphs share a line, or a column in vertical writing.
+    static func sameLine(_ a: CGRect, _ b: CGRect, vertical: Bool) -> Bool {
+        vertical ? min(a.maxX, b.maxX) - max(a.minX, b.minX) >= min(a.width, b.width) * 0.5
+                 : min(a.maxY, b.maxY) - max(a.minY, b.minY) >= min(a.height, b.height) * 0.5
     }
 
     /// Whole words around the scored characters, spanning from the first chosen to the last.
@@ -106,8 +134,9 @@ enum ScribbleGeometry {
                     best = (scores[index] ?? 0, text.rangeOfComposedCharacterSequence(at: index))
                 }
             } else {
+                // Touched, or with a letter wholly inside, or about a third inside.
                 let mean = values.reduce(0, +) / CGFloat(values.count)
-                if mean >= 0.35 { chosen.append(word) }
+                if strongest >= 1 || mean >= 0.35 { chosen.append(word) }
                 if strongest > (best?.score ?? 0) { best = (strongest, word) }
             }
         }
@@ -232,7 +261,7 @@ enum ScribbleGeometry {
     }
 
     private static func isIdeographic(_ text: NSString, _ range: NSRange) -> Bool {
-        guard range.length > 0, let scalar = text.substring(with: text.rangeOfComposedCharacterSequence(at: range.location)).unicodeScalars.first else { return false }
+        guard range.length > 0, range.location < text.length, let scalar = text.substring(with: text.rangeOfComposedCharacterSequence(at: range.location)).unicodeScalars.first else { return false }
         switch scalar.value {
         case 0x3040...0x30FF, 0x31F0...0x31FF, 0x3400...0x4DBF, 0x4E00...0x9FFF, 0xF900...0xFAFF, 0xFF66...0xFF9F, 0x20000...0x3134F:
             return true

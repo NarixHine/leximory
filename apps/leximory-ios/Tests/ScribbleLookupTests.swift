@@ -52,6 +52,33 @@ import LeximoryCore
         #expect(Self.quote(text, glyphs, Self.ellipse(around: CGRect(x: 40, y: 100, width: 20, height: 14), margin: 1)) == "quick")
     }
 
+    @Test func wordsTheTraceTouchesAreTakenWhole() {
+        let text = "The quick brown fox jumps"
+        let glyphs = Self.line(text)
+        // A hurried loop round "brown" whose right side runs through the "f" of "fox".
+        #expect(Self.quote(text, glyphs, Self.ellipse(around: CGRect(x: 100, y: 100, width: 62, height: 14), margin: 2)) == "brown fox")
+        // Its left side clips the "k" of "quick".
+        #expect(Self.quote(text, glyphs, Self.ellipse(around: CGRect(x: 88, y: 100, width: 62, height: 14), margin: 2)) == "quick brown")
+        // A strike through the first two letters, or one that runs on into the next word.
+        #expect(Self.quote(text, glyphs, (0...4).map { CGPoint(x: 101 + CGFloat($0) * 3.5, y: 107) }) == "brown")
+        #expect(Self.quote(text, glyphs, (0...13).map { CGPoint(x: 102 + CGFloat($0) * 5, y: 107) }) == "brown fox")
+    }
+
+    @Test func aLoopBrushingTheNextLineLeavesItOut() {
+        let text = "first line here\nsecond line here"
+        let first = Self.line("first line here", y: 100)
+        let second = Self.line("second line here", y: 82).map { Geometry.Glyph(index: $0.index + 16, bounds: $0.bounds) }
+        // Round "line" on the first line, sagging through the middle of the second line beneath it.
+        let loop = Self.ellipse(around: CGRect(x: 60, y: 92, width: 40, height: 24), margin: 2)
+        #expect(Self.quote(text, first + second, loop) == "line")
+        // Vertical writing: round two characters of one column, bulging into the next column's ink.
+        let japanese = "東京の庭で本を読む"
+        let column = (0..<5).map { Geometry.Glyph(index: $0, bounds: CGRect(x: 200, y: 200 - CGFloat($0) * 20, width: 20, height: 20)) }
+        let next = (0..<4).map { Geometry.Glyph(index: $0 + 5, bounds: CGRect(x: 175, y: 200 - CGFloat($0) * 20, width: 20, height: 20)) }
+        let around = Self.ellipse(around: CGRect(x: 192, y: 140, width: 28, height: 40), margin: 2)
+        #expect(Self.quote(japanese, column + next, around) == "の庭")
+    }
+
     @Test func aLineTakesTheWordsItStrikesOrUnderlines() {
         let text = "The quick brown fox jumps"
         let glyphs = Self.line(text)
