@@ -708,11 +708,15 @@ struct EbookScreen: View {
             if refreshed.data != book.data || refreshed.descriptor.format != book.descriptor.format {
                 let previousSaver = positionSaver
                 await previousSaver?.suspend()
+                // A new outline file has the same pages, so it reopens at the same spot.
+                let openingSpot = refreshed.descriptor.format == "pdf"
+                    ? await client.pdfReadingSpot(textID: article.id.rawValue, url: refreshed.descriptor.url, page: Int(refreshed.location ?? "") ?? 1)
+                    : nil
                 guard bookRequest == request, !Task.isCancelled else { previousSaver?.resume(); return }
                 notes?.deactivate(); notes = nil
                 reader.ready = false; loading = true; refreshingContent = true
                 reader.location = refreshed.location; reader.resumeLocation = nil; reader.format = refreshed.descriptor.format
-                reader.pdfOpeningSpot = nil; reader.pdfReadingSpot = nil
+                reader.pdfOpeningSpot = openingSpot; reader.pdfReadingSpot = nil
                 reader.bookmarks = refreshed.descriptor.bookmarks
                 if refreshed.descriptor.format == "pdf", refreshed.descriptor.pdfSourceVersion != nil, let store = client.notesStore {
                     notes = PDFNotesModel(book: refreshed, store: store, sync: sync)

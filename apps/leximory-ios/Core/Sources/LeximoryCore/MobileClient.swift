@@ -946,7 +946,7 @@ public struct MobileClient: Sendable {
     }
     /// A book kept with its notes carries the position from when it was kept; one recorded since wins.
     private func withPendingLocation(_ book: LocalEbook, textID: String) async -> LocalEbook {
-        guard let pending = await localStore?.pendingEbookLocation(textID: textID, source: Self.bookSource(book.descriptor.url)) else { return book }
+        guard let pending = await localStore?.lastEbookLocation(textID: textID, source: Self.bookSource(book.descriptor.url)) else { return book }
         return LocalEbook(descriptor: book.descriptor, data: book.data, location: pending)
     }
 }

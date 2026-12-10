@@ -71,6 +71,8 @@ struct ArticleEditorPage: View {
     @State private var controller = ArticleEditorController()
     @State private var saveFailed = false
     @State private var committing = false
+    @State private var edited = false
+    @State private var confirmingDiscard = false
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         Group {
@@ -79,7 +81,7 @@ struct ArticleEditorPage: View {
                     Button("重新打开正文") { controller = ArticleEditorController() }
                 }
             } else {
-                ArticleEditorSurface(content: content, language: language, controller: controller, disabled: committing)
+                ArticleEditorSurface(content: content, language: language, controller: controller, disabled: committing) { edited = $0 != content }
                     .id(ObjectIdentifier(controller))
             }
         }
@@ -87,8 +89,14 @@ struct ArticleEditorPage: View {
             .background(LeximoryPalette.paper)
             .navigationTitle("编辑全文").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if controller.failed {
-                    ToolbarItem(placement: .cancellationAction) { Button("返回") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    LeximorySheetCloseButton("取消") { if edited { confirmingDiscard = true } else { dismiss() } }
+                        .disabled(committing)
+                        .accessibilityIdentifier("article-editor-cancel")
+                        .confirmationDialog("放弃对全文的修改？", isPresented: $confirmingDiscard, titleVisibility: .visible) {
+                            Button("放弃修改", role: .destructive) { dismiss() }
+                            Button("继续编辑", role: .cancel) { }
+                        }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     LeximorySheetConfirmButton("应用", busy: committing, action: apply)

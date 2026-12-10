@@ -86,7 +86,7 @@ struct LocalReadingStoreTests {
         try await online.synchronizeEbookPosition(textID: "book")
         #expect(await transport.saved == [exit])
         #expect(await reopened.value(EbookDescriptor.self, for: "ebook/book")?.location == exit)
-        #expect(await reopened.data(for: "ebook-position/book") == nil, "A confirmed position must leave no pending checkpoint")
+        #expect(await reopened.pendingEbookLocation(textID: "book", source: MobileClient.bookSource(url)) == nil, "A confirmed position must leave no pending checkpoint")
     }
     @Test func pdfPositionSurvivesRelaunchAndReplacesTheServerPositionOnceConfirmed() async throws {
         let root = try root(); defer { try? FileManager.default.removeItem(at: root) }
@@ -121,7 +121,58 @@ struct LocalReadingStoreTests {
         try await offline.synchronizeEbookPosition(textID: "book")
         #expect(await transport.saved == ["37"])
         #expect(await reopened.value(EbookDescriptor.self, for: "ebook/book")?.location == "37")
-        #expect(await reopened.data(for: "ebook-position/book") == nil, "A confirmed position must leave no pending checkpoint")
+        #expect(await reopened.pendingEbookLocation(textID: "book", source: MobileClient.bookSource(url)) == nil, "A confirmed position must leave no pending checkpoint")
+    }
+    @Test func pdfPositionCarriesOverAnOutlineSaveAndOutlivesConfirmation() async throws {
+        let root = try root(); defer { try? FileManager.default.removeItem(at: root) }
+        let store = try LocalReadingStore(root: root, origin: origin, accountID: "first")
+        let text = CatalogText(id: "book", libraryId: "library", title: "Book", topics: [], emoji: nil, createdAt: nil, format: "ebook")
+        let library = CatalogLibrary(id: "library", name: "Books", language: "en", owned: true, archived: false, shadow: false)
+        let source = origin.appending(path: "book.pdf").appending(queryItems: [.init(name: "v", value: "one")])
+        let outlined = origin.appending(path: "pdf-outlines/book/one/rev.pdf").appending(queryItems: [.init(name: "v", value: "one:r2"), .init(name: "token", value: "a")])
+        let transport = PositionTransport()
+        let client = MobileClient(baseURL: origin, transport: transport, token: { _ in "test" }, localStore: store)
+        await store.save(EbookDescriptor(text: text, library: library, url: source, format: "pdf",
+                                        expiresAt: .distantFuture, location: "4", bookmarks: []), for: "ebook/book")
+        await client.recordEbookPosition(textID: "book", url: source, location: "12")
+        let spot = PDFReadingSpot(page: 12, x: 0.4, y: 0.6)
+        await client.recordPDFReadingSpot(textID: "book", url: source, spot: spot)
+
+        // Saving an outline republishes the file under a new URL with the same pages.
+        await store.save(EbookDescriptor(text: text, library: library, url: outlined, format: "pdf",
+                                        expiresAt: .distantFuture, location: "4", bookmarks: [], outlineRevision: "r2"), for: "ebook/book")
+        let descriptor = try #require(await store.value(EbookDescriptor.self, for: "ebook/book"))
+        #expect(await store.ebookLocation(descriptor, textID: "book") == "12")
+        #expect(await client.pdfReadingSpot(textID: "book", url: outlined, page: 12) == spot)
+        // A reader opened before the save still records against the URL it opened.
+        await client.recordEbookPosition(textID: "book", url: source, location: "13")
+        #expect(await store.ebookLocation(descriptor, textID: "book") == "13")
+
+        try await client.synchronizeEbookPosition(textID: "book")
+        #expect(await transport.saved == ["13"])
+        #expect(await store.pendingEbookLocation(textID: "book", source: MobileClient.bookSource(outlined)) == nil)
+        // A copy kept with the PDF notes carries an older position; the confirmed one still wins.
+        #expect(await store.lastEbookLocation(textID: "book", source: MobileClient.bookSource(outlined)) == "13")
+        #expect(await store.lastEbookLocation(textID: "book", source: MobileClient.bookSource(origin.appending(path: "book.pdf").appending(queryItems: [.init(name: "v", value: "two")]))) == nil)
+    }
+    @Test func evictedPDFReopensFromItsNotesCopyAtTheConfirmedPosition() async throws {
+        let root = try root(); defer { try? FileManager.default.removeItem(at: root) }
+        let store = try LocalReadingStore(root: root.appending(path: "cache"), origin: origin, accountID: "first")
+        let notes = try PDFNotesStore(root: root.appending(path: "notes"), origin: origin, accountID: "first")
+        let text = CatalogText(id: "book", libraryId: "library", title: "Book", topics: [], emoji: nil, createdAt: nil, format: "ebook")
+        let library = CatalogLibrary(id: "library", name: "Books", language: "en", owned: true, archived: false, shadow: false)
+        let url = origin.appending(path: "book.pdf").appending(queryItems: [.init(name: "v", value: "one")])
+        let descriptor = EbookDescriptor(text: text, library: library, url: url, format: "pdf",
+                                         expiresAt: .distantFuture, location: "4", bookmarks: [], sourceVersion: "one")
+        await store.save(descriptor, for: "ebook/book")
+        try await notes.retain(LocalEbook(descriptor: descriptor, data: Data("%PDF".utf8), location: "4"))
+        let transport = PositionTransport()
+        let client = MobileClient(baseURL: origin, transport: transport, token: { _ in "test" }, localStore: store, notesStore: notes)
+        await client.recordEbookPosition(textID: "book", url: url, location: "20")
+        try await client.synchronizeEbookPosition(textID: "book")
+        #expect(await transport.saved == ["20"])
+        // The book's file is not in the cache, so it opens from the copy kept with its notes.
+        #expect(await client.cachedEbook(textID: "book")?.location == "20", "The notes copy must not reopen at the page it was kept on")
     }
     @Test func positionFromAnotherEditionIsNeitherRestoredNorSent() async throws {
         let root = try root(); defer { try? FileManager.default.removeItem(at: root) }
