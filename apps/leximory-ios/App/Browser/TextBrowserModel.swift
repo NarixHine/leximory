@@ -66,15 +66,22 @@ struct BrowserSelection: Decodable {
 }
 
 final class BrowserWebView: WKWebView {
-    var lookup: ((BrowserSelection) -> Void)?
+    /// Opens 猫忆查 for selected or traced words; false when the page cannot take a lookup now.
+    var lookup: ((BrowserSelection) -> Bool)?
     var search: ((String) -> Void)?
+    /// 圈选查词, when Apple Pencil traces words on the page.
+    var scribble: WebScribbleLookup?
     private var selectionRequest = UUID()
-    func invalidateSelection() { selectionRequest = UUID(); ReadingGlassMenu.dismiss(from: self) }
-    private static let world = WKContentWorld.world(name: "LeximoryBrowserSelection")
-    static let selectionScript = """
-        const selection = window.getSelection();
-        if (!selection || selection.isCollapsed || !selection.rangeCount) return null;
-        const range = selection.getRangeAt(0);
+    func invalidateSelection() {
+        selectionRequest = UUID()
+        ReadingGlassMenu.dismiss(from: self)
+        scribble?.cancel()
+    }
+    static let world = WKContentWorld.world(name: "LeximoryBrowserSelection")
+    /// Defines `leximoryContext(range)`: the quote and surrounding text of a range of readable
+    /// webpage text, or null.
+    static let contextFunction = """
+        function leximoryContext(range) {
         const element = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
         if (!element || element.closest('input,textarea,[contenteditable]:not([contenteditable="false"]),script,style')) return null;
         const excluded = 'rt,rp,script,style,input,textarea,[contenteditable]:not([contenteditable="false"])';
@@ -122,7 +129,19 @@ final class BrowserWebView: WKWebView {
         const leading = read(range.startContainer, range.startOffset, false, 1200).text;
         const trailing = read(range.endContainer, range.endOffset, true, 1200).text;
         return {quote, context: leading + quote + trailing, offset: leading.length, url: location.href};
+        }
         """
+    static let selectionScript = contextFunction + """
+
+        const selection = window.getSelection();
+        if (!selection || selection.isCollapsed || !selection.rangeCount) return null;
+        return leximoryContext(selection.getRangeAt(0));
+        """
+
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        scribble?.configureNavigation()
+        return super.hitTest(point, with: event)
+    }
 
     override func buildMenu(with builder: UIMenuBuilder) {
         super.buildMenu(with: builder)
@@ -139,11 +158,11 @@ final class BrowserWebView: WKWebView {
         }
         let action = UIAction(title: ReadingSelectionMenu.lookupTitle, image: ReadingSelectionMenu.lookupImage) { [weak self] _ in
             guard let self, selectionRequest == request else { return }
-            if let capturedSelection { lookup?(capturedSelection) }
+            if let capturedSelection { _ = lookup?(capturedSelection) }
             else {
                 capture { [weak self] selection in
                     guard let self, self.selectionRequest == request, let selection else { return }
-                    self.lookup?(selection)
+                    _ = self.lookup?(selection)
                 }
             }
         }
@@ -263,6 +282,15 @@ final class BrowserWebView: WKWebView {
         // No app credentials or native message handlers are exposed to websites.
         web = BrowserWebView(frame: .zero, configuration: configuration)
         super.init()
+        if ScribbleLookupPreference.isSupported {
+            let scribble = WebScribbleLookup.webpage(web)
+            scribble.prepare = { [weak web] in
+                guard let web else { return }
+                ReadingGlassMenu.dismiss(from: web)
+                Task { _ = try? await web.callAsyncJavaScript("getSelection()?.removeAllRanges()", arguments: [:], in: nil, contentWorld: BrowserWebView.world) }
+            }
+            web.scribble = scribble
+        }
         web.search = { [weak self] query in self?.search(query) }
         web.customUserAgent = Self.safariUserAgent(idiom: UIDevice.current.userInterfaceIdiom)
         web.navigationDelegate = self

@@ -113,6 +113,8 @@ struct ReadingTextView: UIViewRepresentable {
     var sync: NativeSync? = nil
     var readOnly = false
     var resourceActive = true
+    /// Whether 猫忆查 is explaining words; traced words keep their mark until it closes.
+    var lookupOpen = false
     var articleAudio: ArticleAudioButton? = nil
     @Environment(\.browserWorkspace) private var workspace
     @Environment(\.scenePhase) private var scenePhase
@@ -160,6 +162,15 @@ struct ReadingTextView: UIViewRepresentable {
             }
         }
         view.linkTextAttributes = [.foregroundColor: UIColor(LeximoryPalette.sage), .underlineStyle: NSUnderlineStyle.single.rawValue]
+        if ScribbleLookupPreference.isSupported {
+            let scribble = TextScribbleLookup(view: view)
+            scribble.willBegin = { [weak coordinator = context.coordinator] in coordinator?.dismissAnnotation() }
+            scribble.onCapture = { [weak coordinator = context.coordinator, weak view] range in
+                guard let coordinator, let view else { return false }
+                return coordinator.lookUp(range, in: view)
+            }
+            view.scribble = scribble
+        }
         return view
     }
     func updateUIView(_ view: RubyTextView, context: Context) {
@@ -173,6 +184,8 @@ struct ReadingTextView: UIViewRepresentable {
             view.invalidateHeaderSize()
         }
         if !resourceActive { coordinator.dismissAnnotation(animated: false) }
+        if coordinator.lookupWasOpen, !lookupOpen { view.scribble?.endLookup() }
+        coordinator.lookupWasOpen = lookupOpen
         if view.learningReadOnly != readOnly {
             view.learningReadOnly = readOnly
             UIMenuSystem.context.setNeedsRebuild()
@@ -233,6 +246,7 @@ struct ReadingTextView: UIViewRepresentable {
         coordinator.imageTasks.values.forEach { $0.cancel() }
         coordinator.popover?.afterDismiss = nil
         coordinator.popover?.dismiss(animated: false)
+        view.scribble?.tearDown()
         view.openAnnotation = nil
         view.delegate = nil
     }
@@ -258,6 +272,7 @@ struct ReadingTextView: UIViewRepresentable {
         var header: UIHostingController<ArticleReadingHeader>?
         weak var popover: AnnotationPopoverController?
         private var popoverOffset: CGPoint?
+        var lookupWasOpen = false
         init(_ parent: ReadingTextView) {
             self.parent = parent
             layout = ReaderLayout(document: parent.document, openingTitleInHeader: parent.article?.title, showsNotices: false)
@@ -366,6 +381,22 @@ struct ReadingTextView: UIViewRepresentable {
         }
         private func rect(_ range: NSRange, in view: UITextView) -> CGRect {
             view.presentationRect(for: range)
+        }
+        /// Words traced with Apple Pencil, looked up as if selected and 猫忆查 chosen. Offline, the
+        /// selection menu's other actions answer instead.
+        func lookUp(_ range: NSRange, in view: RubyTextView) -> Bool {
+            guard let selection = try? layout.selection(range, document: parent.document, textID: parent.textID) else { return false }
+            guard parent.readOnly else {
+                parent.onDefine(selection, nil, rect(range, in: view))
+                return true
+            }
+            let anchor = view.boundingRect(for: range)
+            let search = parent.workspace.map { workspace in { [weak workspace] (query: String) -> Void in workspace?.search(query) } }
+            ReadingGlassMenu.present(from: view, rect: anchor,
+                elements: ReadingSelectionMenu.capturedActions(quote: selection.text, source: view, rect: anchor, search: search)) { [weak view] in
+                view?.scribble?.endLookup()
+            }
+            return true
         }
     }
 }
@@ -538,6 +569,12 @@ struct ReadingTextView: UIViewRepresentable {
         CATransaction.commit()
     }
     var learningReadOnly = false
+    /// 圈选查词, when Apple Pencil traces words in the article.
+    var scribble: TextScribbleLookup?
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        scribble?.configureNavigation()
+        return super.hitTest(point, with: event)
+    }
     override func buildMenu(with builder: UIMenuBuilder) {
         super.buildMenu(with: builder)
         ReadingSelectionMenu.removeUnrelatedActions(from: builder)

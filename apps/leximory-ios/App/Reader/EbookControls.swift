@@ -160,22 +160,7 @@ struct EbookThemePicker: View {
     }
     /// The system dictionary for a captured selection, presented from the view that holds it.
     static func dictionaryAction(for selection: EbookSelection, source: UIView) -> UIAction {
-        UIAction(title: "辞典", image: ReadingSelectionMenu.dictionaryImage) { [weak source] _ in
-            guard let source, !selection.quote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-            var responder: UIResponder? = source
-            while let current = responder {
-                if let controller = current as? UIViewController {
-                    guard controller.presentedViewController == nil else { return }
-                    let dictionary = UIReferenceLibraryViewController(term: selection.quote)
-                    dictionary.view.accessibilityIdentifier = "ebook-dictionary"
-                    dictionary.popoverPresentationController?.sourceView = source
-                    dictionary.popoverPresentationController?.sourceRect = source.convert(selection.rect, from: nil)
-                    controller.present(dictionary, animated: true)
-                    return
-                }
-                responder = current.next
-            }
-        }
+        ReadingSelectionMenu.dictionaryAction(term: selection.quote, source: source, rect: source.convert(selection.rect, from: nil))
     }
     fileprivate static func searchAction(reader: EbookReaderState) -> UIAction {
         let selected = reader.selection ?? reader.menuSelection
@@ -188,6 +173,12 @@ struct EbookThemePicker: View {
 
 final class LearningWebView: WKWebView, @MainActor UIEditMenuInteractionDelegate {
     var reader: EbookReaderState?
+    /// 圈选查词, when Apple Pencil traces words on the page.
+    var scribble: WebScribbleLookup?
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        scribble?.configureNavigation()
+        return super.hitTest(point, with: event)
+    }
     private lazy var highlightMenu = UIEditMenuInteraction(delegate: self)
     private var activeHighlight: (id: UUID, selection: EbookSelection, rect: CGRect)?
     private var selectionMenuTask: Task<Void, Never>?
@@ -1092,6 +1083,8 @@ struct PageTurnSpring {
     }
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         guard let web else { return false }
+        // Apple Pencil traces words; fingers turn the page.
+        if touch.type == .pencil, (web as? LearningWebView)?.scribble?.armed(at: nil) == true { return false }
         return touch.location(in: web).x > 24
     }
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {

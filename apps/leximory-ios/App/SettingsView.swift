@@ -27,7 +27,7 @@ struct SettingsView: View {
     @State private var confirmsClearing = false
     @State private var clearing = false
     @AppStorage("browser.searchEngine") private var searchEngine = BrowserSearchEngine.bing
-    @AppStorage(PDFScribblePreference.key) private var scribbleLookup = true
+    @AppStorage(ScribbleLookupPreference.key) private var scribbleLookup = true
     /// A 网页广告拦截 choice still compiling its rules; the switches show it meanwhile.
     @State private var adBlockingChoice: BrowserBlockingPreferences?
     /// The 网页广告拦截 switch changed last, and whether that change failed, for its note.
@@ -59,7 +59,7 @@ struct SettingsView: View {
                 accountSection
                 if signedIn, let details = account.details { membership(details) }
                 learning
-                if PDFScribblePreference.isSupported { scribble }
+                if ScribbleLookupPreference.isSupported { scribble }
                 browser
                 if workspace != nil {
                     Section {
@@ -206,7 +206,8 @@ struct SettingsView: View {
         }
     }
 
-    /// A small Apple Pencil assist for every iPad reader, with its explanation as the group's footer.
+    /// A small Apple Pencil assist for every iPad reader, wherever there is text to read, with its
+    /// explanation as the group's footer.
     private var scribble: some View {
         Section {
             Toggle(isOn: $scribbleLookup) {
@@ -214,7 +215,7 @@ struct SettingsView: View {
             }
             .accessibilityIdentifier("settings-scribble-lookup")
         } footer: {
-            Text("阅读 PDF 时，用 Apple Pencil 圈出字词即可查询，手指照常滚动。")
+            Text("用 Apple Pencil 圈出文章、电子书或网页中的字词即可查询，手指照常翻阅。")
                 .interfaceFont(.footnote).foregroundStyle(.secondary)
         }
     }

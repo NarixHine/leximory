@@ -86,7 +86,7 @@ struct ReaderScreen: View {
             case .loaded(let snapshot):
                 ReadingTextView(document: snapshot.document, article: snapshot.header,
                     language: language, textID: article.id, jumpToEnd: jumpToEnd,
-                    bottomObstruction: browserChromeHeight + (playback.textID == article.id ? playbackHeight + 24 : 0), localStore: client?.localStore, client: client, sync: sync, readOnly: !online, resourceActive: resourceActive,
+                    bottomObstruction: browserChromeHeight + (playback.textID == article.id ? playbackHeight + 24 : 0), localStore: client?.localStore, client: client, sync: sync, readOnly: !online, resourceActive: resourceActive, lookupOpen: definition != nil,
                     articleAudio: ArticleAudioButton(textID: article.id, title: currentArticle.title, online: online, model: audio, playback: playback),
                     onTitleVisibilityChange: { titlePastViewport = !$0 }, onDefine: { selection, embedded, _ in
                         definition = DefinitionPresentation(source: .article(selection), definition: embedded, sourceTitle: article.title)

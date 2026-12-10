@@ -3,85 +3,7 @@ import UIKit
 import PDFKit
 @testable import Leximory
 
-@Suite struct PDFScribbleGeometryTests {
-    typealias Geometry = PDFScribbleGeometry
-
-    /// One line of 10 × 14 pt cells starting at x = 0, baseline cell bottom at y = 100 (page space, y up).
-    static func line(_ text: String, y: CGFloat = 100, width: CGFloat = 10, height: CGFloat = 14) -> [Geometry.Glyph] {
-        (text as NSString).length == 0 ? [] : (0..<(text as NSString).length).map {
-            Geometry.Glyph(index: $0, bounds: CGRect(x: CGFloat($0) * width, y: y, width: width, height: height))
-        }
-    }
-
-    static func ellipse(around rect: CGRect, margin: CGFloat = 4, turns: Double = 1, start: Double = 0) -> [CGPoint] {
-        let rx = rect.width / 2 + margin, ry = rect.height / 2 + margin
-        return (0...Int(48 * turns)).map { step in
-            let angle = start + Double(step) / 48 * 2 * .pi
-            return CGPoint(x: rect.midX + rx * cos(angle), y: rect.midY + ry * sin(angle))
-        }
-    }
-
-    static func quote(_ text: String, _ glyphs: [Geometry.Glyph], _ trace: [CGPoint]) -> String? {
-        Geometry.capture(text: text as NSString, glyphs: glyphs, trace: trace).map { (text as NSString).substring(with: $0) }
-    }
-
-    @Test func circlesAndLoopsReadAsAreas() {
-        #expect(Geometry.shape(of: Self.ellipse(around: CGRect(x: 0, y: 0, width: 60, height: 20))) == .loop)
-        // A long, thin loop around a single line.
-        #expect(Geometry.shape(of: Self.ellipse(around: CGRect(x: 0, y: 0, width: 600, height: 14), margin: 2)) == .loop)
-        // A loop left open, like a C.
-        #expect(Geometry.shape(of: Array(Self.ellipse(around: CGRect(x: 0, y: 0, width: 60, height: 30)).prefix(36))) == .loop)
-        // Lines, including a wavering underline.
-        #expect(Geometry.shape(of: (0...40).map { CGPoint(x: CGFloat($0) * 5, y: 0) }) == .stroke)
-        #expect(Geometry.shape(of: (0...40).map { CGPoint(x: CGFloat($0) * 5, y: $0 % 2 == 0 ? 0 : 1.5) }) == .stroke)
-    }
-
-    @Test func aLoopTakesTheWholeWordsItSurrounds() {
-        let text = "The quick brown fox jumps"
-        let glyphs = Self.line(text)
-        let brown = CGRect(x: 100, y: 100, width: 50, height: 14)
-        #expect(Self.quote(text, glyphs, Self.ellipse(around: brown)) == "brown")
-        // Sloppy: misses the last letter, grazes the space before.
-        #expect(Self.quote(text, glyphs, Self.ellipse(around: CGRect(x: 96, y: 100, width: 42, height: 14), margin: 2)) == "brown")
-        // Two words, starting the loop anywhere and going round twice.
-        let phrase = CGRect(x: 100, y: 100, width: 90, height: 14)
-        #expect(Self.quote(text, glyphs, Self.ellipse(around: phrase, turns: 2, start: 2)) == "brown fox")
-        // A third of a long word is enough to mean the word.
-        #expect(Self.quote(text, glyphs, Self.ellipse(around: CGRect(x: 40, y: 100, width: 20, height: 14), margin: 1)) == "quick")
-    }
-
-    @Test func aLineTakesTheWordsItStrikesOrUnderlines() {
-        let text = "The quick brown fox jumps"
-        let glyphs = Self.line(text)
-        let underline = (0...20).map { CGPoint(x: 40 + CGFloat($0) * 5.5, y: 96) }
-        #expect(Self.quote(text, glyphs, underline) == "quick brown")
-        let strike = (0...10).map { CGPoint(x: 202 + CGFloat($0) * 4, y: 107) }
-        #expect(Self.quote(text, glyphs, strike) == "jumps")
-    }
-
-    @Test func anUnderlineDoesNotReachTheNextLine() {
-        let text = "first line\nsecond line"
-        let first = Self.line("first line", y: 100)
-        let second = Self.line("second line", y: 83).map { Geometry.Glyph(index: $0.index + 11, bounds: $0.bounds) }
-        // Beneath "first", well above the second line's middle.
-        let underline = (0...10).map { CGPoint(x: CGFloat($0) * 5, y: 97) }
-        #expect(Self.quote(text, first + second, underline) == "first")
-    }
-
-    @Test func ideographsAreTakenAsDrawn() {
-        let text = "我们今天学习语块的用法"
-        let glyphs = Self.line(text, width: 14)
-        // 学习语块 spans characters 4 through 7.
-        let chunk = CGRect(x: 56, y: 100, width: 56, height: 14)
-        #expect(Self.quote(text, glyphs, Self.ellipse(around: chunk, margin: 3)) == "学习语块")
-    }
-
-    @Test func aTraceAwayFromTextFindsNothing() {
-        let text = "The quick brown fox"
-        #expect(Self.quote(text, Self.line(text), Self.ellipse(around: CGRect(x: 40, y: 300, width: 40, height: 20))) == nil)
-        #expect(Self.quote(text, [], Self.ellipse(around: CGRect(x: 40, y: 100, width: 40, height: 20))) == nil)
-    }
-
+@Suite struct PDFPageFilterTests {
     @Test func compensationRoundTripsThroughTheDarkPageFilter() {
         // What the trace's paw paints in dark appearance: the 猫忆查 surface, its glyph and paper.
         let dark = UITraitCollection(userInterfaceStyle: .dark)
@@ -117,7 +39,7 @@ import PDFKit
             let range = text.range(of: word)
             let selection = try #require(page.selection(for: range))
             let bounds = pdf.convert(selection.bounds(for: page), from: page)
-            return PDFScribbleGeometryTests.ellipse(around: bounds, margin: margin)
+            return ScribbleGeometryTests.ellipse(around: bounds, margin: margin)
         }
     }
 
@@ -203,7 +125,7 @@ import PDFKit
     @Test func aTraceThatFindsNothingLeavesThePageAsItWas() async throws {
         let harness = try harness()
         defer { harness.close() }
-        let margin = PDFScribbleGeometryTests.ellipse(around: CGRect(x: 120, y: 420, width: 80, height: 40))
+        let margin = ScribbleGeometryTests.ellipse(around: CGRect(x: 120, y: 420, width: 80, height: 40))
         #expect(!trace(margin, with: harness.scribble))
         #expect(harness.reader.selectionAction == nil)
         #expect(harness.pdf.currentSelection == nil)
@@ -217,21 +139,21 @@ import PDFKit
         let points = try harness.loop(around: "flows")
         harness.scribble.begin(points)
         harness.scribble.extend(points, force: true)
-        let trace = try #require(harness.pdf.subviews.compactMap { $0 as? PDFScribbleTraceView }.first)
+        let trace = try #require(harness.pdf.subviews.compactMap { $0 as? ScribbleTraceView }.first)
         #expect(!trace.isUserInteractionEnabled)
         let lasso = try #require(trace.layer.sublayers?.compactMap { $0 as? CAShapeLayer }.first { $0.lineDashPattern != nil })
         #expect(lasso.lineDashPattern?.count == 2)
         #expect(lasso.lineCap == .round)
         harness.scribble.finish(points)
-        for _ in 0..<40 where harness.pdf.subviews.contains(where: { $0 is PDFScribbleTraceView }) {
+        for _ in 0..<40 where harness.pdf.subviews.contains(where: { $0 is ScribbleTraceView }) {
             try await Task.sleep(for: .milliseconds(50))
         }
-        #expect(!harness.pdf.subviews.contains { $0 is PDFScribbleTraceView })
+        #expect(!harness.pdf.subviews.contains { $0 is ScribbleTraceView })
     }
 
     @Test func pencilScrollsOnlyWhereItCannotTrace() throws {
         let harness = try harness()
-        defer { harness.close(); UserDefaults.standard.removeObject(forKey: PDFScribblePreference.key) }
+        defer { harness.close(); UserDefaults.standard.removeObject(forKey: ScribbleLookupPreference.key) }
         let pencil = NSNumber(value: UITouch.TouchType.pencil.rawValue)
         func pan() throws -> UIPanGestureRecognizer {
             var view = harness.pdf.documentView?.superview
@@ -239,14 +161,14 @@ import PDFKit
             return try #require((view as? UIScrollView)?.panGestureRecognizer)
         }
         let point = harness.pdf.convert(CGPoint(x: 60, y: 510), from: harness.page)
-        UserDefaults.standard.set(true, forKey: PDFScribblePreference.key)
+        UserDefaults.standard.set(true, forKey: ScribbleLookupPreference.key)
         harness.pdf.configureNavigation(at: point)
         let supported = UIDevice.current.userInterfaceIdiom == .pad
         #expect(try pan().allowedTouchTypes.contains(pencil) == !supported)
         harness.reader.drawingEnabled = true
         #expect(!harness.scribble.armed(at: point))
         harness.reader.drawingEnabled = false
-        UserDefaults.standard.set(false, forKey: PDFScribblePreference.key)
+        UserDefaults.standard.set(false, forKey: ScribbleLookupPreference.key)
         #expect(!harness.scribble.armed(at: point))
         harness.pdf.configureNavigation(at: point)
         #expect(try pan().allowedTouchTypes.contains(pencil))

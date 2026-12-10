@@ -1,6 +1,6 @@
 # PDF handwriting
 
-The iOS PDF reader uses PencilKit page overlays with the native tool picker. The pencil button enters handwriting mode; the checkmark returns to reading mode for text selection, lookup, and quote bookmarks. Notes remain visible in reading mode. Handwriting remains editable offline, independently of network-only learning actions. In reading mode on iPad, Apple Pencil traces words for 猫忆查 instead of writing; those traces are never stored, and handwriting mode turns them off. See 圈选查词 in [Reading and ebooks](design/reading.md).
+The iOS PDF reader uses PencilKit page overlays with the native tool picker. The pencil button enters handwriting mode; the checkmark returns to reading mode for text selection, lookup, and quote bookmarks. Notes remain visible in reading mode. Handwriting remains editable offline, independently of network-only learning actions. In reading mode on iPad, Apple Pencil traces words for 猫忆查 (圈选查词, shared with articles, EPUBs and webpages) instead of writing; those traces are never stored, and handwriting mode turns them off. See 圈选查词 in [Reading and ebooks](design/reading.md).
 
 The original PDF is never rewritten. Each page stores an editable PencilKit archive. An encoded empty drawing is a normal update, so erased strokes do not return after synchronization. The canvas and tool picker both cap PencilKit content at version 4, available on the app's iOS 26 minimum.
 

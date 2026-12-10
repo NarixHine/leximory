@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' blob:; img-src blob: data: file:; font-src file: data: blob:; frame-src blob:; connect-src blob: file:;">
 <style>html,body{height:100%;margin:0;background:#fff;color:#192024}body{box-sizing:border-box;padding:56px 0 24px;overflow:hidden;position:fixed;inset:0}#book{height:100%;width:min(calc(100% - 88px),616px);margin:0 auto}body[data-writing="vertical-rl"] #book{width:min(calc(100% - 88px),1100px)}body:not([data-writing="vertical-rl"]) #book{width:min(calc(100% - 88px),var(--leximory-frame,616px))}@media(max-width:759px){body:not([data-writing="vertical-rl"]) #book{width:min(calc(100% - 40px),var(--leximory-frame,560px))}}iframe{border:0}</style>
-<script src="jszip.min.js"></script><script src="epub.min.js"></script></head>
+<script src="jszip.min.js"></script><script src="epub.min.js"></script><script src="reading-scribble.js"></script></head>
 <body><div id="book"></div><script>
 let book, rendition, ready = false, currentTheme, pageTurn, reportLocation, pendingTheme, bookmarkQuotes = [], reflowing = false, resizeAnchor = null, reportedViewport;
 const send = (kind, payload = {}) => window.webkit.messageHandlers.reader.postMessage({kind,...payload});
@@ -407,6 +407,27 @@ window.readerTapHighlight = (fractionX, fractionY) => {
 };
 window.readerTapMarkedText = (fractionX, fractionY) =>
   window.readerTapAnnotation?.(fractionX, fractionY) || window.readerTapHighlight(fractionX, fractionY);
+// 圈选查词: the characters on the visible page, in the web view's coordinates.
+window.readerScribbleSnapshot = () => {
+  if (!ready || reflowing || pageTurn || !window.leximoryScribble) return null;
+  const viewport = rendition.manager.container.getBoundingClientRect();
+  const clip = {left: viewport.left, top: viewport.top, right: viewport.right, bottom: viewport.bottom};
+  return leximoryScribble.snapshot(rendition.manager.visible().map(view => {
+    const frame = view.iframe.getBoundingClientRect();
+    return {doc: view.contents.document, dx: frame.left, dy: frame.top, clip};
+  }));
+};
+// The traced characters as a selection report, without touching the reader's selection.
+window.readerScribbleSelection = (start, end) => {
+  const range = window.leximoryScribble?.range(start, end);
+  if (!range) return null;
+  const view = rendition.manager.visible().find(view => view.contents.document === range.startContainer.ownerDocument);
+  const context = view && selectionContext(range);
+  if (!context) return null;
+  const bounds = range.getBoundingClientRect(), frame = view.iframe.getBoundingClientRect();
+  return {...context, location: view.contents.cfiFromRange(range, bookmarkIgnoreClass),
+    rect: {x: bounds.x + frame.x, y: bounds.y + frame.y, width: bounds.width, height: bounds.height}};
+};
 function pageKey(event) {
   if (!ready || pageTurn || event.defaultPrevented || event.repeat || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
   if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;

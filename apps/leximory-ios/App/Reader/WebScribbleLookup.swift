@@ -1,0 +1,163 @@
+import UIKit
+import WebKit
+import os
+
+/// 圈选查词 on web text: EPUB pages and webpages. When a trace begins, the page measures its visible
+/// characters once (`reading-scribble.js`); the trace is then read natively, as on a PDF or an
+/// article, and only the final words go back to the page to become a selection with its context.
+@MainActor final class WebScribbleLookup: ScribbleLookup {
+    private struct Snapshot {
+        let text: NSString
+        let glyphs: [ScribbleGeometry.Glyph]
+    }
+
+    private weak var web: WKWebView?
+    private let navigation: ScribbleNavigation
+    private let ready: () -> Bool
+    private let measure: (WKWebView) async -> Any?
+    private let open: (WebScribbleLookup, WKWebView, NSRange) async -> Bool
+    /// Clears what the page had selected or open when a trace begins.
+    var prepare: (() -> Void)?
+    private var snapshot: Snapshot?
+    private var generation = 0
+    private var zoom: NSKeyValueObservation?
+
+    private init(web: WKWebView, ready: @escaping () -> Bool, measure: @escaping (WKWebView) async -> Any?,
+                 open: @escaping (WebScribbleLookup, WKWebView, NSRange) async -> Bool) {
+        self.web = web
+        self.ready = ready
+        self.measure = measure
+        self.open = open
+        navigation = ScribbleNavigation(web.scrollView)
+        super.init(host: web)
+        // The mark is drawn at the zoom it was measured at.
+        zoom = web.scrollView.observe(\.zoomScale, options: [.old, .new]) { [weak self] _, change in
+            // WebKit sets the zoom again during layout; only a real change moves the words.
+            guard let old = change.oldValue, let new = change.newValue, abs(old - new) > 0.001 else { return }
+            Task { @MainActor in self?.endLookup() }
+        }
+    }
+
+    override func armed(at point: CGPoint?) -> Bool { ScribbleLookupPreference.isEnabled && ready() }
+
+    /// Called as touches arrive, so the page's pan knows whether the Pencil is its to take.
+    func configureNavigation() { navigation.update(tracing: armed(at: nil)) }
+
+    /// The page moved on under the mark, as when an EPUB turns its page.
+    func pageMoved() { endLookup() }
+
+    override func setScrollingSuspended(_ suspended: Bool) { navigation.suspend(suspended) }
+
+    override func tearDown() {
+        generation += 1
+        zoom = nil
+        super.tearDown()
+    }
+
+    override func traceWillBegin() {
+        prepare?()
+        snapshot = nil
+        generation += 1
+        let current = generation
+        Task { [weak self] in
+            guard let self, let web = self.web else { return }
+            let value = await self.measure(web)
+            guard current == self.generation, let web = self.web else { return }
+            self.snapshot = Self.snapshot(from: value, in: web)
+            self.captureBecameReady()
+        }
+    }
+
+    override var canCapture: Bool { snapshot != nil }
+
+    override func capture(_ points: [CGPoint]) -> Capture? {
+        guard let snapshot, points.count >= 2,
+              let range = ScribbleGeometry.capture(text: snapshot.text, glyphs: snapshot.glyphs, trace: points, yDown: true) else { return nil }
+        return Capture(range: range, rects: ScribbleGeometry.lineRects(snapshot.glyphs, in: range))
+    }
+
+    override func markSurface() -> (layer: CALayer, convert: (CGRect) -> CGRect, unit: CGFloat)? {
+        // The scroll view's layer is in content coordinates, so the mark scrolls with the page.
+        guard let web else { return nil }
+        let scroll = web.scrollView
+        return (scroll.layer, { [weak web, weak scroll] rect in
+            guard let web, let scroll else { return rect }
+            return web.convert(rect, to: scroll)
+        }, 1)
+    }
+
+    override func lookUp(_ capture: Capture, at point: CGPoint) -> Bool {
+        guard let web else { return false }
+        let current = generation
+        Task { [weak self] in
+            guard let self else { return }
+            let opened = await self.open(self, web, capture.range)
+            if !opened, current == self.generation { self.endLookup() }
+        }
+        return true
+    }
+
+    /// The page's measurements in the web view's coordinates. Pages report document coordinates,
+    /// which the scroll view's content scales by its zoom.
+    private static func snapshot(from value: Any?, in web: WKWebView) -> Snapshot {
+        guard let body = value as? [String: Any], let text = body["text"] as? String,
+              let numbers = body["glyphs"] as? [NSNumber], numbers.count % 5 == 0 else {
+            return Snapshot(text: "", glyphs: [])
+        }
+        let scroll = web.scrollView, zoom = scroll.zoomScale
+        var glyphs: [ScribbleGeometry.Glyph] = []
+        glyphs.reserveCapacity(numbers.count / 5)
+        for start in stride(from: 0, to: numbers.count, by: 5) {
+            let content = CGRect(x: numbers[start + 1].doubleValue * zoom, y: numbers[start + 2].doubleValue * zoom,
+                                 width: numbers[start + 3].doubleValue * zoom, height: numbers[start + 4].doubleValue * zoom)
+            glyphs.append(.init(index: numbers[start].intValue, bounds: scroll.convert(content, to: web)))
+        }
+        return Snapshot(text: text as NSString, glyphs: glyphs)
+    }
+}
+
+// MARK: - Surfaces
+
+extension WebScribbleLookup {
+    /// An EPUB page. The reader's own selection report supplies the context and location.
+    static func ebook(web: LearningWebView, reader: EbookReaderState) -> WebScribbleLookup {
+        WebScribbleLookup(web: web, ready: { [weak reader] in reader?.ready == true }, measure: { web in
+            try? await web.callAsyncJavaScript("return window.readerScribbleSnapshot()", arguments: [:], in: nil, contentWorld: .page)
+        }, open: { [weak reader] lookup, web, range in
+            guard let reader, let body = try? await web.callAsyncJavaScript("return window.readerScribbleSelection(start, end)",
+                    arguments: ["start": range.location, "end": NSMaxRange(range)], in: nil, contentWorld: .page) as? [String: Any],
+                  let quote = body["quote"] as? String, let context = body["context"] as? String,
+                  let offset = body["offset"] as? Int, let anchor = body["rect"] as? [String: Double] else { return false }
+            let rect = web.convert(CGRect(x: anchor["x"] ?? 0, y: anchor["y"] ?? 0,
+                width: anchor["width"] ?? 0, height: anchor["height"] ?? 0), to: nil)
+            let selection = EbookSelection(quote: quote, context: context, offset: offset, location: body["location"] as? String, rect: rect)
+            reader.lookUp(selection, from: web) { [weak lookup] in lookup?.endLookup() }
+            return true
+        })
+    }
+
+    /// A webpage, read in the browser's isolated world so the page cannot see or alter it.
+    static func webpage(_ web: BrowserWebView) -> WebScribbleLookup {
+        WebScribbleLookup(web: web, ready: { [weak web] in web?.url != nil && web?.lookup != nil }, measure: { web in
+            guard let source = scribbleSource else { return nil }
+            return try? await web.callAsyncJavaScript("if (!globalThis.leximoryScribble) { \(source) }\nreturn leximoryScribble.webpageSnapshot();",
+                arguments: [:], in: nil, contentWorld: BrowserWebView.world)
+        }, open: { _, web, range in
+            guard let web = web as? BrowserWebView else { return false }
+            let script = BrowserWebView.contextFunction + "\nconst range = globalThis.leximoryScribble?.range(start, end);\nreturn range ? leximoryContext(range) : null;"
+            do {
+                guard let value = try await web.callAsyncJavaScript(script, arguments: ["start": range.location, "end": NSMaxRange(range)],
+                                                                    in: nil, contentWorld: BrowserWebView.world),
+                      JSONSerialization.isValidJSONObject(value) else { return false }
+                let selection = try JSONDecoder().decode(BrowserSelection.self, from: JSONSerialization.data(withJSONObject: value))
+                return web.lookup?(selection) ?? false
+            } catch {
+                Logger(subsystem: "com.leximory.reader", category: "browser").error("Traced words could not be read: code=\((error as NSError).code)")
+                return false
+            }
+        })
+    }
+
+    static let scribbleSource: String? = Bundle.main.url(forResource: "reading-scribble", withExtension: "js")
+        .flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+}

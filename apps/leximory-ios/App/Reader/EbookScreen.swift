@@ -850,6 +850,17 @@ private struct NativeEPUBReader: UIViewRepresentable {
         context.coordinator.pageTurn = EPUBPageTurn(web: web, reader: reader)
         context.coordinator.web = web
         context.coordinator.gestures.install(on: web, centerTap: true)
+        if ScribbleLookupPreference.isSupported {
+            let scribble = WebScribbleLookup.ebook(web: web, reader: reader)
+            scribble.willBegin = { [weak coordinator = context.coordinator] in coordinator?.gestures.cancelTracking() }
+            scribble.prepare = { [weak reader, weak web] in
+                reader?.annotationSelection = nil
+                web?.dismissHighlightMenu()
+                reader?.dismissSelection?()
+            }
+            web.scribble = scribble
+            reader.endLookup = { [weak scribble] in scribble?.endLookup() }
+        }
         web.navigationDelegate = context.coordinator
         #if DEBUG
         web.isInspectable = true
@@ -905,6 +916,7 @@ private struct NativeEPUBReader: UIViewRepresentable {
     }
     static func dismantleUIView(_ web: WKWebView, coordinator: Coordinator) {
         (web as? LearningWebView)?.dismissSelectionMenu()
+        (web as? LearningWebView)?.scribble?.tearDown()
         coordinator.pageTurn?.stop()
         web.configuration.userContentController.removeScriptMessageHandler(forName: "reader")
         web.navigationDelegate = nil
@@ -1079,6 +1091,7 @@ private struct NativeEPUBReader: UIViewRepresentable {
                         reader.positionSaver?.schedule(resumeLocation)
                     }
                 }
+                let moved = parent.reader.location != body["location"] as? String
                 parent.reader.location = body["location"] as? String
                 parent.reader.chapterPage = body["page"] as? Int ?? 1
                 parent.reader.chapterPages = body["pages"] as? Int ?? 0
@@ -1087,6 +1100,7 @@ private struct NativeEPUBReader: UIViewRepresentable {
                 requestAnnotations()
                 parent.reader.atStart = body["atStart"] as? Bool ?? false
                 parent.reader.atEnd = body["atEnd"] as? Bool ?? false
+                if moved { (web as? LearningWebView)?.scribble?.pageMoved() }
                 pageTurn?.pageArrived()
             default: break
             }

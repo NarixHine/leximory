@@ -57,13 +57,16 @@ struct TextBrowserScreen: View {
             definition = nil
             browser.web.lookup = { selection in define(selection) }
         }
+        // Words traced with Apple Pencil stay marked while 猫忆查 explains them.
+        .onChange(of: definition?.id) { _, id in if id == nil { browser.web.scribble?.endLookup() } }
         .onDisappear { browser.web.stopLoading() }
     }
 
-    private func define(_ selection: BrowserSelection) {
-        guard !browser.loading, browser.error == nil else { return }
+    private func define(_ selection: BrowserSelection) -> Bool {
+        guard !browser.loading, browser.error == nil else { return false }
         definition = DefinitionPresentation(source: .webpage(id: UUID(), selection: selection,
             bookmarkID: bookmarkID, libraryID: nil), definition: nil, sourceTitle: RecentWebpage.normalizedTitle(browser.title))
+        return true
     }
 }
 
