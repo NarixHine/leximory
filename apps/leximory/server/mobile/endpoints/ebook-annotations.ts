@@ -11,6 +11,7 @@ import { chargeCommentaryQuota } from '../quota-store'
 import { createEbookAnnotationStore } from '../ebook-annotation-store'
 import { createEbookAnnotationOperations } from '../ebook-annotations'
 import { streamEbookAnnotations } from '../ebook-annotation-generation'
+import { getReaderLevelPrompt } from '@/server/db/vocabulary-level'
 
 const operations = createEbookAnnotationOperations({
     catalog: catalogStore,
@@ -38,10 +39,11 @@ const operations = createEbookAnnotationOperations({
                 requestId: `ebook-annotation-${unitId}`,
                 durableReceipt: true,
             }),
-        async *generate(text, language, accent, signal, unitId) {
-            yield* streamEbookAnnotations({ text, language, accent, signal, requestId: unitId })
+        async *generate(text, language, accent, signal, unitId, readerLevel) {
+            yield* streamEbookAnnotations({ text, language, accent, readerLevel, signal, requestId: unitId })
         },
     },
+    readerLevel: getReaderLevelPrompt,
 })
 export const ebookAnnotations = mobileEndpoint(verify, operations.ebookAnnotations, 120000)
 export const ebookAnnotationVocabulary = mobileEndpoint(verify, operations.ebookAnnotationVocabulary, 60000)

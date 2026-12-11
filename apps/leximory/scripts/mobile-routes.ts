@@ -27,6 +27,7 @@ async function main() {
         account: [
             'accountSettings',
             'accountAccent',
+            'accountVocabularyLevel',
             'accountClaim',
             'accountToken',
             'accountRevokeToken',

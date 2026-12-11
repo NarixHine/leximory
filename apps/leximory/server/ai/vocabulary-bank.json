@@ -1,0 +1,1827 @@
+{
+ "version": 2,
+ "languages": {
+  "en": {
+   "name": "English",
+   "prior": 9300,
+   "levels": [
+    {
+     "label": "初中",
+     "upTo": 3000
+    },
+    {
+     "label": "高考",
+     "upTo": 5500
+    },
+    {
+     "label": "四级",
+     "upTo": 9500
+    },
+    {
+     "label": "六级",
+     "upTo": 13000
+    },
+    {
+     "label": "雅思托福",
+     "upTo": 20000
+    },
+    {
+     "label": "GRE",
+     "upTo": 32000
+    },
+    {
+     "label": "接近母语者"
+    }
+   ],
+   "words": [
+    {
+     "word": "huge",
+     "gloss": "巨大的",
+     "rank": 751
+    },
+    {
+     "word": "allow",
+     "gloss": "允许",
+     "rank": 796
+    },
+    {
+     "word": "limit",
+     "gloss": "限制",
+     "rank": 825
+    },
+    {
+     "word": "require",
+     "gloss": "要求；需要",
+     "rank": 829
+    },
+    {
+     "word": "weight",
+     "gloss": "重量",
+     "rank": 836
+    },
+    {
+     "word": "ahead",
+     "gloss": "在前面",
+     "rank": 838
+    },
+    {
+     "word": "pressure",
+     "gloss": "压力",
+     "rank": 855
+    },
+    {
+     "word": "freedom",
+     "gloss": "自由",
+     "rank": 1153
+    },
+    {
+     "word": "demand",
+     "gloss": "要求；需求",
+     "rank": 1198
+    },
+    {
+     "word": "separate",
+     "gloss": "分开的",
+     "rank": 1237
+    },
+    {
+     "word": "waste",
+     "gloss": "浪费",
+     "rank": 1293
+    },
+    {
+     "word": "tough",
+     "gloss": "艰难的",
+     "rank": 1394
+    },
+    {
+     "word": "slightly",
+     "gloss": "稍微",
+     "rank": 1440
+    },
+    {
+     "word": "treat",
+     "gloss": "对待",
+     "rank": 1444
+    },
+    {
+     "word": "familiar",
+     "gloss": "熟悉的",
+     "rank": 1852
+    },
+    {
+     "word": "recommend",
+     "gloss": "推荐",
+     "rank": 1859
+    },
+    {
+     "word": "attitude",
+     "gloss": "态度",
+     "rank": 1928
+    },
+    {
+     "word": "accurate",
+     "gloss": "准确的",
+     "rank": 1960
+    },
+    {
+     "word": "permanent",
+     "gloss": "永久的",
+     "rank": 1985
+    },
+    {
+     "word": "victim",
+     "gloss": "受害者",
+     "rank": 2043
+    },
+    {
+     "word": "defeat",
+     "gloss": "击败",
+     "rank": 2206
+    },
+    {
+     "word": "priority",
+     "gloss": "优先事项",
+     "rank": 2640
+    },
+    {
+     "word": "decent",
+     "gloss": "像样的；得体的",
+     "rank": 2672
+    },
+    {
+     "word": "vital",
+     "gloss": "至关重要的",
+     "rank": 2792
+    },
+    {
+     "word": "occupy",
+     "gloss": "占据",
+     "rank": 3053
+    },
+    {
+     "word": "awkward",
+     "gloss": "尴尬的",
+     "rank": 3179
+    },
+    {
+     "word": "sacrifice",
+     "gloss": "牺牲",
+     "rank": 3227
+    },
+    {
+     "word": "overcome",
+     "gloss": "克服",
+     "rank": 3315
+    },
+    {
+     "word": "dismiss",
+     "gloss": "驳回；不予理会",
+     "rank": 3696
+    },
+    {
+     "word": "bias",
+     "gloss": "偏见",
+     "rank": 3808
+    },
+    {
+     "word": "proceed",
+     "gloss": "继续进行",
+     "rank": 3849
+    },
+    {
+     "word": "eliminate",
+     "gloss": "消除",
+     "rank": 4022
+    },
+    {
+     "word": "justify",
+     "gloss": "为……辩护",
+     "rank": 4093
+    },
+    {
+     "word": "scholar",
+     "gloss": "学者",
+     "rank": 4252
+    },
+    {
+     "word": "subtle",
+     "gloss": "微妙的",
+     "rank": 4496
+    },
+    {
+     "word": "caution",
+     "gloss": "谨慎",
+     "rank": 5238
+    },
+    {
+     "word": "forbid",
+     "gloss": "禁止",
+     "rank": 5335
+    },
+    {
+     "word": "superb",
+     "gloss": "极好的",
+     "rank": 5373
+    },
+    {
+     "word": "rhetoric",
+     "gloss": "修辞；空话",
+     "rank": 5454
+    },
+    {
+     "word": "haunt",
+     "gloss": "萦绕；出没",
+     "rank": 6092
+    },
+    {
+     "word": "notorious",
+     "gloss": "臭名昭著的",
+     "rank": 6457
+    },
+    {
+     "word": "reinforce",
+     "gloss": "加强",
+     "rank": 6475
+    },
+    {
+     "word": "arrogant",
+     "gloss": "傲慢的",
+     "rank": 7296
+    },
+    {
+     "word": "thrive",
+     "gloss": "茁壮成长",
+     "rank": 7505
+    },
+    {
+     "word": "choke",
+     "gloss": "窒息",
+     "rank": 7534
+    },
+    {
+     "word": "allegiance",
+     "gloss": "忠诚",
+     "rank": 7890
+    },
+    {
+     "word": "tangible",
+     "gloss": "切实的",
+     "rank": 8310
+    },
+    {
+     "word": "furnish",
+     "gloss": "为……配家具",
+     "rank": 8367
+    },
+    {
+     "word": "sarcasm",
+     "gloss": "讽刺",
+     "rank": 8791
+    },
+    {
+     "word": "articulate",
+     "gloss": "清楚表达",
+     "rank": 9716
+    },
+    {
+     "word": "quirky",
+     "gloss": "古怪的",
+     "rank": 9941
+    },
+    {
+     "word": "roam",
+     "gloss": "漫游",
+     "rank": 10387
+    },
+    {
+     "word": "myriad",
+     "gloss": "无数的",
+     "rank": 10502
+    },
+    {
+     "word": "discreet",
+     "gloss": "谨慎低调的",
+     "rank": 11355
+    },
+    {
+     "word": "ratify",
+     "gloss": "批准（条约）",
+     "rank": 11726
+    },
+    {
+     "word": "culprit",
+     "gloss": "罪魁祸首",
+     "rank": 11796
+    },
+    {
+     "word": "mellow",
+     "gloss": "醇厚的；柔和的",
+     "rank": 13200
+    },
+    {
+     "word": "contentious",
+     "gloss": "有争议的",
+     "rank": 13306
+    },
+    {
+     "word": "burrow",
+     "gloss": "地洞",
+     "rank": 13617
+    },
+    {
+     "word": "aptitude",
+     "gloss": "天资",
+     "rank": 15356
+    },
+    {
+     "word": "epiphany",
+     "gloss": "顿悟",
+     "rank": 16196
+    },
+    {
+     "word": "entice",
+     "gloss": "诱惑",
+     "rank": 16408
+    },
+    {
+     "word": "impede",
+     "gloss": "阻碍",
+     "rank": 16667
+    },
+    {
+     "word": "tumultuous",
+     "gloss": "动荡的",
+     "rank": 18625
+    },
+    {
+     "word": "cusp",
+     "gloss": "转折点",
+     "rank": 18699
+    },
+    {
+     "word": "decadent",
+     "gloss": "颓废的",
+     "rank": 18909
+    },
+    {
+     "word": "deceitful",
+     "gloss": "欺骗的",
+     "rank": 20697
+    },
+    {
+     "word": "disinterested",
+     "gloss": "公正无私的",
+     "rank": 22358
+    },
+    {
+     "word": "quench",
+     "gloss": "解渴；扑灭",
+     "rank": 23076
+    },
+    {
+     "word": "implausible",
+     "gloss": "难以置信的",
+     "rank": 23293
+    },
+    {
+     "word": "wilful",
+     "gloss": "任性的；故意的",
+     "rank": 26807
+    },
+    {
+     "word": "heuristic",
+     "gloss": "启发式的",
+     "rank": 28217
+    },
+    {
+     "word": "retrace",
+     "gloss": "折回；追溯",
+     "rank": 29385
+    },
+    {
+     "word": "abdicate",
+     "gloss": "退位",
+     "rank": 30185
+    },
+    {
+     "word": "deadpan",
+     "gloss": "面无表情的",
+     "rank": 31076
+    },
+    {
+     "word": "corporeal",
+     "gloss": "肉体的",
+     "rank": 31469
+    },
+    {
+     "word": "homily",
+     "gloss": "说教",
+     "rank": 31570
+    },
+    {
+     "word": "persimmon",
+     "gloss": "柿子",
+     "rank": 35342
+    },
+    {
+     "word": "muggy",
+     "gloss": "闷热潮湿的",
+     "rank": 35751
+    },
+    {
+     "word": "wallflower",
+     "gloss": "受冷落者",
+     "rank": 37257
+    },
+    {
+     "word": "demagogue",
+     "gloss": "煽动者",
+     "rank": 37802
+    },
+    {
+     "word": "slanderous",
+     "gloss": "诽谤的",
+     "rank": 38074
+    },
+    {
+     "word": "pudgy",
+     "gloss": "矮胖的",
+     "rank": 38485
+    },
+    {
+     "word": "perfunctory",
+     "gloss": "敷衍的",
+     "rank": 39445
+    }
+   ],
+   "pseudowords": [
+    "plound",
+    "crattle",
+    "sprinth",
+    "garnicle",
+    "wolsery",
+    "tremidate",
+    "vistorial",
+    "condrous",
+    "frabbet",
+    "quellish",
+    "pruntify",
+    "stambulate",
+    "brindlesome",
+    "cloistrate",
+    "peccadle",
+    "mensible",
+    "flendish",
+    "slimber",
+    "quandle",
+    "harrowment"
+   ],
+   "sample": [
+    {
+     "text": "At "
+    },
+    {
+     "text": "dusk",
+     "rank": 11189
+    },
+    {
+     "text": " an "
+    },
+    {
+     "text": "old",
+     "rank": 138
+    },
+    {
+     "text": " "
+    },
+    {
+     "text": "busker",
+     "rank": 50454
+    },
+    {
+     "text": " "
+    },
+    {
+     "text": "played",
+     "rank": 180
+    },
+    {
+     "text": " a "
+    },
+    {
+     "text": "wistful",
+     "rank": 28726
+    },
+    {
+     "text": " "
+    },
+    {
+     "text": "tune",
+     "rank": 3325
+    },
+    {
+     "text": " on the "
+    },
+    {
+     "text": "cobblestone",
+     "rank": 28788
+    },
+    {
+     "text": " "
+    },
+    {
+     "text": "square",
+     "rank": 1209
+    },
+    {
+     "text": ", while "
+    },
+    {
+     "text": "pigeons",
+     "rank": 8902
+    },
+    {
+     "text": " "
+    },
+    {
+     "text": "squabbled",
+     "rank": 33352
+    },
+    {
+     "text": " over "
+    },
+    {
+     "text": "crumbs",
+     "rank": 12772
+    },
+    {
+     "text": " in the "
+    },
+    {
+     "text": "drizzle",
+     "rank": 16402
+    },
+    {
+     "text": ", and the "
+    },
+    {
+     "text": "smell",
+     "rank": 2307
+    },
+    {
+     "text": " of "
+    },
+    {
+     "text": "warm",
+     "rank": 1569
+    },
+    {
+     "text": " "
+    },
+    {
+     "text": "bread",
+     "rank": 2234
+    },
+    {
+     "text": " "
+    },
+    {
+     "text": "drifted",
+     "rank": 6528
+    },
+    {
+     "text": " from a "
+    },
+    {
+     "text": "bakery",
+     "rank": 8095
+    },
+    {
+     "text": " as the "
+    },
+    {
+     "text": "lamps",
+     "rank": 4679
+    },
+    {
+     "text": " "
+    },
+    {
+     "text": "sputtered",
+     "rank": 24589
+    },
+    {
+     "text": " on."
+    }
+   ]
+  },
+  "fr": {
+   "name": "Français",
+   "prior": 2600,
+   "levels": [
+    {
+     "label": "A1",
+     "upTo": 900
+    },
+    {
+     "label": "A2",
+     "upTo": 1800
+    },
+    {
+     "label": "B1",
+     "upTo": 3500
+    },
+    {
+     "label": "B2",
+     "upTo": 7000
+    },
+    {
+     "label": "C1",
+     "upTo": 14000
+    },
+    {
+     "label": "C2",
+     "upTo": 26000
+    },
+    {
+     "label": "接近母语者"
+    }
+   ],
+   "words": [
+    {
+     "word": "chercher",
+     "gloss": "寻找",
+     "rank": 542
+    },
+    {
+     "word": "arrêter",
+     "gloss": "停止",
+     "rank": 555
+    },
+    {
+     "word": "bientôt",
+     "gloss": "不久",
+     "rank": 556
+    },
+    {
+     "word": "chemin",
+     "gloss": "道路",
+     "rank": 557
+    },
+    {
+     "word": "pied",
+     "gloss": "脚",
+     "rank": 577
+    },
+    {
+     "word": "mauvais",
+     "gloss": "坏的",
+     "rank": 593
+    },
+    {
+     "word": "acheter",
+     "gloss": "买",
+     "rank": 600
+    },
+    {
+     "word": "pauvre",
+     "gloss": "贫穷的",
+     "rank": 921
+    },
+    {
+     "word": "rêve",
+     "gloss": "梦",
+     "rank": 924
+    },
+    {
+     "word": "habitude",
+     "gloss": "习惯",
+     "rank": 940
+    },
+    {
+     "word": "froid",
+     "gloss": "冷的",
+     "rank": 967
+    },
+    {
+     "word": "peau",
+     "gloss": "皮肤",
+     "rank": 993
+    },
+    {
+     "word": "vendre",
+     "gloss": "卖",
+     "rank": 996
+    },
+    {
+     "word": "bouche",
+     "gloss": "嘴",
+     "rank": 1033
+    },
+    {
+     "word": "durer",
+     "gloss": "持续",
+     "rank": 1430
+    },
+    {
+     "word": "interdire",
+     "gloss": "禁止",
+     "rank": 1435
+    },
+    {
+     "word": "repas",
+     "gloss": "一餐饭",
+     "rank": 1440
+    },
+    {
+     "word": "douleur",
+     "gloss": "疼痛",
+     "rank": 1514
+    },
+    {
+     "word": "honte",
+     "gloss": "羞耻",
+     "rank": 1550
+    },
+    {
+     "word": "doigt",
+     "gloss": "手指",
+     "rank": 1615
+    },
+    {
+     "word": "avouer",
+     "gloss": "承认",
+     "rank": 1669
+    },
+    {
+     "word": "neige",
+     "gloss": "雪",
+     "rank": 1691
+    },
+    {
+     "word": "jurer",
+     "gloss": "发誓",
+     "rank": 2215
+    },
+    {
+     "word": "sable",
+     "gloss": "沙子",
+     "rank": 2348
+    },
+    {
+     "word": "déchet",
+     "gloss": "垃圾",
+     "rank": 2418
+    },
+    {
+     "word": "loup",
+     "gloss": "狼",
+     "rank": 2425
+    },
+    {
+     "word": "saisir",
+     "gloss": "抓住",
+     "rank": 2711
+    },
+    {
+     "word": "tromper",
+     "gloss": "欺骗",
+     "rank": 2976
+    },
+    {
+     "word": "patte",
+     "gloss": "爪子",
+     "rank": 3354
+    },
+    {
+     "word": "canapé",
+     "gloss": "沙发",
+     "rank": 3494
+    },
+    {
+     "word": "moche",
+     "gloss": "丑的",
+     "rank": 3523
+    },
+    {
+     "word": "nuage",
+     "gloss": "云",
+     "rank": 3590
+    },
+    {
+     "word": "vache",
+     "gloss": "母牛",
+     "rank": 3612
+    },
+    {
+     "word": "pantalon",
+     "gloss": "裤子",
+     "rank": 3657
+    },
+    {
+     "word": "goûter",
+     "gloss": "品尝",
+     "rank": 3841
+    },
+    {
+     "word": "croyance",
+     "gloss": "信仰",
+     "rank": 4415
+    },
+    {
+     "word": "proie",
+     "gloss": "猎物",
+     "rank": 4597
+    },
+    {
+     "word": "creux",
+     "gloss": "空心的",
+     "rank": 4647
+    },
+    {
+     "word": "vaisselle",
+     "gloss": "碗碟",
+     "rank": 4682
+    },
+    {
+     "word": "énerver",
+     "gloss": "惹恼",
+     "rank": 4767
+    },
+    {
+     "word": "pénible",
+     "gloss": "艰难的；烦人的",
+     "rank": 4975
+    },
+    {
+     "word": "coude",
+     "gloss": "手肘",
+     "rank": 5346
+    },
+    {
+     "word": "échéance",
+     "gloss": "期限",
+     "rank": 6160
+    },
+    {
+     "word": "timbre",
+     "gloss": "邮票",
+     "rank": 6258
+    },
+    {
+     "word": "enfermer",
+     "gloss": "关起来",
+     "rank": 6307
+    },
+    {
+     "word": "cerf",
+     "gloss": "鹿",
+     "rank": 6402
+    },
+    {
+     "word": "baleine",
+     "gloss": "鲸",
+     "rank": 6884
+    },
+    {
+     "word": "fouiller",
+     "gloss": "翻找",
+     "rank": 7482
+    },
+    {
+     "word": "tardif",
+     "gloss": "迟来的",
+     "rank": 7539
+    },
+    {
+     "word": "serrure",
+     "gloss": "锁",
+     "rank": 8933
+    },
+    {
+     "word": "plaider",
+     "gloss": "辩护",
+     "rank": 9073
+    },
+    {
+     "word": "taule",
+     "gloss": "牢房（俚语）",
+     "rank": 9513
+    },
+    {
+     "word": "pépin",
+     "gloss": "果核",
+     "rank": 9645
+    },
+    {
+     "word": "refroidir",
+     "gloss": "冷却",
+     "rank": 10089
+    },
+    {
+     "word": "ultérieur",
+     "gloss": "以后的",
+     "rank": 10556
+    },
+    {
+     "word": "rasoir",
+     "gloss": "剃刀",
+     "rank": 10686
+    },
+    {
+     "word": "mouchoir",
+     "gloss": "手帕",
+     "rank": 11192
+    },
+    {
+     "word": "parterre",
+     "gloss": "花坛",
+     "rank": 13091
+    },
+    {
+     "word": "autruche",
+     "gloss": "鸵鸟",
+     "rank": 14664
+    },
+    {
+     "word": "gravir",
+     "gloss": "攀登",
+     "rank": 14951
+    },
+    {
+     "word": "rebord",
+     "gloss": "边沿",
+     "rank": 15002
+    },
+    {
+     "word": "biberon",
+     "gloss": "奶瓶",
+     "rank": 15297
+    },
+    {
+     "word": "effroi",
+     "gloss": "惊恐",
+     "rank": 15580
+    },
+    {
+     "word": "extirper",
+     "gloss": "根除",
+     "rank": 18068
+    },
+    {
+     "word": "convoiter",
+     "gloss": "觊觎",
+     "rank": 18272
+    },
+    {
+     "word": "gouttière",
+     "gloss": "檐沟",
+     "rank": 19084
+    },
+    {
+     "word": "ortie",
+     "gloss": "荨麻",
+     "rank": 19153
+    },
+    {
+     "word": "tresse",
+     "gloss": "辫子",
+     "rank": 19486
+    },
+    {
+     "word": "perceuse",
+     "gloss": "电钻",
+     "rank": 19692
+    },
+    {
+     "word": "navrant",
+     "gloss": "令人遗憾的",
+     "rank": 22210
+    },
+    {
+     "word": "chuchoter",
+     "gloss": "低声说",
+     "rank": 23183
+    },
+    {
+     "word": "étourdi",
+     "gloss": "冒失的",
+     "rank": 25312
+    },
+    {
+     "word": "tréfonds",
+     "gloss": "最深处",
+     "rank": 25593
+    },
+    {
+     "word": "ronfler",
+     "gloss": "打鼾",
+     "rank": 26506
+    },
+    {
+     "word": "verrue",
+     "gloss": "疣",
+     "rank": 27586
+    },
+    {
+     "word": "peigner",
+     "gloss": "梳头",
+     "rank": 28155
+    },
+    {
+     "word": "éclaboussure",
+     "gloss": "溅出的污点",
+     "rank": 30442
+    },
+    {
+     "word": "scorie",
+     "gloss": "炉渣",
+     "rank": 33826
+    },
+    {
+     "word": "retors",
+     "gloss": "狡猾的",
+     "rank": 34208
+    },
+    {
+     "word": "ahuri",
+     "gloss": "目瞪口呆的",
+     "rank": 34731
+    },
+    {
+     "word": "enduire",
+     "gloss": "涂抹",
+     "rank": 36145
+    },
+    {
+     "word": "tenancier",
+     "gloss": "店主",
+     "rank": 36401
+    },
+    {
+     "word": "poitrail",
+     "gloss": "胸脯",
+     "rank": 40945
+    },
+    {
+     "word": "embourbé",
+     "gloss": "陷入泥沼的",
+     "rank": 41206
+    }
+   ],
+   "pseudowords": [
+    "brouffe",
+    "chalinier",
+    "tormiller",
+    "grangeotte",
+    "plécard",
+    "mabrolle",
+    "fréniser",
+    "vorgnon",
+    "pétrinance",
+    "gronfier",
+    "ébrasquer",
+    "moulvette",
+    "sargonde",
+    "blémiture",
+    "fourdaille",
+    "crapiller",
+    "poucharde",
+    "draviner"
+   ],
+   "sample": [
+    {
+     "text": "À la "
+    },
+    {
+     "text": "première",
+     "rank": 102
+    },
+    {
+     "text": " "
+    },
+    {
+     "text": "lueur",
+     "rank": 9463
+    },
+    {
+     "text": " de l’"
+    },
+    {
+     "text": "aube",
+     "rank": 3043
+    },
+    {
+     "text": ", un "
+    },
+    {
+     "text": "vieux",
+     "rank": 491
+    },
+    {
+     "text": " "
+    },
+    {
+     "text": "renard",
+     "rank": 5385
+    },
+    {
+     "text": " "
+    },
+    {
+     "text": "flairait",
+     "rank": 37433
+    },
+    {
+     "text": " le "
+    },
+    {
+     "text": "chemin",
+     "rank": 557
+    },
+    {
+     "text": " à la "
+    },
+    {
+     "text": "lisière",
+     "rank": 14175
+    },
+    {
+     "text": " de la "
+    },
+    {
+     "text": "forêt",
+     "rank": 1545
+    },
+    {
+     "text": " "
+    },
+    {
+     "text": "sombre",
+     "rank": 2193
+    },
+    {
+     "text": ". Le "
+    },
+    {
+     "text": "givre",
+     "rank": 27069
+    },
+    {
+     "text": " "
+    },
+    {
+     "text": "blanchissait",
+     "rank": 12792
+    },
+    {
+     "text": " l’"
+    },
+    {
+     "text": "écorce",
+     "rank": 11080
+    },
+    {
+     "text": " des "
+    },
+    {
+     "text": "sapins",
+     "rank": 5666
+    },
+    {
+     "text": ", un "
+    },
+    {
+     "text": "ruisseau",
+     "rank": 6969
+    },
+    {
+     "text": " "
+    },
+    {
+     "text": "murmurait",
+     "rank": 23906
+    },
+    {
+     "text": " sous la "
+    },
+    {
+     "text": "glace",
+     "rank": 1457
+    },
+    {
+     "text": ", et la "
+    },
+    {
+     "text": "moindre",
+     "rank": 1099
+    },
+    {
+     "text": " "
+    },
+    {
+     "text": "brindille",
+     "rank": 29034
+    },
+    {
+     "text": " "
+    },
+    {
+     "text": "craquait",
+     "rank": 6001
+    },
+    {
+     "text": " sous ses pas ; même la "
+    },
+    {
+     "text": "chouette",
+     "rank": 3885
+    },
+    {
+     "text": " s’était "
+    },
+    {
+     "text": "tue",
+     "rank": 3609
+    },
+    {
+     "text": "."
+    }
+   ]
+  },
+  "ja": {
+   "name": "日本語",
+   "prior": 3000,
+   "levels": [
+    {
+     "label": "N5",
+     "upTo": 900
+    },
+    {
+     "label": "N4",
+     "upTo": 2000
+    },
+    {
+     "label": "N3",
+     "upTo": 4000
+    },
+    {
+     "label": "N2",
+     "upTo": 8000
+    },
+    {
+     "label": "N1",
+     "upTo": 16000
+    },
+    {
+     "label": "N1 以上",
+     "upTo": 30000
+    },
+    {
+     "label": "接近母语者"
+    }
+   ],
+   "words": [
+    {
+     "word": "ちょっと",
+     "gloss": "一点儿",
+     "rank": 155
+    },
+    {
+     "word": "いつも",
+     "gloss": "总是",
+     "rank": 312
+    },
+    {
+     "word": "大丈夫",
+     "gloss": "没关系",
+     "rank": 346
+    },
+    {
+     "word": "相手",
+     "gloss": "对方",
+     "rank": 360
+    },
+    {
+     "word": "すごい",
+     "gloss": "厉害",
+     "rank": 362
+    },
+    {
+     "word": "無理",
+     "gloss": "办不到",
+     "rank": 383
+    },
+    {
+     "word": "気持ち",
+     "gloss": "心情",
+     "rank": 421
+    },
+    {
+     "word": "大変",
+     "gloss": "够呛",
+     "rank": 501
+    },
+    {
+     "word": "ちゃんと",
+     "gloss": "好好地",
+     "rank": 533
+    },
+    {
+     "word": "かわいい",
+     "gloss": "可爱",
+     "rank": 561
+    },
+    {
+     "word": "やっぱり",
+     "gloss": "果然",
+     "rank": 599
+    },
+    {
+     "word": "大事",
+     "gloss": "要紧",
+     "rank": 647
+    },
+    {
+     "word": "ほとんど",
+     "gloss": "几乎",
+     "rank": 653
+    },
+    {
+     "word": "楽しみ",
+     "gloss": "期待",
+     "rank": 698
+    },
+    {
+     "word": "怖い",
+     "gloss": "可怕",
+     "rank": 720
+    },
+    {
+     "word": "面白い",
+     "gloss": "有趣",
+     "rank": 727
+    },
+    {
+     "word": "全然",
+     "gloss": "根本（不）",
+     "rank": 741
+    },
+    {
+     "word": "勉強",
+     "gloss": "学习",
+     "rank": 845
+    },
+    {
+     "word": "なかなか",
+     "gloss": "颇为",
+     "rank": 886
+    },
+    {
+     "word": "しっかり",
+     "gloss": "牢靠",
+     "rank": 925
+    },
+    {
+     "word": "嬉しい",
+     "gloss": "高兴",
+     "rank": 936
+    },
+    {
+     "word": "結局",
+     "gloss": "最终",
+     "rank": 1012
+    },
+    {
+     "word": "綺麗",
+     "gloss": "漂亮",
+     "rank": 1032
+    },
+    {
+     "word": "正直",
+     "gloss": "说实话",
+     "rank": 1079
+    },
+    {
+     "word": "素敵",
+     "gloss": "很棒",
+     "rank": 1140
+    },
+    {
+     "word": "さすが",
+     "gloss": "不愧是",
+     "rank": 1264
+    },
+    {
+     "word": "ゆっくり",
+     "gloss": "慢慢地",
+     "rank": 1405
+    },
+    {
+     "word": "とにかく",
+     "gloss": "总之",
+     "rank": 1438
+    },
+    {
+     "word": "しばらく",
+     "gloss": "一会儿",
+     "rank": 1664
+    },
+    {
+     "word": "我慢",
+     "gloss": "忍耐",
+     "rank": 1737
+    },
+    {
+     "word": "まさか",
+     "gloss": "难道",
+     "rank": 1758
+    },
+    {
+     "word": "迷惑",
+     "gloss": "麻烦",
+     "rank": 1965
+    },
+    {
+     "word": "むしろ",
+     "gloss": "倒不如",
+     "rank": 2112
+    },
+    {
+     "word": "思い出",
+     "gloss": "回忆",
+     "rank": 2266
+    },
+    {
+     "word": "苦手",
+     "gloss": "不擅长",
+     "rank": 2325
+    },
+    {
+     "word": "都合",
+     "gloss": "方便与否",
+     "rank": 2468
+    },
+    {
+     "word": "適当",
+     "gloss": "随便",
+     "rank": 2510
+    },
+    {
+     "word": "一応",
+     "gloss": "姑且",
+     "rank": 2761
+    },
+    {
+     "word": "せっかく",
+     "gloss": "难得",
+     "rank": 2933
+    },
+    {
+     "word": "恥ずかしい",
+     "gloss": "害羞",
+     "rank": 3074
+    },
+    {
+     "word": "素直",
+     "gloss": "坦率",
+     "rank": 3349
+    },
+    {
+     "word": "相変わらず",
+     "gloss": "依旧",
+     "rank": 3641
+    },
+    {
+     "word": "丁寧",
+     "gloss": "礼貌",
+     "rank": 3897
+    },
+    {
+     "word": "布団",
+     "gloss": "被褥",
+     "rank": 4073
+    },
+    {
+     "word": "どうやら",
+     "gloss": "似乎",
+     "rank": 4198
+    },
+    {
+     "word": "怪しい",
+     "gloss": "可疑",
+     "rank": 4377
+    },
+    {
+     "word": "こっそり",
+     "gloss": "偷偷",
+     "rank": 4593
+    },
+    {
+     "word": "言い訳",
+     "gloss": "借口",
+     "rank": 4834
+    },
+    {
+     "word": "夢中",
+     "gloss": "着迷",
+     "rank": 5504
+    },
+    {
+     "word": "もったいない",
+     "gloss": "可惜",
+     "rank": 5561
+    },
+    {
+     "word": "本音",
+     "gloss": "真心话",
+     "rank": 5853
+    },
+    {
+     "word": "わざと",
+     "gloss": "故意",
+     "rank": 5994
+    },
+    {
+     "word": "うっかり",
+     "gloss": "不小心",
+     "rank": 6892
+    },
+    {
+     "word": "気配",
+     "gloss": "迹象",
+     "rank": 7231
+    },
+    {
+     "word": "油断",
+     "gloss": "疏忽大意",
+     "rank": 7586
+    },
+    {
+     "word": "すっきり",
+     "gloss": "舒畅",
+     "rank": 8172
+    },
+    {
+     "word": "悔しい",
+     "gloss": "不甘心",
+     "rank": 8237
+    },
+    {
+     "word": "心当たり",
+     "gloss": "头绪",
+     "rank": 8535
+    },
+    {
+     "word": "甲斐",
+     "gloss": "值得",
+     "rank": 8703
+    },
+    {
+     "word": "玉ねぎ",
+     "gloss": "洋葱",
+     "rank": 11683
+    },
+    {
+     "word": "ずるい",
+     "gloss": "狡猾",
+     "rank": 12503
+    },
+    {
+     "word": "ぼんやり",
+     "gloss": "发呆",
+     "rank": 12911
+    },
+    {
+     "word": "目安",
+     "gloss": "大致标准",
+     "rank": 13038
+    },
+    {
+     "word": "生意気",
+     "gloss": "狂妄",
+     "rank": 13417
+    },
+    {
+     "word": "見当",
+     "gloss": "估计",
+     "rank": 13438
+    },
+    {
+     "word": "ぐっすり",
+     "gloss": "熟睡",
+     "rank": 14757
+    },
+    {
+     "word": "埃",
+     "gloss": "灰尘",
+     "rank": 14838
+    },
+    {
+     "word": "腕前",
+     "gloss": "本领",
+     "rank": 16473
+    },
+    {
+     "word": "手本",
+     "gloss": "榜样",
+     "rank": 17642
+    },
+    {
+     "word": "あいにく",
+     "gloss": "不巧",
+     "rank": 18807
+    },
+    {
+     "word": "蛇口",
+     "gloss": "水龙头",
+     "rank": 20059
+    },
+    {
+     "word": "建前",
+     "gloss": "场面话",
+     "rank": 21040
+    },
+    {
+     "word": "うろうろ",
+     "gloss": "徘徊",
+     "rank": 22614
+    },
+    {
+     "word": "落ち度",
+     "gloss": "过失",
+     "rank": 24694
+    },
+    {
+     "word": "億劫",
+     "gloss": "懒得动",
+     "rank": 26199
+    },
+    {
+     "word": "几帳面",
+     "gloss": "一丝不苟",
+     "rank": 27497
+    },
+    {
+     "word": "健気",
+     "gloss": "坚强懂事",
+     "rank": 28555
+    },
+    {
+     "word": "弱音",
+     "gloss": "泄气话",
+     "rank": 32765
+    },
+    {
+     "word": "そわそわ",
+     "gloss": "坐立不安",
+     "rank": 32960
+    },
+    {
+     "word": "押し入れ",
+     "gloss": "壁橱",
+     "rank": 34362
+    },
+    {
+     "word": "湯たんぽ",
+     "gloss": "暖水袋",
+     "rank": 34806
+    },
+    {
+     "word": "爪楊枝",
+     "gloss": "牙签",
+     "rank": 37370
+    },
+    {
+     "word": "くよくよ",
+     "gloss": "闷闷不乐",
+     "rank": 39377
+    },
+    {
+     "word": "ちやほや",
+     "gloss": "娇宠",
+     "rank": 39389
+    }
+   ],
+   "pseudowords": [
+    "ぬかばり",
+    "たぐもち",
+    "しめらぎ",
+    "ほだすみ",
+    "けとばら",
+    "ふくらび",
+    "みどろけ",
+    "つばらき",
+    "ぬれそぎ",
+    "プランテルト",
+    "ズオミル",
+    "ドリベック"
+   ],
+   "sample": [
+    {
+     "text": "静か",
+     "rank": 3040
+    },
+    {
+     "text": "な"
+    },
+    {
+     "text": "夕暮れ",
+     "rank": 16392
+    },
+    {
+     "text": "、"
+    },
+    {
+     "text": "縁側",
+     "rank": 30521
+    },
+    {
+     "text": "で"
+    },
+    {
+     "text": "うとうと",
+     "rank": 43936
+    },
+    {
+     "text": "していた"
+    },
+    {
+     "text": "野良猫",
+     "rank": 18766
+    },
+    {
+     "text": "が、"
+    },
+    {
+     "text": "塀",
+     "rank": 13569
+    },
+    {
+     "text": "の"
+    },
+    {
+     "text": "向こう",
+     "rank": 2587
+    },
+    {
+     "text": "の"
+    },
+    {
+     "text": "かすか",
+     "rank": 23242
+    },
+    {
+     "text": "な"
+    },
+    {
+     "text": "気配",
+     "rank": 7231
+    },
+    {
+     "text": "に"
+    },
+    {
+     "text": "ふと",
+     "rank": 4677
+    },
+    {
+     "text": "顔を"
+    },
+    {
+     "text": "上げ",
+     "rank": 1019
+    },
+    {
+     "text": "た。"
+    },
+    {
+     "text": "しばらく",
+     "rank": 1664
+    },
+    {
+     "text": "じっと",
+     "rank": 9621
+    },
+    {
+     "text": "耳を"
+    },
+    {
+     "text": "澄ませ",
+     "rank": 42382
+    },
+    {
+     "text": "ていたが、"
+    },
+    {
+     "text": "やっぱり",
+     "rank": 599
+    },
+    {
+     "text": "風の音だったらしい。"
+    }
+   ]
+  }
+ }
+}

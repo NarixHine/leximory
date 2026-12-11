@@ -451,20 +451,42 @@ struct ReadingTextView: UIViewRepresentable {
 
     private static let hyphenationLanguages = ["English": "en", "French": "fr"]
 
-    static func build(layout: ReaderLayout, language: String = "English", wide: Bool = false, printInk: Bool = false,
-                      retainedImages: [Int: RetainedImage] = [:]) -> NSAttributedString {
-        let output = NSMutableAttributedString(string: layout.text)
-        let metrics = ProseMetrics(language: language, wide: wide)
-        let scaled = { (font: UIFont) in UIFontMetrics(forTextStyle: .body).scaledFont(for: font) }
-        let body = scaled(LeximoryTypography.proseUI(metrics.size, language: language, printInk: printInk && metrics.latin))
-        let em = body.pointSize
+    /// Body prose: face, leading, ink and hyphenation language.
+    static func bodyAttributes(language: String, metrics: ProseMetrics, printInk: Bool) -> [NSAttributedString.Key: Any] {
+        let body = UIFontMetrics(forTextStyle: .body)
+            .scaledFont(for: LeximoryTypography.proseUI(metrics.size, language: language, printInk: printInk && metrics.latin))
         let paragraph = NSMutableParagraphStyle()
-        paragraph.lineSpacing = max(0, em * metrics.leading - body.lineHeight)
+        paragraph.lineSpacing = max(0, body.pointSize * metrics.leading - body.lineHeight)
         var attributes: [NSAttributedString.Key: Any] = [
             .font: body, .paragraphStyle: paragraph,
             .foregroundColor: metrics.latin ? LeximoryPalette.latinReadingInkUI : LeximoryPalette.readingInkUI
         ]
         if let code = hyphenationLanguages[language] { attributes[NSAttributedString.Key(kCTLanguageAttributeName as String)] = code }
+        return attributes
+    }
+
+    /// One body paragraph set as the reader sets it, for pages that preview reading.
+    static func paragraph(_ text: String, language: String, printInk: Bool) -> NSAttributedString {
+        let metrics = ProseMetrics(language: language, wide: false)
+        var attributes = bodyAttributes(language: language, metrics: metrics, printInk: printInk)
+        if metrics.latin, let base = attributes[.paragraphStyle] as? NSParagraphStyle,
+           let style = base.mutableCopy() as? NSMutableParagraphStyle, let font = attributes[.font] as? UIFont {
+            style.alignment = .justified
+            style.hyphenationFactor = 1
+            style.firstLineHeadIndent = font.pointSize * 1.5
+            attributes[.paragraphStyle] = style
+        }
+        return NSAttributedString(string: text, attributes: attributes)
+    }
+
+    static func build(layout: ReaderLayout, language: String = "English", wide: Bool = false, printInk: Bool = false,
+                      retainedImages: [Int: RetainedImage] = [:]) -> NSAttributedString {
+        let output = NSMutableAttributedString(string: layout.text)
+        let metrics = ProseMetrics(language: language, wide: wide)
+        let scaled = { (font: UIFont) in UIFontMetrics(forTextStyle: .body).scaledFont(for: font) }
+        let attributes = bodyAttributes(language: language, metrics: metrics, printInk: printInk)
+        guard let body = attributes[.font] as? UIFont, let paragraph = attributes[.paragraphStyle] as? NSParagraphStyle else { return output }
+        let em = body.pointSize
         output.addAttributes(attributes, range: NSRange(location: 0, length: output.length))
         for notice in layout.notices {
             output.addAttributes([.font: LeximoryTypography.interfaceUI(.caption), .foregroundColor: UIColor.secondaryLabel], range: notice.range)
@@ -776,7 +798,7 @@ struct ReadingTextView: UIViewRepresentable {
                 for rect in segments {
                     let underline = CGRect(x: rect.minX + 1, y: rect.maxY - 3, width: max(1, rect.width - 2), height: 2)
                     // Like native text decoration, the underline breaks where descenders cross it.
-                    let stroke = UIBezierPath(roundedRect: underline, cornerRadius: underline.height / 2).cgPath.subtracting(clearance)
+                    let stroke = Self.annotationUnderline(below: rect, clearance: clearance)
                     if newRanges.contains(occurrence.range), bounds.intersects(rect) {
                         revealingRanges.insert(occurrence.range)
                         revealUnderlines.append((underline, stroke))
@@ -929,51 +951,6 @@ struct ReadingTextView: UIViewRepresentable {
         textStorage.enumerateAttribute(.attachment, in: NSRange(location: 0, length: textStorage.length)) { value, _, _ in
             if let attachment = value as? NSTextAttachment { attachments.append(attachment) }
         }
-    }
-    /// Glyph ink in `range`, widened by a native-looking gap for underlines to skip.
-    private func inkClearance(for range: NSRange) -> CGPath {
-        let ink = CGMutablePath()
-        guard let manager = textLayoutManager, let storage = manager.textContentManager,
-              let start = storage.location(storage.documentRange.location, offsetBy: range.location),
-              let end = storage.location(start, offsetBy: range.length) else { return ink }
-        manager.enumerateTextLayoutFragments(from: start, options: [.ensuresLayout]) { fragment in
-            guard fragment.rangeInElement.location.compare(end) == .orderedAscending else { return false }
-            let base = storage.offset(from: storage.documentRange.location, to: fragment.rangeInElement.location)
-            let frame = fragment.layoutFragmentFrame.offsetBy(dx: textContainerInset.left, dy: textContainerInset.top)
-            for line in fragment.textLineFragments {
-                let text = line.attributedString, string = text.string as NSString
-                let local = NSIntersectionRange(line.characterRange, NSRange(location: range.location - base, length: range.length))
-                var index = local.location
-                while index < NSMaxRange(local) {
-                    let composed = string.rangeOfComposedCharacterSequence(at: index)
-                    defer { index = NSMaxRange(composed) }
-                    guard let font = text.attribute(.font, at: index, effectiveRange: nil) as? UIFont else { continue }
-                    var characters = Array(string.substring(with: composed).utf16)
-                    var glyphs = [CGGlyph](repeating: 0, count: characters.count)
-                    guard CTFontGetGlyphsForCharacters(font, &characters, &glyphs, characters.count), glyphs[0] != 0 else { continue }
-                    var placement = CGAffineTransform(a: 1, b: 0, c: 0, d: -1,
-                        tx: frame.minX + line.typographicBounds.minX + line.locationForCharacter(at: index).x,
-                        ty: frame.minY + line.typographicBounds.minY + line.glyphOrigin.y)
-                    if let glyph = CTFontCreatePathForGlyph(font, glyphs[0], &placement) { ink.addPath(glyph) }
-                }
-            }
-            return true
-        }
-        return ink.copy(strokingWithWidth: 3, lineCap: .round, lineJoin: .round, miterLimit: 1).union(ink)
-    }
-    func segments(for range: NSRange) -> [CGRect] {
-        guard let manager = textLayoutManager, let storage = manager.textContentManager,
-              let start = storage.location(storage.documentRange.location, offsetBy: range.location),
-              let end = storage.location(start, offsetBy: range.length),
-              let textRange = NSTextRange(location: start, end: end) else { return [] }
-        var rectangles: [CGRect] = []
-        manager.enumerateTextSegments(in: textRange, type: .standard, options: .rangeNotRequired) { _, frame, _, _ in
-            if !frame.isEmpty {
-                rectangles.append(frame.offsetBy(dx: self.textContainerInset.left, dy: self.textContainerInset.top))
-            }
-            return true
-        }
-        return rectangles
     }
     private func updatePronunciations() {
         guard !updatingPronunciations else { return }
@@ -1200,6 +1177,60 @@ struct AnnotationPopover: UIViewControllerRepresentable {
 private extension UIFont {
     func withMonospacedDesign() -> UIFont {
         LeximoryTypography.face("SourceCodePro-Medium", size: pointSize)
+    }
+}
+
+/// The annotation underline as the reader draws it: a 2 pt rounded rule along the bottom of each
+/// line segment, broken where glyph ink crosses it. Shared with 注解词汇难度's sample paragraph.
+@MainActor extension UITextView {
+    static func annotationUnderline(below segment: CGRect, clearance: CGPath) -> CGPath {
+        let underline = CGRect(x: segment.minX + 1, y: segment.maxY - 3, width: max(1, segment.width - 2), height: 2)
+        return UIBezierPath(roundedRect: underline, cornerRadius: underline.height / 2).cgPath.subtracting(clearance)
+    }
+    /// Glyph ink in `range`, widened by a native-looking gap for underlines to skip.
+    func inkClearance(for range: NSRange) -> CGPath {
+        let ink = CGMutablePath()
+        guard let manager = textLayoutManager, let storage = manager.textContentManager,
+              let start = storage.location(storage.documentRange.location, offsetBy: range.location),
+              let end = storage.location(start, offsetBy: range.length) else { return ink }
+        manager.enumerateTextLayoutFragments(from: start, options: [.ensuresLayout]) { fragment in
+            guard fragment.rangeInElement.location.compare(end) == .orderedAscending else { return false }
+            let base = storage.offset(from: storage.documentRange.location, to: fragment.rangeInElement.location)
+            let frame = fragment.layoutFragmentFrame.offsetBy(dx: textContainerInset.left, dy: textContainerInset.top)
+            for line in fragment.textLineFragments {
+                let text = line.attributedString, string = text.string as NSString
+                let local = NSIntersectionRange(line.characterRange, NSRange(location: range.location - base, length: range.length))
+                var index = local.location
+                while index < NSMaxRange(local) {
+                    let composed = string.rangeOfComposedCharacterSequence(at: index)
+                    defer { index = NSMaxRange(composed) }
+                    guard let font = text.attribute(.font, at: index, effectiveRange: nil) as? UIFont else { continue }
+                    var characters = Array(string.substring(with: composed).utf16)
+                    var glyphs = [CGGlyph](repeating: 0, count: characters.count)
+                    guard CTFontGetGlyphsForCharacters(font, &characters, &glyphs, characters.count), glyphs[0] != 0 else { continue }
+                    var placement = CGAffineTransform(a: 1, b: 0, c: 0, d: -1,
+                        tx: frame.minX + line.typographicBounds.minX + line.locationForCharacter(at: index).x,
+                        ty: frame.minY + line.typographicBounds.minY + line.glyphOrigin.y)
+                    if let glyph = CTFontCreatePathForGlyph(font, glyphs[0], &placement) { ink.addPath(glyph) }
+                }
+            }
+            return true
+        }
+        return ink.copy(strokingWithWidth: 3, lineCap: .round, lineJoin: .round, miterLimit: 1).union(ink)
+    }
+    func segments(for range: NSRange) -> [CGRect] {
+        guard let manager = textLayoutManager, let storage = manager.textContentManager,
+              let start = storage.location(storage.documentRange.location, offsetBy: range.location),
+              let end = storage.location(start, offsetBy: range.length),
+              let textRange = NSTextRange(location: start, end: end) else { return [] }
+        var rectangles: [CGRect] = []
+        manager.enumerateTextSegments(in: textRange, type: .standard, options: .rangeNotRequired) { _, frame, _, _ in
+            if !frame.isEmpty {
+                rectangles.append(frame.offsetBy(dx: self.textContainerInset.left, dy: self.textContainerInset.top))
+            }
+            return true
+        }
+        return rectangles
     }
 }
 

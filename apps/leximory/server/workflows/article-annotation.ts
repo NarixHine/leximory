@@ -9,6 +9,7 @@ import { getLanguageStrategy } from '@/lib/languages'
 import getLanguageServerStrategy from '@/lib/languages/strategies.server'
 import { FRENCH_ETYMOLOGY_GUIDE } from '@/lib/prompt/fr-word.prompt'
 import { articleAnnotationPrompt } from '../ai/annotate'
+import { getReaderLevelPrompt } from '../db/vocabulary-level'
 import { emojiPrompt } from '../ai/text-metadata'
 import {
     annotateArticleSource,
@@ -69,8 +70,15 @@ export async function annotateArticle(context: WorkflowContext<z.infer<typeof ar
                   webpageAnnotationBatches(prose, maxChunkSize).map((batch, index) =>
                       context.run(`webpage-annotation-${index}`, async () => {
                           if (!(await isUserActive(userId))) return []
-                          const accent = await getLanguageServerStrategy(lang).getAccentPrompt(userId)
-                          return annotateWebpageBatch(batch, lang, accent, async (request) => {
+                          const guidance = (
+                              await Promise.all([
+                                  getLanguageServerStrategy(lang).getAccentPrompt(userId),
+                                  getReaderLevelPrompt(userId, lang),
+                              ])
+                          )
+                              .filter(Boolean)
+                              .join('\n')
+                          return annotateWebpageBatch(batch, lang, guidance, async (request) => {
                               const result = await generateText({ ...request, ...mobileMiniAI, maxOutputTokens: 12000 })
                               return result.finishReason === 'stop' || result.finishReason === 'length'
                                   ? result.text

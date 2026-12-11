@@ -38,7 +38,7 @@ import LeximoryCore
                 #endif
                 pathAvailable = available
                 await store.setOnline(available)
-                if available && active { await loadCatalogIfNeeded(); scheduleNotes() }
+                if available && active { await loadCatalogIfNeeded(); scheduleNotes(); await client.flushVocabularyLevels() }
             }
         }
         monitor.start(queue: DispatchQueue(label: "com.leximory.sync.path"))
@@ -55,6 +55,7 @@ import LeximoryCore
         let id = UUID(); runID = id; active = true
         defer { if runID == id { active = false; runID = nil } }
         await loadCatalogIfNeeded()
+        if pathAvailable { await client.flushVocabularyLevels() }
         while !Task.isCancelled && !stopped && runID == id {
             await syncNotes()
             do { try await waitForNextPass() } catch { return }

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { accountSettingsSchema, avatarInputSchema } from '@repo/api'
+import { accountSettingsSchema, avatarInputSchema, vocabularyLevelInputSchema } from '@repo/api'
 import { MAX_AVATAR_SIZE } from '@repo/env/content'
 import type { MobileSubject } from '@repo/schema/mobile'
 import { MobileError } from './errors'
@@ -19,6 +19,7 @@ export interface AccountScope {
 export interface AccountStore {
     settings(scope: AccountScope): Promise<z.infer<typeof accountSettingsSchema>>
     accent(scope: AccountScope, accent: z.infer<typeof accentInput>['accent']): Promise<void>
+    vocabularyLevel(scope: AccountScope, level: z.infer<typeof vocabularyLevelInputSchema>): Promise<void>
     claim(scope: AccountScope): Promise<string>
     token(scope: AccountScope): Promise<string>
     revoke(scope: AccountScope): Promise<void>
@@ -49,6 +50,12 @@ export function createAccountOperations(store: AccountStore) {
             query(context.request, [])
             const { accent } = accentInput.parse(await jsonBody(context.request, 1024, context.signal))
             await store.accent(scope(context), accent)
+            return { saved: true }
+        },
+        accountVocabularyLevel: async (context) => {
+            query(context.request, [])
+            const level = vocabularyLevelInputSchema.parse(await jsonBody(context.request, 16384, context.signal))
+            await store.vocabularyLevel(scope(context), level)
             return { saved: true }
         },
         accountClaim: async (context) => {

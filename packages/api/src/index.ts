@@ -400,6 +400,38 @@ export const appleTransactionInput = z.object({ signedTransaction: z.string().mi
 export const appleTransactionResult = z
     .object({ acknowledgedTransactionId: z.string().regex(/^\d+$/), plan: accountSchema.shape.plan })
     .strict()
+export const vocabularyLevelLanguageSchema = z.enum(['en', 'fr', 'ja'])
+export const vocabularyLevelSchema = z
+    .object({
+        language: vocabularyLevelLanguageSchema,
+        vocabularySize: z.int().min(1).max(60000),
+        adjustment: z.int().min(-2).max(2),
+        testedAt: z.string(),
+    })
+    .strict()
+export const vocabularyLevelInputSchema = z
+    .object({
+        language: vocabularyLevelLanguageSchema,
+        vocabularySize: z.int().min(1).max(60000),
+        adjustment: z.int().min(-2).max(2),
+        testVersion: z.int().min(1).max(100),
+        /** Present when the reader finished a check; omitted when only the adjustment changed. */
+        responses: z
+            .array(
+                z
+                    .object({
+                        word: z.string().min(1).max(64),
+                        real: z.boolean(),
+                        claimed: z.boolean(),
+                        verified: z.boolean().optional(),
+                    })
+                    .strict(),
+            )
+            .min(1)
+            .max(80)
+            .optional(),
+    })
+    .strict()
 export const accountSettingsSchema = accountSchema
     .extend({
         username: z.string().nullable(),
@@ -411,6 +443,7 @@ export const accountSettingsSchema = accountSchema
         dailyAmount: z.number(),
         hasClaimed: z.boolean(),
         accent: z.enum(['BrE', 'AmE']),
+        vocabularyLevels: z.array(vocabularyLevelSchema).optional(),
         audio: accountSchema.shape.definitions,
         activity: z.array(z.object({ date: z.string(), count: z.int().nonnegative() }).strict()),
         activityWindowDays: z.literal(100).optional(),
@@ -619,6 +652,10 @@ export const mobileContract = {
     accountAccent: oc
         .route({ method: 'POST', path: '/account/accent' })
         .input(z.object({ accent: z.enum(['BrE', 'AmE']) }).strict())
+        .output(z.object({ saved: z.boolean() })),
+    accountVocabularyLevel: oc
+        .route({ method: 'POST', path: '/account/vocabulary-level' })
+        .input(vocabularyLevelInputSchema)
         .output(z.object({ saved: z.boolean() })),
     accountClaim: oc.route({ method: 'POST', path: '/account/claim' }).output(z.object({ message: z.string() })),
     accountToken: oc.route({ method: 'POST', path: '/account/token' }).output(z.object({ token: z.string() })),

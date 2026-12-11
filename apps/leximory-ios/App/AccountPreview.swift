@@ -11,6 +11,7 @@ struct AccountPreview: View {
            let data = try? Data(contentsOf: url), let details = try? previewDetails(data) {
             SettingsView(session: session, workspace: SettingsWorkspace(owner: ObjectIdentifier(wallpapers), wallpapers: wallpapers,
                 webPage: { nil }, clearHistory: {}), preview: details)
+                .onAppear { if ProcessInfo.processInfo.arguments.contains("--vocabulary-level-preview") { session.settingsPath = [.vocabularyLevel] } }
         }
     }
     private func previewDetails(_ data: Data) throws -> AccountSettings {

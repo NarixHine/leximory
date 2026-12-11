@@ -4,6 +4,7 @@ import { generateText } from 'ai'
 import getLanguageServerStrategy from '@/lib/languages/strategies.server'
 import { annotationPrompt } from './annotation-prompt'
 import { miniAI } from './config'
+import { getReaderLevelPrompt } from '@/server/db/vocabulary-level'
 
 export const articleAnnotationPrompt = async (
     lang: Lang,
@@ -11,16 +12,13 @@ export const articleAnnotationPrompt = async (
     onlyComments: boolean,
     userId: string,
     autoTrim: boolean = true,
-) => ({
-    ...annotationPrompt({
-        lang,
-        input,
-        onlyComments,
-        autoTrim,
-        accentPrompt: await getLanguageServerStrategy(lang).getAccentPrompt(userId),
-    }),
-    ...miniAI,
-})
+) => {
+    const [accentPrompt, readerLevel] = await Promise.all([
+        getLanguageServerStrategy(lang).getAccentPrompt(userId),
+        getReaderLevelPrompt(userId, lang),
+    ])
+    return { ...annotationPrompt({ lang, input, onlyComments, autoTrim, accentPrompt, readerLevel }), ...miniAI }
+}
 
 export const annotateParagraph = async ({
     content,

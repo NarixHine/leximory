@@ -8,6 +8,7 @@ const operations = createAccountOperations(accountStore)
 
 export const accountSettings = mobileEndpoint(verify, operations.accountSettings, 20000)
 export const accountAccent = mobileEndpoint(verify, operations.accountAccent, 20000)
+export const accountVocabularyLevel = mobileEndpoint(verify, operations.accountVocabularyLevel, 20000)
 export const accountClaim = mobileEndpoint(verify, operations.accountClaim, 20000)
 export const accountToken = mobileEndpoint(verify, operations.accountToken, 20000)
 export const accountRevokeToken = mobileEndpoint(verify, operations.accountRevokeToken, 20000)

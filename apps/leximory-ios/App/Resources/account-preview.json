@@ -96,5 +96,13 @@
       "audio": 20,
       "dailyAmount": 10
     }
+  ],
+  "vocabularyLevels": [
+    {
+      "language": "fr",
+      "vocabularySize": 4200,
+      "adjustment": 0,
+      "testedAt": "2026-12-01T08:00:00Z"
+    }
   ]
 }

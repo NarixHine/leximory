@@ -1,0 +1,183 @@
+#!/usr/bin/env python3
+"""Build the word bank for 注解词汇难度, the vocabulary check behind personalised pre-annotation.
+
+Each language lists hand-picked headwords with a short Chinese gloss for the meaning check, made-up
+words that look plausible, and a sample sentence. Ranks come from wordfreq (Apache-2.0 code,
+CC BY-SA 4.0 data): English and French forms are folded into lemmas with simplemma, so a rank is the
+headword's position among lemmas; Japanese ranks are wordfreq's own word ranks, which is why the
+Japanese list keeps to nouns, adverbs and adjectives rather than verbs that wordfreq splits.
+
+Headwords a Chinese reader could decode without knowing them are left out: kanji words whose
+characters give the meaning away (貝殻, 鼻水) and French words spelled like their English cousins
+(miroir, renoncer). Annotation skips those too, so they would only inflate the estimate. Glosses
+avoid echoing the headword's characters, and the check never offers two options that share one.
+
+Level cut-offs were calibrated on this scale: the median rank of sampled 高考, 四级, 六级 and GRE
+words, and of sampled JLPT N5 to N1 nouns. A level's `upTo` is the ability (the rank a reader knows
+half the time) where that label stops applying.
+
+    python3 -m venv /tmp/wordbank && /tmp/wordbank/bin/pip install wordfreq==3.1.1 simplemma==2.0.0
+    /tmp/wordbank/bin/python -I scripts/make-vocabulary-bank.py
+
+The output is written to the iOS app's resources and to the Leximory server, which reads the same
+file to describe the reader's level in annotation prompts.
+"""
+import json
+import pathlib
+import re
+import sys
+
+import simplemma
+import wordfreq
+
+VERSION = 2
+
+WORDS = {
+    'en': """
+allow 允许|require 要求；需要|pressure 压力|huge 巨大的|ahead 在前面|weight 重量|limit 限制
+freedom 自由|separate 分开的|waste 浪费|treat 对待|slightly 稍微|tough 艰难的|demand 要求；需求
+familiar 熟悉的|recommend 推荐|accurate 准确的|permanent 永久的|victim 受害者|attitude 态度|defeat 击败
+priority 优先事项|decent 像样的；得体的|vital 至关重要的|occupy 占据|awkward 尴尬的|sacrifice 牺牲|overcome 克服
+dismiss 驳回；不予理会|bias 偏见|proceed 继续进行|justify 为……辩护|subtle 微妙的|eliminate 消除|scholar 学者
+caution 谨慎|forbid 禁止|superb 极好的|rhetoric 修辞；空话|haunt 萦绕；出没|notorious 臭名昭著的|reinforce 加强
+arrogant 傲慢的|thrive 茁壮成长|choke 窒息|tangible 切实的|furnish 为……配家具|sarcasm 讽刺|allegiance 忠诚
+articulate 清楚表达|quirky 古怪的|roam 漫游|myriad 无数的|discreet 谨慎低调的|culprit 罪魁祸首|ratify 批准（条约）
+mellow 醇厚的；柔和的|contentious 有争议的|burrow 地洞|aptitude 天资|entice 诱惑|impede 阻碍|epiphany 顿悟
+tumultuous 动荡的|cusp 转折点|decadent 颓废的|deceitful 欺骗的|quench 解渴；扑灭|implausible 难以置信的|disinterested 公正无私的
+heuristic 启发式的|retrace 折回；追溯|abdicate 退位|deadpan 面无表情的|corporeal 肉体的|homily 说教|wilful 任性的；故意的
+muggy 闷热潮湿的|persimmon 柿子|demagogue 煽动者|slanderous 诽谤的|pudgy 矮胖的|perfunctory 敷衍的|wallflower 受冷落者
+""",
+    'fr': """
+chercher 寻找|chemin 道路|bientôt 不久|arrêter 停止|pied 脚|mauvais 坏的|acheter 买
+pauvre 贫穷的|rêve 梦|habitude 习惯|froid 冷的|peau 皮肤|vendre 卖|bouche 嘴
+durer 持续|interdire 禁止|repas 一餐饭|douleur 疼痛|avouer 承认|neige 雪|honte 羞耻
+jurer 发誓|tromper 欺骗|sable 沙子|loup 狼|déchet 垃圾|doigt 手指|saisir 抓住
+patte 爪子|nuage 云|vache 母牛|pantalon 裤子|moche 丑的|canapé 沙发|goûter 品尝
+croyance 信仰|proie 猎物|creux 空心的|énerver 惹恼|pénible 艰难的；烦人的|vaisselle 碗碟|coude 手肘
+échéance 期限|timbre 邮票|enfermer 关起来|cerf 鹿|baleine 鲸|fouiller 翻找|tardif 迟来的
+plaider 辩护|taule 牢房（俚语）|pépin 果核|refroidir 冷却|rasoir 剃刀|ultérieur 以后的|serrure 锁
+mouchoir 手帕|parterre 花坛|autruche 鸵鸟|gravir 攀登|rebord 边沿|effroi 惊恐|biberon 奶瓶
+extirper 根除|convoiter 觊觎|gouttière 檐沟|ortie 荨麻|tresse 辫子|perceuse 电钻|navrant 令人遗憾的
+étourdi 冒失的|tréfonds 最深处|chuchoter 低声说|ronfler 打鼾|verrue 疣|peigner 梳头|éclaboussure 溅出的污点
+retors 狡猾的|ahuri 目瞪口呆的|enduire 涂抹|poitrail 胸脯|embourbé 陷入泥沼的|scorie 炉渣|tenancier 店主
+""",
+    'ja': """
+ちょっと 一点儿|いつも 总是|大丈夫 没关系|相手 对方|すごい 厉害|無理 办不到|気持ち 心情
+大変 够呛|ちゃんと 好好地|かわいい 可爱|やっぱり 果然|ほとんど 几乎|大事 要紧|楽しみ 期待
+怖い 可怕|面白い 有趣|全然 根本（不）|勉強 学习|なかなか 颇为|しっかり 牢靠|嬉しい 高兴
+結局 最终|綺麗 漂亮|正直 说实话|素敵 很棒|さすが 不愧是|ゆっくり 慢慢地|とにかく 总之
+しばらく 一会儿|我慢 忍耐|まさか 难道|迷惑 麻烦|むしろ 倒不如|苦手 不擅长|思い出 回忆
+都合 方便与否|適当 随便|一応 姑且|せっかく 难得|恥ずかしい 害羞|素直 坦率|相変わらず 依旧
+丁寧 礼貌|布団 被褥|どうやら 似乎|怪しい 可疑|こっそり 偷偷|言い訳 借口|夢中 着迷
+もったいない 可惜|本音 真心话|わざと 故意|うっかり 不小心|気配 迹象|油断 疏忽大意|悔しい 不甘心
+すっきり 舒畅|心当たり 头绪|甲斐 值得|玉ねぎ 洋葱|ずるい 狡猾|ぼんやり 发呆|目安 大致标准
+生意気 狂妄|見当 估计|ぐっすり 熟睡|埃 灰尘|腕前 本领|手本 榜样|あいにく 不巧
+蛇口 水龙头|建前 场面话|うろうろ 徘徊|落ち度 过失|億劫 懒得动|几帳面 一丝不苟|健気 坚强懂事
+弱音 泄气话|そわそわ 坐立不安|押し入れ 壁橱|湯たんぽ 暖水袋|爪楊枝 牙签|くよくよ 闷闷不乐|ちやほや 娇宠
+""",
+}
+
+# Checked against wordfreq: none of these occur in its lists.
+PSEUDO = {
+    'en': 'plound crattle sprinth garnicle wolsery tremidate vistorial condrous frabbet quellish pruntify '
+    'stambulate brindlesome cloistrate peccadle mensible flendish slimber quandle harrowment',
+    'fr': 'brouffe chalinier tormiller grangeotte plécard mabrolle fréniser vorgnon pétrinance gronfier '
+    'ébrasquer moulvette sargonde blémiture fourdaille crapiller poucharde draviner',
+    'ja': 'ぬかばり たぐもち しめらぎ ほだすみ けとばら ふくらび みどろけ つばらき ぬれそぎ プランテルト ズオミル ドリベック',
+}
+
+# Sample paragraphs. `[word]` or `[form|lemma]` marks a ranked word, underlined when it is rarer than
+# the reader's level. Ranked words are spread about one slider step apart, so every step moves an
+# underline. Function words, and kanji words a Chinese reader takes in at a glance (顔, 耳), stay
+# unranked, as annotation skips them too.
+SAMPLES = {
+    'en': 'At [dusk] an [old] [busker] [played|play] a [wistful] [tune] on the [cobblestone] [square], while '
+          '[pigeons|pigeon] [squabbled|squabble] over [crumbs|crumb] in the [drizzle], and the [smell] of [warm] '
+          '[bread] [drifted|drift] from a [bakery] as the [lamps|lamp] [sputtered|sputter] on.',
+    'fr': 'À la [première|premier] [lueur] de l’[aube], un [vieux] [renard] [flairait|flairer] le [chemin] à la '
+          '[lisière] de la [forêt] [sombre]. Le [givre] [blanchissait|blanchir] l’[écorce] des [sapins|sapin], un '
+          '[ruisseau] [murmurait|murmurer] sous la [glace], et la [moindre] [brindille] [craquait|craquer] sous ses '
+          'pas ; même la [chouette] s’était [tue|taire].',
+    'ja': '[静か]な[夕暮れ]、[縁側]で[うとうと]していた[野良猫]が、[塀]の[向こう]の[かすか]な[気配]に[ふと]顔を'
+          '[上げ]た。[しばらく][じっと]耳を[澄ませ|澄まし]ていたが、[やっぱり]風の音だったらしい。',
+}
+
+
+def sample_fragments(text, ranks):
+    fragments, position = [], 0
+    for match in re.finditer(r'\[([^\]|]+)(?:\|([^\]]+))?\]', text):
+        if match.start() > position:
+            fragments.append({'text': text[position:match.start()]})
+        lemma = match.group(2) or match.group(1).lower()
+        if lemma not in ranks:
+            sys.exit(f'sample word {lemma} has no rank')
+        fragments.append({'text': match.group(1), 'rank': ranks[lemma]})
+        position = match.end()
+    if position < len(text):
+        fragments.append({'text': text[position:]})
+    return fragments
+
+
+LEVELS = {
+    'en': [('初中', 3000), ('高考', 5500), ('四级', 9500), ('六级', 13000), ('雅思托福', 20000), ('GRE', 32000), ('接近母语者', None)],
+    'fr': [('A1', 900), ('A2', 1800), ('B1', 3500), ('B2', 7000), ('C1', 14000), ('C2', 26000), ('接近母语者', None)],
+    'ja': [('N5', 900), ('N4', 2000), ('N3', 4000), ('N2', 8000), ('N1', 16000), ('N1 以上', 30000), ('接近母语者', None)],
+}
+
+# Where an untested reader sits, matching the fixed levels annotation prompts assumed before.
+PRIOR = {'en': 9300, 'fr': 2600, 'ja': 3000}
+NAMES = {'en': 'English', 'fr': 'Français', 'ja': '日本語'}
+
+
+def lemma_ranks(lang):
+    ranks = {}
+    for form in wordfreq.top_n_list(lang, 80000):
+        if lang == 'ja':
+            lemma = form
+        elif re.fullmatch(r"[a-zàâäçéèêëîïôöùûüÿœæ\-]+", form):
+            lemma = simplemma.lemmatize(form, lang=lang).lower()
+        else:
+            continue
+        ranks.setdefault(lemma, len(ranks) + 1)
+    return ranks
+
+
+def build():
+    bank = {'version': VERSION, 'languages': {}}
+    for lang, block in WORDS.items():
+        ranks = lemma_ranks(lang)
+        words = []
+        for entry in block.replace('\n', '|').split('|'):
+            if not entry.strip():
+                continue
+            word, gloss = entry.strip().split(' ', 1)
+            rank = ranks.get(word)
+            if rank is None:
+                sys.exit(f'{lang}: {word} has no rank')
+            words.append({'word': word, 'gloss': gloss, 'rank': rank})
+        known = set(wordfreq.top_n_list(lang, 500000))
+        pseudo = PSEUDO[lang].split()
+        if clash := [word for word in pseudo if word in known]:
+            sys.exit(f'{lang}: {clash} are real words')
+        if len({w['word'] for w in words}) != len(words) or len(set(pseudo)) != len(pseudo):
+            sys.exit(f'{lang}: duplicate entries')
+        sample = sample_fragments(SAMPLES[lang], ranks)
+        bank['languages'][lang] = {
+            'name': NAMES[lang],
+            'prior': PRIOR[lang],
+            'levels': [{'label': label, **({'upTo': up_to} if up_to else {})} for label, up_to in LEVELS[lang]],
+            'words': sorted(words, key=lambda w: w['rank']),
+            'pseudowords': pseudo,
+            'sample': sample,
+        }
+    return bank
+
+
+if __name__ == '__main__':
+    root = pathlib.Path(__file__).resolve().parents[1]
+    output = json.dumps(build(), ensure_ascii=False, indent=1) + '\n'
+    for target in (root / 'App/Resources/VocabularyLevel/vocabulary-bank.json',
+                   root.parents[0] / 'leximory/server/ai/vocabulary-bank.json'):
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(output, encoding='utf-8')
+        print(f'wrote {target}')

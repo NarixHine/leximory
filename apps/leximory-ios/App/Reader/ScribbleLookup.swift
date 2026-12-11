@@ -24,9 +24,9 @@ import UIKit.UIGestureRecognizerSubclass
 /// How a Pencil trace becomes the words it means. Coordinates have y growing upward, as on a PDF
 /// page; surfaces measured in UIKit space pass `yDown`.
 ///
-/// A loop, closed or nearly so, takes the words it surrounds, plus the words its own line runs through
-/// on the lines it surrounds, so a hurried loop that clips a letter still means that word, while
-/// brushing the line above or below does not. A line takes the words it runs through or sits just
+/// A loop, closed or nearly so, takes the words it surrounds on the lines it spans from top to bottom,
+/// plus the words its own line runs through there, so a hurried loop that clips a letter still means
+/// that word, while rising into the line above or dipping into the line below does not. A line takes the words it runs through or sits just
 /// beneath, so striking through or underlining works too. Any word the trace touches is taken whole, as
 /// is one about a third inside; CJK characters are taken one by one, as drawn. When the trace's main
 /// reading finds nothing, the other is tried before giving up.
@@ -74,22 +74,30 @@ enum ScribbleGeometry {
             let body = vertical ? box.insetBy(dx: box.width * 0.2, dy: box.height * along) : box.insetBy(dx: box.width * along, dy: box.height * 0.2)
             return touches(body, trace: trace, tolerance: 0)
         }
-        func surrounded() -> [Int: CGFloat] {
-            var scores: [Int: CGFloat] = [:]
-            for glyph in nearby where glyph.bounds.intersects(reach) {
-                let covered = coverage(of: glyph.bounds, in: trace)
-                if covered > 0 { scores[glyph.index] = covered }
+        // A loop has to rise above the words it goes round, into the lower half of the line before, and
+        // dip into the line after: it surrounds only the lines it spans from top to bottom somewhere.
+        func spanned(_ glyph: Glyph) -> Bool {
+            let box = glyph.bounds
+            return [0.2, 0.5, 0.8].allSatisfy { (share: CGFloat) in
+                contains(trace, vertical ? CGPoint(x: box.minX + box.width * share, y: box.midY)
+                                         : CGPoint(x: box.midX, y: box.minY + box.height * share))
             }
-            let enclosed = nearby.filter { (scores[$0.index] ?? 0) >= 0.35 }.map(\.bounds)
-            for glyph in nearby where touched(glyph) && enclosed.contains(where: { sameLine($0, glyph.bounds, vertical: vertical) }) {
-                scores[glyph.index] = 1
+        }
+        func surrounded() -> [Int: CGFloat] {
+            let lines = nearby.filter { $0.bounds.intersects(reach) && spanned($0) }.map(\.bounds)
+            var scores: [Int: CGFloat] = [:]
+            for glyph in nearby where glyph.bounds.intersects(reach) && lines.contains(where: { sameLine($0, glyph.bounds, vertical: vertical) }) {
+                let covered = touched(glyph) ? 1 : coverage(of: glyph.bounds, in: trace)
+                if covered > 0 { scores[glyph.index] = covered }
             }
             return scores
         }
+        // Struck through, or underlined where the line runs beneath the words rather than through any:
+        // a stroke across the top of a line also sits just beneath the line before.
         func crossed() -> [Int: CGFloat] {
-            var scores: [Int: CGFloat] = [:]
-            for glyph in nearby where touched(glyph) || underlines(glyph.bounds, trace: trace) { scores[glyph.index] = 1 }
-            return scores
+            let struck = nearby.filter(touched)
+            let taken = struck.isEmpty ? nearby.filter { underlines($0.bounds, trace: trace) } : struck
+            return Dictionary(uniqueKeysWithValues: taken.map { ($0.index, CGFloat(1)) })
         }
         let readings = shape(of: trace) == .loop ? [surrounded, crossed] : [crossed, surrounded]
         for reading in readings {

@@ -79,6 +79,21 @@ import LeximoryCore
         #expect(Self.quote(japanese, column + next, around) == "の庭")
     }
 
+    @Test func theLineAboveStaysOutOfTheTrace() {
+        // Lines set solid, as TextKit and WebKit measure them: each box runs from ascender to descender.
+        let text = "alpha beta gamma\nquick brown fox"
+        let above = Self.line("alpha beta gamma", y: 114)
+        let target = Self.line("quick brown fox", y: 100).map { Geometry.Glyph(index: $0.index + 17, bounds: $0.bounds) }
+        let glyphs = above + target
+        // A roomy loop round "brown" that rises halfway up the line above.
+        #expect(Self.quote(text, glyphs, Self.ellipse(around: CGRect(x: 60, y: 100, width: 50, height: 14), margin: 7)) == "brown")
+        // Two lines taken on purpose, and a loop round the line above alone.
+        #expect(Self.quote(text, glyphs, Self.ellipse(around: CGRect(x: 60, y: 100, width: 50, height: 28), margin: 4)) == "beta gamma\nquick brown")
+        #expect(Self.quote(text, glyphs, Self.ellipse(around: CGRect(x: 60, y: 114, width: 40, height: 14), margin: 7)) == "beta")
+        // A strike across the top of "brown", which is also just beneath "beta".
+        #expect(Self.quote(text, glyphs, (0...8).map { CGPoint(x: 62 + CGFloat($0) * 5, y: 110) }) == "brown")
+    }
+
     @Test func aLineTakesTheWordsItStrikesOrUnderlines() {
         let text = "The quick brown fox jumps"
         let glyphs = Self.line(text)

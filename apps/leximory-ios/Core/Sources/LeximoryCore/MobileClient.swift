@@ -384,6 +384,50 @@ public struct MobileClient: Sendable {
         guard let value = Operations.accountAccent.Input.Body.jsonPayload.accentPayload(rawValue: accent) else { throw URLError(.badURL) }
         _ = try await client.accountAccent(body: .json(.init(accent: value))).ok.body.json
     }
+    /// Saves a vocabulary level. Pass the check's answers after a check; omit them when only the
+    /// fine-tuning changed, so the server keeps the answers and date of the check it adjusts.
+    public func saveVocabularyLevel(_ level: VocabularyLevel, testVersion: Int, responses: [VocabularyCheck.Response]?) async throws {
+        typealias Body = Operations.accountVocabularyLevel.Input.Body.jsonPayload
+        guard let language = Body.languagePayload(rawValue: level.language) else { throw URLError(.badURL) }
+        let answers = responses?.map {
+            Body.responsesPayloadPayload(word: $0.word, real: $0.real, claimed: $0.claimed, verified: $0.verified)
+        }
+        try await MutationRetry.run {
+            _ = try await client.accountVocabularyLevel(body: .json(.init(
+                language: language, vocabularySize: level.vocabularySize, adjustment: level.adjustment,
+                testVersion: testVersion, responses: answers))).ok.body.json
+        }
+    }
+    /// Queues a level change and sends it. Unsent changes stay in the reading store and go out on
+    /// the next `flushVocabularyLevels()`, so a result never waits on the network.
+    public func queueVocabularyLevel(_ change: PendingVocabularyLevel) async {
+        var outbox = await pendingVocabularyLevels()
+        // A fine-tuning change made before its check was sent still carries the check's answers.
+        let responses = change.responses ?? outbox[change.level.language]?.responses
+        outbox[change.level.language] = PendingVocabularyLevel(level: change.level, testVersion: change.testVersion, responses: responses)
+        await localStore?.save(outbox, for: Self.vocabularyOutboxKey)
+        await flushVocabularyLevels()
+    }
+    public func pendingVocabularyLevels() async -> [String: PendingVocabularyLevel] {
+        await localStore?.value([String: PendingVocabularyLevel].self, for: Self.vocabularyOutboxKey) ?? [:]
+    }
+    /// Sends queued level changes. A change is dropped once saved or rejected outright; one that
+    /// failed for a recoverable reason stays queued.
+    @discardableResult public func flushVocabularyLevels() async -> Bool {
+        var sent = false
+        for (language, change) in await pendingVocabularyLevels() {
+            do {
+                try await saveVocabularyLevel(change.level, testVersion: change.testVersion, responses: change.responses)
+                sent = true
+            } catch {
+                if MutationRetry.isRetryable(error) || error is CancellationError { continue }
+            }
+            var outbox = await pendingVocabularyLevels()
+            if outbox[language] == change { outbox[language] = nil; await localStore?.save(outbox, for: Self.vocabularyOutboxKey) }
+        }
+        return sent
+    }
+    static let vocabularyOutboxKey = "vocabulary-level-outbox"
     public func accountToken() async throws -> String { try await client.accountToken().ok.body.json.token }
     public func revokeAccountToken() async throws { _ = try await client.accountRevokeToken().ok.body.json }
     public func uploadAccountAvatar(_ data: Data) async throws -> URL {

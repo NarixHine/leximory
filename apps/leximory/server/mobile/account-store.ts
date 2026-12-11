@@ -3,7 +3,7 @@ import { getMembership } from '@repo/user/membership'
 import { APPLE_PRODUCTS } from '@repo/env/billing'
 import { applePurchasesEnabled } from '@/server/billing/apple'
 import { z } from 'zod'
-import { accountSettingsSchema } from '@repo/api'
+import { accountSettingsSchema, vocabularyLevelSchema } from '@repo/api'
 import { supabase } from '@repo/supabase'
 import { redis } from '@repo/kv/redis'
 import {
@@ -49,11 +49,17 @@ export const accountStore: AccountStore = {
     async settings(context) {
         const { user, plan, today, hasClaimed, membership } = await loadAccount(context)
         const { userId } = context.subject
-        const [profile, definitions, audio, libs] = await Promise.all([
+        const [profile, definitions, audio, libs, levels] = await Promise.all([
             supabase.auth.admin.getUserById(userId),
             readAccountAllowance({ store: redis, userId, type: 'commentary', limit: PLAN_COMMENTARY_QUOTA[plan] }),
             readAccountAllowance({ store: redis, userId, type: 'audio', limit: PLAN_AUDIO_QUOTA[plan] }),
             listLibs({ owner: userId }),
+            supabase
+                .from('vocabulary_levels')
+                .select('lang,vocabulary_size,adjustment,tested_at')
+                .eq('user_id', userId)
+                .abortSignal(context.signal)
+                .throwOnError(),
         ])
         if (profile.error || !profile.data.user) throw new MobileError('service_unavailable')
         const metadata = checkedResponse(profileMetadata, profile.data.user.user_metadata)
@@ -77,6 +83,14 @@ export const accountStore: AccountStore = {
             dailyAmount: PLAN_DAILY_LEXICOIN[plan],
             hasClaimed,
             accent: checkedResponse(accountSettingsSchema.shape.accent, user.accent),
+            vocabularyLevels: levels.data.map((level) =>
+                checkedResponse(vocabularyLevelSchema, {
+                    language: level.lang,
+                    vocabularySize: level.vocabulary_size,
+                    adjustment: level.adjustment,
+                    testedAt: level.tested_at,
+                }),
+            ),
             activity,
             activityWindowDays,
             today: today.format('YYYY-MM-DD'),
@@ -133,6 +147,23 @@ export const accountStore: AccountStore = {
     async accent({ subject, signal }, accent) {
         await supabase.from('users').update({ accent }).eq('id', subject.userId).abortSignal(signal).throwOnError()
         invalidateMutationCaches('accent')
+    },
+    async vocabularyLevel({ subject, signal }, level) {
+        const now = new Date().toISOString()
+        await supabase
+            .from('vocabulary_levels')
+            .upsert({
+                user_id: subject.userId,
+                lang: level.language,
+                vocabulary_size: level.vocabularySize,
+                adjustment: level.adjustment,
+                test_version: level.testVersion,
+                updated_at: now,
+                // A fine-tuning change keeps the answers and date of the check it adjusts.
+                ...(level.responses ? { responses: level.responses, tested_at: now } : {}),
+            })
+            .abortSignal(signal)
+            .throwOnError()
     },
     async claim(context) {
         const { user, plan, hasClaimed } = await loadAccount(context)

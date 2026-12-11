@@ -121,6 +121,7 @@ export function webpageAnnotationBatches(source: string, maxLength: number): Pas
 export async function annotateWebpageBatch(
     batch: Passage[],
     lang: Lang,
+    /** Accent and reader-level guidance for this reader, one instruction per line. */
     accent: string,
     generate: Generate,
 ): Promise<Edit[]> {

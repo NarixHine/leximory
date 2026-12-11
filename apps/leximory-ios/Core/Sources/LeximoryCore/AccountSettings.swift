@@ -14,6 +14,8 @@ public struct AccountSettings: Codable, Sendable {
     public let email: String?
     public let createdAt: String
     public let accent: String
+    /// 注解词汇难度 results; older servers omit them.
+    public let vocabularyLevels: [VocabularyLevel]?
     public let definitions: Account.Allowance
     public let audio: Account.Allowance
     public let activity: [Activity]

@@ -4073,6 +4073,42 @@
                       ],
                       "type": "string"
                     },
+                    "vocabularyLevels": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "language": {
+                            "enum": [
+                              "en",
+                              "fr",
+                              "ja"
+                            ],
+                            "type": "string"
+                          },
+                          "vocabularySize": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 60000
+                          },
+                          "adjustment": {
+                            "type": "integer",
+                            "minimum": -2,
+                            "maximum": 2
+                          },
+                          "testedAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "language",
+                          "vocabularySize",
+                          "adjustment",
+                          "testedAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "audio": {
                       "type": "object",
                       "properties": {
@@ -4430,6 +4466,173 @@
                 },
                 "required": [
                   "accent"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "saved": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "saved"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Typed mobile failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MobileError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Typed mobile failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MobileError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Typed mobile failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MobileError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Typed mobile failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MobileError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Typed mobile failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MobileError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Typed mobile failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MobileError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Typed mobile failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MobileError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/account/vocabulary-level": {
+      "post": {
+        "operationId": "accountVocabularyLevel",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "language": {
+                    "enum": [
+                      "en",
+                      "fr",
+                      "ja"
+                    ],
+                    "type": "string"
+                  },
+                  "vocabularySize": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 60000
+                  },
+                  "adjustment": {
+                    "type": "integer",
+                    "minimum": -2,
+                    "maximum": 2
+                  },
+                  "testVersion": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  },
+                  "responses": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 80,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "word": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        },
+                        "real": {
+                          "type": "boolean"
+                        },
+                        "claimed": {
+                          "type": "boolean"
+                        },
+                        "verified": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "word",
+                        "real",
+                        "claimed"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "language",
+                  "vocabularySize",
+                  "adjustment",
+                  "testVersion"
                 ],
                 "additionalProperties": false
               }

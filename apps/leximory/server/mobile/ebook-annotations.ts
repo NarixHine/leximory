@@ -41,6 +41,7 @@ export interface EbookAnnotationGenerator {
         accent: string,
         signal: AbortSignal,
         unitId?: string,
+        readerLevel?: string,
     ): AsyncIterable<GeneratedEbookAnnotation>
 }
 const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
@@ -76,6 +77,8 @@ export function createEbookAnnotationOperations(dependencies: {
     store: EbookAnnotationStore
     definitions: DefinitionServices
     generator: EbookAnnotationGenerator
+    /** The reader's measured level for a language; passages already annotated keep theirs. */
+    readerLevel?: (userId: string, language: Lang, signal: AbortSignal) => Promise<string>
 }) {
     const catalog = createCatalog(dependencies.catalog)
     const { store, definitions, generator } = dependencies
@@ -134,6 +137,8 @@ export function createEbookAnnotationOperations(dependencies: {
                             const cost = (Array.from(input.text).length / 1000) * EBOOK_ANNOTATION_COST_PER_THOUSAND
                             if (!(await generator.charge(unit.userId, limit, quotaReceipt, cost)))
                                 throw new MobileError('quota_exceeded')
+                            const readerLevel =
+                                (await dependencies.readerLevel?.(unit.userId, library.lang, signal)) ?? ''
                             let count = 0
                             for await (const output of generator.generate(
                                 input.text,
@@ -141,6 +146,7 @@ export function createEbookAnnotationOperations(dependencies: {
                                 accent,
                                 signal,
                                 id,
+                                readerLevel,
                             )) {
                                 signal.throwIfAborted()
                                 if (++count > 48) throw new MobileError('service_unavailable')

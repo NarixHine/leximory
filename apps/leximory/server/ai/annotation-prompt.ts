@@ -37,9 +37,9 @@ const COMPACT_SELECTION: Record<Lang, { reader: string; include: string; skip: s
     },
 }
 
-function compactSelection(lang: Lang) {
+function compactSelection(lang: Lang, readerLevel: string) {
     const { reader, include, skip } = COMPACT_SELECTION[lang]
-    return `为中文学习者注解影响理解或值得学习的词语与完整搭配。${reader}，以此为选词标准。
+    return `为中文学习者注解影响理解或值得学习的词语与完整搭配。${readerLevel || `${reader}，以此为选词标准`}。
 
 应注解：
 ${include}
@@ -57,6 +57,7 @@ export function annotationPrompt({
     onlyComments = false,
     autoTrim = true,
     accentPrompt = '',
+    readerLevel = '',
     compact = false,
 }: {
     lang: Lang
@@ -64,20 +65,22 @@ export function annotationPrompt({
     onlyComments?: boolean
     autoTrim?: boolean
     accentPrompt?: string
+    /** The reader's measured level (see reader-level.ts); empty keeps the language's default. */
+    readerLevel?: string
     compact?: boolean
 }) {
     if (compact)
         return {
-            instructions: `${compactSelection(lang)}\n\n${passageAnnotationGuide(lang)}\n按原文顺序添加注释，48条为上限而非目标。逐字保留原文、空白与标点，只输出嵌入注释后的原文，不加前言、总结或代码围栏。`,
+            instructions: `${compactSelection(lang, readerLevel)}\n\n${passageAnnotationGuide(lang)}\n按原文顺序添加注释，48条为上限而非目标。逐字保留原文、空白与标点，只输出嵌入注释后的原文，不加前言、总结或代码围栏。`,
             prompt: accentPrompt ? `${accentPrompt}\n\n${input}` : input,
             maxOutputTokens: 12000,
         }
     return {
         instructions: `
-        生成文本注解（形如 [[vocabulary]] 双重中括号内的词以及形如<must>vocabulary</must>的词必须注解，除此以外***尽可能多***地挑选。
+        生成文本注解（形如 [[vocabulary]] 双重中括号内的词以及形如<must>vocabulary</must>的词必须注解，除此以外${readerLevel ? '按下文的读者水平' : '***尽可能多***地'}挑选。
 
         ${instruction[lang]}
-
+        ${readerLevel ? `\n        ${readerLevel}。单词难度的取舍以此为准，优先于上文“尽可能多”的要求。\n` : ''}
         你将会看到一段网页文本，你${onlyComments ? '可以无视示例格式。禁止输出文本，直接制作词摘。你必须直接给出以{{}}包裹的注释部分，不加上下文。只输出{{}}内的内容（含{{}}，禁止省略双重大括号），输出形如“{{一个词汇的原形||原形||注解||……}} {{另一个词汇的原形||原形||注解||……}} ……”。多多注解实用、通用语块，俗语、短语和动词搭配' : autoTrim ? '首先要删去首尾的标题、作者、日期、导航和插入正文的广告等无关部分，段与段间空两行，并提取出其中的正文。' : '必须完整保留原文的内容和格式！包括必须完整保留所有Markdown语法，禁止删除Markdown语法的标题、引用或其他任何元素。极其小心、严格地按要求使用注释语法，谨防出现误用。'}
     `,
         prompt: `

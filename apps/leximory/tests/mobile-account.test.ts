@@ -27,6 +27,17 @@ const settings = accountSettingsSchema.parse({
     subscriptionPlans: [],
 })
 
+const vocabularyLevel = {
+    language: 'en',
+    vocabularySize: 12000,
+    adjustment: 1,
+    testVersion: 1,
+    responses: [
+        { word: 'subtle', real: true, claimed: true, verified: true },
+        { word: 'plound', real: false, claimed: false },
+    ],
+}
+
 function request(path = '', body?: unknown, authenticated = true, method = path ? 'POST' : 'GET') {
     return new Request(`https://leximory.test/api/mobile/v1/account${path}`, {
         method,
@@ -47,6 +58,9 @@ function harness(overrides: Partial<AccountStore> = {}) {
         },
         accent: async (scope, value) => {
             record('accent', scope, value)
+        },
+        vocabularyLevel: async (scope, value) => {
+            record('vocabularyLevel', scope, value)
         },
         claim: async (scope) => {
             record('claim', scope)
@@ -80,6 +94,7 @@ function harness(overrides: Partial<AccountStore> = {}) {
 const validRequests = () => [
     request(),
     request('/accent', { accent: 'AmE' }),
+    request('/vocabulary-level', vocabularyLevel),
     request('/claim'),
     request('/token'),
     request('/revoke-token'),
@@ -97,7 +112,7 @@ test('every account operation passes only the verified subject and signal to its
     }
     assert.deepEqual(
         h.calls.map((call) => call.operation),
-        ['settings', 'accent', 'claim', 'token', 'revoke', 'avatar', 'checkout', 'billing'],
+        ['settings', 'accent', 'vocabularyLevel', 'claim', 'token', 'revoke', 'avatar', 'checkout', 'billing'],
     )
     for (const call of h.calls) {
         assert.deepEqual(call.scope.subject, subject)
@@ -105,8 +120,9 @@ test('every account operation passes only the verified subject and signal to its
         assert.deepEqual(Object.keys(call.scope).sort(), ['signal', 'subject'])
     }
     assert.equal(h.calls[1]?.input, 'AmE')
-    assert.deepEqual(h.calls[5]?.input, { bytes: [255, 216, 255, 217], contentType: 'image/jpeg' })
-    assert.equal(h.calls[6]?.input, 'polyglot')
+    assert.deepEqual(h.calls[2]?.input, vocabularyLevel)
+    assert.deepEqual(h.calls[6]?.input, { bytes: [255, 216, 255, 217], contentType: 'image/jpeg' })
+    assert.equal(h.calls[7]?.input, 'polyglot')
 })
 
 test('unauthenticated account requests never invoke the store', async () => {
@@ -146,6 +162,11 @@ test('account inputs reject forged owners and invalid domain values before the s
         request('/accent', { accent: 'invalid' }),
         request('/checkout', { plan: 'beginner' }),
         request('/avatar', { data: jpeg, contentType: 'image/png' }),
+        request('/vocabulary-level', { ...vocabularyLevel, userId: 'forged-owner' }),
+        request('/vocabulary-level', { ...vocabularyLevel, language: 'zh' }),
+        request('/vocabulary-level', { ...vocabularyLevel, adjustment: 3 }),
+        request('/vocabulary-level', { ...vocabularyLevel, vocabularySize: 0 }),
+        request('/vocabulary-level', { ...vocabularyLevel, responses: [] }),
     ]
     for (const input of inputs) assert.equal((await h.handler(input)).status, 400)
     assert.deepEqual(h.calls, [])
@@ -245,4 +266,34 @@ test('invalid provider outputs and outages are retryable server failures', async
         assert.equal(response.status, 503)
         assert.equal((await response.json()).error.retryable, true)
     }
+})
+
+test('a reader level phrases the measured vocabulary with nearby headwords for the prompt', async () => {
+    const { readerLevelPrompt, readerLevelLabel, effectiveVocabulary } = await import('../server/ai/reader-level')
+    assert.equal(readerLevelLabel('en', 9300), '四级')
+    assert.equal(readerLevelLabel('en', 60000), '接近母语者')
+    assert.equal(readerLevelLabel('fr', 5000), 'B2')
+    assert.equal(readerLevelLabel('ja', 20000), 'N1 以上')
+    // More annotations lower the bar: +2 moves a 六级 reader down to 高考.
+    assert.equal(readerLevelLabel('en', effectiveVocabulary(12000, 2)), '高考')
+    const prompt = readerLevelPrompt('en', 12000, 0)
+    assert.match(prompt, /英语词汇约在六级水平/)
+    assert.match(prompt, /大多认识 .+ 这类词，对 .+ 这类词多半陌生/)
+    assert.match(readerLevelPrompt('fr', 5000, 0), /法语词汇约在 B2 水平/)
+    assert.match(readerLevelPrompt('ja', 20000, 0), /日语词汇在 N1 以上/)
+    // Past the bank's rarest words only the familiar group remains.
+    const nearNative = readerLevelPrompt('en', 45000, 0)
+    assert.match(nearNative, /接近母语者：大多认识 .+ 这类词。以此为选词标准：与这些词同样常见/)
+    assert.doesNotMatch(nearNative, /陌生/)
+})
+
+test('a measured level replaces the default reader in compact annotation prompts', async () => {
+    const { annotationPrompt } = await import('../server/ai/annotation-prompt')
+    const level = '读者做过词汇测试，英语词汇约在六级水平'
+    const measured = annotationPrompt({ lang: 'en', input: 'passage', compact: true, readerLevel: level })
+    assert.match(measured.instructions, /英语词汇约在六级水平。/)
+    assert.doesNotMatch(measured.instructions, /四级/)
+    const fallback = annotationPrompt({ lang: 'en', input: 'passage', compact: true })
+    assert.match(fallback.instructions, /大学英语四级/)
+    assert.match(annotationPrompt({ lang: 'en', input: 'passage', readerLevel: level }).instructions, /六级水平/)
 })

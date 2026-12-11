@@ -11,7 +11,7 @@ import LeximoryCore
 }
 
 enum SettingsPage: Hashable {
-    case account, wallpaper
+    case account, wallpaper, vocabularyLevel
     #if !targetEnvironment(macCatalyst)
     case screenAnnotation
     #endif
@@ -91,6 +91,7 @@ struct SettingsView: View {
             .navigationDestination(for: SettingsPage.self) { page in
                 switch page {
                 case .account: AccountView(model: account)
+                case .vocabularyLevel: VocabularyLevelPage(account: account)
                 case .wallpaper:
                     if let workspace { HomeWallpaperEditor(store: workspace.wallpapers, appearance: HomeWallpaperAppearance(colorScheme)) }
                 #if !targetEnvironment(macCatalyst)
@@ -180,7 +181,7 @@ struct SettingsView: View {
 
     // MARK: Learning and browsing
 
-    /// 英语偏好 and 随时随地猫忆查 need an account.
+    /// 英语偏好, 注解词汇难度 and 随时随地猫忆查 need an account.
     @ViewBuilder private var learning: some View {
         if signedIn {
             Section {
@@ -196,6 +197,10 @@ struct SettingsView: View {
                     .pickerStyle(.menu).tint(.secondary).disabled(account.editingUnavailable)
                     .accessibilityIdentifier("settings-accent")
                 }
+                NavigationLink(value: SettingsPage.vocabularyLevel) {
+                    SettingsLabel("注解词汇难度", symbol: "gauge.with.dots.needle.33percent", color: .teal)
+                }
+                .accessibilityIdentifier("settings-vocabulary-level")
                 #if !targetEnvironment(macCatalyst)
                 NavigationLink(value: SettingsPage.screenAnnotation) {
                     SettingsLabel("随时随地猫忆查", symbol: "pawprint.fill", color: LeximoryPalette.brandTile)

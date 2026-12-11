@@ -27,6 +27,8 @@ export async function* streamEbookAnnotations(input: {
     text: string
     language: Lang
     accent: string
+    /** The reader's measured level; empty keeps the language's default. */
+    readerLevel?: string
     signal: AbortSignal
     requestId?: string
     debug?: (event: EbookAnnotationDebugEvent) => void
@@ -49,6 +51,7 @@ export async function* streamEbookAnnotations(input: {
         compact: true,
         accentPrompt:
             input.language === 'en' ? `用户偏好：${input.accent}。请使用${input.accent}拼写、发音和语汇。` : '',
+        readerLevel: input.readerLevel,
     })
     const abort = new AbortController()
     log({
