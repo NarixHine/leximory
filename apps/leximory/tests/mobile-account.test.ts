@@ -281,15 +281,17 @@ test('a reader level phrases the measured vocabulary with nearby headwords for t
     assert.match(prompt, /大多认识 .+ 这类词，对 .+ 这类词多半陌生/)
     assert.match(readerLevelPrompt('fr', 5000, 0), /法语词汇约在 B2 水平/)
     assert.match(readerLevelPrompt('ja', 20000, 0), /日语词汇在 N1 以上/)
+    // Every reader at one level gets the same line.
+    assert.equal(readerLevelPrompt('en', 9600, 0), readerLevelPrompt('en', 12900, 0))
     // Past the bank's rarest words only the familiar group remains.
     const nearNative = readerLevelPrompt('en', 45000, 0)
-    assert.match(nearNative, /接近母语者：大多认识 .+ 这类词。以此为选词标准：与这些词同样常见/)
+    assert.match(nearNative, /接近母语者：大多认识 .+ 这类词。与这些词同样常见或更常见/)
     assert.doesNotMatch(nearNative, /陌生/)
 })
 
 test('a measured level replaces the default reader in compact annotation prompts', async () => {
     const { annotationPrompt } = await import('../server/ai/annotation-prompt')
-    const level = '读者做过词汇测试，英语词汇约在六级水平'
+    const level = '读者英语词汇约在六级水平'
     const measured = annotationPrompt({ lang: 'en', input: 'passage', compact: true, readerLevel: level })
     assert.match(measured.instructions, /英语词汇约在六级水平。/)
     assert.doesNotMatch(measured.instructions, /四级/)

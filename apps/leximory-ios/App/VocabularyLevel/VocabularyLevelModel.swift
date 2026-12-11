@@ -19,7 +19,7 @@ import LeximoryCore
     /// Levels chosen on this device, shown until the account reloads with them.
     private var local: [String: VocabularyLevel] = [:]
     private var drafts: [String: VocabularyCheck] = [:]
-    @ObservationIgnored private var adjustmentSave: Task<Void, Never>?
+    @ObservationIgnored private var levelSave: Task<Void, Never>?
 
     init(account: AccountSettingsModel) { self.account = account }
 
@@ -57,11 +57,11 @@ import LeximoryCore
         Task { await client.localStore?.save(check, for: Self.draftKey(check.language)) }
     }
 
-    /// Records a finished check, keeping the reader's fine-tuning from an earlier one.
+    /// Records a finished check. It replaces any level set on the slider: a retest measures afresh.
     @discardableResult func finish(_ check: VocabularyCheck) -> VocabularyLevel? {
         guard let bank = Self.bank, let language = bank.languages[check.language] else { return nil }
         let result = VocabularyLevel(language: check.language, vocabularySize: check.vocabularySize(in: language),
-                                     adjustment: level(check.language)?.adjustment ?? 0,
+                                     adjustment: 0,
                                      testedAt: ISO8601DateFormatter().string(from: Date()))
         local[check.language] = result
         drafts[check.language] = nil
@@ -73,13 +73,16 @@ import LeximoryCore
         return result
     }
 
-    /// Applies fine-tuning at once and sends it once the slider settles.
-    func adjust(_ language: String, to adjustment: Int) {
-        guard var changed = level(language), changed.adjustment != adjustment else { return }
-        changed.adjustment = adjustment
+    /// Moves the reader to another level at once and sends it once the slider settles. The saved
+    /// vocabulary becomes that level's centre; the check's answers stay with the row.
+    func setLevel(_ language: String, to index: Int) {
+        guard var changed = level(language), let levels = Self.bank?.languages[language]?.levels, levels.indices.contains(index),
+              Self.bank?.languages[language]?.levelIndex(for: changed.threshold) != index else { return }
+        changed.vocabularySize = levels[index].center
+        changed.adjustment = 0
         local[language] = changed
-        adjustmentSave?.cancel()
-        adjustmentSave = Task { [client] in
+        levelSave?.cancel()
+        levelSave = Task { [client] in
             do { try await Task.sleep(for: .milliseconds(600)) } catch { return }
             await client.queueVocabularyLevel(PendingVocabularyLevel(level: changed, testVersion: Self.bank?.version ?? 1, responses: nil))
         }

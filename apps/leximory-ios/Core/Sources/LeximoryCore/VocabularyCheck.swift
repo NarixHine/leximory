@@ -11,6 +11,9 @@ public struct VocabularyBank: Codable, Sendable {
     }
     public struct Level: Codable, Hashable, Sendable {
         public let label: String
+        /// The vocabulary a reader at this level is taken to have: what the slider saves, what the
+        /// sample underlines against and what annotation prompts describe.
+        public let center: Int
         public let upTo: Int?
     }
     public struct Fragment: Codable, Hashable, Sendable {
@@ -25,9 +28,11 @@ public struct VocabularyBank: Codable, Sendable {
         public let pseudowords: [String]
         public let sample: [Fragment]
 
-        public func label(for vocabulary: Double) -> String {
-            (levels.first { $0.upTo.map { vocabulary < Double($0) } ?? false } ?? levels[levels.count - 1]).label
+        public func levelIndex(for vocabulary: Double) -> Int {
+            levels.firstIndex { $0.upTo.map { vocabulary < Double($0) } ?? false } ?? levels.count - 1
         }
+        public func level(for vocabulary: Double) -> Level { levels[levelIndex(for: vocabulary)] }
+        public func label(for vocabulary: Double) -> String { level(for: vocabulary).label }
     }
     public let version: Int
     public let languages: [String: Language]
@@ -37,8 +42,9 @@ public struct VocabularyBank: Codable, Sendable {
     public init(data: Data) throws { self = try JSONDecoder().decode(Self.self, from: data) }
 }
 
-/// A saved level: the measured vocabulary and the reader's fine-tuning, from -2 (fewer annotations)
-/// to 2 (more).
+/// A saved level: the vocabulary the check measured, or the centre of the level chosen on the
+/// slider. `adjustment` is kept for levels saved by earlier builds, which fine-tuned in steps from -2
+/// (fewer annotations) to 2 (more); the slider now saves a level with an adjustment of 0.
 public struct VocabularyLevel: Codable, Hashable, Sendable {
     public let language: String
     public var vocabularySize: Int

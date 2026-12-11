@@ -142,6 +142,22 @@ def lemma_ranks(lang):
     return ranks
 
 
+def levels(spec):
+    """Each level with its centre: the geometric middle of its band, rounded to two significant
+    figures. The first band starts at a third of its cut-off and the last ends at twice the last
+    cut-off (at most 60000). A level's centre is what the slider saves, what the sample paragraph
+    underlines against and what annotation prompts describe, so every reader at one level gets the
+    same prompt."""
+    cutoffs = [up_to for _, up_to in spec if up_to]
+    bounds = [cutoffs[0] / 3, *cutoffs, min(60000, cutoffs[-1] * 2)]
+    result = []
+    for index, (label, up_to) in enumerate(spec):
+        centre = (bounds[index] * bounds[index + 1]) ** 0.5
+        magnitude = 10 ** (len(str(int(centre))) - 2)
+        result.append({'label': label, 'center': round(centre / magnitude) * magnitude, **({'upTo': up_to} if up_to else {})})
+    return result
+
+
 def build():
     bank = {'version': VERSION, 'languages': {}}
     for lang, block in WORDS.items():
@@ -165,7 +181,7 @@ def build():
         bank['languages'][lang] = {
             'name': NAMES[lang],
             'prior': PRIOR[lang],
-            'levels': [{'label': label, **({'upTo': up_to} if up_to else {})} for label, up_to in LEVELS[lang]],
+            'levels': levels(LEVELS[lang]),
             'words': sorted(words, key=lambda w: w['rank']),
             'pseudowords': pseudo,
             'sample': sample,

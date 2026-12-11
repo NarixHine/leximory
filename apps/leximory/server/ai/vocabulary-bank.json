@@ -7,30 +7,37 @@
    "levels": [
     {
      "label": "初中",
+     "center": 1700,
      "upTo": 3000
     },
     {
      "label": "高考",
+     "center": 4100,
      "upTo": 5500
     },
     {
      "label": "四级",
+     "center": 7200,
      "upTo": 9500
     },
     {
      "label": "六级",
+     "center": 11000,
      "upTo": 13000
     },
     {
      "label": "雅思托福",
+     "center": 16000,
      "upTo": 20000
     },
     {
      "label": "GRE",
+     "center": 25000,
      "upTo": 32000
     },
     {
-     "label": "接近母语者"
+     "label": "接近母语者",
+     "center": 44000
     }
    ],
    "words": [
@@ -622,30 +629,37 @@
    "levels": [
     {
      "label": "A1",
+     "center": 520,
      "upTo": 900
     },
     {
      "label": "A2",
+     "center": 1300,
      "upTo": 1800
     },
     {
      "label": "B1",
+     "center": 2500,
      "upTo": 3500
     },
     {
      "label": "B2",
+     "center": 4900,
      "upTo": 7000
     },
     {
      "label": "C1",
+     "center": 9900,
      "upTo": 14000
     },
     {
      "label": "C2",
+     "center": 19000,
      "upTo": 26000
     },
     {
-     "label": "接近母语者"
+     "label": "接近母语者",
+     "center": 37000
     }
    ],
    "words": [
@@ -1256,30 +1270,37 @@
    "levels": [
     {
      "label": "N5",
+     "center": 520,
      "upTo": 900
     },
     {
      "label": "N4",
+     "center": 1300,
      "upTo": 2000
     },
     {
      "label": "N3",
+     "center": 2800,
      "upTo": 4000
     },
     {
      "label": "N2",
+     "center": 5700,
      "upTo": 8000
     },
     {
      "label": "N1",
+     "center": 11000,
      "upTo": 16000
     },
     {
      "label": "N1 以上",
+     "center": 22000,
      "upTo": 30000
     },
     {
-     "label": "接近母语者"
+     "label": "接近母语者",
+     "center": 42000
     }
    ],
    "words": [

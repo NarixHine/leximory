@@ -39,7 +39,7 @@ struct VocabularyLevelPage: View {
                 Text("注解词汇难度")
                     .displayFont(.title2)
                     .accessibilityAddTraits(.isHeader)
-                Text("Leximory 预先注解文章、网页和电子书时，会参考你的词汇量挑词：比你的水平难的多注，常见的少注。例段里画线的，大致是这个水平下会注解的词。")
+                Text("Leximory 预注解文章、网页和电子书时，会参考你的词汇量和目标词汇难度选择性注释词汇。例文画线部分大致是会为你注解的词汇水平。")
                     .interfaceFont(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -49,16 +49,17 @@ struct VocabularyLevelPage: View {
 
     private func section(_ code: String, _ language: VocabularyBank.Language) -> some View {
         let level = model.level(code)
-        let threshold = level?.threshold ?? Double(language.prior)
+        // Underline against the level's centre, as the prompt describes the level rather than the score.
+        let shown = language.level(for: level?.threshold ?? Double(language.prior))
         return Section {
-            VocabularySample(language: code, fragments: language.sample, threshold: threshold)
+            VocabularySample(language: code, fragments: language.sample, threshold: Double(shown.center))
                 .padding(.vertical, 6)
             LabeledContent("词汇量") {
-                Text(level.map { language.label(for: Double($0.vocabularySize)) } ?? "未测试")
+                Text(level.map { language.label(for: $0.threshold) } ?? "未测试")
             }
             .accessibilityIdentifier("vocabulary-level-\(code)")
             if let level {
-                VocabularyAdjustmentSlider(value: level.adjustment) { model.adjust(code, to: $0) }
+                VocabularyLevelSlider(bank: language, level: language.levelIndex(for: level.threshold)) { model.setLevel(code, to: $0) }
             }
             Button {
                 model.begin(code)

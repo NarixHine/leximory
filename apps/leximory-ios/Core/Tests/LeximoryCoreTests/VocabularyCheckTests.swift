@@ -105,18 +105,12 @@ import Testing
         }
     }
 
-    /// Between neighbouring level cut-offs, each of the four slider steps changes what the sample
-    /// paragraph underlines.
-    @Test func everySliderStepMovesASampleUnderline() {
+    /// Each stop on the slider changes what the sample paragraph underlines.
+    @Test func everySliderStopMovesASampleUnderline() {
         for (code, bank) in Self.bank.languages {
-            let ranks = bank.sample.compactMap(\.rank).map(Double.init)
-            let cutoffs = bank.levels.compactMap(\.upTo).map(Double.init)
-            for (lower, upper) in zip(cutoffs, cutoffs.dropFirst()) {
-                let vocabulary = Int((lower * upper).squareRoot())
-                let thresholds = (-2...2).map { VocabularyLevel.threshold(vocabulary: vocabulary, adjustment: $0) }
-                for (high, low) in zip(thresholds, thresholds.dropFirst()) {
-                    #expect(ranks.contains { $0 > low && $0 <= high }, "\(code) at \(vocabulary) between \(Int(low)) and \(Int(high))")
-                }
+            let ranks = bank.sample.compactMap(\.rank)
+            for (lower, upper) in zip(bank.levels, bank.levels.dropFirst()) {
+                #expect(ranks.contains { $0 > lower.center && $0 <= upper.center }, "\(code): \(lower.label) to \(upper.label)")
             }
         }
     }
@@ -132,6 +126,14 @@ import Testing
         if case .meaning = check.prompt(in: bank) { check.answerMeaning(correct: false) }
         check.stopEarly(in: bank)
         #expect(check.prompt(in: bank) == nil)
+    }
+
+    @Test func eachLevelCentreLiesInsideItsLevel() {
+        for (_, bank) in Self.bank.languages {
+            for (index, level) in bank.levels.enumerated() {
+                #expect(bank.levelIndex(for: Double(level.center)) == index, "\(level.label)")
+            }
+        }
     }
 
     @Test func adjustmentMovesTheThresholdBothWays() {

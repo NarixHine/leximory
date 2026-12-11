@@ -80,14 +80,14 @@ struct VocabularyCheckView: View {
                 .multilineTextAlignment(.center)
                 .accessibilityAddTraits(.isHeader)
                 .padding(.top, 20)
-            Text("知道意思就选「认识」，拿不准就选「不认识」。中间会混入几个编造的词，也会抽查词义。")
+            Text("知道语汇的意思选「认识」，不确定就选「不认识」，有时会抽查词义。注意：中间会混入几个编造的词噢！")
                 .interfaceFont(.body)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 12)
             Spacer(minLength: 32)
-            Text(resuming ? "已答 \(check.realAnswers) 个词，从上次停下的地方继续" : "大约两分钟，中途离开下次会接着测")
+            Text(resuming ? "已答 \(check.realAnswers) 个词，恢复上次进度" : "大约两分钟，进度自动保存")
                 .interfaceFont(.footnote)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -220,19 +220,19 @@ struct VocabularyCheckView: View {
                     .interfaceFont(.subheadline)
                     .foregroundStyle(.secondary)
                     .padding(.top, 12)
-                Text(bank.label(for: Double(level.vocabularySize)))
+                Text(bank.label(for: level.threshold))
                     .displayFont(.hero)
                     .foregroundStyle(.primary)
                     .padding(.top, 2)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("vocabulary-check-level")
                 VStack(alignment: .leading, spacing: 16) {
-                    VocabularySample(language: language, fragments: bank.sample, threshold: level.threshold)
-                    Text("之后预先注解会参考这个水平。画线的大致是这个水平下会注解的词，嫌多或嫌少都可以在这里调。")
+                    VocabularySample(language: language, fragments: bank.sample, threshold: Double(bank.level(for: level.threshold).center))
+                    Text("此后预注解会参考本次测试水平，可以通过拖动滑块进一步调整。")
                         .interfaceFont(.footnote)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    VocabularyAdjustmentSlider(value: level.adjustment) { model.adjust(language, to: $0) }
+                    VocabularyLevelSlider(bank: bank, level: bank.levelIndex(for: level.threshold)) { model.setLevel(language, to: $0) }
                 }
                 .padding(20)
                 .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 24))
@@ -289,21 +289,25 @@ struct VocabularyCheckView: View {
     }
 }
 
-/// Five steps from fewer to more annotations, centered on the measured level.
-struct VocabularyAdjustmentSlider: View {
-    let value: Int
+/// One stop per level, lowest at the left. The thumb sits at the reader's level, and moving it
+/// chooses another.
+struct VocabularyLevelSlider: View {
+    let bank: VocabularyBank.Language
+    let level: Int
     let change: (Int) -> Void
 
     var body: some View {
-        Slider(value: Binding(get: { Double(value) }, set: { change(Int($0.rounded())) }), in: -2...2, step: 1) {
-            Text("注解多少")
+        Slider(value: Binding(get: { Double(level) }, set: { change(Int($0.rounded())) }),
+               in: 0...Double(bank.levels.count - 1), step: 1) {
+            Text("词汇量")
         } minimumValueLabel: {
-            Text("更少").interfaceFont(.footnote).foregroundStyle(.secondary)
+            Text(bank.levels.first?.label ?? "").interfaceFont(.footnote).foregroundStyle(.secondary)
         } maximumValueLabel: {
-            Text("更多").interfaceFont(.footnote).foregroundStyle(.secondary)
+            Text(bank.levels.last?.label ?? "").interfaceFont(.footnote).foregroundStyle(.secondary)
         }
         .tint(LeximoryPalette.sage)
-        .accessibilityValue(value == 0 ? "按测试结果" : value > 0 ? "多注解 \(value) 档" : "少注解 \(-value) 档")
-        .accessibilityIdentifier("vocabulary-adjustment")
+        .sensoryFeedback(.selection, trigger: level)
+        .accessibilityValue(bank.levels[level].label)
+        .accessibilityIdentifier("vocabulary-level-slider")
     }
 }

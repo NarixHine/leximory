@@ -3,9 +3,10 @@ import type { Lang } from '@repo/env/config'
 import bank from './vocabulary-bank.json'
 
 /**
- * The reader's measured level, phrased for annotation prompts. `vocabularySize` is the frequency
- * rank the reader knows about half the time (see apps/leximory-ios/scripts/make-vocabulary-bank.py);
- * a positive adjustment asks for more annotations, so it lowers the bar.
+ * The reader's level, phrased for annotation prompts. `vocabularySize` is the frequency rank the
+ * reader knows about half the time, measured by the check or set to a level's centre on the slider
+ * (see apps/leximory-ios/scripts/make-vocabulary-bank.py). `adjustment` comes only from rows saved
+ * by earlier builds; a positive one lowered the bar.
  */
 export type ReaderLevelLang = keyof typeof bank.languages
 const LANGUAGE_NAMES: Record<ReaderLevelLang, string> = { en: '英语', fr: '法语', ja: '日语' }
@@ -18,9 +19,15 @@ export function effectiveVocabulary(vocabularySize: number, adjustment: number) 
     return vocabularySize * Math.pow(1.6, -adjustment)
 }
 
+type Level = { label: string; center: number; upTo?: number }
+
+function readerLevel(lang: ReaderLevelLang, vocabulary: number) {
+    const levels = bank.languages[lang].levels as Level[]
+    return levels.find((level) => level.upTo !== undefined && vocabulary < level.upTo) ?? levels.at(-1)!
+}
+
 export function readerLevelLabel(lang: ReaderLevelLang, vocabulary: number) {
-    const levels = bank.languages[lang].levels as { label: string; upTo?: number }[]
-    return (levels.find((level) => level.upTo !== undefined && vocabulary < level.upTo) ?? levels.at(-1)!).label
+    return readerLevel(lang, vocabulary).label
 }
 
 function phrase(label: string) {
@@ -29,7 +36,7 @@ function phrase(label: string) {
     return `约在${/^[A-Z]/.test(label) ? ` ${label} ` : label}水平`
 }
 
-/** Headwords nearest a target rank on one side of the reader's level. */
+/** Headwords nearest a target rank on one side of the level. */
 function exemplars(lang: ReaderLevelLang, from: number, to: number, target: number) {
     return bank.languages[lang].words
         .filter(({ rank }) => rank >= from && rank <= to)
@@ -39,19 +46,22 @@ function exemplars(lang: ReaderLevelLang, from: number, to: number, target: numb
         .map(({ word }) => word)
 }
 
+/**
+ * One fixed line per level: the prompt describes the level's centre, not the reader's exact score,
+ * so every reader at a level gets the same words to compare against.
+ */
 export function readerLevelPrompt(lang: ReaderLevelLang, vocabularySize: number, adjustment: number) {
-    const vocabulary = effectiveVocabulary(vocabularySize, adjustment)
-    const familiar = exemplars(lang, vocabulary / 4, vocabulary / 1.25, vocabulary / 1.8)
-    const unfamiliar = exemplars(lang, vocabulary * 1.25, vocabulary * 5, vocabulary * 1.8)
+    const level = readerLevel(lang, effectiveVocabulary(vocabularySize, adjustment))
+    const familiar = exemplars(lang, level.center / 4, level.center / 1.25, level.center / 1.8)
+    const unfamiliar = exemplars(lang, level.center * 1.25, level.center * 5, level.center * 1.8)
     const separator = lang === 'ja' ? '、' : ', '
-    const level = `读者做过词汇测试，${LANGUAGE_NAMES[lang]}词汇${phrase(readerLevelLabel(lang, vocabulary))}`
-    const known = familiar.length ? `大多认识 ${familiar.join(separator)} 这类词` : ''
-    const unknown = unfamiliar.length ? `对 ${unfamiliar.join(separator)} 这类词多半陌生` : ''
+    const groups = [
+        familiar.length ? `大多认识 ${familiar.join(separator)} 这类词` : '',
+        unfamiliar.length ? `对 ${unfamiliar.join(separator)} 这类词多半陌生` : '',
+    ].filter(Boolean)
     const rules = [
-        familiar.length ? `与${unknown ? '前一组' : '这些词'}同样常见、按常用义使用的词一般不注解` : '',
-        unfamiliar.length ? `与${known ? '后一组' : '这些词'}同样少见或更少见的词应注解` : '',
-        familiar.length && unfamiliar.length ? '介于两者之间的，看它对理解上下文有多重要' : '',
-    ]
-    const reference = [known, unknown].filter(Boolean).join('，')
-    return `${level}${reference ? `：${reference}` : ''}。以此为选词标准：${rules.filter(Boolean).join('；') || '按词语的常见程度和对理解的影响取舍'}`
+        unfamiliar.length ? `与${familiar.length ? '后一组' : '这些词'}同样少见或更少见的词应注解` : '',
+        familiar.length ? `与${unfamiliar.length ? '前一组' : '这些词'}同样常见或更常见、按常用义使用的词不注解` : '',
+    ].filter(Boolean)
+    return `读者${LANGUAGE_NAMES[lang]}词汇${phrase(level.label)}${groups.length ? `：${groups.join('，')}` : ''}${rules.length ? `。${rules.join('，')}` : ''}`
 }
