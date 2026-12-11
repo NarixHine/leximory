@@ -49,13 +49,17 @@ struct EbookAnnotationSelection: Identifiable {
             return page.annotations.map { PreparedEbookAnnotation(unit: unit, unitID: page.unitId, annotation: $0) }
         }
     }
-    func restorePreference() async {
-        enabled = await client.ebookPreannotationEnabled()
-        revision += 1
-    }
+    /// Reads the switch in 设定, on opening a book and whenever 设定 changes it.
+    func restorePreference() async { apply(await client.ebookPreannotationEnabled()) }
     func setEnabled(_ enabled: Bool) {
-        self.enabled = enabled; revision += 1; failed.removeAll(); quotaBlocked = false
         Task { await client.setEbookPreannotationEnabled(enabled) }
+        apply(enabled)
+    }
+    private func apply(_ enabled: Bool) {
+        let changed = enabled != self.enabled
+        self.enabled = enabled; revision += 1
+        guard changed else { return }
+        failed.removeAll(); quotaBlocked = false
         resetDwell()
         if enabled { units = [] } else { cancelPreparations(); loading?.cancel() }
     }
@@ -163,28 +167,6 @@ struct EbookAnnotationSelection: Identifiable {
 
 extension Notification.Name {
     static let ebookPreannotationUsageChanged = Notification.Name("ebookPreannotationUsageChanged")
-}
-
-struct EbookPreannotationSheet: View {
-    let model: EbookPreannotationModel?
-    @Environment(\.dismiss) private var dismiss
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    Toggle("预注释", isOn: Binding(get: { model?.enabled == true }, set: { model?.setEnabled($0) }))
-                        .disabled(model == nil)
-                        .accessibilityIdentifier("ebook-preannotation-enabled")
-                } footer: {
-                    Text(model == nil ? "登录并保存电子书后可开启" : "提前注释将要阅读的部分，已注释语块会显示下划线")
-                        .interfaceFont(.footnote)
-                }
-            }
-            .navigationTitle("电子书预注释")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { LeximorySheetCloseButton { dismiss() } } }
-        }
-        .leximorySheetStyle()
-        .presentationSizing(.form)
-    }
+    /// 设定 saved a new 电子书预注释 choice; an open book reads it again.
+    static let ebookPreannotationPreferenceChanged = Notification.Name("ebookPreannotationPreferenceChanged")
 }

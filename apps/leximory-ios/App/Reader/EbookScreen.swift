@@ -322,6 +322,9 @@ struct EbookScreen: View {
 
         .onDisappear { positionSaver?.flush(); notes?.deactivate(); reader.preannotations?.stop() }
         .onChange(of: reader.preannotations?.enabled) { _, _ in reader.requestPreannotations?() }
+        .onReceive(NotificationCenter.default.publisher(for: .ebookPreannotationPreferenceChanged)) { _ in
+            Task { await reader.preannotations?.restorePreference() }
+        }
         .onChange(of: reader.annotationSelection?.id) { _, _ in
             guard let tap = reader.annotationSelection else {
                 if definition?.isDynamic == false { definition = nil }

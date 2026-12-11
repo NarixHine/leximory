@@ -37,7 +37,6 @@ struct BrowserWorkspaceView: View {
     @State private var fixtureSettings = false
     @State private var fixtureSettingsSession: AccountSession?
     #endif
-    @State private var ebookAnnotationSheet = false
     @State private var externalURL: URL?
     @State private var chromeHeight: CGFloat = 64
     /// Reading collapses the bar into a compact address pill, as Safari does; see `collapsesChrome`.
@@ -62,7 +61,7 @@ struct BrowserWorkspaceView: View {
     private var webBookmarkID: String? { if case .web(let page) = workspace.current.resource { page.bookmarkID } else { nil } }
     private var incomingFileID: UUID? {
         guard importRequest == nil, !choosingFile, !readingFile, editingText == nil, editingPin == nil,
-              !activitySheet, !ebookAnnotationSheet, externalURL == nil, workspace.error == nil,
+              !activitySheet, externalURL == nil, workspace.error == nil,
               session?.entry == nil, session?.deletion.presented != true, session?.settingsPresented != true else { return nil }
         return incomingEbooks?.nextID
     }
@@ -177,9 +176,6 @@ struct BrowserWorkspaceView: View {
             BrowserPinEditor(pin: pin) { workspace.savePin($0) }
         }
         .sheet(isPresented: $activitySheet) { BrowserAnnotationSheet(workspace: workspace) }
-        .sheet(isPresented: $ebookAnnotationSheet) {
-            EbookPreannotationSheet(model: workspace.ebookTextID == workspace.current.textID ? workspace.ebookReader?.preannotations : nil)
-        }
         .task { await wallpapers.load() }
         // 设定 is presented from the app root; it adjusts this workspace while it is on screen.
         .onAppear { session?.settingsWorkspace = settingsWorkspace }
@@ -554,8 +550,6 @@ struct BrowserWorkspaceView: View {
             }
             if case .document(let document) = workspace.current.resource, document.text.format == "ebook" {
                 Section {
-                    Button("电子书预注释", systemImage: "text.badge.checkmark") { ebookAnnotationSheet = true }
-                        .accessibilityIdentifier("browser-ebook-preannotation")
                     if let reader = workspace.ebookReader, workspace.ebookTextID == document.text.id,
                        let file = reader.export(title: workspace.documents[document.text.id]?.text.title ?? document.text.title) {
                         ShareLink(item: file, preview: SharePreview(file.filename)) {

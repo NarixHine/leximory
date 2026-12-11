@@ -28,6 +28,8 @@ struct SettingsView: View {
     @State private var clearing = false
     @AppStorage("browser.searchEngine") private var searchEngine = BrowserSearchEngine.bing
     @AppStorage(ScribbleLookupPreference.key) private var scribbleLookup = true
+    /// Kept with the account's reading data, so it loads with the account.
+    @State private var ebookPreannotation = true
     /// A 网页广告拦截 choice still compiling its rules; the switches show it meanwhile.
     @State private var adBlockingChoice: BrowserBlockingPreferences?
     /// The 网页广告拦截 switch changed last, and whether that change failed, for its note.
@@ -59,6 +61,7 @@ struct SettingsView: View {
                 accountSection
                 if signedIn, let details = account.details { membership(details) }
                 learning
+                if signedIn { preannotation }
                 if ScribbleLookupPreference.isSupported { scribble }
                 browser
                 if workspace != nil {
@@ -100,7 +103,10 @@ struct SettingsView: View {
                 }
             }
         }
-        .task(id: session.state.accountID) { await account.load() }
+        .task(id: session.state.accountID) {
+            ebookPreannotation = await session.client.ebookPreannotationEnabled()
+            await account.load()
+        }
         .onReceive(NotificationCenter.default.publisher(for: .pdfOutlineUsageChanged)) { _ in Task { await account.load() } }
         .onReceive(NotificationCenter.default.publisher(for: .ebookPreannotationUsageChanged)) { _ in Task { await account.load() } }
         .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await account.load() } } }
@@ -208,6 +214,26 @@ struct SettingsView: View {
                 .accessibilityIdentifier("account-screen-annotation")
                 #endif
             }
+        }
+    }
+
+    /// Applies to every saved ebook, including one open behind 设定, with its explanation as the
+    /// group's footer.
+    private var preannotation: some View {
+        Section {
+            Toggle(isOn: Binding(get: { ebookPreannotation }, set: { enabled in
+                ebookPreannotation = enabled
+                Task {
+                    await session.client.setEbookPreannotationEnabled(enabled)
+                    NotificationCenter.default.post(name: .ebookPreannotationPreferenceChanged, object: nil)
+                }
+            })) {
+                SettingsLabel("电子书预注释", symbol: "text.badge.checkmark", color: .indigo)
+            }
+            .accessibilityIdentifier("settings-ebook-preannotation")
+        } footer: {
+            Text("阅读电子书时提前注释接下来的段落，已注释的语块显示下划线。")
+                .interfaceFont(.footnote).foregroundStyle(.secondary)
         }
     }
 

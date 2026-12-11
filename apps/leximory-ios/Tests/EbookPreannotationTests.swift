@@ -369,22 +369,30 @@ import LeximoryCore
         #expect(model.annotations.map(\.annotation.quote) == ["bank", "shore"])
     }
 
-    @Test func settingsStayOneSwitchAndOnByDefault() async throws {
-        let client = MobileClient(baseURL: URL(string: "https://annotation.example")!, transport: AnnotationTransport(), token: { _ in "test" })
+    @Test func openBookFollowsTheSwitchSavedIn设定() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let origin = URL(string: "https://annotation.example")!
+        let store = try LocalReadingStore(root: root, origin: origin, accountID: "reader")
+        let transport = AnnotationTransport()
+        let client = MobileClient(baseURL: origin, transport: transport, token: { _ in "test" }, localStore: store)
         let model = EbookPreannotationModel(textID: "book", sourceVersion: "v1", client: client, settleDelay: .zero)
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let previous = scene.windows.first { $0.isKeyWindow }, window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 390, height: 400)
-        let host = UIHostingController(rootView: EbookPreannotationSheet(model: model))
-        window.rootViewController = host; window.makeKeyAndVisible()
-        defer { window.isHidden = true; previous?.makeKey() }
-        try await Task.sleep(for: .milliseconds(200))
+        await model.restorePreference()
+        let units = (1...2).map { EbookAnnotationUnit(location: "pdf:\($0):0", text: "The bank. Another bank.") }
+        model.setWindow(units)
+        try await wait { model.annotations.count == 2 }
+        // 设定 saves the choice, then the open book reads it again.
+        await client.setEbookPreannotationEnabled(false)
+        await model.restorePreference()
+        #expect(model.enabled == false)
+        #expect(model.annotations.isEmpty)
+        await client.setEbookPreannotationEnabled(true)
+        await model.restorePreference()
         #expect(model.enabled == true)
-        func switches(_ view: UIView) -> [UISwitch] { (view as? UISwitch).map { [$0] } ?? view.subviews.flatMap(switches) }
-        #expect(switches(host.view).count == 1)
-        #expect(switches(host.view).first?.isOn == true)
-        let image = UIGraphicsImageRenderer(bounds: host.view.bounds).image { _ in host.view.drawHierarchy(in: host.view.bounds, afterScreenUpdates: true) }
-        Attachment.record(try #require(image.pngData()), named: "ebook-preannotation-settings.png")
+        model.setWindow(units)
+        try await wait { model.annotations.count == 2 }
+        #expect(await transport.count == 2)
+        model.stop()
     }
 }
 

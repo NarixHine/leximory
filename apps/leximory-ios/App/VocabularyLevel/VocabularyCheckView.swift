@@ -80,7 +80,7 @@ struct VocabularyCheckView: View {
                 .multilineTextAlignment(.center)
                 .accessibilityAddTraits(.isHeader)
                 .padding(.top, 20)
-            Text("知道语汇的意思选「认识」，不确定就选「不认识」，有时会抽查词义。注意：中间会混入几个编造的词噢！")
+            Text("知道语汇的意思选「认识」，不确定就选「不认识」，有时会抽查词义。中间会混入几个编造的词噢！")
                 .interfaceFont(.body)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

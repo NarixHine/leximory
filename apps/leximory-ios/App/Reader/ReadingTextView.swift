@@ -465,15 +465,15 @@ struct ReadingTextView: UIViewRepresentable {
         return attributes
     }
 
-    /// One body paragraph set as the reader sets it, for pages that preview reading.
+    /// One body paragraph set as the reader sets it, for pages that preview reading. A lone excerpt
+    /// takes no first-line indent, in any language.
     static func paragraph(_ text: String, language: String, printInk: Bool) -> NSAttributedString {
         let metrics = ProseMetrics(language: language, wide: false)
         var attributes = bodyAttributes(language: language, metrics: metrics, printInk: printInk)
         if metrics.latin, let base = attributes[.paragraphStyle] as? NSParagraphStyle,
-           let style = base.mutableCopy() as? NSMutableParagraphStyle, let font = attributes[.font] as? UIFont {
+           let style = base.mutableCopy() as? NSMutableParagraphStyle {
             style.alignment = .justified
             style.hyphenationFactor = 1
-            style.firstLineHeadIndent = font.pointSize * 1.5
             attributes[.paragraphStyle] = style
         }
         return NSAttributedString(string: text, attributes: attributes)

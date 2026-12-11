@@ -39,7 +39,7 @@ struct VocabularyLevelPage: View {
                 Text("注解词汇难度")
                     .displayFont(.title2)
                     .accessibilityAddTraits(.isHeader)
-                Text("Leximory 预注解文章、网页和电子书时，会参考你的词汇量和目标词汇难度选择性注释词汇。例文画线部分大致是会为你注解的词汇水平。")
+                Text("Leximory 预注解文章、网页和电子书时，会参考你的词汇量和目标词汇难度选择性注释词汇。例文画线部分是会为你注解的大致词汇水平。")
                     .interfaceFont(.subheadline)
                     .foregroundStyle(.secondary)
             }

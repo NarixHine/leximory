@@ -2,7 +2,7 @@ import XCTest
 import UIKit
 
 final class BrowserWorkspaceUITests: XCTestCase {
-    @MainActor func testEbookPreannotationMenuStartsOnAndOpensAnInstantDefinition() {
+    @MainActor func testEbookPreannotationStartsOnAndOpensAnInstantDefinition() {
         let app = launch(); defer { restore(app) }
         app.buttons["browser-more"].tap()
         XCTAssertFalse(app.buttons["电子书预注释"].exists)
@@ -16,17 +16,11 @@ final class BrowserWorkspaceUITests: XCTestCase {
         XCTAssertTrue(reader.waitForExistence(timeout: 15))
         expectation(for: NSPredicate(format: "value CONTAINS %@", "epub已打开"), evaluatedWith: reader)
         waitForExpectations(timeout: 30)
+        // The switch lives in 设定; page actions never carry it.
         app.buttons["browser-more"].tap()
-        let option = app.buttons["电子书预注释"]
-        XCTAssertTrue(option.waitForExistence(timeout: 5), app.debugDescription)
-        option.tap()
-        let toggle = app.switches["ebook-preannotation-enabled"]
-        XCTAssertTrue(toggle.waitForExistence(timeout: 5), app.debugDescription)
-        guard toggle.exists else { return }
-        XCTAssertEqual(toggle.value as? String, "1")
-        XCTAssertTrue(toggle.isEnabled, app.debugDescription)
-        guard toggle.isEnabled else { return }
-        app.buttons["关闭"].tap()
+        XCTAssertTrue(app.buttons["设定"].firstMatch.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertFalse(app.buttons["电子书预注释"].exists)
+        app.tap()
         let word = app.buttons["bank，查看释义"].firstMatch
         XCTAssertTrue(word.waitForExistence(timeout: 15), app.debugDescription)
         word.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
