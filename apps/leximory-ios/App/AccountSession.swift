@@ -216,6 +216,7 @@ struct SignInFailure: LocalizedError {
     private(set) var state: State = .restoring
     private(set) var generation = 0
     let membership = MembershipStore()
+    private(set) var englishPreference = EnglishPreference()
     private(set) var avatar = AccountAvatarCache()
     let guest: GuestSession
     let deletion: AccountDeletionModel
@@ -433,6 +434,8 @@ struct SignInFailure: LocalizedError {
         SavedWordsWidgetSync.activate(origin: configuration.apiURL, accountID: accountID)
     }
     private func clearStore(clearWidget: Bool = true, preservingReading: Bool = false) async {
+        englishPreference.cancel()
+        englishPreference = EnglishPreference()
         avatar = AccountAvatarCache()
         if clearWidget { SavedWordsWidgetSync.clear() }
         let previous = sync

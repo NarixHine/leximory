@@ -463,18 +463,24 @@ struct EbookScreen: View {
     private var bookmarksTray: some View {
         NavigationStack {
             ScrollView {
-                LazyVStack(spacing: 14) {
-                    ForEach(reader.bookmarks) { bookmark in
+                LazyVStack(spacing: 0) {
+                    ForEach(reader.bookmarks.enumerated(), id: \.element.id) { index, bookmark in
+                        if index > 0 { Divider() }
                         Button {
                             if let location = bookmark.location { reader.navigate("display", value: location); tray = nil }
                         } label: {
-                            EbookBookmarkCard(bookmark: bookmark, language: language, isPDF: format == "pdf")
+                            EbookHighlightRow(bookmark: bookmark, number: index + 1, language: language, isPDF: format == "pdf")
                         }.buttonStyle(.plain)
                             .disabled(bookmark.location?.isEmpty != false)
                     }
-                }.padding(20)
+                }.padding(.horizontal, 20)
             }.background(LeximoryPalette.paper)
-                .overlay { if reader.bookmarks.isEmpty { LeximoryUnavailableView("暂无标记", systemImage: "highlighter") } }
+                .overlay {
+                    if reader.bookmarks.isEmpty {
+                        LeximoryUnavailableView("暂无标记", systemImage: "highlighter",
+                            message: reader.canEditHighlights ? "选中文字后，轻点「荧光笔」即可摘录。" : nil)
+                    }
+                }
                 .navigationTitle("荧光笔").navigationBarTitleDisplayMode(.inline)
         }.frame(idealWidth: sizeClass == .regular ? 400 : nil, maxWidth: sizeClass == .regular ? 400 : nil,
                 idealHeight: min(620, max(260, CGFloat(reader.bookmarks.count) * 180 + 80)))
@@ -682,7 +688,7 @@ struct EbookScreen: View {
                         EbookBookmark(id: 1, quote: "The final PDF page", chapter: "The final page", location: "2")
                     ] : [
                         EbookBookmark(id: 1, quote: "We walked along the bank. The river was calm.", chapter: "The river", location: "one.xhtml"),
-                        EbookBookmark(id: 2, quote: "The final chapter remains readable after rotation.", chapter: "The garden", location: "two.xhtml")
+                        EbookBookmark(id: 2, quote: "The final chapter remains readable after rotation.", chapter: "The garden", location: "two.xhtml", color: .pink)
                     ]
                 }
                 if language == "Japanese", let path = ProcessInfo.processInfo.environment["LEXIMORY_EXAMPLE_EPUB"] {
@@ -799,40 +805,68 @@ struct EbookScreen: View {
     }
 }
 
-struct EbookBookmarkCard: View {
+private struct EbookHighlightRow: View {
     let bookmark: EbookBookmark
+    let number: Int
     let language: String
     let isPDF: Bool
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var showColorName
+    @ScaledMetric(relativeTo: .body) private var leading: CGFloat = 5
+
+    private var source: String {
+        let chapter = bookmark.chapter?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let page = isPDF ? bookmark.location ?? "" : ""
+        return [chapter, page.isEmpty ? "" : "第\(page)页"]
+            .filter { !$0.isEmpty }.joined(separator: " · ")
+    }
 
     var body: some View {
-        let quote = isPDF
-            ? PDFHighlightExcerpt.reflow(bookmark.quote, language: language)
-            : bookmark.quote
-
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .top, spacing: 10) {
-                Image(systemName: "bookmark.fill").font(.system(size: 14))
-                    .foregroundStyle(Color(bookmark.color.ink.withAlphaComponent(1)))
-                    .accessibilityHidden(true)
-                if let chapter = bookmark.chapter?.trimmingCharacters(in: .whitespacesAndNewlines), !chapter.isEmpty {
-                    Text(chapter).interfaceFont(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                } else if isPDF, let page = bookmark.location {
-                    Text("第\(page)页").interfaceFont(.subheadline).foregroundStyle(.secondary)
+        let quote = isPDF ? PDFHighlightExcerpt.reflow(bookmark.quote, language: language) : bookmark.quote
+        let cjk = language == "Japanese" || language == "Chinese"
+        let context = [source, showColorName ? bookmark.color.title : ""].filter { !$0.isEmpty }.joined(separator: " · ")
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                Text(number.formatted(.number.precision(.integerLength(2...))))
+                    .displayFont(.title3)
+                    .foregroundStyle(Color.black.opacity(0.82))
+                    .padding(.horizontal, 9)
+                    .background {
+                        MarkerStroke().fill(Color(bookmark.color.ink.withAlphaComponent(0.88)))
+                    }
+                    .fixedSize()
+                if !context.isEmpty {
+                    Text(context).interfaceFont(.subheadline).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(LeximoryPalette.muted).accessibilityHidden(true)
+                if bookmark.location?.isEmpty == false {
+                    Image(systemName: "arrow.up.right").font(.footnote.weight(.medium))
+                        .foregroundStyle(.secondary).accessibilityHidden(true)
+                }
             }
-            Text(quote).font(LeximoryTypography.prose(17, language: language))
-                .lineSpacing(5).lineLimit(7).frame(maxWidth: .infinity, alignment: .leading)
-            if isPDF, let page = bookmark.location, bookmark.chapter?.isEmpty == false {
-                Text("第\(page)页").interfaceFont(.footnote).foregroundStyle(LeximoryPalette.muted)
+            Text(quote).proseFont(cjk ? 18 : 20, language: language)
+                .foregroundStyle(Color(uiColor: cjk ? LeximoryPalette.readingInkUI : LeximoryPalette.latinReadingInkUI))
+                .lineSpacing(cjk ? leading * 1.4 : leading)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .multilineTextAlignment(.leading)
+        .padding(.vertical, 18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel([bookmark.color.title, source, quote].filter { !$0.isEmpty }.joined(separator: "，"))
+    }
+
+    private struct MarkerStroke: Shape {
+        func path(in rect: CGRect) -> Path {
+            Path { path in
+                path.move(to: CGPoint(x: 4, y: 2))
+                path.addLine(to: CGPoint(x: rect.maxX, y: 0))
+                path.addLine(to: CGPoint(x: rect.maxX - 4, y: rect.maxY - 2))
+                path.addLine(to: CGPoint(x: 0, y: rect.maxY))
+                path.closeSubpath()
             }
-        }.foregroundStyle(LeximoryPalette.ink).padding(20)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(bookmark.color.ink.withAlphaComponent(0.18)), in: RoundedRectangle(cornerRadius: 20))
-            .contentShape(RoundedRectangle(cornerRadius: 20))
-            .accessibilityElement(children: .combine)
+        }
     }
 }
 

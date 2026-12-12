@@ -375,14 +375,20 @@ public struct MobileClient: Sendable {
         return try decoder.decode(Result.self, from: encoder.encode(value))
     }
     public func accountSettings() async throws -> AccountSettings {
+        let version = await localStore?.version(for: "account-settings") ?? 0
         let settings = try mapped(try await client.accountSettings().ok.body.json, to: AccountSettings.self)
-        await localStore?.save(settings, for: "account-settings")
+        await localStore?.save(settings, for: "account-settings", ifUnchanged: version)
         await localStore?.save(Date(), for: "account-settings-observed-at")
         return settings
     }
     public func setAccountAccent(_ accent: String) async throws {
         guard let value = Operations.accountAccent.Input.Body.jsonPayload.accentPayload(rawValue: accent) else { throw URLError(.badURL) }
-        _ = try await client.accountAccent(body: .json(.init(accent: value))).ok.body.json
+        try await MutationRetry.run {
+            guard try await client.accountAccent(body: .json(.init(accent: value))).ok.body.json.saved else {
+                throw URLError(.badServerResponse)
+            }
+        }
+        await localStore?.confirmAccountAccent(accent)
     }
     /// Saves a vocabulary level. Pass the check's answers after a check; omit them when only the
     /// fine-tuning changed, so the server keeps the answers and date of the check it adjusts.

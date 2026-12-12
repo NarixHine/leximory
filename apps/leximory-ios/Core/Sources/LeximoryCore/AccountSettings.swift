@@ -13,7 +13,7 @@ public struct AccountSettings: Codable, Sendable {
     public var image: String?
     public let email: String?
     public let createdAt: String
-    public let accent: String
+    public internal(set) var accent: String
     /// 注解词汇难度 results; older servers omit them.
     public let vocabularyLevels: [VocabularyLevel]?
     public let definitions: Account.Allowance
@@ -50,4 +50,12 @@ public struct AccountSettings: Codable, Sendable {
     public let memberships: [Membership]?
     public let membership: Membership?
     public let today: String
+}
+
+extension LocalReadingStore {
+    func confirmAccountAccent(_ accent: String) {
+        guard var settings = value(AccountSettings.self, for: "account-settings") else { return }
+        settings.accent = accent
+        save(settings, for: "account-settings")
+    }
 }

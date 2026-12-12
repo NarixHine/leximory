@@ -47,7 +47,26 @@ import HTTPTypes
         #expect(delivery.acknowledgedTransactionId == "123456")
         #expect(delivery.plan == "bilingual")
     }
+    @Test func accentRetriesAndUpdatesOnlyTheCachedPreference() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let origin = URL(string: "https://account.example")!
+        let store = try LocalReadingStore(root: root, origin: origin, accountID: "reader")
+        let transport = SettingsTransport(failFirstAccent: true)
+        let client = MobileClient(baseURL: origin, transport: transport, token: { _ in "verified" }, localStore: store)
+        let original = try await client.accountSettings()
+        try await client.setAccountAccent("AmE")
+        #expect(await transport.attempts == 2)
+        let cached = await store.value(AccountSettings.self, for: "account-settings")
+        #expect(cached?.accent == "AmE")
+        #expect(cached?.username == original.username)
+    }
+
     private actor SettingsTransport: ClientTransport {
+        let failFirstAccent: Bool
+        var attempts = 0
+        init(failFirstAccent: Bool = false) { self.failFirstAccent = failFirstAccent }
+
         var accent: String?
         func send(_ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String) async throws -> (HTTPResponse, HTTPBody?) {
             #expect(request.headerFields[.authorization] == "Bearer verified")
@@ -57,6 +76,8 @@ import HTTPTypes
                 let url = try #require(Bundle.module.url(forResource: "account-settings", withExtension: "json", subdirectory: "Fixtures"))
                 payload = try Data(contentsOf: url)
             case "accountAccent":
+                attempts += 1
+                if failFirstAccent && attempts == 1 { throw URLError(.timedOut) }
                 struct Input: Decodable { let accent: String }
                 let data = try await Data(collecting: #require(body), upTo: 1024)
                 accent = try JSONDecoder().decode(Input.self, from: data).accent

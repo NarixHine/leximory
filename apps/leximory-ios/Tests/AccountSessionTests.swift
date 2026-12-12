@@ -132,3 +132,36 @@ struct SignInFailureTests {
         #expect(SignInFailure(stage: .authentication, underlying: error).errorDescription == "邮箱或密码不正确，请重试或重设密码。")
     }
 }
+
+@MainActor struct EnglishPreferenceTests {
+    @Test func latestChoiceWinsOverAnEarlierSaveAndStaleRefresh() async {
+        let preference = EnglishPreference()
+        var sent: [String] = []
+        preference.select("BrE", current: "AmE") { choice in
+            sent.append(choice)
+            if choice == "BrE" {
+                preference.select("AmE", current: "AmE") { _ in Issue.record("Concurrent write") }
+                #expect(preference.selection == "AmE")
+                throw URLError(.timedOut)
+            }
+        }
+        #expect(preference.selection == "BrE")
+        let stale = preference.revision
+        await preference.writer?.value
+        preference.receive("BrE", revision: stale)
+        #expect(sent == ["BrE", "AmE"])
+        #expect(preference.selection == "AmE")
+        #expect(!preference.failed)
+    }
+
+    @Test func failedChangeRestoresLastAcknowledgedValue() async {
+        let preference = EnglishPreference()
+        preference.select("BrE", current: "AmE") { _ in }
+        await preference.writer?.value
+        preference.select("AmE", current: "AmE") { _ in throw URLError(.badServerResponse) }
+        #expect(preference.selection == "AmE")
+        await preference.writer?.value
+        #expect(preference.selection == "BrE")
+        #expect(preference.failed)
+    }
+}

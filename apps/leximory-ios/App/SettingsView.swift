@@ -192,13 +192,16 @@ struct SettingsView: View {
         if signedIn {
             Section {
                 if account.details != nil {
-                    Picker(selection: Binding(get: { account.details?.accent ?? "AmE" }, set: { accent in
-                        account.perform { try await session.client.setAccountAccent(accent) }
-                    })) {
+                    Picker(selection: account.accentSelection) {
                         Text("美式英语").tag("AmE")
                         Text("英式英语").tag("BrE")
                     } label: {
-                        SettingsLabel("英语偏好", symbol: "globe", color: .blue)
+                        VStack(alignment: .leading, spacing: 4) {
+                            SettingsLabel("英语偏好", symbol: "globe", color: .blue)
+                            if !account.preview && session.englishPreference.failed {
+                                Text("未能保存，请重新选择").interfaceFont(.footnote).foregroundStyle(.secondary)
+                            }
+                        }
                     }
                     .pickerStyle(.menu).tint(.secondary).disabled(account.editingUnavailable)
                     .accessibilityIdentifier("settings-accent")
@@ -339,6 +342,46 @@ struct SettingsView: View {
 
 // MARK: - Shared model
 
+/// Owned by the session so reopening Settings shares the same ordered writer.
+@MainActor @Observable final class EnglishPreference {
+    private var confirmed: String?
+    private var pending: String?
+    private(set) var failed = false
+    private(set) var revision = 0
+    private(set) var writer: Task<Void, Never>?
+    var selection: String? { pending ?? confirmed }
+
+    func receive(_ accent: String, revision: Int) {
+        guard revision == self.revision, pending == nil else { return }
+        confirmed = accent
+        failed = false
+    }
+
+    func select(_ accent: String, current: String, save: @escaping @MainActor (String) async throws -> Void) {
+        guard accent != (selection ?? current) else { return }
+        if confirmed == nil { confirmed = current }
+        pending = accent
+        failed = false
+        revision += 1
+        guard writer == nil else { return }
+        writer = Task {
+            defer { writer = nil }
+            while let choice = pending, !Task.isCancelled {
+                do {
+                    try await save(choice)
+                    confirmed = choice
+                } catch {
+                    if pending == choice { failed = true }
+                }
+                if pending == choice { pending = nil }
+                revision += 1
+            }
+        }
+    }
+
+    func cancel() { writer?.cancel() }
+}
+
 /// Account details shared by 设定 and its 账号 page.
 @MainActor @Observable final class AccountSettingsModel {
     let session: AccountSession
@@ -364,6 +407,20 @@ struct SettingsView: View {
 
     var editingUnavailable: Bool { busy || session.sync?.online == false }
 
+    var accentSelection: Binding<String> {
+        Binding {
+            let current = self.details?.accent ?? "AmE"
+            return self.preview ? current : self.session.englishPreference.selection ?? current
+        } set: { accent in
+            guard !self.preview, !self.editingUnavailable, let details = self.details,
+                  details.userId == self.session.state.accountID else { return }
+            let client = self.session.client
+            self.session.englishPreference.select(accent, current: details.accent) {
+                try await client.setAccountAccent($0)
+            }
+        }
+    }
+
     func load() async {
         guard !preview, session.state.isSignedIn, !loading else { return }
         loading = true
@@ -375,10 +432,13 @@ struct SettingsView: View {
             details = cached
         }
         do {
+            let preference = session.englishPreference
+            let revision = preference.revision
             let result = try await session.client.accountSettings()
             guard !Task.isCancelled, result.userId == session.state.accountID else { return }
             await session.avatar.restore(url: result.image.flatMap(URL.init(string:)), store: session.client.localStore)
             guard !Task.isCancelled, result.userId == session.state.accountID else { return }
+            preference.receive(result.accent, revision: revision)
             details = result
         } catch { }
     }

@@ -356,6 +356,7 @@ final class ReaderUITests: XCTestCase {
     }
     @MainActor func testEbookBookmarksButtonAndEmptyList() {
         let app = XCUIApplication()
+        defer { app.terminate(); app.launchArguments = []; app.launch() }
         app.launchArguments = ["--fixtures", "--ebook-fixtures"]
         app.launch()
         app.buttons["library-fixture-ebooks"].tap()
@@ -368,18 +369,39 @@ final class ReaderUITests: XCTestCase {
     }
 
     @MainActor func testBookmarkCardsShowChaptersAndNavigate() {
+        checkHighlightOverview(largeType: false)
+    }
+
+    @MainActor func testHighlightOverviewWithLargeTypeInDarkMode() {
+        checkHighlightOverview(largeType: true)
+    }
+
+    @MainActor private func checkHighlightOverview(largeType: Bool) {
         let app = XCUIApplication()
+        defer {
+            app.terminate()
+            XCUIDevice.shared.orientation = .portrait
+            app.launchArguments = []
+            app.launch()
+        }
         app.launchArguments = ["--fixtures", "--ebook-fixtures", "--ebook-bookmark-fixtures"]
+        if largeType {
+            app.launchArguments += ["--dark-appearance", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"]
+        }
         app.launch()
         app.buttons["library-fixture-ebooks"].tap()
         app.buttons["text-fixture-epub"].tap()
         revealEbookControls(app)
+        if largeType { XCUIDevice.shared.orientation = .landscapeLeft }
         let contents = app.buttons["ebook-contents"], bookmarks = app.buttons["ebook-bookmarks"]
-        XCTAssertGreaterThanOrEqual(bookmarks.frame.minX - contents.frame.maxX, 7)
+        // Rotation can report the two frames in different coordinate spaces mid-transition.
+        let spaced = NSPredicate { _, _ in bookmarks.frame.minX - contents.frame.maxX >= 7 }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: spaced, object: app)], timeout: 5), .completed)
         bookmarks.tap()
         let garden = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "The garden", "The final chapter remains readable")).firstMatch
         XCTAssertTrue(garden.waitForExistence(timeout: 5), app.debugDescription)
-        capture(app, name: "Bookmark quote cards with chapter context")
+        if !garden.isHittable { app.scrollViews.firstMatch.swipeUp() }
+        capture(app, name: "Highlight overview with chapter context")
         garden.tap()
         let reader = app.descendants(matching: .any).matching(identifier: "ebook-reader").firstMatch
         XCTAssertTrue(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value CONTAINS %@", "The garden"), object: reader)], timeout: 10) == .completed)
@@ -489,6 +511,7 @@ final class ReaderUITests: XCTestCase {
 
     @MainActor func testPDFBookmarkCardsShowPageAndNavigate() {
         let app = XCUIApplication()
+        defer { app.terminate(); app.launchArguments = []; app.launch() }
         app.launchArguments = ["--fixtures", "--ebook-fixtures", "--ebook-bookmark-fixtures"]
         app.launch()
         app.buttons["library-fixture-ebooks"].tap()
