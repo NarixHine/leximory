@@ -15,7 +15,6 @@ struct ReviewTimelineView: View {
     @Environment(\.browserResourceActive) private var resourceActive
     @Environment(\.scenePhase) private var scenePhase
     @State private var contentMutation = 0
-    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorScheme) private var scheme
     @State private var selectedWord: ReviewDay.Word?
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -112,28 +111,20 @@ struct ReviewTimelineView: View {
         return HStack(alignment: .top, spacing: 12) {
             stage.illustration
             VStack(alignment: .leading, spacing: 0) {
-                let heading = typeSize.isAccessibilitySize
-                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-                    : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
-                heading {
+                HStack(alignment: .firstTextBaseline, spacing: 0) {
                     Text(day.isToday ? "今天" : day.displayDate)
-                        .displayFont(.title3)
-                        .accessibilityAddTraits(.isHeader)
                     if !day.isToday, let date = try? Date(day.date, strategy: .iso8601.year().month().day()) {
-                        Text(date.formatted(Self.weekday))
-                            .interfaceFont(.footnote)
-                            .foregroundStyle(.secondary)
+                        Text(date.formatted(Self.weekday)).foregroundStyle(.secondary)
                     }
                 }
+                .displayFont(.title3)
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
                 .padding(.top, 9)
-                .padding(.bottom, 3)
                 ReviewFlowLayout(spacing: 14, rowSpacing: 0) {
                     ForEach(day.words) { word in wordButton(word, stage: stage) }
                 }
-                if day.isToday {
-                    Text("明天可复习").interfaceFont(.footnote).foregroundStyle(.secondary)
-                        .padding(.vertical, 6)
-                } else {
+                if !day.isToday {
                     ForEach(selections) { selection in
                         let row = ReviewProgressRow(value: percentage(for: selection, in: day),
                             language: LearningLanguageLabels.chineseName(for: selection.language))
@@ -160,11 +151,11 @@ struct ReviewTimelineView: View {
     private func wordButton(_ word: ReviewDay.Word, stage: ReviewBloom) -> some View {
         Button { selectedWord = word } label: {
             Text(word.word).font(LeximoryTypography.annotation(17, language: learningLanguageName(word.lang)))
-                .foregroundStyle(ReviewStyle.ink).fixedSize(horizontal: false, vertical: true)
+                .foregroundStyle(ReviewStyle.ink)
+                .textRenderer(WordHighlighter(color: stage.highlight))
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 2)
-                .background(alignment: .bottom) {
-                    Capsule().fill(stage.highlight).frame(height: 8).offset(y: -1)
-                }
                 .frame(minWidth: 44, minHeight: 44, alignment: .leading).contentShape(.rect)
         }.buttonStyle(.plain).disabled(word.fields == nil).accessibilityIdentifier("review-word-" + word.id)
             .popover(isPresented: Binding(get: { selectedWord?.id == word.id }, set: { if !$0 { selectedWord = nil } })) {
@@ -221,6 +212,23 @@ struct ReviewTimelineView: View {
             cursor = result.nextCursor; hasLoaded = true; loadFailed = false
             await cache()
         } catch { if !Task.isCancelled { loadFailed = true } }
+    }
+}
+
+private struct WordHighlighter: TextRenderer {
+    let color: Color
+
+    func draw(layout: Text.Layout, in context: inout GraphicsContext) {
+        for line in layout {
+            let bounds = line.typographicBounds.rect
+            if bounds.width > 0 {
+                let height = bounds.height * 0.36
+                let stroke = CGRect(x: bounds.minX - 2, y: bounds.maxY - height - 1,
+                                    width: bounds.width + 4, height: height)
+                context.fill(Capsule().path(in: stroke), with: .color(color))
+            }
+            context.draw(line)
+        }
     }
 }
 
@@ -316,6 +324,6 @@ private struct ReviewInvitation: View {
         .padding(.vertical, 4)
         .frame(minHeight: 172)
         .padding(.vertical, typeSize.isAccessibilitySize ? 16 : 0)
-        .background { ActionCardBackground(palette: .mint).clipShape(.rect(cornerRadius: 28)) }
+        .background { ActionCardBackground(palette: .meadow).clipShape(.rect(cornerRadius: 28)) }
     }
 }

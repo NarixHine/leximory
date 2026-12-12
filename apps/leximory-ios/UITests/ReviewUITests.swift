@@ -12,11 +12,11 @@ final class ReviewUITests: XCTestCase {
         if !card.isHittable { app.swipeUp() }
         card.tap()
         XCTAssertTrue(app.buttons["review-word-review-today-0"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["明天可复习"].exists)
+        XCTAssertFalse(app.staticTexts["明天可复习"].exists)
         XCTAssertTrue(app.buttons["继续复习"].isHittable)
         XCTAssertTrue(app.staticTexts["今天"].exists)
         XCTAssertFalse(app.staticTexts["10/13"].exists)
-        XCTAssertTrue(app.staticTexts["周一"].exists)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "周一")).firstMatch.exists)
         XCTAssertFalse(app.buttons["每日保存词汇量"].exists)
         for (verb, percent) in [("继续", 24), ("查看", 100), ("继续", 60), ("开始", 0)] {
             let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label ENDSWITH %@",

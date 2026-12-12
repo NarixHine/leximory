@@ -12,7 +12,7 @@ enum ReviewStyle {
     static let leaf = color(0xD7F0A8, 0x405D31)
     static let sky = color(0xD7E8FF, 0x344F79)
     static let rose = color(0xFFDCD9, 0x713C50)
-    static let button = color(0x215F4C, 0xADF0CF)
+    static let button = color(0x46552D, 0xE1E8B6)
     /// Exercise text uses the annotation faces, whose open forms stay legible at these sizes.
     static let promptSize: CGFloat = 18
     static let answerSize: CGFloat = 17
@@ -91,7 +91,8 @@ struct ReviewProgressRow: View {
             }
         }
         .foregroundStyle(ReviewStyle.mint)
-        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .padding(.top, 4)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .topLeading)
         .contentShape(.rect)
     }
 }
