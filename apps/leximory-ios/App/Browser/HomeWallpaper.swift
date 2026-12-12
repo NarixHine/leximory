@@ -26,21 +26,19 @@ enum HomeWallpaperChoice: String, Codable, Sendable {
 struct HomeWallpaper: Sendable {
     let image: UIImage
     private let luminance: [Double]
-    private var horizontalCropAnchor: CGFloat = 0.5
-    private var narrowPortraitZoom: CGFloat = 1
+    private var catPosition: CGFloat?
     private static let sampleSize = 48
 
-    static let defaultLight = bundled(named: "HomeWallpaperLight", horizontalCropAnchor: 0.067, narrowPortraitZoom: 1.20)
-    static let defaultDark = bundled(named: "HomeWallpaperDark")
+    static let defaultLight = bundled(named: "HomeWallpaperLight", catPosition: 0.126)
+    static let defaultDark = bundled(named: "HomeWallpaperDark", catPosition: 0.184)
 
     static func defaultWallpaper(for appearance: HomeWallpaperAppearance) -> Self? {
         appearance == .light ? defaultLight : defaultDark
     }
 
-    private static func bundled(named name: String, horizontalCropAnchor: CGFloat = 0.5, narrowPortraitZoom: CGFloat = 1) -> Self? {
+    private static func bundled(named name: String, catPosition: CGFloat) -> Self? {
         guard let image = UIImage(named: name), let cgImage = image.cgImage else { return nil }
-        return Self(image: image, luminance: samples(cgImage), horizontalCropAnchor: horizontalCropAnchor,
-            narrowPortraitZoom: narrowPortraitZoom)
+        return Self(image: image, luminance: samples(cgImage), catPosition: catPosition)
     }
 
     static func prepare(_ data: Data) throws -> (wallpaper: Self, jpeg: Data) {
@@ -87,15 +85,17 @@ struct HomeWallpaper: Sendable {
         }
     }
 
-    fileprivate func imageFrame(in canvas: CGRect) -> CGRect {
+    func imageFrame(in canvas: CGRect) -> CGRect {
         let scale = max(canvas.width / image.size.width, canvas.height / image.size.height)
-        let aspectRatio = canvas.width / max(1, canvas.height)
-        let narrowness = min(1, max(0, (0.65 - aspectRatio) / 0.15))
-        let zoom = 1 + (narrowPortraitZoom - 1) * narrowness
-        let aspectFillHeight = image.size.height * scale
-        let width = image.size.width * scale * zoom
-        return CGRect(x: canvas.minX + (canvas.width - width) * horizontalCropAnchor,
-            y: canvas.midY - aspectFillHeight / 2, width: width, height: aspectFillHeight * zoom)
+        let width = image.size.width * scale
+        let height = image.size.height * scale
+        guard let catPosition else {
+            return CGRect(x: canvas.midX - width / 2, y: canvas.midY - height / 2, width: width, height: height)
+        }
+        // Frame the cat in the left margin on iPad. Stacked cards get the open part of the sky.
+        let offset = canvas.width < 650 ? (width - canvas.width) / 2
+            : min(width - canvas.width, max(0, width * catPosition - canvas.width * 0.12))
+        return CGRect(x: canvas.minX - offset, y: canvas.maxY - height, width: width, height: height)
     }
 
     func usesLightInk(in rect: CGRect, canvas: CGRect) -> Bool {

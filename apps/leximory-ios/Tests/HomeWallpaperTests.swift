@@ -45,6 +45,26 @@ import Testing
     }
 
     @Test(arguments: HomeWallpaperAppearance.allCases)
+    func bundledMeadowStaysInFrameAcrossOrientations(appearance: HomeWallpaperAppearance) throws {
+        let wallpaper = try #require(HomeWallpaper.defaultWallpaper(for: appearance))
+        for size in [CGSize(width: 402, height: 874), CGSize(width: 874, height: 402),
+                     CGSize(width: 834, height: 1210), CGSize(width: 1210, height: 834)] {
+            let canvas = CGRect(origin: CGPoint(x: 12, y: 24), size: size)
+            let frame = wallpaper.imageFrame(in: canvas)
+            #expect(frame.minX <= canvas.minX + 0.01)
+            #expect(frame.maxX >= canvas.maxX - 0.01)
+            #expect(abs(frame.maxY - canvas.maxY) < 0.01)
+            let catX = frame.minX + frame.width * (appearance == .light ? 0.126 : 0.184)
+            if size.width == 402 {
+                #expect(catX < canvas.minX)
+            } else if size.height >= 834 {
+                #expect(catX > canvas.minX)
+                #expect(catX < canvas.minX + canvas.width * 0.16)
+            }
+        }
+    }
+
+    @Test(arguments: HomeWallpaperAppearance.allCases)
     func solidColorPersistsAndRestoresTheBundledWallpaper(appearance: HomeWallpaperAppearance) async throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

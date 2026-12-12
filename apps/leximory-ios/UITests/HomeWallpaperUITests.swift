@@ -92,3 +92,24 @@ final class HomeWallpaperUITests: XCTestCase {
         waitForExpectations(timeout: 15)
     }
 }
+
+extension HomeWallpaperUITests {
+    @MainActor func testStudyFinal() {
+        let app = XCUIApplication()
+        defer { XCUIDevice.shared.orientation = .portrait; app.terminate(); app.launchArguments = []; app.launch() }
+        for mode in ["Light", "Night"] {
+            XCUIDevice.shared.orientation = .portrait
+            app.launchArguments = ["--browser-workspace-fixtures", "--workspace-recent-card-fixtures", "--workspace-eight-pins"] + (mode == "Night" ? ["--dark-appearance"] : [])
+            app.launch()
+            XCTAssertTrue(app.buttons["browser-review"].waitForExistence(timeout: 15))
+            for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
+                XCUIDevice.shared.orientation = orientation
+                XCTAssertTrue(app.buttons["browser-more"].waitForExistence(timeout: 5))
+                let image = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+                image.name = mode + (orientation == .portrait ? " portrait" : " landscape")
+                image.lifetime = .keepAlways; add(image)
+            }
+            app.terminate()
+        }
+    }
+}
