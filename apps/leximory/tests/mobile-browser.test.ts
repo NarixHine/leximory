@@ -65,6 +65,7 @@ function harness(
         ruleWrites: 0,
         bookmarkWrites: 0,
         generations: [] as { context: string; language: LibraryRow['lang'] }[],
+        cacheKeys: [] as string[],
     }
     const catalog: CatalogStore = {
         library: async (id) => (id === library.id ? library : null),
@@ -109,7 +110,10 @@ function harness(
     const definition = { lemma: 'bonjour', definition: '你好', etymology: null, cognates: null }
     const definitions: DefinitionServices = {
         preferences: async () => ({ accent: '', limit: 10 }),
-        cached: async () => (options.cached ? definition : null),
+        cached: async (key) => {
+            metrics.cacheKeys.push(key)
+            return options.cached ? definition : null
+        },
         cache: async () => {},
         charge: async () => {
             metrics.charges++
@@ -390,4 +394,94 @@ test('an unlisted browser language stays NL through generation and vocabulary sa
     )
     assert.equal(saved.status, 200)
     assert.deepEqual(h.metrics.saves, ['personal-shadow:nl'])
+})
+
+const expression = {
+    ...selection,
+    quote: 'ruled',
+    context: 'They ruled further intervention out for now.',
+    offset: 5,
+    components: [
+        { offset: 5, length: 5 },
+        { offset: 32, length: 3 },
+    ],
+}
+async function generatedContext(h: ReturnType<typeof harness>, body: unknown) {
+    const response = await h.handler(request('browser/selection', body))
+    assert.equal(response.status, 200)
+    const target = await response.json()
+    await (await h.handler(request('browser/definitions', { selectionId: target.selectionId }))).text()
+    return h.metrics.generations.at(-1)?.context
+}
+test('a discontinuous English expression marks each of its parts for generation', async () => {
+    const h = harness({ detectedLanguage: 'en' })
+    assert.equal(await generatedContext(h, expression), 'They [[ruled]] further intervention [[out]] for now.')
+    // Language detection still sees only the learner's own selection.
+    assert.equal(h.metrics.detections, 1)
+    const { components: _components, ...legacy } = expression
+    assert.equal(await generatedContext(h, legacy), 'They [[ruled]] further intervention out for now.')
+    // The marked expression and the literal word are cached and charged separately.
+    assert.equal(new Set(h.metrics.cacheKeys).size, 2)
+    assert.equal(h.metrics.charges, 2)
+})
+test('expression parts must be real, ordered, separate, close and hold the selection', async () => {
+    const invalid = [
+        [
+            { offset: 32, length: 3 },
+            { offset: 5, length: 5 },
+        ],
+        [
+            { offset: 5, length: 5 },
+            { offset: 9, length: 4 },
+        ],
+        [
+            { offset: 5, length: 5 },
+            { offset: 10, length: 1 },
+        ],
+        [
+            { offset: 5, length: 5 },
+            { offset: 42, length: 9 },
+        ],
+        [
+            { offset: 4, length: 6 },
+            { offset: 32, length: 3 },
+        ],
+        [
+            { offset: 10, length: 8 },
+            { offset: 32, length: 3 },
+        ],
+        [{ offset: 5, length: 5 }],
+        Array.from({ length: 5 }, (_, index) => ({ offset: index * 2, length: 1 })),
+    ]
+    for (const components of invalid) {
+        const h = harness({ detectedLanguage: 'en' })
+        const response = await h.handler(request('browser/selection', { ...expression, components }))
+        assert.equal(response.status, 400, JSON.stringify(components))
+        assert.equal(h.metrics.detections, 0)
+    }
+    const h = harness({ detectedLanguage: 'en' })
+    const far = { ...expression, context: 'They ruled ' + 'x '.repeat(130) + 'out.' }
+    far.components = [
+        { offset: 5, length: 5 },
+        { offset: far.context.length - 4, length: 3 },
+    ]
+    assert.equal((await h.handler(request('browser/selection', far))).status, 400)
+})
+test('expression parts are ignored outside English', async () => {
+    const h = harness({ detectedLanguage: 'fr' })
+    assert.equal(await generatedContext(h, expression), 'They [[ruled]] further intervention out for now.')
+})
+test('saving an expression keeps the definition generated for the whole expression', async () => {
+    const h = harness({ detectedLanguage: 'en', generatedAnnotation: '{{ruled ... out||rule out||**phr. 排除**}}' })
+    const target = await (await h.handler(request('browser/selection', expression))).json()
+    const frames = (await (await h.handler(request('browser/definitions', { selectionId: target.selectionId }))).text())
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line))
+    assert.equal(frames.at(-1).definition.lemma, 'rule out')
+    const saved = await h.handler(
+        request('browser/vocabulary', { completionId: frames.at(-1).requestId, requestId: 'save' }),
+    )
+    assert.equal(saved.status, 200)
+    assert.deepEqual(h.metrics.saves, ['personal-shadow:en'])
 })

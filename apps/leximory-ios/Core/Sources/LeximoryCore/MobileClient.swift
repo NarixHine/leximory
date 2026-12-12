@@ -556,10 +556,15 @@ public struct MobileClient: Sendable {
         else { libraries.append(library) }
         await localStore?.save(libraries, for: "libraries")
     }
-    public func browserSelection(url: String, quote: String, context: String, offset: Int, bookmarkID: String?, libraryID: String?) async throws -> BrowserTarget {
+    /// Registers a webpage selection for 猫忆查. `components` are the UTF-16 ranges, in `context`, of a
+    /// discontinuous English expression that `quote` belongs to, such as "ruled" and "out" in
+    /// "They ruled further intervention out"; nil for a literal or contiguous selection.
+    public func browserSelection(url: String, quote: String, context: String, offset: Int, bookmarkID: String?, libraryID: String?,
+                                 components: [NSRange]? = nil) async throws -> BrowserTarget {
+        let parts = components.map { $0.map { Operations.browserSelection.Input.Body.jsonPayload.componentsPayloadPayload(offset: $0.location, length: $0.length) } }
         return try await MutationRetry.run {
             try mapped(try await client.browserSelection(body: .json(.init(quote: quote, context: context, offset: offset,
-                url: url, bookmarkId: bookmarkID, libraryId: libraryID))).ok.body.json, to: BrowserTarget.self)
+                url: url, bookmarkId: bookmarkID, libraryId: libraryID, components: parts))).ok.body.json, to: BrowserTarget.self)
         }
     }
     public func browserDefinitions(selectionID: String) -> AsyncThrowingStream<DefinitionEvent, Error> {

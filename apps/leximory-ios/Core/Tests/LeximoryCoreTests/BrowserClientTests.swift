@@ -1,4 +1,5 @@
 import Foundation
+import Network
 import Testing
 import OpenAPIRuntime
 import HTTPTypes
@@ -15,6 +16,77 @@ struct BrowserClientTests {
             #expect(json["bookmarkId"] as? String == bookmark)
         }
     }
+    /// A discontinuous expression's parts travel as UTF-16 ranges of the context, through the
+    /// production URLSession transport; a literal selection sends none.
+    @Test(.timeLimit(.minutes(1)), arguments: [true, false])
+    func expressionPartsReachTheServerOverURLSession(expression: Bool) async throws {
+        let received = ReceivedBodies()
+        let listener = try NWListener(using: .tcp, on: .any)
+        defer { listener.cancel() }
+        listener.newConnectionHandler = { connection in
+            connection.start(queue: .global())
+            Self.respondToSelection(on: connection, received: received)
+        }
+        let port: UInt16 = try await withCheckedThrowingContinuation { ready in
+            listener.stateUpdateHandler = { state in
+                switch state {
+                case .ready:
+                    listener.stateUpdateHandler = nil
+                    if let port = listener.port { ready.resume(returning: port.rawValue) } else { ready.resume(throwing: URLError(.cannotConnectToHost)) }
+                case .failed(let error):
+                    listener.stateUpdateHandler = nil
+                    ready.resume(throwing: error)
+                default: break
+                }
+            }
+            listener.start(queue: .global())
+        }
+        let client = MobileClient(baseURL: try #require(URL(string: "http://127.0.0.1:\(port)")), token: { _ in "fixture" })
+        let context = "They 👀 ruled further intervention out."
+        let target = try await client.browserSelection(url: "https://news.example", quote: "ruled", context: context, offset: 8,
+            bookmarkID: nil, libraryID: nil,
+            components: expression ? [NSRange(location: 8, length: 5), NSRange(location: 35, length: 3)] : nil)
+        #expect(target.selectionId == "selection")
+        let body = try #require(await received.bodies.first)
+        let json = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        #expect(json["offset"] as? Int == 8)
+        if expression {
+            let parts = try #require(json["components"] as? [[String: Int]])
+            #expect(parts == [["offset": 8, "length": 5], ["offset": 35, "length": 3]])
+            #expect(parts.map { (context as NSString).substring(with: NSRange(location: $0["offset"]!, length: $0["length"]!)) } == ["ruled", "out"])
+        } else {
+            #expect(json["components"] == nil)
+        }
+    }
+
+    private actor ReceivedBodies {
+        var bodies: [Data] = []
+        func append(_ body: Data) { bodies.append(body) }
+    }
+
+    private static func respondToSelection(on connection: NWConnection, received: ReceivedBodies, buffered: Data = Data()) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 8192) { data, _, complete, error in
+            guard let data, error == nil else { connection.cancel(); return }
+            let request = buffered + data
+            let text = String(decoding: request, as: UTF8.self)
+            let fields = text.components(separatedBy: "\r\n\r\n")
+            let headers = fields[0].lowercased().components(separatedBy: "\r\n")
+            let length = headers.first { $0.hasPrefix("content-length: ") }.flatMap { Int($0.dropFirst(16)) }
+            guard fields.count == 2, let length, fields[1].utf8.count >= length else {
+                if complete { connection.cancel() } else { respondToSelection(on: connection, received: received, buffered: request) }
+                return
+            }
+            let valid = headers.first == "post /api/mobile/v1/browser/selection http/1.1" && headers.contains("authorization: bearer fixture")
+            Task {
+                await received.append(Data(fields[1].utf8))
+                let body = #"{"selectionId":"selection","language":"en","libraryId":null,"libraryName":"英语词汇仓库","shadow":true}"#
+                let status = valid ? "200 OK" : "400 Bad Request"
+                connection.send(content: Data("HTTP/1.1 \(status)\r\nContent-Type: application/json\r\nContent-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n\(body)".utf8),
+                                completion: .contentProcessed { _ in connection.cancel() })
+            }
+        }
+    }
+
     @Test func bookmarkRetriesKeepIdentityAndDecodeURL() async throws {
         let transport = BrowserTransport()
         let client = MobileClient(baseURL: URL(string: "https://example.com")!, transport: transport, token: { _ in "verified" })

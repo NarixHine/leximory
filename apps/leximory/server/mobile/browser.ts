@@ -71,6 +71,55 @@ export function browserDomain(input: string): string {
     if (!validHostname || domain.length > 253) throw new MobileError('invalid_input')
     return domain
 }
+type SelectionComponent = { offset: number; length: number }
+
+/**
+ * Checks the parts of a discontinuous expression against the context they were taken from and
+ * returns them in order, or throws. The device's recognition is a hint: parts must be real words of
+ * the context, apart from one another, close together, and hold the learner's own selection.
+ */
+export function selectionComponents(input: {
+    quote: string
+    context: string
+    offset: number
+    components: SelectionComponent[]
+}): SelectionComponent[] {
+    const { context, components } = input
+    let end = -1
+    for (const component of components) {
+        const text = context.slice(component.offset, component.offset + component.length)
+        const between = context.slice(end, component.offset)
+        if (
+            component.offset + component.length > context.length ||
+            text.length !== component.length ||
+            text !== text.trim() ||
+            /[\n\r]|\[\[|\]\]/.test(text) ||
+            (end >= 0 && (component.offset <= end || !between.trim() || /[\n\r]/.test(between)))
+        )
+            throw new MobileError('invalid_input')
+        end = component.offset + component.length
+    }
+    const first = components[0]!
+    if (end - first.offset > 240) throw new MobileError('invalid_input')
+    const quoteEnd = input.offset + input.quote.length
+    if (!components.some((part) => input.offset >= part.offset && quoteEnd <= part.offset + part.length))
+        throw new MobileError('invalid_input')
+    return components
+}
+
+/** The context with each part marked, so generation explains the whole expression. */
+function markComponents(context: string, components: SelectionComponent[]) {
+    return components.reduceRight(
+        (marked, part) =>
+            marked.slice(0, part.offset) +
+            '[[' +
+            marked.slice(part.offset, part.offset + part.length) +
+            ']]' +
+            marked.slice(part.offset + part.length),
+        context,
+    )
+}
+
 export function createBrowserOperations(dependencies: {
     catalog: CatalogStore
     browser: BrowserStore
@@ -121,6 +170,7 @@ export function createBrowserOperations(dependencies: {
             const url = browserURL(input.url)
             if (input.context.slice(input.offset, input.offset + input.quote.length) !== input.quote)
                 throw new MobileError('invalid_input')
+            const components = input.components ? selectionComponents({ ...input, components: input.components }) : null
             let library: LibraryRow | null = null
             let source: BrowserReceipt['source'] = { kind: 'shadow' }
             if (input.bookmarkId) {
@@ -141,7 +191,7 @@ export function createBrowserOperations(dependencies: {
                     } else if (input.libraryId) throw new MobileError('inaccessible')
                 }
             }
-            const context =
+            const literal =
                 input.context.slice(0, input.offset) +
                 '[[' +
                 input.quote +
@@ -149,7 +199,7 @@ export function createBrowserOperations(dependencies: {
                 input.context.slice(input.offset + input.quote.length)
             let language: Lang
             try {
-                language = library?.lang ?? (await store.detectLanguage(context, input.quote, subject.userId))
+                language = library?.lang ?? (await store.detectLanguage(literal, input.quote, subject.userId))
             } catch (error) {
                 console.error('mobile.browser.failed', {
                     traceId,
@@ -159,6 +209,8 @@ export function createBrowserOperations(dependencies: {
                 })
                 throw error
             }
+            // Expressions are recognized for English only; elsewhere the learner's own words stand.
+            const context = components && language === 'en' ? markComponents(input.context, components) : literal
             const shadow = !library || library.owner !== subject.userId
             const libraryName = !shadow && library ? library.name : getLanguageName(language) + '词汇仓库'
             const selectionId = randomUUID()

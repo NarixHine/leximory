@@ -1,0 +1,1169 @@
+# Leximory English phrase lexicon for semantic selection.
+# Written for Leximory from general knowledge of English usage; no third-party dataset is copied.
+# See ../../../SEMANTIC-SELECTION.md for provenance and how this file is validated.
+#
+# Each line: <category> <canonical> [: <pattern> ; <pattern>] [| <flags>]
+#   Categories: pv phrasal verb, id idiom, pr prepositional or adverbial phrase, co collocation.
+#   Without explicit patterns the canonical form is the pattern.
+#   Words: word+ inflects as a verb, word~ as a noun, word= never; a/b are alternatives; (word) is
+#     optional. The first word of a pv, id or co inflects as a verb unless it is a function word.
+#   Slots: sth or <np> is an object (words between parts, or a required object at the end);
+#     <np:1-3> bounds its length; sb is a person object; one's or <poss> is a possessive such as
+#     "his"; oneself or <self> is a reflexive; <obj> any object, <objp> an object that is not a
+#     place, <sb> a person, <end> no object follows, <nonp> no noun phrase follows.
+#   Flags (pv shorthand): sep the particle may follow the object, obj/objp/sb an object of that
+#     kind must follow the particle, intr no object follows. amb: literal readings are common
+#     enough that one selected word never expands it.
+@version 1
+
+# Phrasal and prepositional verbs
+pv abide by
+pv account for | obj
+pv act up | intr
+pv add up | sep
+pv add up to
+pv allow for | obj
+pv back down | intr
+pv back off | intr
+pv back out | intr
+pv back out of
+pv back up | sep
+pv bail out | sep
+pv bank on
+pv bear out | sep
+pv bear with | obj
+pv beat up | sep
+pv black out | intr
+pv blend in | intr
+pv blow over | intr
+pv blow up | sep
+pv boil down to
+pv boss around | sep
+pv bottle up | sep
+pv branch out | intr
+pv break down | sep
+pv break in | intr
+pv break into
+pv break off | sep
+pv break out | intr
+pv break out of
+pv break through | objp
+pv break up | sep
+pv break up with
+pv bring about | sep
+pv bring back | sep
+pv bring down | sep
+pv bring forward | sep
+pv bring in
+pv bring off | sep
+pv bring on | sep
+pv bring out | sep
+pv bring round | sep
+pv bring up | sep
+pv brush aside | sep
+pv brush off | sep
+pv brush up | sep
+pv brush up on
+pv build up | sep
+pv bump into | sb
+pv burn down | sep
+pv burn out | intr
+pv burst into
+pv butt in | intr
+pv build on/upon | objp
+pv buy into
+pv call back | sep
+pv call for | objp
+pv call in | sep
+pv call off | sep
+pv call on | objp
+pv call out | sep
+pv call up | sep
+pv calm down | sep
+pv care for | objp
+pv carry on | intr
+pv carry on with
+pv carry out | sep
+pv carry over | sep
+pv cash in on
+pv catch on | intr
+pv catch up | intr
+pv catch up on
+pv catch up with
+pv check in | intr
+pv check out | sep
+pv check up on
+pv cheer up | sep
+pv chicken out | intr
+pv chip in | intr
+pv clamp down on
+pv clean up | sep
+pv clear up | sep
+pv close down | sep
+pv close in on
+pv come about | intr
+pv come across | objp
+pv come across as
+pv come along | intr
+pv come apart
+pv come down to
+pv come down with
+pv come forward | intr
+pv come in for
+pv come off | intr
+pv come round | intr
+pv come up | intr
+pv come up against
+pv come up with
+pv cool down | sep
+pv count on
+pv cover up | sep
+pv crack down on
+pv crop up | intr
+pv cross out | sep
+pv cut back | intr
+pv cut back on
+pv cut down on
+pv cut in | intr
+pv cut off | sep
+pv cut out | sep
+pv dawn on | obj
+pv deal with | obj
+pv die down | intr
+pv die out | intr
+pv do away with
+pv do up | sep
+pv do without
+pv doze off | intr
+pv drag on | intr
+pv drag out | sep
+pv draw on | objp
+pv draw up | sep
+pv dream up | sep
+pv dress up | intr
+pv drift off | intr
+pv drop in | intr
+pv drop off | sep
+pv drop out | intr
+pv drop out of
+pv drown out | sep
+pv dwell on
+pv ease off | intr
+pv ease up | intr
+pv eat out | intr
+pv egg on | sep
+pv end up
+pv face up to
+pv fall apart
+pv fall back on
+pv fall behind : fall+ behind <objp> ; fall+ behind <end>
+pv fall for | objp
+pv fall out | intr
+pv fall out with
+pv fall through | intr
+pv feel up to
+pv fend off | sep
+pv fight back | intr
+pv fight off | sep
+pv figure out | sep
+pv fill in | sep
+pv fill in for
+pv fill out | sep
+pv fill up | sep
+pv find out | sep
+pv fit in | intr
+pv fix up | sep
+pv fizzle out
+pv flare up | intr
+pv fob off | sep
+pv follow through | intr
+pv follow up | sep
+pv follow up on
+pv fool around | intr
+pv freak out | sep
+pv get sth across : get+ <np:1-4> across <nonp>
+pv get ahead | intr
+pv get along | intr
+pv get along with
+pv get around to
+pv get away | intr
+pv get away with
+pv get back to
+pv get by | intr
+pv get down to
+pv get on | intr
+pv get on with
+pv get out of | objp
+pv get over | objp
+pv get round to
+pv get through | objp
+pv get through to
+pv get together | intr
+pv get up | intr
+pv give away | sep
+pv give back | sep
+pv give in | intr
+pv give in to
+pv give off | sep
+pv give out | sep
+pv give up | sep
+pv give up on
+pv gloss over
+pv go about | objp
+pv go against
+pv go ahead | intr
+pv go along with
+pv go back on
+pv go by | intr
+pv go down with
+pv go off | intr
+pv go on | intr
+pv go over | objp
+pv go through | objp
+pv go through with
+pv go under | intr
+pv go without
+pv grow out of
+pv grow up | intr
+pv hammer out | sep
+pv hand back | sep
+pv hand down | sep
+pv hand in | sep
+pv hand out | sep
+pv hand over | sep
+pv hang around | intr
+pv hang on | intr
+pv hang out | intr
+pv hang up | intr
+pv hear from
+pv hear of
+pv heat up | sep
+pv hinge on/upon
+pv hold sth against : hold+ <np:1-4> against
+pv hold back | sep
+pv hold off | intr
+pv hold on | intr
+pv hold on to
+pv hold out | intr
+pv hold up | sep
+pv home in on
+pv hurry up | intr
+pv hush up | sep
+pv iron out | sep
+pv jot down | sep
+pv jump in | intr
+pv keep down | sep
+pv keep on | intr
+pv keep up | sep
+pv keep up with
+pv kick in | intr
+pv kick off | sep
+pv kick out | sep
+pv knock down | sep
+pv knock off | sep
+pv knock out | sep
+pv knock over | sep
+pv latch on to : latch+ on to ; latch+ onto
+pv laugh off | sep
+pv lay down | sep
+pv lay off | sep
+pv lay out | sep
+pv lead up to
+pv leave behind | sep
+pv leave out | sep
+pv let down | sep
+pv let off | sep
+pv let on | intr
+pv let out | sep
+pv level off | intr
+pv lie down | intr
+pv light up | sep
+pv lighten up | intr
+pv line up | sep
+pv live down | sep
+pv live on | objp
+pv live up to
+pv liven up | sep
+pv lock up | sep
+pv log in/on | intr
+pv log out | intr
+pv look after
+pv look back on
+pv look down on
+pv look forward to
+pv look into | objp
+pv look out | intr
+pv look out for
+pv look over | sep objp
+pv look through | objp
+pv look up | sep objp
+pv look up to
+pv make off with
+pv make out | sep
+pv make up | sep
+pv make up for
+pv measure up | intr
+pv measure up to
+pv meet with | objp
+pv mess up | sep
+pv miss out | intr
+pv miss out on
+pv mix up | sep
+pv move on | intr
+pv mull over | sep
+pv narrow down | sep
+pv nod off | intr
+pv open up | sep
+pv opt out | intr
+pv opt out of
+pv own up | intr
+pv own up to
+pv pan out | intr
+pv pass away | intr
+pv pass down | sep
+pv pass sth off as : pass+ <np:1-4> off as ; pass+ off <np:1-4> as
+pv pass on | sep
+pv pass out | intr
+pv pass up | sep
+pv pay back | sep
+pv pay off | sep
+pv pay up | intr
+pv peter out | intr
+pv phase out | sep
+pv pick on
+pv pick out | sep
+pv pick up | sep
+pv pile up | intr
+pv pin down | sep
+pv pitch in | intr
+pv play along | intr
+pv play along with
+pv play down | sep
+pv play on | objp amb
+pv play up | sep
+pv plug in | sep
+pv point out | sep
+pv point to | objp
+pv polish off | sep
+pv pop up | intr
+pv pore over
+pv prey on
+pv pull back | intr
+pv pull down | sep
+pv pull off | sep objp
+pv pull out | sep
+pv pull out of
+pv pull over | sep
+pv pull through | intr
+pv pull up | sep
+pv push back | sep
+pv push for
+pv put across | sep
+pv put aside | sep
+pv put away | sep
+pv put back | sep
+pv put down | sep
+pv put sth down to : put+ <np:1-4> down to
+pv put forward | sep
+pv put off | sep
+pv put on | sep objp
+pv put out | sep
+pv put through | sep objp
+pv put together | sep
+pv put up | sep
+pv put up with
+pv puzzle out | sep
+pv rattle off | sep
+pv reach out | intr
+pv reach out to
+pv read up on
+pv reel off | sep
+pv rein in | sep
+pv ride out | sep
+pv rip off | sep
+pv root out | sep
+pv round off | sep
+pv round up | sep
+pv rub in | sep
+pv rest on/upon | objp
+pv rub off on
+pv rule out | sep
+pv run across | objp
+pv run away | intr
+pv run down | sep objp
+pv run into | sb
+id run into trouble : run+ into (financial/serious/legal/more/further) trouble/difficulties/problems/debt
+pv run off | intr
+pv run out | intr
+pv run out of
+pv run over | sep objp
+pv run through | objp
+pv run up | sep objp
+pv run up against
+pv rush into | objp
+pv scale back | sep
+pv scale down | sep
+pv scrape by | intr
+pv screw up | sep
+pv see off | sep
+pv see through | objp
+pv see to | obj
+pv sell out | intr
+pv set about | obj
+pv set aside | sep
+pv set back | sep
+pv set in | intr
+pv set off | sep
+pv set out | sep
+pv set up | sep
+pv settle down | intr
+pv settle for
+pv settle in | intr
+pv shake off | sep
+pv shake up | sep
+pv shop around | intr
+pv show off | sep
+pv show up | intr
+pv shrug off | sep
+pv shut down | sep
+pv shut out | sep
+pv shut up | intr
+pv sign up | intr
+pv sign up for
+pv single out | sep
+pv sink in | intr
+pv sit back | intr
+pv sit in on
+pv size up | sep
+pv sleep in | intr
+pv sleep on | objp
+pv slip up | intr
+pv slow down | sep
+pv snap up | sep
+pv sort out | sep
+pv sound out | sep
+pv speak out | intr
+pv speak up | intr
+pv spell out | sep
+pv spill over | intr
+pv split up | intr
+pv spring up | intr
+pv stamp out | sep
+pv stand by | objp
+pv stand down | intr
+pv stand for | objp
+pv stand in for
+pv stand out | intr
+pv stand up for
+pv stand up to
+pv start over | intr
+pv stave off | sep
+pv stay up | intr
+pv stem from
+pv step down | intr
+pv step in | intr
+pv step up | sep objp
+pv stick around | intr
+pv stick out | intr
+pv stick to | objp
+pv stick up for
+pv stick with
+pv stir up | sep
+pv stock up on
+pv strike up | sep
+pv stumble on/upon/across
+pv sum up | sep
+pv summon up | sep
+pv swear by
+pv swear in | sep
+pv switch off | sep
+pv switch on | sep
+pv take after | sb
+pv take apart | sep
+pv take back | sep
+pv take down | sep
+pv take in | sep
+pv take off | sep
+pv take on | sep objp
+pv take out | sep
+pv take sth out on : take+ <np:1-4> out on
+pv take over | sep
+pv take to | obj
+pv take up | sep
+pv talk down to
+pv talk over | sep
+pv talk sb into : talk+ <np:1-4> into
+pv talk sb out of : talk+ <np:1-4> out of
+pv tap into
+pv team up | intr
+pv team up with
+pv tear up | sep
+pv tease out | sep
+pv tell sth apart : tell+ <np:1-4> apart
+pv tell off | sep
+pv think over | sep
+pv think through | sep
+pv think up | sep
+pv throw away | sep
+pv throw out | sep
+pv throw up | intr
+pv tick off | sep
+pv tidy up | sep
+pv tie in with
+pv tie up | sep
+pv tip off | sep
+pv tone down | sep
+pv top up | sep
+pv touch on/upon
+pv track down | sep
+pv try on | sep
+pv try out | sep
+pv tune in | intr
+pv turn against
+pv turn away | sep
+pv turn down | sep objp
+pv turn in | sep objp
+pv turn into | objp
+pv turn off | sep objp
+pv turn on | sep objp
+id turn on one's heel
+pv turn out | sep
+pv turn over | sep objp
+pv turn up | sep objp intr
+pv use up | sep
+pv wade through | objp
+pv wake up | sep
+pv walk out | intr
+pv walk out on
+pv walk out of
+pv warm up | sep
+pv wash up | sep
+pv watch out | intr
+pv watch out for
+pv wear down | sep
+pv wear off | intr
+pv wear out | sep
+pv weed out | sep
+pv weigh up | sep
+pv while away | sep
+pv whip up | sep
+pv win over | sep
+pv wind down | sep
+pv wind up | sep
+pv wipe out | sep
+pv wolf down | sep
+pv work out | sep
+pv wrap up | sep
+pv wriggle out of
+pv write down | sep
+pv write off | sep
+pv zero in on
+pv zoom in | intr
+
+# Idioms and verbal expressions
+id take sth for granted : take+ <np:1-6> for granted ; take+ for granted <obj>
+id take sth into account : take+ <np:1-6> into account ; take+ into account
+id take sth into consideration : take+ <np:1-6> into consideration ; take+ into consideration
+id bring sth to light : bring+ <np:1-6> to light ; bring+ to light
+id come to light
+id bear sth in mind : bear+ <np:1-4> in mind ; bear+ in mind
+id keep sth in mind : keep+ <np:1-4> in mind ; keep+ in mind
+id make up one's mind : make+ up one's (own) mind ; make+ one's (own) mind up
+id change one's mind
+id cross one's mind
+id slip one's mind
+id speak one's mind
+id give rise to
+id go to great lengths : go+ to great/extraordinary/considerable lengths
+id take place
+id take part in
+id take advantage of
+id take care of
+id take charge of
+id take hold : take+ hold <end>
+id take one's time
+id take the plunge
+id take a toll : take+ a/its/their/his/her (heavy/terrible/huge) toll
+id take sth with a grain of salt : take+ <np:1-4> with a grain/pinch of salt
+id take issue with
+id take stock of : take+ stock (of)
+id take the bull by the horns
+id take sb by surprise : take+ <np:1-4> by surprise
+id take sth to heart : take+ <np:1-4> to heart ; take+ to heart
+id take a back seat
+id take a stand
+id take the edge off
+id take the lead
+id taken aback : taken= aback
+id make ends meet
+id make sense
+id make sense of
+id make a point of
+id make do with : make+ do (with)
+id make a fuss : make+ a fuss
+id make one's way
+id make the most of
+id make light of
+id make a living
+id make headway
+id make amends
+id make room for
+id make fun of
+id make a fool of
+id make a mountain out of a molehill
+id make waves
+id make it clear : make+ it clear
+id keep an eye on
+id keep in touch : keep+ in touch
+id keep track of
+id keep one's word
+id keep pace with
+id keep sth at bay : keep+ <np:1-4> at bay ; keep+ at bay
+id keep a low profile
+id keep one's fingers crossed
+id keep sth to oneself : keep+ <np:1-3> to oneself
+id lose track of
+id lose touch with
+id lose one's temper
+id lose heart
+id lose sight of
+id lose face
+id lose one's way
+id give way : give+ way (to)
+id give sb the cold shoulder : give+ <np:1-3> the cold shoulder
+id give sb a hand : give+ <np:1-3> a hand
+id give sb the benefit of the doubt : give+ <np:1-3> the benefit of the doubt
+id give birth to
+id get rid of
+id get the hang of
+id get the better of
+id get to the bottom of
+id get on one's nerves : get+ on one's nerves
+id get out of hand
+id get cold feet
+id get one's act together
+id get used to
+id get sth off one's chest : get+ <np:1-4> off one's chest
+id go without saying
+id go out of one's way
+id go hand in hand
+id go downhill
+id go the extra mile
+id go so far as to
+id come to terms with
+id come into play
+id come into effect
+id come into force
+id come to a head
+id come to an end
+id come in handy
+id come of age
+id come to mind
+id come true
+id come clean
+id hard to come by : hard to come by
+id call it a day
+id call the shots
+id call sth into question : call+ <np:1-6> into question ; call+ into question
+id cut corners
+id cut to the chase
+id cut sb some slack : cut+ <np:1-3> some slack
+id hit the nail on the head
+id hit the road
+id hit the sack
+id hit it off
+id hold one's breath
+id hold one's tongue
+id hold sway
+id hold true
+id jump to conclusions : jump+ to conclusions/conclusion
+id jump the gun
+id let the cat out of the bag
+id let go of
+id let sb off the hook : let+ <np:1-3> off the hook
+id lend a hand
+id play it by ear
+id play second fiddle
+id pull one's leg
+id pull one's weight
+id pull strings
+id pull out all the stops
+id put up a fight
+id put sth into practice : put+ <np:1-5> into practice ; put+ into practice
+id put an end to
+id put one's foot down
+id put one's finger on
+id put sb at ease : put+ <np:1-3> at ease
+id put sth into perspective : put+ <np:1-5> into perspective ; put+ into perspective
+id put sth to the test : put+ <np:1-5> to the test
+id put sth to use : put+ <np:1-5> to (good) use
+id run the risk of : run+ the risk (of)
+id run out of steam
+id run its course
+id see eye to eye
+id set the stage for
+id set sth in motion : set+ <np:1-5> in motion ; set+ in motion
+id set foot in : set+ foot in/on
+id set the record straight
+id shed light on
+id throw light on
+id sit on the fence
+id spill the beans
+id stand a chance
+id stand one's ground
+id steal the show
+id throw in the towel
+id turn a blind eye : turn+ a blind eye (to)
+id turn the tables
+id turn over a new leaf
+id turn the corner
+id wear thin
+id break the ice
+id break the news
+id break even
+id bite the bullet
+id beat around the bush : beat+ around/about the bush
+id let off steam : let+ off steam ; blow+ off steam
+id burn the midnight oil
+id bury the hatchet
+id catch one's eye
+id catch one's breath
+id catch sight of
+id cost an arm and a leg
+id cry over spilt milk : cry+ over spilt/spilled milk
+id draw the line
+id drop sb a line : drop+ <np:1-2> a line
+id fall short : fall+ short (of)
+id fall into place
+id fall in love : fall+ in love (with)
+id fall on deaf ears
+id find one's feet
+id fit the bill
+id follow suit
+id get a grip : get+ a grip (on)
+id have one's hands full : have+ one's hands full
+id have second thoughts : have+ second thoughts
+id have nothing to do with : have+ nothing to do with
+id have a word with : have+ a word with
+id have sth in common : have+ <np:1-4> in common ; have+ in common
+id kill two birds with one stone
+id know the ropes
+id learn the ropes
+id leave no stone unturned
+id look on the bright side
+id miss the boat
+id miss the point
+id move the goalposts
+id open a can of worms
+id pass the buck
+id pave the way : pave+ the way (for)
+id pick up the pieces
+id push one's luck
+id raise the bar
+id read between the lines
+id ring a bell
+id rock the boat
+id rub sb the wrong way : rub+ <np:1-3> the wrong way
+id save face
+id see the light
+id spread oneself too thin
+id stay put
+id stick to one's guns
+id talk shop
+id tie the knot
+id toe the line
+id touch base
+id twist one's arm
+id walk on eggshells
+id weather the storm
+id work wonders
+id lay sth to rest : lay+ <np:1-4> to rest
+id be bound to : be+ bound to
+id be about to : be+ about to
+id be supposed to : be+ supposed to
+id be used to : be+ used to | amb
+id used to : used= to | amb
+id had better : had better
+id would rather : would rather
+id fed up : fed= up (with)
+id hit the ground running
+id keep one's head above water
+id face the music
+id the tip of the iceberg : the tip of the iceberg
+id a blessing in disguise : a blessing in disguise
+id a drop in the ocean : a drop in the ocean
+id the last straw : the last straw
+id the elephant in the room : the elephant in the room
+id a double-edged sword : double-edged sword
+id a level playing field : level playing field
+id a wake-up call : wake-up call
+id a grey area : grey/gray area
+id the bottom line : the bottom line
+id a slippery slope : slippery slope
+id a vicious circle : vicious circle/cycle
+id lip service : lip= service
+id a long shot : a long shot
+id the big picture : the big picture
+id rule of thumb : rule~ of thumb
+id as a rule of thumb : as a rule~ of thumb
+id food for thought : food= for thought
+id a piece of cake : a piece of cake
+id red tape : red= tape
+id small talk : small= talk
+id common sense : common= sense
+id a last resort : last resort
+id a foregone conclusion : foregone conclusion
+id a white lie : white lie
+id a sore point : sore point
+id a far cry : far cry
+id the lion's share : the lion's share
+id a bone of contention : bone of contention
+id a fish out of water : fish out of water
+id once in a blue moon : once in a blue moon
+id the ball is in your court : the ball is in your/my/his/her/their/our court
+id the writing on the wall : the writing on the wall
+id the icing on the cake : the icing on the cake
+id the calm before the storm : the calm before the storm
+id the devil's advocate : devil's advocate
+id a hot potato : hot potato
+id a dead end : dead end
+id a close call : close call
+id a stone's throw : stone's throw
+id the benefit of the doubt : the benefit of the doubt
+id the tip of one's tongue : the tip of one's tongue
+id second nature : second= nature
+id common ground : common= ground
+id peace of mind : peace= of mind
+id state of the art : state= of the art
+id word of mouth : word= of mouth
+id trial and error : trial= and error
+id pros and cons : pros and cons
+id ups and downs : ups and downs
+id odds and ends : odds= and ends
+id bits and pieces : bits= and pieces
+id safe and sound : safe= and sound
+id sick and tired : sick= and tired (of)
+id rough and ready : rough= and ready
+id high and dry : high= and dry
+id touch and go : touch= and go
+id null and void : null= and void
+id part and parcel : part= and parcel (of)
+id first and foremost : first= and foremost
+id far and wide : far= and wide
+id by and large : by and large
+id sooner or later : sooner= or later
+id more or less : more= or less
+id now and then : now and then/again
+id time and again : time= and (time) again
+id little by little : little= by little
+id step by step : step= by step
+id day in day out : day= in day out
+id back to square one : back= to square one
+id over the moon : over the moon
+id under the weather : under the weather
+id on thin ice : on thin ice
+id on the rocks : on the rocks | amb
+id on and off : on and off
+id up in the air : up in the air
+id out of the blue : out of the blue
+id out of the woods : out of the woods
+id in hot water : in hot water
+id in the same boat : in the same boat
+id at the drop of a hat : at the drop of a hat
+id against all odds : against all (the) odds
+id par for the course : par= for the course
+id behind the scenes : behind the scenes
+id behind closed doors : behind closed doors
+id beside the point : beside the point
+id few and far between : few= and far between
+id in a nutshell : in a nutshell
+id in the nick of time : in the nick of time
+id on the house : on the house
+id off the record : off the record
+id off the top of one's head : off the top of one's head
+id out of one's depth : out of one's depth
+id behind one's back : behind one's back
+id under one's breath : under one's breath
+id on the dot : on the dot
+id on the fly : on the fly
+id in the pipeline : in the pipeline
+id in the loop : in the loop
+id in the know : in the know
+id the other way round : the other way round/around
+id once and for all : once= and for all
+id all of a sudden : all of a sudden
+id around the clock : around/round the clock
+id over the top : over the top
+
+# Prepositional and adverbial phrases
+pr on the verge of
+pr on the brink of
+pr by no means
+pr by all means
+pr in the absence of
+pr as a matter of fact
+pr in spite of
+pr in terms of
+pr in light of : in (the) light of
+pr on behalf of
+pr on one's behalf
+pr in charge of
+pr in favour of : in favour/favor of
+pr at the expense of
+pr in the wake of
+pr in the face of
+pr by means of
+pr by way of
+pr in accordance with
+pr in addition to
+pr in contrast : in contrast (to/with)
+pr in comparison : in comparison (with/to)
+pr with regard to : with/in regard to
+pr with respect to
+pr in response to
+pr in the event of
+pr on account of
+pr on the basis of
+pr for the sake of
+pr in line with
+pr at odds : at odds (with)
+pr in the midst of
+pr in the course of
+pr at the mercy of
+pr on top of
+pr in view of
+pr by virtue of
+pr by dint of
+pr for the time being
+pr for good : for good <end>
+pr at first sight
+pr at all costs
+pr at any rate
+pr at large
+pr at length
+pr at random
+pr at stake
+pr at the end of the day
+pr at the same time
+pr at once
+pr all in all
+pr as a rule
+pr as a result : as a result (of)
+pr as a consequence : as a consequence (of)
+pr as a whole
+pr as far as
+pr as long as
+pr as soon as
+pr as well as
+pr as opposed to
+pr as regards
+pr in so far as : in so far as ; insofar= as
+pr by the way
+pr by the same token
+pr by heart
+pr by chance
+pr by accident
+pr by far
+pr by the time
+pr for instance
+pr for the most part
+pr from scratch
+pr from time to time
+pr in advance
+pr in any case
+pr in case : in case (of)
+pr in a row
+pr in common
+pr in due course
+pr in effect
+pr in fact
+pr in general
+pr in hindsight
+pr in the long run
+pr in the long term : in the long/short term
+pr in no time
+pr in other words
+pr in particular
+pr in person
+pr in principle
+pr in short : in short <end>
+pr in the first place
+pr in the meantime
+pr in the end
+pr in turn
+pr in vain
+pr in the same vein
+pr in the presence of
+pr in the hope of : in the hope (of/that)
+pr in place of
+pr in return : in return (for)
+pr in exchange for
+pr in keeping with
+pr in the interest of : in the interest/interests of
+pr in search of
+pr in the vicinity of
+pr inside out
+pr needless to say
+pr no longer
+pr not to mention
+pr of course
+pr of one's own accord
+pr on one's own
+pr in one's own right
+pr on average
+pr on purpose
+pr on the contrary
+pr on the other hand
+pr on the one hand
+pr on the whole
+pr on the spot
+pr on the go
+pr on the rise
+pr on hold
+pr on the lookout for
+pr on the part of
+pr on the grounds : on the grounds (of/that)
+pr on second thought : on second thought/thoughts
+pr on one's mind
+pr once in a while
+pr out of the question
+pr out of reach
+pr out of touch
+pr out of the ordinary
+pr so far | amb
+pr to a certain extent : to a/some extent ; to a certain/large/great extent
+pr to some degree : to a/some degree ; to a certain/large/great degree
+pr to date
+pr under way : under= way
+pr up to date
+pr with a view to
+pr within reach
+pr without fail
+pr without a doubt : without (a) doubt
+pr let alone : let alone
+pr after all : after all <end>
+pr above all : above all <end>
+pr all along : all along <end>
+pr at least
+pr at most
+pr at the outset
+pr at the last minute
+pr at the moment
+pr at the heart of
+pr at the forefront of
+pr at the hands of
+pr at one's disposal
+pr at one's fingertips
+pr to one's surprise
+pr in one's shoes
+pr for the foreseeable future
+pr for fear of
+pr with the exception of
+pr according to
+pr apart from
+pr regardless of
+pr irrespective of
+pr prior to
+pr instead of
+pr owing to
+pr due to | amb
+pr thanks to | amb
+
+# Collocations
+co pay attention : pay+ (close/careful/particular/more/no/little/much/special) attention (to)
+co pay a visit : pay+ (a) visit (to)
+co pay tribute to
+co pay the price
+co make a decision : make+ a/the (final/difficult/big/tough/conscious) decision
+co make an effort : make+ an/every (extra/conscious) effort
+co make progress
+co make a difference
+co make an impression
+co make sure
+co make a comeback
+co make a fortune
+co make arrangements
+co make an exception
+co make a point : make+ a point
+co take a chance : take+ a chance ; take+ chances
+co take a risk : take+ a risk ; take+ risks
+co take action
+co take steps
+co take measures
+co take responsibility : take+ (full) responsibility (for)
+co take notice : take+ notice (of)
+co take offence : take+ offence/offense
+co take pride in
+co take shape
+co take turns
+co take effect
+co take the initiative
+co draw a conclusion : draw+ a/the/any/no conclusion/conclusions
+co draw attention to
+co draw a distinction
+co catch fire
+co catch a cold
+co catch one's attention : catch+ one's attention
+co come to a conclusion
+co come to a decision
+co come into contact with
+co reach a conclusion : reach+ a/an/the (final) conclusion/agreement/consensus/compromise/verdict
+co strike a balance
+co strike a deal
+co strike a chord
+co raise awareness : raise+ awareness (of)
+co raise concerns : raise+ (serious) concerns/questions/doubts
+co meet a deadline : meet+ the/a deadline
+co meet the needs : meet+ the needs/demand/requirements/expectations (of)
+co keep a promise : keep+ a/one's promise
+co break a promise : break+ a/one's promise
+co bear fruit
+co bear the brunt : bear+ the brunt (of)
+co bear a resemblance : bear+ a (striking/close) resemblance (to)
+co do sb a favour : do+ <np:1-2> a favour/favor
+co do one's best : do+ one's best
+co do more harm than good : do+ more harm than good
+co do justice to : do+ justice to
+co draw to a close
+co exert pressure : exert+ pressure/influence
+co gain ground
+co gain access : gain+ access (to)
+co give priority to
+co give voice to
+co lay the groundwork : lay+ the groundwork/foundation/foundations (for)
+co lead the way
+co lend support : lend+ (its/their/his/her) support (to)
+co pose a threat : pose+ a (serious/real/major) threat/risk/challenge/problem
+co place emphasis on : place+ (great/more/particular) emphasis on
+co put emphasis on : put+ (great/more/particular) emphasis on
+co play a role : play+ a/an (key/major/important/crucial/vital/central/significant) role/part (in)
+co put pressure on
+co put sth at risk : put+ <np:1-5> at risk
+co raise the alarm
+co set an example
+co set a precedent
+co set the tone
+co show signs of
+co spark a debate : spark+ (a) debate/controversy/outrage
+co stand trial
+co voice concerns : voice+ (their/his/her/its/our/my) concerns
+co wage war : wage+ (a) war (on/against)
+co hold a grudge : hold+ a grudge (against)
+co keep a straight face
+co break the law
+co break a record : break+ a/the record
+co conduct research
+co have an impact on : have+ a/an (significant/major/huge/profound/lasting) impact/effect on
+co jump at the chance : jump+ at the chance/opportunity
+co seize the opportunity : seize+ the/an/every opportunity/chance
+co miss an opportunity : miss+ a/an/the opportunity/chance
+co face a challenge : face+ a (major/serious) challenge
+co meet one's match : meet+ one's match
+co sound asleep : sound= asleep
+co wide awake : wide= awake
+co fast asleep : fast= asleep
+co bitterly cold : bitterly= cold/disappointed
+co deeply rooted : deeply= rooted
+co keen on : keen= on
+co fond of : fond= of
+co on par with : on par with

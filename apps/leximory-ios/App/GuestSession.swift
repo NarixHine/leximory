@@ -2,6 +2,7 @@ import SwiftUI
 import Auth
 import CryptoKit
 import LeximoryCore
+import LeximorySemantics
 
 struct GuestSelection {
     let quote: String
@@ -106,7 +107,13 @@ extension DefinitionSource {
     func guestSelection(title: String?, language: String) throws -> GuestSelection {
         switch self {
         case .webpage(_, let selection, _, _):
-            GuestSelection(quote: selection.quote, context: selection.context, offset: selection.offset, title: title, language: language)
+            // Guest lookups take one marked span, so only a contiguous expression replaces the selection.
+            if let semantic = selection.semantic, semantic.isContiguous {
+                GuestSelection(quote: (selection.context as NSString).substring(with: semantic.containingRange), context: selection.context,
+                               offset: semantic.containingRange.location, title: title, language: language)
+            } else {
+                GuestSelection(quote: selection.quote, context: selection.context, offset: selection.offset, title: title, language: language)
+            }
         case .ebook(_, let quote, let context, let offset):
             GuestSelection(quote: quote, context: context, offset: offset, title: title, language: language)
         case .article, .browser, .ebookAnnotation: throw URLError(.unsupportedURL)

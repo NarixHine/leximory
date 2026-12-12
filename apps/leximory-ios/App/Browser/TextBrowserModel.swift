@@ -2,6 +2,7 @@ import SwiftUI
 import WebKit
 import QuartzCore
 import LeximoryCore
+import LeximorySemantics
 
 @MainActor struct BrowserLoadFailure {
     let message: String
@@ -63,6 +64,11 @@ struct BrowserSelection: Decodable {
     let context: String
     let offset: Int
     let url: String
+    /// How the words were chosen, and the expression they belong to when 猫忆查 reads them together.
+    var modality: SelectionModality = .finger
+    var semantic: SemanticSelection?
+
+    private enum CodingKeys: String, CodingKey { case quote, context, offset, url }
 }
 
 final class BrowserWebView: WKWebView {
@@ -72,29 +78,110 @@ final class BrowserWebView: WKWebView {
     /// 圈选查词, when Apple Pencil traces words on the page.
     var scribble: WebScribbleLookup?
     private var selectionRequest = UUID()
+    /// The inferred parts of the expression 猫忆查 is explaining.
+    private(set) lazy var expressionMark = BrowserExpressionMark(scroll: scrollView)
     func invalidateSelection() {
         selectionRequest = UUID()
         ReadingGlassMenu.dismiss(from: self)
         scribble?.cancel()
+        expressionMark.clear()
+    }
+
+    /// Opens 猫忆查 for selected or traced words, read together with the expression they belong to.
+    /// `range` returns the script expression for the words' DOM range, evaluated in the isolated world.
+    func lookUp(_ selection: BrowserSelection, modality: SelectionModality, range: String) async -> Bool {
+        let request = selectionRequest
+        let token = expressionMark.begin()
+        var selection = selection
+        selection.modality = modality
+        selection.semantic = await BrowserSemanticSelection.shared.resolve(selection, modality: modality)
+        guard request == selectionRequest, let lookup, lookup(selection) else { return false }
+        guard let semantic = selection.semantic else { return true }
+        let inferred = semantic.inferredComponents
+        guard !inferred.isEmpty else { return true }
+        let context = selection.context as NSString
+        let parts: [[String: Any]] = inferred.map {
+            ["start": $0.location - selection.offset, "end": NSMaxRange($0) - selection.offset, "text": context.substring(with: $0)]
+        }
+        let script = Self.contextFunction + "\nconst range = \(range);\nreturn range ? leximoryRects(range, quoteLength, parts) : null;"
+        guard let numbers = try? await callAsyncJavaScript(script, arguments: ["parts": parts, "quoteLength": (selection.quote as NSString).length],
+                                                           in: nil, contentWorld: Self.world) as? [NSNumber],
+              numbers.count % 4 == 0 else { return true }
+        let rects = stride(from: 0, to: numbers.count, by: 4).map {
+            CGRect(x: numbers[$0].doubleValue, y: numbers[$0 + 1].doubleValue, width: numbers[$0 + 2].doubleValue, height: numbers[$0 + 3].doubleValue)
+        }
+        expressionMark.show(rects, for: token)
+        return true
     }
     static let world = WKContentWorld.world(name: "LeximoryBrowserSelection")
     /// Defines `leximoryContext(range)`: the quote and surrounding text of a range of readable
     /// webpage text, or null.
     static let contextFunction = """
-        function leximoryContext(range) {
+        const leximoryExcluded = 'rt,rp,script,style,input,textarea,[contenteditable]:not([contenteditable="false"])';
+        function leximoryBlock(range) {
         const element = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
         if (!element || element.closest('input,textarea,[contenteditable]:not([contenteditable="false"]),script,style')) return null;
-        const excluded = 'rt,rp,script,style,input,textarea,[contenteditable]:not([contenteditable="false"])';
         const block = element.closest('p,li,blockquote,h1,h2,h3,h4,h5,h6,td,pre') || element;
-        if (!block.contains(range.endContainer)) return null;
-        const outside = (node, forward) => {
-          while (node && node !== block) {
-            const sibling = forward ? node.nextSibling : node.previousSibling;
-            if (sibling) return sibling;
-            node = node.parentNode;
+        return block.contains(range.endContainer) ? block : null;
+        }
+        function leximoryOutside(node, forward, block) {
+        while (node && node !== block) {
+          const sibling = forward ? node.nextSibling : node.previousSibling;
+          if (sibling) return sibling;
+          node = node.parentNode;
+        }
+        return null;
+        }
+        // The page rects, in document coordinates, of parts of a lookup's context. Each part gives
+        // its start and end relative to the selection's start, counted as leximoryContext counts,
+        // and its text, which must match. Null when any part cannot be found.
+        function leximoryRects(range, quoteLength, parts) {
+        const block = leximoryBlock(range);
+        if (!block) return null;
+        const outside = (node, forward) => leximoryOutside(node, forward, block);
+        const walk = (container, offset, forward, count) => {
+          let node = container, visits = 0;
+          if (node.nodeType !== Node.TEXT_NODE) {
+            node = node.childNodes[forward ? offset : offset - 1] || outside(node, forward);
+            offset = null;
+          }
+          while (node && visits++ < 4096) {
+            if (node.nodeType === Node.TEXT_NODE) {
+              const start = offset === null ? (forward ? 0 : node.length) : offset;
+              const available = forward ? node.length - start : start;
+              if (count <= available) return {node, offset: forward ? start + count : start - count};
+              count -= available;
+              node = outside(node, forward);
+            } else if (node.nodeType === Node.ELEMENT_NODE && node.matches(leximoryExcluded)) {
+              node = outside(node, forward);
+            } else {
+              node = (forward ? node.firstChild : node.lastChild) || outside(node, forward);
+            }
+            offset = null;
           }
           return null;
         };
+        const point = (index) => index < 0 ? walk(range.startContainer, range.startOffset, false, -index)
+          : index <= quoteLength ? walk(range.startContainer, range.startOffset, true, index)
+          : walk(range.endContainer, range.endOffset, true, index - quoteLength);
+        const numbers = [];
+        for (const part of parts) {
+          const start = point(part.start), end = point(part.end);
+          if (!start || !end) return null;
+          const found = document.createRange();
+          found.setStart(start.node, start.offset); found.setEnd(end.node, end.offset);
+          if (found.toString() !== part.text) return null;
+          for (const rect of found.getClientRects()) {
+            if (rect.width > 0 && rect.height > 0) numbers.push(rect.x + scrollX, rect.y + scrollY, rect.width, rect.height);
+          }
+        }
+        return numbers;
+        }
+        function leximoryContext(range) {
+        const block = leximoryBlock(range);
+        if (!block) return null;
+        const excluded = leximoryExcluded;
+        const outside = (node, forward) => leximoryOutside(node, forward, block);
         // Walk from the selection boundaries. Never clone a paragraph or read its
         // complete text just to keep 1,200 characters of surrounding context.
         const read = (container, offset, forward, limit, selected = false) => {
@@ -131,6 +218,8 @@ final class BrowserWebView: WKWebView {
         return {quote, context: leading + quote + trailing, offset: leading.length, url: location.href};
         }
         """
+    /// The page's selected range, as a script expression.
+    static let selectedRange = "(() => { const s = getSelection(); return s && !s.isCollapsed && s.rangeCount ? s.getRangeAt(0) : null; })()"
     static let selectionScript = contextFunction + """
 
         const selection = window.getSelection();
@@ -153,11 +242,12 @@ final class BrowserWebView: WKWebView {
         }
         let action = UIAction(title: ReadingSelectionMenu.lookupTitle, image: ReadingSelectionMenu.lookupImage) { [weak self] _ in
             guard let self, selectionRequest == request else { return }
-            if let capturedSelection { _ = lookup?(capturedSelection) }
+            let selected = Self.selectedRange
+            if let capturedSelection { Task { _ = await self.lookUp(capturedSelection, modality: .finger, range: selected) } }
             else {
                 capture { [weak self] selection in
                     guard let self, self.selectionRequest == request, let selection else { return }
-                    _ = self.lookup?(selection)
+                    Task { _ = await self.lookUp(selection, modality: .finger, range: selected) }
                 }
             }
         }
@@ -277,11 +367,13 @@ final class BrowserWebView: WKWebView {
         // No app credentials or native message handlers are exposed to websites.
         web = BrowserWebView(frame: .zero, configuration: configuration)
         super.init()
+        BrowserSemanticSelection.shared.preload()
         if ScribbleLookupPreference.isSupported {
             let scribble = WebScribbleLookup.webpage(web)
             scribble.prepare = { [weak web] in
                 guard let web else { return }
                 ReadingGlassMenu.dismiss(from: web)
+                web.expressionMark.clear()
                 Task { _ = try? await web.callAsyncJavaScript("getSelection()?.removeAllRanges()", arguments: [:], in: nil, contentWorld: BrowserWebView.world) }
             }
             web.scribble = scribble

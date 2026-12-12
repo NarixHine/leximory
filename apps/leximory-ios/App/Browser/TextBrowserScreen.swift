@@ -58,7 +58,11 @@ struct TextBrowserScreen: View {
             browser.web.lookup = { selection in define(selection) }
         }
         // Words traced with Apple Pencil stay marked while 猫忆查 explains them.
-        .onChange(of: definition?.id) { _, id in if id == nil { browser.web.scribble?.endLookup() } }
+        .onChange(of: definition?.id) { _, id in
+            guard id == nil else { return }
+            browser.web.scribble?.endLookup()
+            browser.web.expressionMark.clear()
+        }
         .onDisappear { browser.web.stopLoading() }
     }
 

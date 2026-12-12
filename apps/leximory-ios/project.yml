@@ -31,6 +31,8 @@ targets:
             - target: LeximoryShare
               embed: true
             - package: LeximoryCore
+            - package: LeximoryCore
+              product: LeximorySemantics
             - package: Supabase
               product: Auth
         settings:

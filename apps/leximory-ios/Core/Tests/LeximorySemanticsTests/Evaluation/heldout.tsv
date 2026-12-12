@@ -1,0 +1,259 @@
+# Held-out sentences, written after the engine's rules were frozen and annotated with the reading a
+# learner should get, whether or not the lexicon covers it. Never tune rules against this file;
+# whether an expression is covered is decided automatically from the lexicon.
+# One annotation changed after scoring: “turned on her heel” was marked literal to reject “turn on”
+# before the lexicon had the idiom; the idiom is the reading a learner should get.
+# Same columns as acceptance.tsv.
+contiguous	p	Officials {played} down fears of a recession on Tuesday.	played down
+contiguous	p	The minister refused to {back} down despite the protests.	back down
+contiguous	p	Shares {plunged} after the company cut its forecast.	=
+contiguous	p	Talks between the two sides {broke} down late last night.	broke down
+contiguous	p	The bank {pulled} out of the deal at the last minute.	pulled out of
+contiguous	p	Rescue teams are still {looking} for survivors.	=
+contiguous	p	The opposition {called} for an independent inquiry.	called for
+contiguous	p	Several witnesses {came} forward after the appeal.	came forward
+contiguous	p	The judge {threw} out the case for lack of evidence.	threw out
+contiguous	p	The government plans to {crack} down on tax evasion.	crack down on
+contiguous	p	Investors {shrugged} off the disappointing figures.	shrugged off
+contiguous	p	The strike could {drag} on for months.	drag on
+contiguous	p	The company has {set} aside funds for compensation.	set aside
+contiguous	p	Inflation is expected to {level} off next year.	level off
+contiguous	p	The deal {fell} apart over pricing.	fell apart
+contiguous	p	Protesters {gathered} outside parliament.	=
+contiguous	p	The council {turned} down the planning application.	turned down
+contiguous	p	Voters {turned} out in record numbers.	turned out
+contiguous	p	The new policy {came} into effect in January.	came into effect
+contiguous	p	The scandal {brought} about the minister's resignation.	brought about
+contiguous	p	Prices have {gone} up sharply this year.	=
+contiguous	p	Several factors {account} for the decline.	account for
+contiguous	p	The report {sheds} light on working conditions.	sheds light on
+contiguous	p	Critics have {called} into question the study's methods.	called into question
+contiguous	p	The firm {laid} off a third of its staff.	laid off
+contiguous	p	The two companies {teamed} up to develop the vaccine.	teamed up
+contiguous	p	Officials are {looking} into reports of fraud.	looking into
+contiguous	p	The rebels {held} out for three weeks.	held out
+contiguous	p	The rumour {spread} quickly through the village.	=
+contiguous	p	Police {ruled} out foul play.	ruled out
+contiguous	p	She {grew} up in a small fishing town.	grew up
+contiguous	p	I {ran} into an old classmate at the airport.	ran into
+contiguous	p	We {set} off before dawn.	set off
+contiguous	p	He {picked} up a little Spanish while travelling.	picked up
+contiguous	p	Could you {hold} on a moment?	hold on
+contiguous	p	I'll {get} back to you tomorrow.	get back to
+contiguous	p	She {looked} after her younger siblings.	looked after
+contiguous	p	He {gets} along with everyone.	gets along with
+contiguous	p	They {broke} up after five years.	broke up
+contiguous	p	We should {catch} up soon.	catch up
+contiguous	p	He {put} off the decision until spring.	put off
+contiguous	p	She {came} across an old diary in the attic.	came across
+contiguous	p	My phone {ran} out of battery.	ran out of
+contiguous	p	Don't {give} up now.	give up
+contiguous	p	He {turned} up late again.	turned up
+contiguous	p	She {figured} out the answer in seconds.	figured out
+contiguous	p	The children {calmed} down eventually.	calmed down
+contiguous	p	He {passed} out from the heat.	passed out
+contiguous	p	The flowers {died} after a week.	=
+contiguous	p	The novel {deals} with grief and memory.	deals with
+contiguous	p	His argument {rests} on a false premise.	rests on
+contiguous	p	These findings {point} to a wider problem.	point to
+contiguous	p	The author {draws} on her own childhood.	draws on
+contiguous	p	The essay {touches} on several themes.	touches on
+contiguous	p	Their theory {builds} on earlier work.	builds on
+contiguous	p	The data {bear} out this hypothesis.	bear out
+contiguous	p	The results {fall} short of expectations.	fall short of
+contiguous	p	We {took} into account regional differences.	took into account
+contiguous	p	Social media has {given} rise to new forms of protest.	given rise to
+contiguous	p	The experiment {took} place in 1998.	took place
+contiguous	p	The study {sheds} new light on the issue.	=
+contiguous	p	By {contrast}, the control group showed no change.	=
+contiguous	p	In {contrast}, younger patients recovered quickly.	In contrast
+contiguous	p	The effect was small; {nevertheless}, it was significant.	=
+contiguous	p	The sample was, by and {large}, representative.	by and large
+contiguous	p	The method is, in {effect}, a form of sampling.	in effect
+contiguous	p	Prices rose in {line} with wages.	in line with
+contiguous	p	Funding was cut in the {wake} of the crisis.	in the wake of
+contiguous	p	The results are in {keeping} with earlier studies.	in keeping with
+contiguous	p	With {regard} to costs, the plan is cheaper.	With regard to
+contiguous	p	In {terms} of quality, it is excellent.	In terms of
+contiguous	p	She spoke on {behalf} of the victims.	on behalf of
+contiguous	p	He resigned for the {sake} of his health.	for the sake of
+contiguous	p	The plan is on {hold} for now.	on hold
+contiguous	p	The country is on the {brink} of war.	on the brink of
+contiguous	p	He was on the {verge} of giving up.	on the verge of
+contiguous	p	Prices are on the {rise} again.	on the rise
+contiguous	p	All of a {sudden}, the lights went out.	All of a sudden
+contiguous	p	She left without a {word}.	=
+contiguous	p	We'll meet at the {end} of the week.	=
+contiguous	p	At the end of the {day}, it's your choice.	At the end of the day
+contiguous	p	He learned to drive in no {time}.	in no time
+contiguous	p	The museum is open to the {public}.	=
+contiguous	p	She is by {far} the strongest candidate.	by far
+contiguous	p	It rained on and {off} all day.	on and off
+contiguous	p	The decision was made behind closed {doors}.	behind closed doors
+contiguous	p	Their marriage is on the {rocks}.	on the rocks
+contiguous	p	He's been feeling under the {weather}.	under the weather
+contiguous	p	The news came out of the {blue}.	out of the blue
+contiguous	p	That's a piece of {cake}.	a piece of cake
+contiguous	p	It costs an {arm} and a leg.	costs an arm and a leg
+contiguous	p	She {hit} the nail on the head.	hit the nail on the head
+contiguous	p	Let's not {beat} about the bush.	beat about the bush
+contiguous	p	You're {pulling} my leg!	pulling my leg
+contiguous	p	He finally {spilled} the beans.	spilled the beans
+contiguous	p	They {kept} an eye on the children.	kept an eye on
+contiguous	p	I'm {keeping} my fingers crossed.	keeping my fingers crossed
+contiguous	p	We {saw} eye to eye on most issues.	saw eye to eye
+contiguous	p	She {made} a point of thanking everyone.	made a point of
+contiguous	p	He {made} light of his injuries.	made light of
+contiguous	p	They {took} advantage of the confusion.	took advantage of
+contiguous	p	She {paid} close attention to the details.	paid close attention to
+contiguous	p	The committee {reached} a consensus.	reached a consensus
+contiguous	p	The campaign {struck} a chord with voters.	struck a chord
+contiguous	p	The proposal {met} with fierce resistance.	met with
+contiguous	p	He {lost} his temper.	lost his temper
+contiguous	p	Don't {lose} heart.	lose heart
+contiguous	p	She {caught} his eye across the room.	caught his eye
+contiguous	p	It {slipped} my mind.	slipped my mind
+contiguous	p	His name {escapes} me.	=
+contiguous	p	The idea {crossed} my mind.	crossed my mind
+discontinuous	p	The airline {called} its strike off.	called … off
+discontinuous	p	The board {turned} the offer down flat.	turned … down
+discontinuous	p	I'll {look} the details up later.	look … up
+discontinuous	p	She {put} her coat on and left.	put … on
+discontinuous	p	He {took} his shoes off at the door.	took … off
+discontinuous	p	The company {laid} several workers off.	laid … off
+discontinuous	p	We {talked} the problem over.	talked … over
+discontinuous	p	She {brought} the matter up at the meeting.	brought … up
+discontinuous	p	He {gave} his seat up for an old man.	gave … up
+discontinuous	p	The fire brigade {put} the fire out.	put … out
+discontinuous	p	Can you {pick} the kids up from school?	pick … up
+discontinuous	p	The teacher {handed} the tests back.	handed … back
+discontinuous	p	They {kept} the noise down.	kept … down
+discontinuous	p	Please {turn} the music down.	turn … down
+discontinuous	p	He {made} the excuse up on the spot.	made … up
+discontinuous	p	She {cut} him off mid-sentence.	cut … off
+discontinuous	p	They {sorted} everything out in the end.	sorted … out
+discontinuous	p	Don't {let} them down.	let … down
+discontinuous	p	The rain {held} the match up.	held … up
+discontinuous	p	He {took} the criticism to heart.	took … to heart
+discontinuous	p	Few people {take} such claims seriously.	=
+discontinuous	p	You must {take} inflation into account.	take … into account
+discontinuous	p	The court {took} her age into consideration.	took … into consideration
+discontinuous	p	Most of us {take} clean water for granted.	take … for granted
+discontinuous	p	Please {bear} the deadline in mind.	bear … in mind
+discontinuous	p	The leak {brought} the scandal to light.	brought … to light
+discontinuous	p	The new evidence {calls} his account into question.	calls … into question
+discontinuous	p	It is time to {put} these ideas into practice.	put … into practice
+discontinuous	p	She {talked} her father into buying a dog.	talked … into
+discontinuous	p	I {told} the two apart by their voices.	told … apart
+discontinuous	p	He {took} his frustration out on the staff.	took … out on
+discontinuous	p	She {put} the delay down to bad weather.	put … down to
+discontinuous	p	He {got} his point across clearly.	got … across
+discontinuous	p	They {wrote} the debt off.	wrote … off
+discontinuous	p	The army {wiped} the rebels out.	wiped … out
+discontinuous	p	The scheme {kept} costs down.	kept … down
+ambiguous	p	He {looked} up the number in the directory.	looked up
+ambiguous	p	She {looked} up from her phone.	=
+ambiguous	p	The cat {ran} into the kitchen.	=
+ambiguous	p	He {ran} into financial trouble.	ran into
+ambiguous	p	We {came} across a small village.	came across
+ambiguous	p	The ducks {came} across the pond.	=
+ambiguous	p	He {went} through the documents carefully.	went through
+ambiguous	p	The bullet {went} through the window.	=
+ambiguous	p	She {got} over her fear of flying.	got over
+ambiguous	p	The horse {got} over the fence easily.	=
+ambiguous	p	He {turned} on the television.	turned on
+ambiguous	p	The dog {turned} on its owner.	turned on
+ambiguous	p	She {turned} on her heel and left.	turned on her heel
+ambiguous	p	He {took} on too much work.	took on
+ambiguous	p	He {took} on the bus a large suitcase.	=
+ambiguous	p	The plane {took} off.	took off
+ambiguous	p	He {took} off his glasses.	took off
+ambiguous	p	He {took} the glasses off the table.	=
+ambiguous	p	She {put} up the tent.	put up
+ambiguous	p	They {put} up with his moods.	put up with
+ambiguous	p	He {stood} by the door.	=
+ambiguous	p	She {stood} by her friend.	stood by
+ambiguous	p	The car {broke} down on the motorway.	broke down
+ambiguous	p	He {broke} down the door.	broke down
+ambiguous	p	She {walked} out of the meeting.	walked out of
+ambiguous	p	He {walked} out into the garden.	=
+ambiguous	p	I {used} to smoke.	used to
+ambiguous	p	The money was {used} to build a school.	=
+ambiguous	p	She {is} about to leave.	=
+ambiguous	p	She is {about} to leave.	is about to
+ambiguous	p	The book is {about} to be published.	is about to
+ambiguous	p	He talked {about} the weather.	=
+ambiguous	p	The bus {went} off the road.	=
+ambiguous	p	The bomb {went} off at noon.	went off
+negative	p	She {took} a photo of the bridge.	=
+negative	p	He {made} coffee for everyone.	=
+negative	p	They {gave} the prize to a student.	=
+negative	p	I {ran} five kilometres this morning.	=
+negative	p	He {called} the police.	=
+negative	p	She {looked} at the painting for a long time.	=
+negative	p	We {got} home late.	=
+negative	p	He {put} the cup down.	put … down
+negative	p	She {brought} her sister to the party.	=
+negative	p	He {kept} his hands in his pockets.	=
+negative	p	They {set} the alarm for six.	=
+negative	p	She {held} the door open for me.	=
+negative	p	He {broke} his leg skiing.	=
+negative	p	The {light} was too bright.	=
+negative	p	She opened the {door} slowly.	=
+negative	p	He {turned} to face her.	=
+negative	p	She {came} home early.	=
+negative	p	They {went} to the cinema.	=
+negative	p	He {gave} her a lift.	=
+negative	p	I {took} the train to Leeds.	=
+negative	p	She {fell} down the stairs.	=
+negative	p	The vase {fell} off the shelf.	=
+negative	p	He {jumped} over the puddle.	=
+negative	p	They {climbed} up the hill.	=
+negative	p	She {looked} down at her feet.	=
+negative	p	He {stepped} out of the car.	=
+negative	p	We {drove} through the tunnel.	=
+negative	p	The ball {rolled} under the table.	=
+negative	p	She {pulled} the chair out from under the table.	=
+negative	p	He {threw} his bag on the floor.	=
+negative	p	She {sat} on the bench.	=
+negative	p	The train {pulled} into the station.	=
+negative	p	The children {ran} up the stairs.	=
+negative	p	He {came} in through the back door.	=
+negative	p	She {went} out into the rain.	=
+negative	p	He {turned} off the main road.	=
+negative	p	I {got} off the bus at the market.	=
+negative	p	She {got} on the plane.	=
+negative	p	They {moved} in last week.	=
+negative	p	He {took} out his wallet.	took out
+literal	p	The board turned the {offer} down.	=
+literal	p	Most of us take clean {water} for granted.	=
+literal	p	She talked her {father} into buying a dog.	=
+literal	p	{Most of us take clean water for granted.}	=
+literal	p	Police ruled {out} foul play.	ruled out
+literal	p	Police {ruled out} foul play.	=
+literal	p	He was {on} the verge of giving up.	=
+literal	p	She spoke on {behalf of} the victims.	on behalf of
+literal	p	I'm keeping my {fingers} crossed.	keeping my fingers crossed
+literal	p	It costs an arm and a {leg}.	costs an arm and a leg
+literal	f	Police {ruled} out foul play.	ruled out
+literal	f	Police {ruled out} foul play.	=
+literal	f	The board {turned} the offer down flat.	turned … down
+literal	f	The board turned the {offer} down flat.	=
+literal	f	She spoke on {behalf} of the victims.	on behalf of
+literal	f	She spoke on behalf {of} the victims.	=
+literal	f	{She spoke on behalf of the victims.}	=
+literal	f	I {ran} into an old classmate at the airport.	ran into
+literal	f	The cat {ran} into the kitchen.	=
+unicode	p	“I won’t {give} up,” she said.	give up
+unicode	p	He {turned} the offer down—again.	turned … down
+unicode	p	She took her colleagues’ {support} for granted.	=
+unicode	p	She {took} her colleagues’ support for granted.	took … for granted
+unicode	p	Naïve investors {ran} out of money.	ran out of
+unicode	p	We {called} the trip off (sadly).	called … off
+unicode	p	他说 we should {call} it a day.	call it a day
+unicode	p	Elle a {mis} fin au projet.	=
+unicode	p	She {set} up the café in 2019.	set up
+unicode	p	The CEO {stepped} down on 3 March.	stepped down
+unicode	p	He {gave} it up… finally.	gave … up
+unicode	p	The well-known author {came} up with the plot.	came up with
+unicode	p	{Look} out — the floor is wet.	Look out

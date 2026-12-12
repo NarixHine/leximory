@@ -334,11 +334,27 @@ export const articleImportSchema = z
 export const extractedArticleSchema = z
     .object({ title: z.string().min(1).max(512), content: z.string().min(1).max(30000) })
     .strict()
+/**
+ * One part of an expression whose words are separated in the text, such as "ruled" and "out" in
+ * "They ruled further intervention out". Offsets are UTF-16 code units in the selection context.
+ */
+export const selectionComponentSchema = z
+    .object({
+        offset: z.int().min(0).max(4000),
+        length: z.int().min(1).max(64),
+    })
+    .strict()
 export const browserSelectionSchema = ebookSelectionSchema
     .extend({
         url: z.url().max(8192),
         bookmarkId: resourceID.nullish(),
         libraryId: resourceID.nullish(),
+        /**
+         * The parts of a discontinuous English expression that `quote` belongs to, recognized on
+         * the device. `quote` stays the learner's own selection and lies inside one component.
+         * Omitted for contiguous selections; older clients never send it.
+         */
+        components: z.array(selectionComponentSchema).min(2).max(4).optional(),
     })
     .strict()
 export const browserTargetSchema = z

@@ -5582,6 +5582,31 @@
                       "null"
                     ],
                     "pattern": "^[A-Za-z0-9_-]{1,128}$"
+                  },
+                  "components": {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 4,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "offset": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 4000
+                        },
+                        "length": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 64
+                        }
+                      },
+                      "required": [
+                        "offset",
+                        "length"
+                      ],
+                      "additionalProperties": false
+                    }
                   }
                 },
                 "required": [

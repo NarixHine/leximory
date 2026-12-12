@@ -4,7 +4,10 @@ import PackageDescription
 let package = Package(
     name: "LeximoryCore",
     platforms: [.iOS(.v26), .macOS(.v15)],
-    products: [.library(name: "LeximoryCore", targets: ["LeximoryCore"])],
+    products: [
+        .library(name: "LeximoryCore", targets: ["LeximoryCore"]),
+        .library(name: "LeximorySemantics", targets: ["LeximorySemantics"]),
+    ],
     dependencies: [
         .package(url: "https://github.com/apple/swift-http-types", exact: "1.8.0"),
         .package(url: "https://github.com/apple/swift-openapi-generator", exact: "1.10.2"),
@@ -19,7 +22,11 @@ let package = Package(
         ], plugins: [
             .plugin(name: "OpenAPIGenerator", package: "swift-openapi-generator")
         ]),
-        .testTarget(name: "LeximoryCoreTests", dependencies: ["LeximoryCore"], resources: [.copy("Fixtures")])
+        .testTarget(name: "LeximoryCoreTests", dependencies: ["LeximoryCore"], resources: [.copy("Fixtures")]),
+        // English semantic selection: tokenizer, morphology, phrase lexicon and ranking. No UIKit,
+        // WebKit or networking, so it runs and is tested on any Apple platform.
+        .target(name: "LeximorySemantics", resources: [.copy("Resources/english-phrases.txt")]),
+        .testTarget(name: "LeximorySemanticsTests", dependencies: ["LeximorySemantics"], resources: [.copy("Evaluation")]),
     ],
     swiftLanguageModes: [.v6]
 )

@@ -183,13 +183,13 @@ extension WebScribbleLookup {
                 arguments: [:], in: nil, contentWorld: BrowserWebView.world)
         }, open: { _, web, range in
             guard let web = web as? BrowserWebView else { return false }
-            let script = BrowserWebView.contextFunction + "\nconst range = globalThis.leximoryScribble?.range(start, end);\nreturn range ? leximoryContext(range) : null;"
+            let traced = "globalThis.leximoryScribble?.range(\(range.location), \(NSMaxRange(range)))"
+            let script = BrowserWebView.contextFunction + "\nconst range = \(traced);\nreturn range ? leximoryContext(range) : null;"
             do {
-                guard let value = try await web.callAsyncJavaScript(script, arguments: ["start": range.location, "end": NSMaxRange(range)],
-                                                                    in: nil, contentWorld: BrowserWebView.world),
+                guard let value = try await web.callAsyncJavaScript(script, arguments: [:], in: nil, contentWorld: BrowserWebView.world),
                       JSONSerialization.isValidJSONObject(value) else { return false }
                 let selection = try JSONDecoder().decode(BrowserSelection.self, from: JSONSerialization.data(withJSONObject: value))
-                return web.lookup?(selection) ?? false
+                return await web.lookUp(selection, modality: .pencil, range: traced)
             } catch {
                 Logger(subsystem: "com.leximory.reader", category: "browser").error("Traced words could not be read: code=\((error as NSError).code)")
                 return false

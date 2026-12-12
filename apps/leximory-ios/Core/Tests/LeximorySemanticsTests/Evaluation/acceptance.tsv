@@ -1,0 +1,36 @@
+# Acceptance examples from the Phase 2 brief. Every line must pass.
+# category	modality (p Pencil, f finger)	sentence with the selection in {braces}	expected components joined by " … ", or = to keep the literal selection
+discontinuous	p	He {took} her kindness for granted.	took … for granted
+discontinuous	p	He took her kindness for {granted}.	took … for granted
+discontinuous	p	She {ruled} the possibility out.	ruled … out
+contiguous	p	They {called} off the meeting.	called off
+contiguous	f	They {called} off the meeting.	called off
+contiguous	p	He {came} across an unusual manuscript.	came across
+contiguous	p	The evidence came to {light} yesterday.	came to light
+discontinuous	p	We must {bear} this in mind.	bear … in mind
+contiguous	p	He was on the {verge} of tears.	on the verge of
+contiguous	p	She did it of her own {accord}.	of her own accord
+contiguous	p	The decision gave {rise} to controversy.	gave rise to
+contiguous	p	They went to great {lengths} to help.	went to great lengths
+contiguous	p	He made up his {mind}.	made up his mind
+contiguous	p	It {dawned} on me that I was wrong.	dawned on
+contiguous	p	We {ran} out of time.	ran out of
+contiguous	p	He is by no {means} inexperienced.	by no means
+contiguous	p	She {lives} up to expectations.	lives up to
+discontinuous	p	The government has {ruled} further intervention out for the time being.	ruled … out
+contiguous	p	She {looked} up the unfamiliar word.	looked up
+negative	p	She {looked} up at the ceiling.	=
+contiguous	p	He {ran} into an old friend.	ran into
+negative	p	He {ran} into the burning building.	=
+negative	p	They {called} the manager from the office.	=
+discontinuous	p	She {took} his advice for granted.	took … for granted
+discontinuous	p	She took his advice for {granted}.	took … for granted
+literal	p	She took his {advice} for granted.	=
+discontinuous	p	He {turned} the light off.	turned … off
+literal	p	He turned the {light} off.	=
+literal	p	She took {his advice} for granted.	=
+literal	p	{She took his advice for granted.}	=
+literal	f	They {called off} the meeting.	=
+literal	f	They call{ed} off the meeting.	=
+negative	p	We sat {in} the garden.	=
+negative	p	It was the end {of} the road.	=

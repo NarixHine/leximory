@@ -369,6 +369,39 @@ import LeximoryCore
         #expect(ScribbleDriver.markCount(in: web.scrollView.layer) == 0)
     }
 
+    /// Circling one word of a separated expression looks up the whole expression and marks its
+    /// other part beside the traced word; closing the lookup releases both.
+    @Test func circlingPartOfASeparatedExpressionLooksUpTheExpression() async throws {
+        try #require(ScribbleLookupPreference.isSupported, "Apple Pencil pairs only with iPad.")
+        UserDefaults.standard.removeObject(forKey: ScribbleLookupPreference.key)
+        BrowserSemanticSelection.shared.purge()
+        let configuration = WKWebViewConfiguration(); configuration.websiteDataStore = .nonPersistent()
+        let web = BrowserWebView(frame: CGRect(x: 0, y: 0, width: 820, height: 1000), configuration: configuration)
+        let navigation = Navigation(); web.navigationDelegate = navigation
+        let scribble = WebScribbleLookup.webpage(web)
+        web.scribble = scribble
+        var looked: [BrowserSelection] = []
+        web.lookup = { looked.append($0); return true }
+        let host = try WebViewTestHost(web)
+        defer { scribble.tearDown(); host.close() }
+        web.loadHTMLString("""
+            <meta name="viewport" content="width=device-width"><body style="font:20px Georgia;margin:24px">
+            <p>The court ruled further intervention out on Monday.</p></body>
+            """, baseURL: URL(string: "https://example.com/news"))
+        try await WebViewTestHost.waitUntil { navigation.finished }
+        try await Task.sleep(for: .milliseconds(500))
+        ScribbleDriver.trace(try await loop(in: web, script: Self.findInPage, word: "ruled", world: BrowserWebView.world), with: scribble)
+        try await ScribbleDriver.waitUntil { !looked.isEmpty && web.expressionMark.isShowing }
+        let selection = try #require(looked.last)
+        #expect(selection.quote == "ruled")
+        #expect(selection.modality == .pencil)
+        #expect(selection.lookupText == "ruled … out")
+        #expect(ScribbleDriver.markCount(in: web.scrollView.layer) == 2)
+        scribble.endLookup(); web.expressionMark.clear()
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(ScribbleDriver.markCount(in: web.scrollView.layer) == 0)
+    }
+
     @Test(arguments: [false, true])
     func circlingWordsInAnEPUBLooksThemUp(japanese: Bool) async throws {
         try #require(ScribbleLookupPreference.isSupported, "Apple Pencil pairs only with iPad.")

@@ -9,7 +9,7 @@ enum DefinitionSource {
     case browser(quote: String, target: BrowserTarget)
     case webpage(id: UUID, selection: BrowserSelection, bookmarkID: String?, libraryID: String?)
     var text: String {
-        switch self { case .article(let selection): selection.text; case .ebook(_, let quote, _, _): quote; case .ebookAnnotation(_, _, let annotation): annotation.quote; case .browser(let quote, _): quote; case .webpage(_, let selection, _, _): selection.quote }
+        switch self { case .article(let selection): selection.text; case .ebook(_, let quote, _, _): quote; case .ebookAnnotation(_, _, let annotation): annotation.quote; case .browser(let quote, _): quote; case .webpage(_, let selection, _, _): selection.lookupText }
     }
     var id: String {
         switch self { case .article(let selection): selection.id; case .ebook(let id, let quote, let context, let offset): id + quote + context + String(offset); case .ebookAnnotation(_, _, let annotation): annotation.id; case .browser(_, let target): target.selectionId; case .webpage(let id, _, _, _): id.uuidString }
@@ -21,8 +21,7 @@ enum DefinitionSource {
         case .ebookAnnotation: throw URLError(.unsupportedURL)
         case .browser(_, let target): return (client.browserDefinitions(selectionID: target.selectionId), target)
         case .webpage(_, let selection, let bookmarkID, let libraryID):
-            let target = try await client.browserSelection(url: selection.url, quote: selection.quote, context: selection.context,
-                offset: selection.offset, bookmarkID: bookmarkID, libraryID: libraryID)
+            let target = try await selection.target(client: client, bookmarkID: bookmarkID, libraryID: libraryID)
             try Task.checkCancellation()
             return (client.browserDefinitions(selectionID: target.selectionId), target)
         }
