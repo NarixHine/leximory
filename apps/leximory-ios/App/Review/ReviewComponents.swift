@@ -4,10 +4,15 @@ enum ReviewStyle {
     static let symbol = "text.rectangle"
     static let filledSymbol = "text.rectangle.fill"
     static let timelineGap: CGFloat = 8
-    /// Space between date groups.
-    static let dayGap: CGFloat = 20
-    /// Vertical padding inside each review row's touch target; the visible gap between rows is twice this.
-    static let progressRowInset: CGFloat = 6
+    static let mint = color(0x246D59, 0x95E6CA)
+    static let page = color(0xFFFEF9, 0x151C26)
+    static let ink = color(0x29372F, 0xFFF8E9)
+    static let stem = color(0xBBD1A6, 0x587E76)
+    static let honey = color(0xFFEA9D, 0x735928)
+    static let leaf = color(0xD7F0A8, 0x405D31)
+    static let sky = color(0xD7E8FF, 0x344F79)
+    static let rose = color(0xFFDCD9, 0x713C50)
+    static let button = color(0x215F4C, 0xADF0CF)
     /// Exercise text uses the annotation faces, whose open forms stay legible at these sizes.
     static let promptSize: CGFloat = 18
     static let answerSize: CGFloat = 17
@@ -63,75 +68,31 @@ struct ReviewProgressRow: View {
     let value: Int
     let language: String
 
-    private var verb: String { value == 0 ? "开始" : "继续" }
+    private var verb: String { value == 100 ? "查看" : value == 0 ? "开始" : "继续" }
     var spokenLabel: String { "\(verb)\(language)词汇复习，复习进度 \(value)%" }
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) {
-                title.fixedSize(horizontal: true, vertical: false)
-                guide
-                indicators
+        HStack(spacing: 7) {
+            Text("\(verb)\(language)复习")
+                .interfaceFont(.subheadline, semibold: true)
+                .fixedSize(horizontal: false, vertical: true)
+            if value == 100 {
+                Image(systemName: "checkmark.circle.fill")
+            } else {
+                Image(systemName: "arrow.right")
+                    .font(.footnote.weight(.semibold))
             }
-            VStack(alignment: .leading, spacing: 8) {
-                title.fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: 8) {
-                    guide
-                    indicators
-                }
+            if value > 0 && value < 100 {
+                Spacer(minLength: 0)
+                ProgressView(value: Double(value), total: 100)
+                    .tint(ReviewStyle.mint).frame(maxWidth: 52)
+                    .layoutPriority(-1)
+                Text("\(value)%").interfaceFont(.footnote).monospacedDigit()
             }
         }
-        .padding(.vertical, ReviewStyle.progressRowInset)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .foregroundStyle(ReviewStyle.mint)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .contentShape(.rect)
-    }
-
-    private var title: some View {
-        let name = Text(language).foregroundStyle(LeximoryPalette.ink)
-        return Text("\(verb)\(name)词汇复习")
-            .interfaceFont(.subheadline)
-            .foregroundStyle(.secondary)
-    }
-
-    private var guide: some View {
-        GeometryReader { geometry in
-            Path { path in
-                path.move(to: CGPoint(x: 0, y: 0.5))
-                path.addLine(to: CGPoint(x: geometry.size.width, y: 0.5))
-            }
-            .stroke(Color(uiColor: .separator), style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
-        }
-        .frame(minWidth: 12, maxWidth: .infinity)
-        .frame(height: 1)
-        .accessibilityHidden(true)
-    }
-
-    private var indicators: some View {
-        let state = value < 1 ? 0 : value < 30 ? 1 : value < 60 ? 2 : 3
-        return HStack(spacing: 8) {
-            HStack(spacing: 2) {
-                ForEach(1...3, id: \.self) { step in
-                    let reached = state >= step
-                    let segment = UnevenRoundedRectangle(topLeadingRadius: step == 1 ? 4 : 0,
-                                                         bottomLeadingRadius: step == 1 ? 4 : 0,
-                                                         bottomTrailingRadius: step == 3 ? 4 : 0,
-                                                         topTrailingRadius: step == 3 ? 4 : 0)
-                    segment.fill(reached ? .white : Color(uiColor: .systemGray3))
-                        .overlay {
-                            if reached {
-                                segment.strokeBorder(Color(uiColor: .separator), lineWidth: 0.5)
-                            }
-                        }
-                        .frame(width: 18, height: 8)
-                }
-            }
-            Image(systemName: "chevron.forward")
-                .font(.footnote.weight(.semibold))
-                .imageScale(.small)
-                .foregroundStyle(.secondary)
-        }
-        .fixedSize()
-        .accessibilityHidden(true)
     }
 }
 

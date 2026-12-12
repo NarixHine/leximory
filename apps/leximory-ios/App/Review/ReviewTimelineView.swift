@@ -16,54 +16,49 @@ struct ReviewTimelineView: View {
     @Environment(\.browserResourceActive) private var resourceActive
     @Environment(\.scenePhase) private var scenePhase
     @State private var contentMutation = 0
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var showingTrend = false
     @State private var selectedWord: ReviewDay.Word?
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.browserChromeHeight) private var chromeHeight
-    @ScaledMetric(relativeTo: .body) private var compactDateWidth: CGFloat = 40
 
     var body: some View {
         Group {
             ScrollView {
-                VStack(alignment: .leading, spacing: ReviewStyle.timelineGap) {
-                    Text("回忆旧知，创造新知")
-                        .displayFont(.largeTitle)
-                        .foregroundStyle(.primary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityAddTraits(.isHeader)
-                        .padding(.bottom, days.count > 1 ? ReviewStyle.timelineGap * 2 : 0)
-                    if days.count > 1 {
-                        Chart(Array(days.reversed().enumerated()), id: \.element.id) { index, day in
-                            AreaMark(x: .value("日期", index), y: .value("词汇", day.count))
-                                .foregroundStyle(.linearGradient(colors: [LeximoryPalette.ink.opacity(0.14), .clear], startPoint: .top, endPoint: .bottom))
-                                .interpolationMethod(.catmullRom(alpha: 0))
-                            LineMark(x: .value("日期", index), y: .value("词汇", day.count))
-                                .foregroundStyle(LeximoryPalette.ink)
-                                .lineStyle(StrokeStyle(lineWidth: 1))
-                                .interpolationMethod(.catmullRom(alpha: 0))
-                        }
-                        .chartXAxis(.hidden)
-                        .chartYAxis(.hidden)
-                        .chartXScale(domain: 0...(days.count - 1), range: .plotDimension(padding: 0))
-                        .chartYScale(domain: 0...max(1, days.map(\.count).max() ?? 1))
-                        .frame(height: 112)
-                        .padding(.top, ReviewStyle.timelineGap)
-                        .mask {
-                            GeometryReader { geometry in
-                                let inset = min(0.5, 16 / max(1, geometry.size.width))
-                                LinearGradient(stops: [
-                                    .init(color: .clear, location: 0),
-                                    .init(color: .black, location: inset),
-                                    .init(color: .black, location: 1 - inset),
-                                    .init(color: .clear, location: 1)
-                                ], startPoint: .leading, endPoint: .trailing)
+                VStack(alignment: .leading, spacing: 16) {
+                    if hasLoaded {
+                        HStack {
+                            Text("每日复习")
+                                .displayFont(.largeTitle)
+                                .accessibilityAddTraits(.isHeader)
+                            Spacer()
+                            if days.count > 1 {
+                                Button("每日保存词汇量", systemImage: "chart.xyaxis.line") {
+                                    showingTrend.toggle()
+                                }
+                                .labelStyle(.iconOnly)
+                                .buttonStyle(.glass)
+                                .buttonBorderShape(.circle)
+                                .controlSize(.large)
+                                .popover(isPresented: $showingTrend) {
+                                    VStack(alignment: .leading, spacing: 16) {
+                                        Text("每日保存词汇量").interfaceFont(.body, semibold: true)
+                                        SavedWordsTrend(days: days)
+                                    }
+                                    .padding(20)
+                                    .frame(idealWidth: 340)
+                                    .presentationCompactAdaptation(.popover)
+                                }
                             }
                         }
-                        .accessibilityLabel("每日已存词汇数量")
+                        if let next = nextSession {
+                            ReviewInvitation(session: next) { open(next.selection) }
+                        }
+                        if days.isEmpty {
+                            LeximoryUnavailableView("还没有可复习的词汇", systemImage: ReviewStyle.symbol, message: "阅读时保存词汇，明天在这里回忆旧知。")
+                        }
                     }
-                    if hasLoaded && !loading && days.isEmpty {
-                        LeximoryUnavailableView("还没有可复习的词汇", systemImage: ReviewStyle.symbol, message: "阅读时保存词汇，明天在这里回忆旧知。")
-                    }
-                    LazyVStack(alignment: .leading, spacing: ReviewStyle.dayGap) {
+                    LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(days) { day in
                             dayRow(day)
                         }
@@ -80,7 +75,9 @@ struct ReviewTimelineView: View {
             }
                 .safeAreaPadding(.bottom, chromeHeight)
                 .overlay { if !hasLoaded { ReadingLoadingIndicator("正在加载每日复习").padding(.bottom, chromeHeight) } }
-                .background(Color(uiColor: .systemGroupedBackground))
+                .background {
+                    ReviewStyle.page.ignoresSafeArea()
+                }
                 .scrollBounceBehavior(.basedOnSize)
                 .refreshable { await load(reset: true) }
                 .onChange(of: progressOverrides) { Task { await cache() } }
@@ -108,69 +105,84 @@ struct ReviewTimelineView: View {
         }.tint(.primary)
     }
 
-    private var dateWidth: CGFloat { sizeClass == .regular ? max(64, compactDateWidth) : compactDateWidth }
+    private func percentage(for selection: ReviewSelection, in day: ReviewDay) -> Int {
+        (progressOverrides[selection.id] ?? day.progressByLang[selection.language])?.percentage ?? 0
+    }
+
+    // Resume the most recent unfinished exercise before suggesting a fresh one.
+    private var nextSession: ReviewSuggestion? {
+        var firstNew: ReviewSuggestion?
+        for day in days where !day.isToday {
+            for language in day.progressByLang.keys.sorted() {
+                let selection = ReviewSelection(date: day.date, language: language)
+                let value = percentage(for: selection, in: day)
+                guard value < 100 else { continue }
+                let session = ReviewSuggestion(selection: selection, day: day, progress: value)
+                if value > 0 { return session }
+                if firstNew == nil { firstNew = session }
+            }
+        }
+        return firstNew
+    }
 
     private func dayRow(_ day: ReviewDay) -> some View {
-        HStack(alignment: .top, spacing: 16) {
-            VStack(alignment: .trailing, spacing: 5) {
-                Text(day.dayOfWeek).interfaceFont(.caption)
-                    .foregroundStyle(.secondary)
-                Text(String(day.date.dropFirst(5)).replacingOccurrences(of: "-", with: "/")).interfaceFont(size: day.isToday ? 20 : 15, relativeTo: .subheadline)
-                    .foregroundStyle(day.isToday ? .primary : .secondary).monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }.frame(width: dateWidth, alignment: .trailing).padding(.top, 4)
+        let selections = day.progressByLang.keys.sorted().map { ReviewSelection(date: day.date, language: $0) }
+        let stage = ReviewBloom(today: day.isToday, progress: selections.map { percentage(for: $0, in: day) })
+        return HStack(alignment: .top, spacing: 12) {
+            stage.illustration
             VStack(alignment: .leading, spacing: 0) {
-                ReviewFlowLayout(rowSpacing: 0) {
-                    ForEach(day.words) { word in
-                        wordPill(word, today: day.isToday)
-                    }
+                let heading = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                    : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
+                heading {
+                    Text(day.isToday ? "今天" : day.displayDate)
+                        .displayFont(.title3)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(day.isToday ? day.displayDate : day.dayOfWeek)
+                        .interfaceFont(.footnote)
+                        .foregroundStyle(.secondary)
                 }
-                if !day.isToday {
-                    VStack(spacing: 0) {
-                        ForEach(day.progressByLang.keys.sorted(), id: \.self) { lang in
-                            let selection = ReviewSelection(date: day.date, language: lang)
-                            let progress = progressOverrides[selection.id] ?? day.progressByLang[lang]
-                            let row = ReviewProgressRow(value: progress?.percentage ?? 0,
-                                language: LearningLanguageLabels.chineseName(for: lang))
-                            Button { open(selection) } label: {
-                                row
-                            }
+                .padding(.top, 9)
+                .padding(.bottom, 3)
+                ReviewFlowLayout(spacing: 14, rowSpacing: 0) {
+                    ForEach(day.words) { word in wordButton(word, stage: stage) }
+                }
+                if day.isToday {
+                    Text("明天可复习").interfaceFont(.footnote).foregroundStyle(.secondary)
+                        .padding(.vertical, 6)
+                } else {
+                    ForEach(selections) { selection in
+                        let row = ReviewProgressRow(value: percentage(for: selection, in: day),
+                            language: LearningLanguageLabels.chineseName(for: selection.language))
+                        Button { open(selection) } label: { row }
                             .buttonStyle(.plain)
                             .accessibilityLabel(row.spokenLabel)
                             .accessibilityHint("打开当天的复习练习")
-                        }
                     }
-                    // Pills already contribute half a timeline gap below; top up to the gap between progress rows.
-                    .padding(.top, day.words.isEmpty ? 0 : ReviewStyle.progressRowInset - ReviewStyle.timelineGap / 2)
                 }
-            }.frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(.vertical, day.isToday ? 12 : 0)
-        .padding(.horizontal, 16)
-        .background {
-            if day.isToday {
-                RoundedRectangle(cornerRadius: 24).fill(Color(uiColor: .secondarySystemGroupedBackground))
             }
         }
-        .padding(.bottom, day.isToday ? ReviewStyle.progressRowInset : 0)
+        .padding(.bottom, 15)
+        .background(alignment: .topLeading) {
+            if day.id != days.last?.id {
+                LineOfDots()
+                    .stroke(ReviewStyle.stem, style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [1, 6]))
+                    .frame(width: 44)
+                    .padding(.top, 49)
+                    .accessibilityHidden(true)
+            }
+        }
     }
 
-    private func wordPill(_ word: ReviewDay.Word, today: Bool) -> some View {
+    private func wordButton(_ word: ReviewDay.Word, stage: ReviewBloom) -> some View {
         Button { selectedWord = word } label: {
-            Text(word.word).font(LeximoryTypography.annotation(today ? 18 : 14, language: learningLanguageName(word.lang)))
-                .foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 12).padding(.vertical, 8)
-                .frame(minHeight: 36)
-                .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 16))
-                .overlay {
-                    if today {
-                        RoundedRectangle(cornerRadius: 16)
-                            .strokeBorder(Color(uiColor: .separator), lineWidth: 0.5)
-                    }
+            Text(word.word).font(LeximoryTypography.annotation(17, language: learningLanguageName(word.lang)))
+                .foregroundStyle(ReviewStyle.ink).fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 2)
+                .background(alignment: .bottom) {
+                    Capsule().fill(stage.highlight).frame(height: 8).offset(y: -1)
                 }
-                .padding(.vertical, ReviewStyle.timelineGap / 2)
-                .frame(minWidth: 44).contentShape(.rect)
+                .frame(minWidth: 44, minHeight: 44, alignment: .leading).contentShape(.rect)
         }.buttonStyle(.plain).disabled(word.fields == nil).accessibilityIdentifier("review-word-" + word.id)
             .popover(isPresented: Binding(get: { selectedWord?.id == word.id }, set: { if !$0 { selectedWord = nil } })) {
                 if let fields = word.fields {
@@ -226,5 +238,146 @@ struct ReviewTimelineView: View {
             cursor = result.nextCursor; hasLoaded = true; loadFailed = false
             await cache()
         } catch { if !Task.isCancelled { loadFailed = true } }
+    }
+}
+
+private struct LineOfDots: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { path in
+            path.move(to: CGPoint(x: rect.midX, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
+        }
+    }
+}
+
+private enum ReviewBloom {
+    case today, seedling, bud, flower
+
+    init(today: Bool, progress: [Int]) {
+        if today { self = .today }
+        else if !progress.isEmpty && progress.allSatisfy({ $0 == 100 }) { self = .flower }
+        else if progress.contains(where: { $0 > 0 }) { self = .bud }
+        else { self = .seedling }
+    }
+
+    var highlight: Color {
+        switch self {
+        case .today: ReviewStyle.honey
+        case .seedling: ReviewStyle.leaf
+        case .bud: ReviewStyle.sky
+        case .flower: ReviewStyle.rose
+        }
+    }
+
+    // The four watercolors share a two-by-two sprite sheet.
+    var illustration: some View {
+        Image("ReviewFlowers").resizable()
+            .frame(width: 88, height: 88)
+            .offset(x: self == .seedling || self == .flower ? -44 : 0,
+                    y: self == .bud || self == .flower ? -44 : 0)
+            .frame(width: 44, height: 44, alignment: .topLeading)
+            .mask {
+                RadialGradient(colors: [.black, .clear], center: .center, startRadius: 18, endRadius: 22)
+            }
+            .environment(\.layoutDirection, .leftToRight)
+            .accessibilityHidden(true)
+    }
+}
+
+private struct ReviewSuggestion {
+    let selection: ReviewSelection
+    let day: ReviewDay
+    let progress: Int
+}
+
+private struct ReviewInvitation: View {
+    let session: ReviewSuggestion
+    let open: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let language = LearningLanguageLabels.chineseName(for: session.selection.language)
+        let count = session.day.words.filter { $0.lang == session.selection.language }.count
+        HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("\(language)词汇").displayFont(.title)
+                HStack(spacing: 10) {
+                    Text(session.day.displayDate)
+                    Text("\(count) 个词")
+                }
+                .interfaceFont(.footnote)
+                .foregroundStyle(.primary.opacity(0.72))
+                Button(action: open) {
+                    HStack(spacing: 8) {
+                        Text(session.progress > 0 ? "继续复习" : "开始复习")
+                            .interfaceFont(.subheadline, semibold: true)
+                        Image(systemName: "arrow.right").font(.footnote.weight(.semibold))
+                    }
+                }
+                .buttonStyle(.leximoryProminentText(tint: ReviewStyle.button))
+                .accessibilityHint("\(session.day.displayDate)，\(language)")
+                .padding(.top, 10)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .layoutPriority(1)
+            Spacer(minLength: 0)
+            if !typeSize.isAccessibilitySize {
+                Image("ReviewReadingCat").resizable().scaledToFit()
+                    .frame(maxWidth: 218, maxHeight: 184)
+                    .brightness(scheme == .dark ? -0.04 : 0)
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(.leading, 20)
+        .padding(.trailing, 12)
+        .padding(.vertical, 4)
+        .frame(minHeight: 172)
+        .padding(.vertical, typeSize.isAccessibilitySize ? 16 : 0)
+        .background { ActionCardBackground(palette: .mint).clipShape(.rect(cornerRadius: 28)) }
+    }
+}
+
+private struct SavedWordsTrend: View {
+    let days: [ReviewDay]
+
+    var body: some View {
+        VStack(spacing: 6) {
+            Chart(Array(days.reversed().enumerated()), id: \.element.id) { index, day in
+                let x = PlottableValue.value("日期", index)
+                let y = PlottableValue.value("词汇", day.count)
+                AreaMark(x: x, y: y)
+                    .interpolationMethod(.monotone)
+                    .foregroundStyle(.linearGradient(colors: [ReviewStyle.mint.opacity(0.36), ReviewStyle.mint.opacity(0.02)],
+                                                     startPoint: .top, endPoint: .bottom))
+                    .accessibilityHidden(true)
+                LineMark(x: x, y: y)
+                    .interpolationMethod(.monotone)
+                    .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
+                    .foregroundStyle(ReviewStyle.mint)
+                    .accessibilityLabel(day.displayDate)
+                    .accessibilityValue("\(day.count) 个词")
+                if index == days.count - 1 {
+                    PointMark(x: x, y: y)
+                        .symbolSize(64)
+                        .foregroundStyle(ReviewStyle.mint)
+                        .accessibilityHidden(true)
+                }
+            }
+            .chartXAxis(.hidden)
+            .chartYAxis(.hidden)
+            .chartXScale(domain: 0...(days.count - 1), range: .plotDimension(padding: 5))
+            .chartYScale(domain: 0...max(1, days.map(\.count).max() ?? 1), range: .plotDimension(padding: 5))
+            .frame(height: 84)
+            .accessibilityLabel("每日已存词汇数量")
+            HStack {
+                Text(days.last?.displayDate ?? "")
+                Spacer()
+                Text(days.first?.displayDate ?? "")
+            }
+            .interfaceFont(.caption)
+            .foregroundStyle(.secondary)
+            .accessibilityHidden(true)
+        }
     }
 }

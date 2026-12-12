@@ -1,6 +1,31 @@
 import XCTest
 
 final class ReviewUITests: XCTestCase {
+    @MainActor func testTimelineSeparatesTodayFromReviewableDates() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--browser-workspace-fixtures", "--review-timeline-chart-fixture"]
+        app.launch()
+        defer { app.terminate(); app.launchArguments = []; app.launch() }
+
+        let card = app.buttons["browser-review"]
+        XCTAssertTrue(card.waitForExistence(timeout: 15))
+        if !card.isHittable { app.swipeUp() }
+        card.tap()
+        XCTAssertTrue(app.buttons["review-word-review-today-0"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["明天可复习"].exists)
+        XCTAssertTrue(app.buttons["继续复习"].isHittable)
+        app.buttons["每日保存词汇量"].tap()
+        XCTAssertTrue(app.staticTexts["每日保存词汇量"].waitForExistence(timeout: 3))
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.65)).tap()
+        for (verb, percent) in [("继续", 24), ("查看", 100), ("继续", 60), ("开始", 0)] {
+            let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label ENDSWITH %@",
+                                                       verb, "复习进度 \(percent)%")).firstMatch
+            for _ in 0..<4 where !row.isHittable { app.swipeUp() }
+            XCTAssertTrue(row.isHittable)
+            XCTAssertGreaterThanOrEqual(row.frame.height, 44)
+        }
+    }
+
     @MainActor func testStreamingKeepsActivePromptAndDraft() {
         let app = XCUIApplication()
         app.launchArguments = ["--browser-workspace-fixtures", "--review-stream-fixture"]

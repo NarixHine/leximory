@@ -128,31 +128,12 @@ struct BrowserHomeView: View {
             }
         }
 
-        // Match the section surfaces at OKLCH lightness ≈ 97% by day and 23% at night.
-        var paper: (light: UInt32, dark: UInt32) {
+        var palette: ActionCardBackground.Palette {
             switch self {
-            case .browse: (0xEBF9E6, 0x152017)
-            case .bookmarks: (0xE4FAF1, 0x12201C)
-            case .ebook: (0xE4F8FD, 0x121F24)
-            case .review: (0xF4F7DE, 0x1A1F12)
-            }
-        }
-
-        var tint: (light: UInt32, dark: UInt32) {
-            switch self {
-            case .browse: (0xB7D5AE, 0x475F4B)
-            case .bookmarks: (0xA5D8C4, 0x3D6057)
-            case .ebook: (0xA4D4DF, 0x3F5D69)
-            case .review: (0xCBD09C, 0x535C40)
-            }
-        }
-
-        var halo: (light: UInt32, dark: UInt32) {
-            switch self {
-            case .browse: (0xF9FBD1, 0x384729)
-            case .bookmarks: (0xD9F6FD, 0x234351)
-            case .ebook: (0xE8E6FF, 0x383954)
-            case .review: (0xFFE9C9, 0x4D3924)
+            case .browse: .leaf
+            case .bookmarks: .mint
+            case .ebook: .sky
+            case .review: .meadow
             }
         }
 
@@ -248,19 +229,14 @@ struct BrowserHomeView: View {
     private func actionCard<Label: View>(_ action: HomeAction, title: String, radius: CGFloat,
                                          @ViewBuilder label: (Color) -> Label) -> some View {
         let dark = colorScheme == .dark
-        let paper = tone(dark ? action.paper.dark : action.paper.light)
-        let tint = tone(dark ? action.tint.dark : action.tint.light)
-        let accent = tone(action.accent(dark: dark))
+        let accent = Color(actionTone: action.accent(dark: dark))
         let iconColor = dark ? accent : accent.mix(with: LeximoryPalette.ink, by: 0.55)
         return Button(action: handler(for: action)) {
             label(iconColor)
-                .foregroundStyle(dark ? tone(action.darkLabel) : LeximoryPalette.ink)
+                .foregroundStyle(dark ? Color(actionTone: action.darkLabel) : LeximoryPalette.ink)
                 .background {
-                    BrowserHomeActionBackground(
-                        paper: paper, tint: tint,
-                        halo: tone(dark ? action.halo.dark : action.halo.light)
-                    )
-                    .clipShape(.rect(cornerRadius: radius))
+                    ActionCardBackground(palette: action.palette)
+                        .clipShape(.rect(cornerRadius: radius))
                 }
                 .contentShape(.rect(cornerRadius: radius))
         }
@@ -268,10 +244,6 @@ struct BrowserHomeView: View {
         .accessibilityLabel(title)
         .accessibilityIdentifier(action.identifier)
         .matchedGeometryEffect(id: action, in: cardNamespace)
-    }
-
-    private func tone(_ value: UInt32) -> Color {
-        Color(red: Double((value >> 16) & 255) / 255, green: Double((value >> 8) & 255) / 255, blue: Double(value & 255) / 255)
     }
 
     @ViewBuilder private func compactActionLabel(_ title: String, symbol: String, iconColor: Color, horizontal: Bool) -> some View {
