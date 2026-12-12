@@ -105,10 +105,10 @@ struct ScreenAnnotationIntent: AppIntent, ProgressReportingIntent {
 
         var errorDescription: String? {
             switch self {
-            case .signIn: "请登录 Leximory 后再试。"
-            case .invalidScreenshot: "这次没能获取截图。请回到要查询的页面，再运行一次。"
-            case .noSelection: "请选中要查询的词句，再运行一次快捷指令。"
-            case .language: "这次没能识别所选文字的语言。请多选几个字后再试。"
+            case .signIn: "请登录 Leximory 后重试。"
+            case .invalidScreenshot: "未能获取截图。请回到要查询的页面，再运行一次。"
+            case .noSelection: "请选中要查询的词句，再运行一次。"
+            case .language: "未能识别所选文字的语言。"
             case .quota(let account):
                 AIAllowanceKind.definitions.exhaustedMessage(account?.definitions)
                     + (account?.plan == "beginner" ? "你可以在 Leximory 的「设定」中升级。" : "")

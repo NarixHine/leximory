@@ -61,11 +61,11 @@ import Network
         #expect(model.externalURL == nil)
     }
     @Test(arguments: [
-        (NSURLErrorNotConnectedToInternet, "请检查网络连接后再试。"),
-        (NSURLErrorTimedOut, "网站响应时间过长，请稍后再试。"),
+        (NSURLErrorNotConnectedToInternet, "请检查网络连接后重试。"),
+        (NSURLErrorTimedOut, "网站响应时间过长，请稍后重试。"),
         (NSURLErrorCannotFindHost, "未能找到这个网站，请检查网址是否正确。"),
         (NSURLErrorServerCertificateUntrusted, "无法与这个网站建立安全连接。"),
-        (NSURLErrorCannotConnectToHost, "暂时无法加载，请稍后再试。")
+        (NSURLErrorCannotConnectToHost, "暂时无法加载，请稍后重试。")
     ])
     func loadFailureExplainsTheProblemWithoutTechnicalDetails(code: Int, message: String) throws {
         let destination = try #require(URL(string: "https://unavailable.example/article"))

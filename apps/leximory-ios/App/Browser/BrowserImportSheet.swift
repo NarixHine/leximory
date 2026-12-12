@@ -22,7 +22,7 @@ private enum ImportFailure {
     var message: String {
         switch self {
         case .save(let message, _): message
-        case .editor: "正文暂时无法读取。请重新打开正文后再试，已输入的内容会保留。"
+        case .editor: "正文暂时无法读取。请重新打开正文后重试，已输入的内容会保留。"
         }
     }
 }

@@ -20,9 +20,9 @@ import LeximorySemantics
         switch (failure.domain, failure.code) {
         case (NSURLErrorDomain, NSURLErrorNotConnectedToInternet),
              (NSURLErrorDomain, NSURLErrorNetworkConnectionLost):
-            message = "请检查网络连接后再试。"
+            message = "请检查网络连接后重试。"
         case (NSURLErrorDomain, NSURLErrorTimedOut):
-            message = "网站响应时间过长，请稍后再试。"
+            message = "网站响应时间过长，请稍后重试。"
         case (NSURLErrorDomain, NSURLErrorCannotFindHost),
              (NSURLErrorDomain, NSURLErrorDNSLookupFailed):
             message = "未能找到这个网站，请检查网址是否正确。"
@@ -33,7 +33,7 @@ import LeximorySemantics
              (NSURLErrorDomain, NSURLErrorServerCertificateNotYetValid):
             message = "无法与这个网站建立安全连接。"
         default:
-            message = "暂时无法加载，请稍后再试。"
+            message = "暂时无法加载，请稍后重试。"
         }
     }
 }

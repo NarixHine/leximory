@@ -16,7 +16,7 @@ const failures = {
     quota_exceeded: { status: 429, message: '本期 AI 额度已用完。', retryable: false },
     ebook_subscription_required: { status: 403, message: '免费方案电子书最大 4.5 MB', retryable: false },
     ebook_file_too_large: { status: 413, message: '电子书超过上限 15 MB', retryable: false },
-    ebook_upload_limit: { status: 429, message: '请稍后再试', retryable: false },
+    ebook_upload_limit: { status: 429, message: '请稍后重试', retryable: false },
     unsupported_format: { status: 422, message: 'iOS 版暂不支持此格式。', retryable: false },
     language_unresolved: {
         status: 422,
