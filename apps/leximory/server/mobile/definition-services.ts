@@ -11,7 +11,7 @@ import { redis } from '@repo/kv/redis'
 import { definitionSchema } from '@repo/api'
 import { PLAN_COMMENTARY_QUOTA, ACTION_QUOTA_COST } from '@repo/env/config'
 import { invalidateMutationCaches } from './mutation-effects'
-import { mobileWordGuide } from '@/lib/prompt'
+import { englishAccentPrompt, mobileWordGuide } from '@/lib/prompt'
 import { wordAI } from '@/server/ai/config'
 import { receiptSchema, type DefinitionServices } from './definitions'
 import { MobileError } from './errors'
@@ -29,11 +29,11 @@ export const definitionServices: DefinitionServices = {
         return { accent: data?.accent ?? '', limit: PLAN_COMMENTARY_QUOTA[plan] }
     },
     async cached(key) {
-        const value = await redis.get(`mobile:definition:v11:${key}`)
+        const value = await redis.get(`mobile:definition:v12:${key}`)
         return value === null ? null : checkedResponse(definitionSchema, value)
     },
     async cache(key, definition) {
-        await redis.set(`mobile:definition:v11:${key}`, definition, { ex: 86400 })
+        await redis.set(`mobile:definition:v12:${key}`, definition, { ex: 86400 })
     },
     charge: (subject, limit, requestId) =>
         chargeCommentaryQuota({ userId: subject.userId, cost: ACTION_QUOTA_COST.wordAnnotation, limit, requestId }),
@@ -43,7 +43,7 @@ export const definitionServices: DefinitionServices = {
             abortSignal: signal,
             // Long selections occupy both opening fields before the explanation begins.
             maxOutputTokens: 4096,
-            instructions: `${mobileWordGuide(language)}${language === 'en' ? `\n用户偏好：${accent}。` : ''}`,
+            instructions: `${mobileWordGuide(language)}${language === 'en' ? `\n${englishAccentPrompt(accent)}` : ''}`,
             prompt: context,
         })
         for await (const delta of textStream) yield delta

@@ -190,6 +190,12 @@ const MOBILE_WORD_GUIDES = {
 /** Mobile guides define one selected chunk and each language's braced field contract. */
 export const mobileWordGuide = (lang: Lang) => MOBILE_WORD_GUIDES[lang]
 
+/** The reader's dialect sets how annotations are written; it is not a label for the annotated word. */
+export const englishAccentPrompt = (accent: string) => {
+    const dialect = accent === 'BrE' || /british/iu.test(accent) ? '英式' : '美式'
+    return `注解中的音标、拼写和例句用词采用${dialect}英语。AmE/BrE 标签仅用于拼写或词义因英美而异的词，不因此偏好而添加。`
+}
+
 /** System prompt for the single-chunk (tap-to-define) annotation path. */
 export const wordAnnotationInstructions = (lang: Lang) => `
     生成词汇注解（形如<must>vocabulary</must>或[[vocabulary]]的、<must></must>或[[]]中的部分必须注解）。

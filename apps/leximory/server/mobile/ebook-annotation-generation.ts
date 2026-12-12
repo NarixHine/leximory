@@ -4,6 +4,7 @@ import { streamText, type LanguageModel, type LanguageModelUsage } from 'ai'
 import type { Lang } from '@repo/schema/library'
 import { commentSyntaxRegex, parseWord } from '@repo/utils/comment'
 import { annotationPrompt } from '../ai/annotation-prompt'
+import { englishAccentPrompt } from '@/lib/prompt'
 import { parseGeneratedDefinition } from './definitions'
 import { MobileError } from './errors'
 import type { GeneratedEbookAnnotation } from './ebook-annotations'
@@ -49,8 +50,7 @@ export async function* streamEbookAnnotations(input: {
         input: input.text,
         autoTrim: false,
         compact: true,
-        accentPrompt:
-            input.language === 'en' ? `用户偏好：${input.accent}。请使用${input.accent}拼写、发音和语汇。` : '',
+        accentPrompt: input.language === 'en' ? englishAccentPrompt(input.accent) : '',
         readerLevel: input.readerLevel,
     })
     const abort = new AbortController()

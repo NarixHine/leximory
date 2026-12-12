@@ -1,12 +1,12 @@
 import 'server-only'
 import { getAccentPreference } from '@/server/db/preference'
+import { englishAccentPrompt } from '@/lib/prompt'
 import { createLanguageServerStrategy } from './utils'
 
 export const englishStrategy = createLanguageServerStrategy({
     type: 'en',
     async getAccentPrompt(userId) {
-        const accent = await getAccentPreference({ userId })
-        return `用户偏好：${accent}。请使用${accent}拼写、发音和语汇。`
+        return englishAccentPrompt(await getAccentPreference({ userId }))
     },
 })
 
