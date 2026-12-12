@@ -5,7 +5,7 @@ enum ReviewStyle {
     static let filledSymbol = "text.rectangle.fill"
     static let timelineGap: CGFloat = 8
     static let mint = color(0x246D59, 0x95E6CA)
-    static let page = color(0xFFFEF9, 0x151C26)
+    static let paper = Color(actionTone: 0xFFFEF9)
     static let ink = color(0x29372F, 0xFFF8E9)
     static let stem = color(0xBBD1A6, 0x587E76)
     static let honey = color(0xFFEA9D, 0x735928)

@@ -1,5 +1,4 @@
 import SwiftUI
-import Charts
 import LeximoryCore
 
 struct ReviewTimelineView: View {
@@ -17,7 +16,7 @@ struct ReviewTimelineView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var contentMutation = 0
     @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var showingTrend = false
+    @Environment(\.colorScheme) private var scheme
     @State private var selectedWord: ReviewDay.Word?
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.browserChromeHeight) private var chromeHeight
@@ -27,30 +26,9 @@ struct ReviewTimelineView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     if hasLoaded {
-                        HStack {
-                            Text("每日复习")
-                                .displayFont(.largeTitle)
-                                .accessibilityAddTraits(.isHeader)
-                            Spacer()
-                            if days.count > 1 {
-                                Button("每日保存词汇量", systemImage: "chart.xyaxis.line") {
-                                    showingTrend.toggle()
-                                }
-                                .labelStyle(.iconOnly)
-                                .buttonStyle(.glass)
-                                .buttonBorderShape(.circle)
-                                .controlSize(.large)
-                                .popover(isPresented: $showingTrend) {
-                                    VStack(alignment: .leading, spacing: 16) {
-                                        Text("每日保存词汇量").interfaceFont(.body, semibold: true)
-                                        SavedWordsTrend(days: days)
-                                    }
-                                    .padding(20)
-                                    .frame(idealWidth: 340)
-                                    .presentationCompactAdaptation(.popover)
-                                }
-                            }
-                        }
+                        Text("每日复习")
+                            .displayFont(.largeTitle)
+                            .accessibilityAddTraits(.isHeader)
                         if let next = nextSession {
                             ReviewInvitation(session: next) { open(next.selection) }
                         }
@@ -76,7 +54,7 @@ struct ReviewTimelineView: View {
                 .safeAreaPadding(.bottom, chromeHeight)
                 .overlay { if !hasLoaded { ReadingLoadingIndicator("正在加载每日复习").padding(.bottom, chromeHeight) } }
                 .background {
-                    ReviewStyle.page.ignoresSafeArea()
+                    (scheme == .dark ? Color(uiColor: .systemBackground) : ReviewStyle.paper).ignoresSafeArea()
                 }
                 .scrollBounceBehavior(.basedOnSize)
                 .refreshable { await load(reset: true) }
@@ -125,6 +103,9 @@ struct ReviewTimelineView: View {
         return firstNew
     }
 
+    private static let weekday = Date.FormatStyle(locale: Locale(identifier: "zh_CN"), timeZone: .gmt)
+        .weekday(.abbreviated)
+
     private func dayRow(_ day: ReviewDay) -> some View {
         let selections = day.progressByLang.keys.sorted().map { ReviewSelection(date: day.date, language: $0) }
         let stage = ReviewBloom(today: day.isToday, progress: selections.map { percentage(for: $0, in: day) })
@@ -138,9 +119,11 @@ struct ReviewTimelineView: View {
                     Text(day.isToday ? "今天" : day.displayDate)
                         .displayFont(.title3)
                         .accessibilityAddTraits(.isHeader)
-                    Text(day.isToday ? day.displayDate : day.dayOfWeek)
-                        .interfaceFont(.footnote)
-                        .foregroundStyle(.secondary)
+                    if !day.isToday, let date = try? Date(day.date, strategy: .iso8601.year().month().day()) {
+                        Text(date.formatted(Self.weekday))
+                            .interfaceFont(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 .padding(.top, 9)
                 .padding(.bottom, 3)
@@ -329,55 +312,10 @@ private struct ReviewInvitation: View {
                     .accessibilityHidden(true)
             }
         }
-        .padding(.leading, 20)
-        .padding(.trailing, 12)
+        .padding(.horizontal, 28)
         .padding(.vertical, 4)
         .frame(minHeight: 172)
         .padding(.vertical, typeSize.isAccessibilitySize ? 16 : 0)
         .background { ActionCardBackground(palette: .mint).clipShape(.rect(cornerRadius: 28)) }
-    }
-}
-
-private struct SavedWordsTrend: View {
-    let days: [ReviewDay]
-
-    var body: some View {
-        VStack(spacing: 6) {
-            Chart(Array(days.reversed().enumerated()), id: \.element.id) { index, day in
-                let x = PlottableValue.value("日期", index)
-                let y = PlottableValue.value("词汇", day.count)
-                AreaMark(x: x, y: y)
-                    .interpolationMethod(.monotone)
-                    .foregroundStyle(.linearGradient(colors: [ReviewStyle.mint.opacity(0.36), ReviewStyle.mint.opacity(0.02)],
-                                                     startPoint: .top, endPoint: .bottom))
-                    .accessibilityHidden(true)
-                LineMark(x: x, y: y)
-                    .interpolationMethod(.monotone)
-                    .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
-                    .foregroundStyle(ReviewStyle.mint)
-                    .accessibilityLabel(day.displayDate)
-                    .accessibilityValue("\(day.count) 个词")
-                if index == days.count - 1 {
-                    PointMark(x: x, y: y)
-                        .symbolSize(64)
-                        .foregroundStyle(ReviewStyle.mint)
-                        .accessibilityHidden(true)
-                }
-            }
-            .chartXAxis(.hidden)
-            .chartYAxis(.hidden)
-            .chartXScale(domain: 0...(days.count - 1), range: .plotDimension(padding: 5))
-            .chartYScale(domain: 0...max(1, days.map(\.count).max() ?? 1), range: .plotDimension(padding: 5))
-            .frame(height: 84)
-            .accessibilityLabel("每日已存词汇数量")
-            HStack {
-                Text(days.last?.displayDate ?? "")
-                Spacer()
-                Text(days.first?.displayDate ?? "")
-            }
-            .interfaceFont(.caption)
-            .foregroundStyle(.secondary)
-            .accessibilityHidden(true)
-        }
     }
 }

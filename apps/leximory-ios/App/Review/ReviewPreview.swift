@@ -88,7 +88,7 @@ actor ReviewFixtureTransport: ClientTransport {
             let percentage = conversation["status"] as? String == "complete" ? 100 : completed * 12
             var days: [[String: Any]] = [["date": "2026-10-12", "displayDate": "10/12", "dayOfWeek": "Mon", "words": words, "count": words.count,
                                          "progressByLang": ["en": ["percentage": percentage, "conversationCompleted": percentage == 100]], "isToday": false]]
-            if ProcessInfo.processInfo.arguments.contains("--review-timeline-chart-fixture") {
+            if ProcessInfo.processInfo.arguments.contains("--review-timeline-history-fixture") {
                 let todayWords = words.prefix(1).map { word in word.merging(["id": "review-today-0"]) { _, id in id } }
                 days.insert(["date": "2026-10-13", "displayDate": "10/13", "dayOfWeek": "Tue", "words": todayWords,
                              "count": todayWords.count, "progressByLang": [String: Any](), "isToday": true], at: 0)
