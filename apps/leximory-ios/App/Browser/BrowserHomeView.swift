@@ -31,7 +31,6 @@ struct BrowserHomeView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.browserChromeHeight) private var chromeHeight
     @ScaledMetric(relativeTo: .headline) private var matchRowHeight: CGFloat = 44
     @Namespace private var cardNamespace
@@ -130,7 +129,6 @@ struct BrowserHomeView: View {
         }
 
         // Match the section surfaces at OKLCH lightness ≈ 97% by day and 23% at night.
-        // The Bayer dots sit at 84% and 46% respectively across all four hues.
         var paper: (light: UInt32, dark: UInt32) {
             switch self {
             case .browse: (0xEBF9E6, 0x152017)
@@ -140,12 +138,21 @@ struct BrowserHomeView: View {
             }
         }
 
-        var printedTone: (light: UInt32, dark: UInt32) {
+        var tint: (light: UInt32, dark: UInt32) {
             switch self {
             case .browse: (0xB7D5AE, 0x475F4B)
             case .bookmarks: (0xA5D8C4, 0x3D6057)
             case .ebook: (0xA4D4DF, 0x3F5D69)
             case .review: (0xCBD09C, 0x535C40)
+            }
+        }
+
+        var halo: (light: UInt32, dark: UInt32) {
+            switch self {
+            case .browse: (0xF9FBD1, 0x384729)
+            case .bookmarks: (0xD9F6FD, 0x234351)
+            case .ebook: (0xE8E6FF, 0x383954)
+            case .review: (0xFFE9C9, 0x4D3924)
             }
         }
 
@@ -242,20 +249,18 @@ struct BrowserHomeView: View {
                                          @ViewBuilder label: (Color) -> Label) -> some View {
         let dark = colorScheme == .dark
         let paper = tone(dark ? action.paper.dark : action.paper.light)
-        let printedTone = tone(dark ? action.printedTone.dark : action.printedTone.light)
+        let tint = tone(dark ? action.tint.dark : action.tint.light)
         let accent = tone(action.accent(dark: dark))
         let iconColor = dark ? accent : accent.mix(with: LeximoryPalette.ink, by: 0.55)
         return Button(action: handler(for: action)) {
             label(iconColor)
                 .foregroundStyle(dark ? tone(action.darkLabel) : LeximoryPalette.ink)
                 .background {
-                    let shape = RoundedRectangle(cornerRadius: radius)
-                    ZStack {
-                        shape.fill(paper)
-                        if contrast != .increased {
-                            BrowserHomeActionDither(ink: printedTone).clipShape(shape)
-                        }
-                    }
+                    BrowserHomeActionBackground(
+                        paper: paper, tint: tint,
+                        halo: tone(dark ? action.halo.dark : action.halo.light)
+                    )
+                    .clipShape(.rect(cornerRadius: radius))
                 }
                 .contentShape(.rect(cornerRadius: radius))
         }
