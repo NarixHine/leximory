@@ -1,6 +1,6 @@
 import UIKit
 
-/// 圈选查词 in an article. The text view scrolls with fingers only while it is on; the Pencil traces.
+/// 圈选查词 in an article. The Pencil scrolls the text view as well as tracing in it.
 /// Glyphs are measured from TextKit's line fragments, so a trace reads exactly the characters drawn.
 @MainActor final class TextScribbleLookup: ScribbleLookup {
     private weak var view: RubyTextView?
@@ -19,8 +19,15 @@ import UIKit
         return onCapture != nil
     }
 
-    /// Called as touches arrive, so the scroll view's pan knows whether the Pencil is its to take.
-    func configureNavigation() { navigation.update(tracing: armed(at: nil)) }
+    /// Margins hold nothing to trace: a Pencil stroke starting there scrolls without waiting.
+    override func allowsTrace(at point: CGPoint) -> Bool {
+        guard let view else { return false }
+        let reach = Self.textReach
+        return !view.scribbleGlyphs(in: CGRect(x: point.x - reach, y: point.y - reach, width: reach * 2, height: reach * 2)).isEmpty
+    }
+
+    override func navigationRecognizers() -> [UIGestureRecognizer] { navigation.recognizers }
+    override func navigationContext() -> PencilIntent.Context { navigation.context }
 
     override func setScrollingSuspended(_ suspended: Bool) { navigation.suspend(suspended) }
 

@@ -20,6 +20,8 @@ import os
     var prepare: (() -> Void)?
     private var snapshot: Snapshot?
     private var generation = 0
+    /// Measuring for the stroke now down started when it touched down.
+    private var speculated = false
     private var zoom: NSKeyValueObservation?
 
     private init(web: WKWebView, ready: @escaping () -> Bool, measure: @escaping (WKWebView) async -> Any?,
@@ -40,13 +42,28 @@ import os
 
     override func armed(at point: CGPoint?) -> Bool { ScribbleLookupPreference.isEnabled && ready() }
 
-    /// Called as touches arrive, so the page's pan knows whether the Pencil is its to take.
-    func configureNavigation() { navigation.update(tracing: armed(at: nil)) }
+    /// Turns an EPUB's pages, which run sideways whichever way its lines do. Without one the page scrolls.
+    weak var pageTurn: UIGestureRecognizer?
+    /// Whether the book's lines run down the page, as Japanese books are set.
+    var verticalWriting: () -> Bool = { false }
+
+    override func navigationRecognizers() -> [UIGestureRecognizer] {
+        navigation.recognizers + [pageTurn].compactMap { $0 }
+    }
+
+    override func navigationContext() -> PencilIntent.Context {
+        guard pageTurn != nil else { return navigation.context }
+        return PencilIntent.Context(across: verticalWriting() ? CGVector(dx: 1, dy: 0) : CGVector(dx: 0, dy: 1),
+                                    movesVertically: false, movesHorizontally: true)
+    }
 
     /// The page moved on under the mark, as when an EPUB turns its page.
     func pageMoved() { endLookup() }
 
-    override func setScrollingSuspended(_ suspended: Bool) { navigation.suspend(suspended) }
+    override func setScrollingSuspended(_ suspended: Bool) {
+        navigation.suspend(suspended)
+        pageTurn?.isEnabled = !suspended
+    }
 
     override func tearDown() {
         generation += 1
@@ -54,8 +71,30 @@ import os
         super.tearDown()
     }
 
+    /// Measuring starts as the Pencil touches down, while its intent is still being read, so the
+    /// words are known by the time the stroke reads as a trace. Nothing moves meanwhile: the page's
+    /// scrolling waits on the verdict.
+    override func traceMayBegin() {
+        // A trace lifted before its words were measured is still waiting on that measurement.
+        guard !isTracing else { return }
+        startMeasuring()
+        speculated = true
+    }
+
+    override func traceWontBegin() {
+        guard speculated else { return }
+        generation += 1
+        snapshot = nil
+        speculated = false
+    }
+
     override func traceWillBegin() {
         prepare?()
+        if !speculated { startMeasuring() }
+        speculated = false
+    }
+
+    private func startMeasuring() {
         snapshot = nil
         generation += 1
         let current = generation

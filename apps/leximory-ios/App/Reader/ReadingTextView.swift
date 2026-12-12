@@ -593,10 +593,6 @@ struct ReadingTextView: UIViewRepresentable {
     var learningReadOnly = false
     /// 圈选查词, when Apple Pencil traces words in the article.
     var scribble: TextScribbleLookup?
-    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-        scribble?.configureNavigation()
-        return super.hitTest(point, with: event)
-    }
     override func buildMenu(with builder: UIMenuBuilder) {
         super.buildMenu(with: builder)
         ReadingSelectionMenu.removeUnrelatedActions(from: builder)

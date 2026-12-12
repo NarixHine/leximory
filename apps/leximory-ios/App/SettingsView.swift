@@ -246,7 +246,7 @@ struct SettingsView: View {
             }
             .accessibilityIdentifier("settings-scribble-lookup")
         } footer: {
-            Text("用 Apple Pencil 圈出文章、电子书或网页中的字词即可查询，手指照常翻阅。")
+            Text("用 Apple Pencil 圈出文章、电子书或网页中的字词即可查询。")
                 .interfaceFont(.footnote).foregroundStyle(.secondary)
         }
     }

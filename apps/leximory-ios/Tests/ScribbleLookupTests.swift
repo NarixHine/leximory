@@ -252,17 +252,19 @@ import LeximoryCore
         #expect(!titles.contains(ReadingSelectionMenu.lookupTitle))
     }
 
-    @Test func fingersScrollAndThePencilTraces() async throws {
+    @Test func thePencilScrollsAndTraces() async throws {
         try #require(ScribbleLookupPreference.isSupported, "Apple Pencil pairs only with iPad.")
         let harness = try await harness()
         defer { harness.close(); UserDefaults.standard.removeObject(forKey: ScribbleLookupPreference.key) }
-        let pencil = NSNumber(value: UITouch.TouchType.pencil.rawValue)
-        harness.scribble.configureNavigation()
-        #expect(!harness.view.panGestureRecognizer.allowedTouchTypes.contains(pencil))
-        UserDefaults.standard.set(false, forKey: ScribbleLookupPreference.key)
-        harness.scribble.configureNavigation()
-        #expect(harness.view.panGestureRecognizer.allowedTouchTypes.contains(pencil))
-        UserDefaults.standard.removeObject(forKey: ScribbleLookupPreference.key)
+        // The Pencil keeps scrolling the article; its scroll waits to see whether a stroke traces.
+        let pan = harness.view.panGestureRecognizer
+        #expect(pan.allowedTouchTypes.contains(NSNumber(value: UITouch.TouchType.pencil.rawValue)))
+        #expect(harness.scribble.gestureRecognizer(harness.scribble.recognizer, shouldBeRequiredToFailBy: pan))
+        #expect(!harness.scribble.gestureRecognizer(harness.scribble.recognizer, shouldBeRequiredToFailBy: UITapGestureRecognizer()))
+        #expect(harness.scribble.navigationContext() == PencilIntent.Context())
+        // A loop starts beside its words; past the end of the article there is nothing to trace.
+        #expect(harness.scribble.allowsTrace(at: try #require(try harness.word().loop.first)))
+        #expect(!harness.scribble.allowsTrace(at: CGPoint(x: 40, y: harness.view.contentSize.height + 200)))
         // A trace holds the article still, and a margin finds nothing and leaves it as it was.
         let margin = ScribbleGeometryTests.ellipse(around: CGRect(x: 2, y: harness.view.bounds.maxY - 30, width: 12, height: 12), margin: 2)
         harness.scribble.begin(margin)

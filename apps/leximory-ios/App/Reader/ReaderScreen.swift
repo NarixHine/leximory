@@ -301,6 +301,8 @@ struct DefinitionView: View {
     let trayDragging: Bool
     let onScrollPermission: ((Bool) -> Void)?
     let allowsFeedback: Bool
+    /// The tray has begun closing. Its lookup stops now rather than after the exit animation.
+    let dismissing: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @State private var contentHeight: CGFloat = 64
@@ -323,11 +325,12 @@ struct DefinitionView: View {
         if topTrayHeight != nil { return sizeClass == .regular ? 17 : 16 }
         return sizeClass == .regular ? 18 : 17
     }
-    init(item: DefinitionPresentation, client: MobileClient?, language: String, isPopover: Bool, topTrayHeight: CGFloat? = nil, closeTray: (() -> Void)? = nil, trayDragging: Bool = false, onScrollPermission: ((Bool) -> Void)? = nil, allowsFeedback: Bool = true) {
+    init(item: DefinitionPresentation, client: MobileClient?, language: String, isPopover: Bool, topTrayHeight: CGFloat? = nil, closeTray: (() -> Void)? = nil, trayDragging: Bool = false, onScrollPermission: ((Bool) -> Void)? = nil, allowsFeedback: Bool = true, dismissing: Bool = false) {
         self.item = item; self.client = client; self.initialLanguage = language; self.isPopover = isPopover
         self.topTrayHeight = topTrayHeight; self.closeTray = closeTray
         self.trayDragging = trayDragging; self.onScrollPermission = onScrollPermission
         self.allowsFeedback = allowsFeedback
+        self.dismissing = dismissing
         _model = State(initialValue: DefinitionModel(embedded: item.definition))
     }
     private var lemma: String {
@@ -460,6 +463,8 @@ struct DefinitionView: View {
         feedbackContent
             .task(id: model.saveState) { await acknowledgeSave() }
             .task(id: lookupTaskID) { await loadDefinition() }
+            // Closing the tray abandons an unfinished lookup, so the AI call is aborted at once.
+            .onChange(of: dismissing) { _, closing in if closing { dismissDefinition() } }
             .onDisappear(perform: dismissDefinition)
     }
     private var lookupTaskID: String {
@@ -732,7 +737,8 @@ struct DefinitionTopTray: View {
                 DefinitionView(item: item, client: client, language: language, isPopover: false,
                                topTrayHeight: geometry.size.height, closeTray: dismissTray,
                                trayDragging: dragging, onScrollPermission: { atScrollBottom = $0 },
-                               allowsFeedback: presented && dismissal == nil && !dragging)
+                               allowsFeedback: presented && dismissal == nil && !dragging,
+                               dismissing: dismissal != nil)
                     .frame(width: min(LeximoryLayout.annotationMeasure, geometry.size.width - 24))
                     .modifier(DefinitionGlassSurface())
                     .shadow(color: .black.opacity(0.14), radius: 20, y: 8)

@@ -180,6 +180,31 @@ import LeximoryCore
         #expect(model.isReady == false)
         channel.continuation.finish()
     }
+    @Test(.timeLimit(.minutes(1))) func dismissingMidStreamAbortsTheRequestAndItsElaboration() async throws {
+        let model = DefinitionModel(embedded: nil)
+        let ended = AsyncStream<AsyncThrowingStream<DefinitionEvent, Error>.Continuation.Termination>.makeStream()
+        let channel = AsyncThrowingStream<DefinitionEvent, Error>.makeStream()
+        channel.continuation.onTermination = { ended.continuation.yield($0) }
+        let generation = try #require(model.startGeneration { (channel.stream, nil) })
+        channel.continuation.yield(.started("request"))
+        channel.continuation.yield(.delta("request", "{{bank||bank||the side of a river"))
+        while model.visibleDefinition == nil { await Task.yield() }
+        model.dismiss()
+        await generation.value
+        var terminations = ended.stream.makeAsyncIterator()
+        // Ending the stream is what cancels the URLSession task, which aborts the server's AI call.
+        guard case .cancelled = await terminations.next() else { Issue.record("The lookup stream outlived the tray"); return }
+        #expect(!model.isReady)
+
+        let ready = DefinitionModel(embedded: definition)
+        let more = AsyncThrowingStream<DefinitionEvent, Error>.makeStream()
+        more.continuation.onTermination = { ended.continuation.yield($0) }
+        let elaboration = try #require(ready.elaborate { more.stream })
+        more.continuation.yield(.started("more"))
+        ready.dismiss()
+        await elaboration.value
+        guard case .cancelled = await terminations.next() else { Issue.record("The elaboration outlived the tray"); return }
+    }
     @Test func streamingFeedbackIsPacedAndDoesNotReplayOldText() {
         var feedback = DefinitionStreamFeedback()
         let start = ContinuousClock.now

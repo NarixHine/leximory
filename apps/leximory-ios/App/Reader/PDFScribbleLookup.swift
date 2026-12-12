@@ -1,8 +1,8 @@
 import UIKit
 import PDFKit
 
-/// 圈选查词 on a PDF. Pages without a text layer keep Pencil scrolling, and the handles of an
-/// existing selection stay PDFKit's.
+/// 圈选查词 on a PDF. The Pencil scrolls the pages as well as tracing on them; pages without a text
+/// layer leave it to scroll alone, and the handles of an existing selection stay PDFKit's.
 @MainActor final class PDFScribbleLookup: ScribbleLookup {
     private weak var pdf: LearningPDFView?
     private let reader: EbookReaderState
@@ -27,16 +27,38 @@ import PDFKit
     }
 
     override func allowsTrace(at point: CGPoint) -> Bool {
+        nearText(point) && !onSelectionHandle(point)
+    }
+
+    /// Margins, gutters and the gaps between pages hold nothing to trace: a Pencil stroke starting
+    /// there scrolls without waiting. A loop starts close beside the words it goes round.
+    private func nearText(_ point: CGPoint) -> Bool {
+        guard let pdf, let page = pdf.page(for: point, nearest: false) else { return false }
+        let reach = Self.textReach / max(pdf.scaleFactor, 0.01)
+        let center = pdf.convert(point, to: page)
+        let area = CGRect(x: center.x - reach, y: center.y - reach, width: reach * 2, height: reach * 2)
+        return page.selection(for: area)?.string?.contains { !$0.isWhitespace } == true
+    }
+
+    private func onSelectionHandle(_ point: CGPoint) -> Bool {
         guard let pdf, let selection = pdf.currentSelection,
               let first = selection.pages.first, let last = selection.pages.last,
               let head = selection.selectionsByLine().first?.bounds(for: first),
-              let tail = selection.selectionsByLine().last?.bounds(for: last) else { return true }
+              let tail = selection.selectionsByLine().last?.bounds(for: last) else { return false }
         let handles = [pdf.convert(CGPoint(x: head.minX, y: head.midY), from: first),
                        pdf.convert(CGPoint(x: tail.maxX, y: tail.midY), from: last)]
-        return !handles.contains { hypot($0.x - point.x, $0.y - point.y) < 22 }
+        return handles.contains { hypot($0.x - point.x, $0.y - point.y) < 22 }
     }
 
     override func setScrollingSuspended(_ suspended: Bool) { pdf?.setScrollingSuspended(suspended) }
+
+    override func navigationRecognizers() -> [UIGestureRecognizer] {
+        [pdf?.pagesScroll?.panGestureRecognizer].compactMap { $0 }
+    }
+
+    override func navigationContext() -> PencilIntent.Context {
+        pdf?.pagesScroll.map { ScribbleNavigation($0).context } ?? PencilIntent.Context()
+    }
 
     override func traceWillBegin() {
         reader.annotationSelection = nil

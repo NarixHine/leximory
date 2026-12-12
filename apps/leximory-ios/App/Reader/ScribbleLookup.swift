@@ -281,13 +281,21 @@ enum ScribbleGeometry {
 
 // MARK: - Gesture
 
-/// Follows one Apple Pencil touch once it travels. A tap stays a tap, and holding the Pencil still
-/// leaves the touch to the surface's own text selection.
+/// Follows one Apple Pencil stroke while its intent is read. It begins once the stroke reads as a
+/// trace, and fails once it reads as moving the page, leaving the touch to the surface's scrolling or
+/// page turning, which waits on it. A tap stays a tap, and holding the Pencil still leaves the touch
+/// to the surface's own text selection.
 final class PencilTraceGestureRecognizer: UIGestureRecognizer {
-    static let travel: CGFloat = 10
     static let holdLimit: TimeInterval = 0.45
     private(set) var points: [CGPoint] = []
     private(set) var predicted: [CGPoint] = []
+    /// Starts reading a stroke's intent as it touches down.
+    var intent: ((UITouch) -> PencilIntent)?
+    /// A stroke touched down, and may yet trace.
+    var touchedDown: (() -> Void)?
+    /// The stroke turned out to move the page, or to be a tap or a hold.
+    var steppedAside: (() -> Void)?
+    private(set) var reading = PencilIntent()
     private var touch: UITouch?
     private var startTime: TimeInterval = 0
 
@@ -306,21 +314,23 @@ final class PencilTraceGestureRecognizer: UIGestureRecognizer {
         touch = first
         startTime = first.timestamp
         points = [first.preciseLocation(in: view)]
+        reading = intent?(first) ?? PencilIntent()
+        reading.add(first.preciseLocation(in: nil), at: first.timestamp)
+        touchedDown?()
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
         guard let touch, touches.contains(touch) else { return }
-        for sample in event.coalescedTouches(for: touch) ?? [touch] { append(sample.preciseLocation(in: view)) }
+        for sample in event.coalescedTouches(for: touch) ?? [touch] {
+            append(sample.preciseLocation(in: view))
+            if state == .possible { reading.add(sample.preciseLocation(in: nil), at: sample.timestamp) }
+        }
         predicted = (event.predictedTouches(for: touch) ?? []).map { $0.preciseLocation(in: view) }
-        if state == .possible {
-            guard let origin = points.first else { return }
-            if touch.timestamp - startTime > Self.holdLimit {
-                state = .failed
-            } else if hypot(touch.preciseLocation(in: view).x - origin.x, touch.preciseLocation(in: view).y - origin.y) >= Self.travel {
-                state = .began
-            }
-        } else {
-            state = .changed
+        guard state == .possible else { state = .changed; return }
+        switch reading.verdict {
+        case .trace: state = .began
+        case .navigate: stepAside()
+        case .undecided: if reading.isStill, touch.timestamp - startTime > Self.holdLimit { stepAside() }
         }
     }
 
@@ -328,12 +338,15 @@ final class PencilTraceGestureRecognizer: UIGestureRecognizer {
         guard let touch, touches.contains(touch) else { return }
         append(touch.preciseLocation(in: view))
         predicted = []
-        state = state == .possible ? .failed : .ended
+        guard state == .possible else { state = .ended; return }
+        // Lifted before the stroke said enough: short traces still look their words up.
+        reading.add(touch.preciseLocation(in: nil), at: touch.timestamp)
+        if reading.settle() == .trace { state = .ended } else { stepAside() }
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
         guard let touch, touches.contains(touch) else { return }
-        state = state == .possible ? .failed : .cancelled
+        if state == .possible { stepAside() } else { state = .cancelled }
     }
 
     override func reset() {
@@ -341,10 +354,16 @@ final class PencilTraceGestureRecognizer: UIGestureRecognizer {
         touch = nil
         points = []
         predicted = []
+        reading = PencilIntent()
     }
 
     override func canPrevent(_ preventedGestureRecognizer: UIGestureRecognizer) -> Bool { true }
     override func canBePrevented(by preventingGestureRecognizer: UIGestureRecognizer) -> Bool { false }
+
+    private func stepAside() {
+        state = .failed
+        steppedAside?()
+    }
 
     private func append(_ point: CGPoint) {
         if let last = points.last, hypot(point.x - last.x, point.y - last.y) < 0.75 { return }
@@ -354,21 +373,24 @@ final class PencilTraceGestureRecognizer: UIGestureRecognizer {
 
 // MARK: - Navigation
 
-/// Keeps Apple Pencil off a scroll view's pan wherever it traces, so it never scrolls the text it is
-/// circling, and holds the view still during a trace so a resting palm cannot move it.
+/// The scroll view a surface's Apple Pencil also moves. Its pan waits on each Pencil stroke's intent,
+/// so a scroll catches up to the Pencil the moment it reads as one, and it holds still during a
+/// trace so a resting palm cannot move the text.
 @MainActor final class ScribbleNavigation {
     private weak var scroll: UIScrollView?
-    private let defaults: [NSNumber]
 
     init(_ scroll: UIScrollView) {
         self.scroll = scroll
-        defaults = scroll.panGestureRecognizer.allowedTouchTypes
     }
 
-    func update(tracing: Bool) {
-        guard let pan = scroll?.panGestureRecognizer else { return }
-        let types = tracing ? defaults.filter { $0.intValue != UITouch.TouchType.pencil.rawValue } : defaults
-        if pan.allowedTouchTypes != types { pan.allowedTouchTypes = types }
+    var recognizers: [UIGestureRecognizer] { [scroll?.panGestureRecognizer].compactMap { $0 } }
+
+    /// Moves down always, as a finger's drag at least bounces; sideways only where the content is wider.
+    var context: PencilIntent.Context {
+        guard let scroll else { return PencilIntent.Context() }
+        let inset = scroll.adjustedContentInset
+        let wide = scroll.contentSize.width + inset.left + inset.right > scroll.bounds.width + 1
+        return PencilIntent.Context(movesHorizontally: wide || scroll.alwaysBounceHorizontal)
     }
 
     func suspend(_ suspended: Bool) {
@@ -380,8 +402,10 @@ final class PencilTraceGestureRecognizer: UIGestureRecognizer {
 // MARK: - Lookup
 
 /// Turns Apple Pencil traces into 猫忆查 lookups, as if the words had been selected and 猫忆查
-/// chosen. Each reading surface supplies where it can trace, the words a trace takes and how a
-/// lookup opens there; this class owns the gesture, the trace and the mark, so every surface
+/// chosen, while the same Pencil keeps scrolling and turning pages: each stroke's intent is read
+/// as it is drawn (`PencilIntent`), and the surface's own scrolling takes the strokes that move the
+/// page. Each reading surface supplies where it can trace, how it moves, the words a trace takes and
+/// how a lookup opens there; this class owns the gesture, the trace and the mark, so every surface
 /// draws and behaves the same.
 ///
 /// The words being traced, and then explained, carry a rounded outline until the lookup or its
@@ -397,6 +421,7 @@ final class PencilTraceGestureRecognizer: UIGestureRecognizer {
 
     private(set) weak var host: UIView?
     let recognizer = PencilTraceGestureRecognizer()
+    private let approach = PencilApproach()
     /// Lets touch handlers that started with the Pencil step aside.
     var willBegin: (() -> Void)?
     private var trace: ScribbleTraceView?
@@ -411,16 +436,36 @@ final class PencilTraceGestureRecognizer: UIGestureRecognizer {
         super.init()
         recognizer.addTarget(self, action: #selector(traced(_:)))
         recognizer.delegate = self
+        recognizer.intent = { [weak self] touch in
+            PencilIntent(context: self?.navigationContext() ?? PencilIntent.Context(),
+                         approach: self?.approach.velocity(before: touch.timestamp))
+        }
+        recognizer.touchedDown = { [weak self] in self?.traceMayBegin() }
+        recognizer.steppedAside = { [weak self] in self?.traceWontBegin() }
         host.addGestureRecognizer(recognizer)
+        approach.recognizer.delegate = self
+        host.addGestureRecognizer(approach.recognizer)
     }
 
     // MARK: Surface
 
     /// Whether a Pencil touch here traces words rather than scrolls.
     func armed(at point: CGPoint?) -> Bool { false }
-    /// Places where the Pencil must keep its usual meaning, such as selection handles.
+    /// Places where the Pencil must keep its usual meaning, such as selection handles, or where
+    /// there is nothing to trace, such as margins, so a stroke there scrolls without waiting.
     func allowsTrace(at point: CGPoint) -> Bool { true }
+    /// How close to text, in screen points, a trace can start: a loop starts close beside its words.
+    static let textReach: CGFloat = 28
     func setScrollingSuspended(_ suspended: Bool) {}
+    /// The gestures that move the page, which wait on each Pencil stroke's intent before taking it.
+    func navigationRecognizers() -> [UIGestureRecognizer] { [] }
+    /// Which ways the page moves, and which way its lines run.
+    func navigationContext() -> PencilIntent.Context { PencilIntent.Context() }
+    /// A Pencil stroke touched down and may yet trace: work a trace needs can start early, as long
+    /// as it changes nothing the reader can see.
+    func traceMayBegin() {}
+    /// The stroke moved the page, or was a tap or a hold, after all.
+    func traceWontBegin() {}
     /// A trace began: clear selections, menus and anything else the Pencil touched.
     func traceWillBegin() {}
     var canCapture: Bool { true }
@@ -438,6 +483,7 @@ final class PencilTraceGestureRecognizer: UIGestureRecognizer {
     func tearDown() {
         recognizer.isEnabled = false
         host?.removeGestureRecognizer(recognizer)
+        host?.removeGestureRecognizer(approach.recognizer)
         setScrollingSuspended(false)
         awaitLimit?.cancel(); awaiting = nil
         trace?.removeFromSuperview(); trace = nil
@@ -455,12 +501,21 @@ final class PencilTraceGestureRecognizer: UIGestureRecognizer {
     // MARK: Gesture delegate
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        guard gestureRecognizer === recognizer else { return true }
         guard touch.type == .pencil, let host else { return false }
         let point = touch.location(in: host)
         return armed(at: point) && allowsTrace(at: point)
     }
 
-    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { false }
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+        gestureRecognizer === approach.recognizer
+    }
+
+    /// The page's scrolling waits to see whether a Pencil stroke traces. Fingers never reach the
+    /// trace recognizer, so they scroll without waiting.
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+        gestureRecognizer === recognizer && navigationRecognizers().contains { $0 === other }
+    }
 
     @objc private func traced(_ recognizer: PencilTraceGestureRecognizer) {
         switch recognizer.state {
@@ -470,6 +525,8 @@ final class PencilTraceGestureRecognizer: UIGestureRecognizer {
         case .changed:
             extend(recognizer.points, predicted: recognizer.predicted, force: false)
         case .ended:
+            // A short trace can be read only once the Pencil lifts.
+            if trace == nil { begin(recognizer.points) }
             finish(recognizer.points)
         default:
             cancel()

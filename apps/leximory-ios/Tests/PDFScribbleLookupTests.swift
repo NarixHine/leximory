@@ -151,7 +151,7 @@ import PDFKit
         #expect(!harness.pdf.subviews.contains { $0 is ScribbleTraceView })
     }
 
-    @Test func pencilScrollsOnlyWhereItCannotTrace() throws {
+    @Test func pencilScrollsWhereverItTraces() throws {
         let harness = try harness()
         defer { harness.close(); UserDefaults.standard.removeObject(forKey: ScribbleLookupPreference.key) }
         let pencil = NSNumber(value: UITouch.TouchType.pencil.rawValue)
@@ -163,8 +163,13 @@ import PDFKit
         let point = harness.pdf.convert(CGPoint(x: 60, y: 510), from: harness.page)
         UserDefaults.standard.set(true, forKey: ScribbleLookupPreference.key)
         harness.pdf.configureNavigation(at: point)
-        let supported = UIDevice.current.userInterfaceIdiom == .pad
-        #expect(try pan().allowedTouchTypes.contains(pencil) == !supported)
+        // The Pencil still scrolls the pages; their scroll waits to see whether a stroke traces.
+        #expect(try pan().allowedTouchTypes.contains(pencil))
+        #expect(harness.scribble.gestureRecognizer(harness.scribble.recognizer, shouldBeRequiredToFailBy: try pan()))
+        // A stroke starting in the margin, or between pages, has nothing to trace and scrolls at once.
+        #expect(harness.scribble.allowsTrace(at: point))
+        #expect(!harness.scribble.allowsTrace(at: harness.pdf.convert(CGPoint(x: 200, y: 250), from: harness.page)))
+        #expect(!harness.scribble.allowsTrace(at: harness.pdf.convert(CGPoint(x: 200, y: 900), from: harness.page)))
         harness.reader.drawingEnabled = true
         #expect(!harness.scribble.armed(at: point))
         harness.reader.drawingEnabled = false

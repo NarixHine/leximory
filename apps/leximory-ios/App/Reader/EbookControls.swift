@@ -175,10 +175,6 @@ final class LearningWebView: WKWebView, @MainActor UIEditMenuInteractionDelegate
     var reader: EbookReaderState?
     /// 圈选查词, when Apple Pencil traces words on the page.
     var scribble: WebScribbleLookup?
-    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-        scribble?.configureNavigation()
-        return super.hitTest(point, with: event)
-    }
     private lazy var highlightMenu = UIEditMenuInteraction(delegate: self)
     private var activeHighlight: (id: UUID, selection: EbookSelection, rect: CGRect)?
     private var selectionMenuTask: Task<Void, Never>?
@@ -472,9 +468,8 @@ final class LearningPDFView: PDFView, @MainActor UIEditMenuInteractionDelegate {
     var drawingNavigation = false
     private weak var navigationScroll: UIScrollView?
     private var navigationDefaults: (minimum: Int, touchTypes: [NSNumber])?
-    /// Decides which touches scroll the pages. Handwriting leaves scrolling to fingers (two, unless
-    /// only Apple Pencil draws); 圈选查词 leaves it to fingers wherever a page has text to trace.
-    func configureNavigation(at point: CGPoint? = nil) {
+    /// The scroll view that moves the pages.
+    var pagesScroll: UIScrollView? {
         if navigationScroll == nil {
             var parent = documentView?.superview
             while let view = parent {
@@ -486,15 +481,19 @@ final class LearningPDFView: PDFView, @MainActor UIEditMenuInteractionDelegate {
                 parent = view.superview
             }
         }
-        guard let pan = navigationScroll?.panGestureRecognizer, let defaults = navigationDefaults else { return }
+        return navigationScroll
+    }
+    /// Decides which touches scroll the pages. Handwriting leaves scrolling to fingers (two, unless
+    /// only Apple Pencil draws). 圈选查词 shares the Pencil with scrolling: the pan waits on each
+    /// stroke's intent.
+    func configureNavigation(at point: CGPoint? = nil) {
+        guard let pan = pagesScroll?.panGestureRecognizer, let defaults = navigationDefaults else { return }
         var minimum = defaults.minimum
         var touchTypes = defaults.touchTypes
         if drawingNavigation {
             let pencilOnly = UIDevice.current.userInterfaceIdiom == .pad && UIPencilInteraction.prefersPencilOnlyDrawing
             minimum = pencilOnly ? 1 : 2
             touchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue), NSNumber(value: UITouch.TouchType.indirectPointer.rawValue)]
-        } else if scribble?.armed(at: point) == true {
-            touchTypes = defaults.touchTypes.filter { $0.intValue != UITouch.TouchType.pencil.rawValue }
         }
         if pan.minimumNumberOfTouches != minimum { pan.minimumNumberOfTouches = minimum }
         if pan.allowedTouchTypes != touchTypes { pan.allowedTouchTypes = touchTypes }
@@ -1083,8 +1082,6 @@ struct PageTurnSpring {
     }
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         guard let web else { return false }
-        // Apple Pencil traces words; fingers turn the page.
-        if touch.type == .pencil, (web as? LearningWebView)?.scribble?.armed(at: nil) == true { return false }
         return touch.location(in: web).x > 24
     }
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {

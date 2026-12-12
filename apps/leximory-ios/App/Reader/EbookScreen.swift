@@ -877,6 +877,10 @@ private struct NativeEPUBReader: UIViewRepresentable {
                 web?.dismissHighlightMenu()
                 reader?.dismissSelection?()
             }
+            // The Pencil turns pages too: the page turn waits on each stroke's intent.
+            scribble.pageTurn = context.coordinator.pageTurn?.pan
+            // Japanese books are set in vertical-rl (see the theme below).
+            scribble.verticalWriting = { [weak reader] in reader?.rightToLeft == true }
             web.scribble = scribble
             reader.endLookup = { [weak scribble] in scribble?.endLookup() }
         }

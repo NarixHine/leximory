@@ -138,11 +138,6 @@ final class BrowserWebView: WKWebView {
         return leximoryContext(selection.getRangeAt(0));
         """
 
-    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-        scribble?.configureNavigation()
-        return super.hitTest(point, with: event)
-    }
-
     override func buildMenu(with builder: UIMenuBuilder) {
         super.buildMenu(with: builder)
         guard builder.system == .context else { return }
