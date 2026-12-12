@@ -811,19 +811,9 @@ private struct EbookHighlightRow: View {
     let language: String
     let isPDF: Bool
     @Environment(\.accessibilityDifferentiateWithoutColor) private var showColorName
-    @ScaledMetric(relativeTo: .body) private var leading: CGFloat = 5
-
-    private var source: String {
-        let chapter = bookmark.chapter?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let page = isPDF ? bookmark.location ?? "" : ""
-        return [chapter, page.isEmpty ? "" : "第\(page)页"]
-            .filter { !$0.isEmpty }.joined(separator: " · ")
-    }
-
     var body: some View {
         let quote = isPDF ? PDFHighlightExcerpt.reflow(bookmark.quote, language: language) : bookmark.quote
-        let cjk = language == "Japanese" || language == "Chinese"
-        let context = [source, showColorName ? bookmark.color.title : ""].filter { !$0.isEmpty }.joined(separator: " · ")
+        let chapter = bookmark.chapter?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 12) {
                 Text(number.formatted(.number.precision(.integerLength(2...))))
@@ -834,8 +824,11 @@ private struct EbookHighlightRow: View {
                         MarkerStroke().fill(Color(bookmark.color.ink.withAlphaComponent(0.88)))
                     }
                     .fixedSize()
-                if !context.isEmpty {
-                    Text(context).interfaceFont(.subheadline).foregroundStyle(.secondary)
+                if showColorName {
+                    Text(bookmark.color.title).interfaceFont(.footnote).foregroundStyle(.secondary)
+                }
+                if !chapter.isEmpty {
+                    Text(chapter).interfaceFont(.subheadline).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
@@ -844,9 +837,7 @@ private struct EbookHighlightRow: View {
                         .foregroundStyle(.secondary).accessibilityHidden(true)
                 }
             }
-            Text(quote).proseFont(cjk ? 18 : 20, language: language)
-                .foregroundStyle(Color(uiColor: cjk ? LeximoryPalette.readingInkUI : LeximoryPalette.latinReadingInkUI))
-                .lineSpacing(cjk ? leading * 1.4 : leading)
+            HighlightPassage(quote: quote, language: language)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .multilineTextAlignment(.leading)
@@ -854,7 +845,7 @@ private struct EbookHighlightRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-        .accessibilityLabel([bookmark.color.title, source, quote].filter { !$0.isEmpty }.joined(separator: "，"))
+        .accessibilityLabel([bookmark.color.title, chapter, quote].filter { !$0.isEmpty }.joined(separator: "，"))
     }
 
     private struct MarkerStroke: Shape {
@@ -867,6 +858,29 @@ private struct EbookHighlightRow: View {
                 path.closeSubpath()
             }
         }
+    }
+}
+
+private struct HighlightPassage: UIViewRepresentable {
+    let quote: String
+    let language: String
+    @Environment(\.colorScheme) private var scheme
+
+    func makeUIView(context: Context) -> UILabel {
+        let label = UILabel()
+        label.numberOfLines = 0
+        label.isUserInteractionEnabled = false
+        return label
+    }
+
+    func updateUIView(_ label: UILabel, context: Context) {
+        label.attributedText = ReaderAttributes.paragraph(quote, language: language, printInk: scheme == .light)
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UILabel, context: Context) -> CGSize? {
+        guard let width = proposal.width else { return nil }
+        let size = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
+        return CGSize(width: width, height: size.height)
     }
 }
 
