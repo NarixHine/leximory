@@ -86,11 +86,17 @@ struct HomeWallpaper: Sendable {
     }
 
     func imageFrame(in canvas: CGRect) -> CGRect {
-        let scale = max(canvas.width / image.size.width, canvas.height / image.size.height)
+        // In phone landscape the scrolling grid cuts through the cat. Frame the meadow to its right.
+        let shortLandscape = canvas.height < 500 && canvas.width > canvas.height
+        let visibleFraction = shortLandscape ? catPosition.map { 1 - $0 - 0.05 } ?? 1 : 1
+        let scale = max(canvas.width / (image.size.width * visibleFraction), canvas.height / image.size.height)
         let width = image.size.width * scale
         let height = image.size.height * scale
         guard let catPosition else {
             return CGRect(x: canvas.midX - width / 2, y: canvas.midY - height / 2, width: width, height: height)
+        }
+        if shortLandscape {
+            return CGRect(x: canvas.maxX - width, y: canvas.maxY - height, width: width, height: height)
         }
         // Frame the cat in the left margin on iPad. Stacked cards get the open part of the sky.
         let offset = canvas.width < 650 ? (width - canvas.width) / 2

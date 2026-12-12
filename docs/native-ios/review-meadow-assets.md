@@ -12,7 +12,7 @@ The built-in imagegen tool painted both Home and Review pairs and the dark loadi
 | Review | [Meadow](../../apps/leximory-ios/App/Resources/Assets.xcassets/ReviewMeadowLight.imageset/meadow.png) | [Meadow](../../apps/leximory-ios/App/Resources/Assets.xcassets/ReviewMeadowDark.imageset/meadow.png) |
 | Loading | [Original lawn](../../apps/leximory-ios/App/Resources/Loading/lawn.png) | [Night lawn](../../apps/leximory-ios/App/Resources/Loading/lawn-dark.png) |
 
-**Home.** The white cat sits against a cool blue sky with pale lilac haze. The black cat sits against indigo hills. Both slopes descend to the right, beginning in the bottom fifth of the painting. Anchor the bottom edge to keep the grass visible in wide windows. Frame each cat toward the left margin on iPad and use the open sky behind stacked phone cards. Center custom photos. Use the same crop for the wallpaper preview, card blur and ink sampling.
+**Home.** The white cat sits against a cool blue sky with pale lilac haze. The black cat sits against indigo hills. Both slopes descend to the right, beginning in the bottom fifth of the painting. Anchor the bottom edge to keep the grass visible in wide windows. Frame each cat toward the left margin on iPad and use the open sky behind stacked phone cards. In phone landscape, crop to the right of the cat so it stays out of the gaps between scrolling rows. Center custom photos. Use the same crop for the wallpaper preview, card blur and ink sampling.
 
 **Review.** The 4∶3 paintings are opaque. Grass continues through all four edges. Rotate the master clockwise for portrait, then center and aspect-fill it. The middle stays open for pills and moving cats. Keep the background stationary during scrolling and keyboard transitions.
 

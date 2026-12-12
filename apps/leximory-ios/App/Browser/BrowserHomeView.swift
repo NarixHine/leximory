@@ -129,21 +129,23 @@ struct BrowserHomeView: View {
             }
         }
 
+        // Match the section surfaces at OKLCH lightness ≈ 97% by day and 23% at night.
+        // The Bayer dots sit at 84% and 38.5% respectively across all four hues.
         var paper: (light: UInt32, dark: UInt32) {
             switch self {
-            case .browse: (0xE0EBDC, 0x222D26)
-            case .bookmarks: (0xDFEDE5, 0x1D2D2A)
-            case .ebook: (0xDEECEE, 0x202E35)
-            case .review: (0xE9EDDA, 0x282E21)
+            case .browse: (0xEBF9E6, 0x152017)
+            case .bookmarks: (0xE4FAF1, 0x12201C)
+            case .ebook: (0xE4F8FD, 0x121F24)
+            case .review: (0xF4F7DE, 0x1A1F12)
             }
         }
 
         var printedTone: (light: UInt32, dark: UInt32) {
             switch self {
-            case .browse: (0xC0D6BD, 0x3B5141)
-            case .bookmarks: (0xBDD8C9, 0x365348)
-            case .ebook: (0xBED8DD, 0x3B5560)
-            case .review: (0xCED9B7, 0x48553D)
+            case .browse: (0xB7D5AE, 0x334A37)
+            case .bookmarks: (0xA5D8C4, 0x294B43)
+            case .ebook: (0xA4D4DF, 0x2B4854)
+            case .review: (0xCBD09C, 0x3F482C)
             }
         }
 

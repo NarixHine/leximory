@@ -55,8 +55,8 @@ import Testing
             #expect(frame.maxX >= canvas.maxX - 0.01)
             #expect(abs(frame.maxY - canvas.maxY) < 0.01)
             let catX = frame.minX + frame.width * (appearance == .light ? 0.126 : 0.184)
-            if size.width == 402 {
-                #expect(catX < canvas.minX)
+            if min(size.width, size.height) == 402 {
+                #expect(catX + frame.width * 0.04 < canvas.minX)
             } else if size.height >= 834 {
                 #expect(catX > canvas.minX)
                 #expect(catX < canvas.minX + canvas.width * 0.16)
