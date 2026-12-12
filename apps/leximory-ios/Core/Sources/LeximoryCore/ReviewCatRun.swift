@@ -31,6 +31,18 @@ public struct ReviewCatRun: Sendable {
     public static let speed = 350.0
     public static let turnDuration = 0.2
     public static let landingDuration = 0.15
+    private static let frameDuration = 0.09
+    public static let firstContact = frameDuration
+    public static let strideDuration = 3 * frameDuration
+
+    /// Frame four is full extension. Ease the last bound down before the landing pose.
+    public func lift(at elapsed: Double) -> Double {
+        let time = elapsed - Self.turnDuration
+        guard time > Self.firstContact, time < travelDuration else { return 0 }
+        let phase = (time - Self.firstContact) / Self.strideDuration
+        let arc = (1 - cos(2 * .pi * phase)) / 2
+        return arc * min(1, time / Self.strideDuration, (travelDuration - time) / Self.frameDuration)
+    }
     public let start: CGPoint
     public let end: CGPoint
     public let angle: Double
@@ -91,8 +103,8 @@ public struct ReviewCatRun: Sendable {
         case .accelerating: frame = elapsed < 0.35 ? 0 : 1 + (Int(elapsed / 0.35) - 1) % 2
         case .decelerating:
             let step = Int(max(0, time - times[466]) / 0.35)
-            frame = step == 0 ? 3 + max(0, Int(times[466] / 0.09) - 1) % 3 : [5, 4, 3, 6][min(3, step - 1)]
-        default: frame = 3 + max(0, Int(time / 0.09) - 1) % 3
+            frame = step == 0 ? 3 + max(0, Int(times[466] / Self.frameDuration) - 1) % 3 : [5, 4, 3, 6][min(3, step - 1)]
+        default: frame = 3 + max(0, Int(time / Self.frameDuration) - 1) % 3
         }
         return Sample(position: point, angle: angle, facingLeft: facingLeft, frame: frame, phase: phase)
     }

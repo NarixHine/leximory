@@ -16,6 +16,12 @@ The built-in imagegen tool painted both Home and Review pairs and the dark loadi
 
 **Review.** The 4∶3 paintings are opaque. Grass continues through all four edges. Rotate the master clockwise for portrait, then center and aspect-fill it. The middle stays open for pills and moving cats. Keep the background stationary during scrolling and keyboard transitions.
 
+[ReviewMeadow](../../apps/leximory-ios/App/Review/ReviewMeadow.swift) samples nine feathered patches of clover and seed heads from each master. The patch centers, dimensions and stem pivots use a 720 × 540 reference frame. When replacing a painting, check that both appearances still share the same landmarks. The painting and patches rotate together before cropping. Reduce Motion keeps the original painting still. Opening an exercise also pauses the breeze and pollen.
+
+The cat passes beneath the six tall grass clusters, even when the painting rotates for portrait. The three low clover clusters overlap the fur only when the cat passes behind them. Their overlap fades through a 24 pt band around the root. Only the blades, seed heads and flowers within the nine patches participate. Their masks use the day painting’s pale highlights and saturated greens or the night painting’s silver highlights. Check both appearances after a palette change.
+
+The running cat uses the existing sprite sheet. Frame four marks full extension, when the cat rises and its shadow softens. Grass and seeds scatter at paw contact and settle after landing. Check a long diagonal run in each direction and a second tap during a run.
+
 **Loading.** The night lawn has a transparent perimeter. Check the cat at rest and in motion over black and elevated charcoal surfaces. The vocabulary check moves the cat farther toward the edges than the loading indicator does.
 
 ## Saved words widget studies

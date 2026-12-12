@@ -46,6 +46,17 @@ import Testing
         #expect(first.phase == .running)
         #expect((3...5).contains(first.frame))
     }
+    @Test func strideLiftMatchesExtensionAndReturnsToGround() {
+        let run = ReviewCatRun(from: .zero, to: CGPoint(x: 500, y: 0))
+        let contact = ReviewCatRun.turnDuration + ReviewCatRun.firstContact + ReviewCatRun.strideDuration * 2
+        let peak = contact + ReviewCatRun.strideDuration / 2
+        #expect(run.lift(at: 0.1) == 0)
+        #expect(run.lift(at: contact) < 0.001)
+        #expect(run.sample(at: peak).frame == 4)
+        #expect(run.lift(at: peak) > 0.999)
+        #expect(run.lift(at: run.duration - 0.1) == 0)
+        #expect(run.lift(at: run.duration) == 0)
+    }
     @Test func turnRunLandAndRestUseTheWebPoses() {
         let run = ReviewCatRun(from: CGPoint(x: 500, y: 200), to: CGPoint(x: 100, y: 200))
         let turn = run.sample(at: 0.1)

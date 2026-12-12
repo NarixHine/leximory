@@ -91,8 +91,8 @@ struct ReviewProgressRow: View {
             }
         }
         .foregroundStyle(ReviewStyle.mint)
-        .padding(.top, 4)
-        .frame(maxWidth: .infinity, minHeight: 44, alignment: .topLeading)
+        .padding(.vertical, 7.5)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(.rect)
     }
 }

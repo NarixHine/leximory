@@ -57,19 +57,70 @@ import LeximoryCore
     }
 }
 
+struct ReviewCatSprite: View {
+    let frame: UIImage
+    let lift: Double
+    let height: CGFloat
+    var angle = 0.0
+    var facingLeft = false
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let dark = scheme == .dark
+        let shadow = dark ? Color.black : Color(red: 0.12, green: 0.25, blue: 0.13)
+        let light = dark ? Color(red: 0.75, green: 0.86, blue: 1) : Color(red: 1, green: 0.94, blue: 0.72)
+        let sprite = Image(uiImage: frame).resizable().scaledToFit()
+        let width = height * ReviewCatRun.width / ReviewCatRun.height
+        let reflection: CGFloat = facingLeft ? -1 : 1
+        ZStack {
+            Ellipse()
+                .fill(shadow.opacity((dark ? 0.48 : 0.26) * (1 - 0.52 * lift)))
+                .frame(width: height * (0.79 + 0.15 * lift), height: height * 0.145)
+                .blur(radius: height * (0.046 + lift * 0.03))
+                .offset(x: height * 0.06, y: height * 0.27)
+            sprite
+                .overlay {
+                    LinearGradient(colors: [light.opacity(0.32), .clear, shadow.opacity(0.24)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing)
+                        .mask(sprite)
+                }
+                .colorMultiply(dark ? light : .white)
+                .shadow(color: shadow.opacity(0.28 - 0.17 * lift), radius: 1.6 + lift * 3, x: 1, y: 2 + lift * 3)
+                .offset(y: -height * 0.045 * lift)
+        }
+        .frame(width: width, height: height)
+        .rotationEffect(.degrees(angle))
+        .scaleEffect(x: reflection, y: 1)
+        .overlay {
+            let diameter = hypot(width, height)
+            ReviewMeadow.Foreground(pawOffset: height * 0.24 * cos(angle * .pi / 180))
+                .frame(width: diameter, height: diameter)
+                .mask {
+                    sprite.frame(width: width, height: height)
+                        .offset(y: -height * 0.045 * lift)
+                        .rotationEffect(.degrees(angle))
+                        .scaleEffect(x: reflection, y: 1)
+                }
+                .allowsHitTesting(false)
+        }
+    }
+}
+
 struct ReviewMovingCat: View {
     let driver: ReviewCatDriver
+    @Environment(\.colorScheme) private var scheme
+    private static let settlingTime = 0.34
+
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 60, paused: driver.journey == nil)) { timeline in
             let sample = driver.sample(at: timeline.date)
+            let journey = driver.journey
+            let elapsed = journey.map { timeline.date.timeIntervalSince($0.started) } ?? 0
             ZStack(alignment: .topLeading) {
-                if let journey = driver.journey { dust(journey, at: timeline.date) }
+                if let journey { clippings(journey.motion, elapsed: elapsed) }
                 if let frame = ReviewArtwork.whiteFrames[sample.frame] {
-                    Image(uiImage: frame).resizable().scaledToFit()
-                        .frame(width: ReviewCatRun.width, height: ReviewCatRun.height)
-                        .rotationEffect(.degrees(sample.angle))
-                        .scaleEffect(x: sample.facingLeft ? -1 : 1, y: 1)
-                        .shadow(color: .black.opacity(0.08), radius: 1, y: 1)
+                    ReviewCatSprite(frame: frame, lift: journey?.motion.lift(at: elapsed) ?? 0, height: ReviewCatRun.height,
+                                    angle: sample.angle, facingLeft: sample.facingLeft)
                         .position(sample.position)
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -79,43 +130,55 @@ struct ReviewMovingCat: View {
             $0.disablesAnimations = true
         }
         .allowsHitTesting(false).accessibilityHidden(true)
-            .task(id: driver.journey?.id) {
-                guard let journey = driver.journey else { return }
-                do { try await Task.sleep(for: .seconds(journey.motion.duration)) } catch { return }
-                driver.finish(journey.id)
-            }
+        .task(id: driver.journey?.id) {
+            guard let journey = driver.journey else { return }
+            let end = journey.motion.duration - ReviewCatRun.landingDuration + Self.settlingTime
+            do { try await Task.sleep(for: .seconds(end)) } catch { return }
+            driver.finish(journey.id)
+        }
     }
-    private func dust(_ journey: ReviewCatDriver.Journey, at date: Date) -> some View {
-        Canvas { context, _ in
-            let elapsed = date.timeIntervalSince(journey.started)
-            let last = Int(elapsed / 0.08)
-            let first = max(3, Int(max(0, elapsed - 0.4) / 0.08))
-            guard first <= last else { return }
-            context.addFilter(.blur(radius: 1))
-            let dx = journey.motion.end.x - journey.motion.start.x
-            let dy = journey.motion.end.y - journey.motion.start.y
-            for event in first...last {
-                let born = Double(event) * 0.08
-                let sample = journey.motion.sample(at: born)
-                guard sample.phase == .accelerating || sample.phase == .running else { continue }
-                let age = elapsed - born, life = 1 - age / 0.4
-                guard life > 0 else { continue }
-                let offsetX = -ReviewCatRun.width * 0.2, offsetY = ReviewCatRun.height * 0.3
-                let offset = CGPoint(x: offsetX, y: offsetY).applying(sample.spriteTransform)
-                let x = sample.position.x + offset.x
-                let y = sample.position.y + offset.y
-                for particle in 0..<8 {
-                    var rng = DustRandom(seed: UInt32(event * 8 + particle + 1))
-                    let direction = atan2(-dy, -dx) + (rng.next() - 0.5) * .pi / 4
-                    let speed = 60 * (0.5 + rng.next() * 0.5)
-                    let center = CGPoint(x: x + (rng.next() - 0.5) * 10 + cos(direction) * speed * age,
-                                         y: y + (rng.next() - 0.5) * 5 + (sin(direction) * speed - 20) * age)
-                    let radius = 7 * (0.6 + rng.next() * 0.8) * (0.3 + 0.7 * life) / 2
-                    let rect = CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)
-                    context.opacity = 0.5 * (0.6 + rng.next() * 0.4) * life
-                    context.fill(Path(ellipseIn: rect), with: .radialGradient(Gradient(colors: [Color(red: 0.7, green: 0.63, blue: 0.47), .clear]), center: center, startRadius: 0, endRadius: radius))
-                }
+
+    private func clippings(_ run: ReviewCatRun, elapsed: Double) -> some View {
+        let dark = scheme == .dark
+        return Canvas { context, _ in
+            let time = elapsed - ReviewCatRun.turnDuration
+            guard time >= min(run.travelDuration, ReviewCatRun.firstContact) else { return }
+            let stride = ReviewCatRun.strideDuration
+            let last = Int((time - ReviewCatRun.firstContact) / stride)
+            for event in max(0, last - 1)...last {
+                let born = ReviewCatRun.firstContact + Double(event) * stride
+                guard born < run.travelDuration - 0.10 else { continue }
+                scatter(in: context, sample: run.sample(at: ReviewCatRun.turnDuration + born),
+                        age: time - born, event: event, dark: dark)
             }
+            if time >= run.travelDuration {
+                scatter(in: context, sample: run.sample(at: run.duration - 0.01),
+                        age: time - run.travelDuration, event: Int(run.travelDuration / stride) + 20, dark: dark)
+            }
+        }
+    }
+
+    private func scatter(in context: GraphicsContext, sample: ReviewCatRun.Sample, age: Double, event: Int, dark: Bool) {
+        guard age >= 0, age < Self.settlingTime else { return }
+        let landing = sample.phase == .landing
+        let paw = CGPoint(x: landing ? 24 : -21, y: 24).applying(sample.spriteTransform)
+        let grass = dark ? Color(red: 0.45, green: 0.68, blue: 0.57) : Color(red: 0.37, green: 0.57, blue: 0.18)
+        let seed = dark ? Color(red: 0.79, green: 0.9, blue: 0.92) : Color(red: 1, green: 0.96, blue: 0.75)
+        var rng = DustRandom(seed: UInt32(event + 1) &* 2_654_435_761)
+        for index in 0..<6 {
+            let t = age / (Self.settlingTime * (0.7 + 0.3 * rng.next()))
+            let speed = (landing ? 0.55 : 1) * (12 + 22 * rng.next())
+            let x = (rng.next() - 0.5) * 14 + (landing && index.isMultiple(of: 2) ? 1 : -1) * speed * t
+            let y = (rng.next() - 0.5) * 12 * t - (22 + 36 * rng.next()) * t * (1 - t)
+            let flight = CGPoint(x: x, y: y).applying(sample.spriteTransform)
+            var particle = context
+            particle.translateBy(x: sample.position.x + paw.x + flight.x, y: sample.position.y + paw.y + flight.y)
+            particle.rotate(by: .radians(rng.next() * .pi + t * 5))
+            particle.opacity = max(0, 1 - t * t) * 0.78
+            let blade = index.isMultiple(of: 2)
+            let length: CGFloat = blade ? 5 : 2.4
+            particle.fill(Path(ellipseIn: CGRect(x: -length / 2, y: -0.85, width: length, height: 1.7)),
+                          with: .color(blade ? grass : seed))
         }
     }
     private struct DustRandom {

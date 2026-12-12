@@ -124,6 +124,7 @@ struct ReviewTimelineView: View {
                 ReviewFlowLayout(spacing: 14, rowSpacing: 0) {
                     ForEach(day.words) { word in wordButton(word, stage: stage) }
                 }
+                .padding(.top, 3.5)
                 if !day.isToday {
                     ForEach(selections) { selection in
                         let row = ReviewProgressRow(value: percentage(for: selection, in: day),
@@ -136,7 +137,7 @@ struct ReviewTimelineView: View {
                 }
             }
         }
-        .padding(.bottom, 15)
+        .padding(.bottom, 18)
         .background(alignment: .topLeading) {
             if day.id != days.last?.id {
                 LineOfDots()
@@ -156,7 +157,9 @@ struct ReviewTimelineView: View {
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 2)
-                .frame(minWidth: 44, minHeight: 44, alignment: .leading).contentShape(.rect)
+                // Half of the 15pt leading shared by every line in a day: word rows and review links alike.
+                .padding(.vertical, 7.5)
+                .frame(minWidth: 44, alignment: .leading).contentShape(.rect)
         }.buttonStyle(.plain).disabled(word.fields == nil).accessibilityIdentifier("review-word-" + word.id)
             .popover(isPresented: Binding(get: { selectedWord?.id == word.id }, set: { if !$0 { selectedWord = nil } })) {
                 if let fields = word.fields {

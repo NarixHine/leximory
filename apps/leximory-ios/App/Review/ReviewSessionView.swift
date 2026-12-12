@@ -4,11 +4,11 @@ import LeximoryCore
 struct ReviewSessionView: View {
     @Bindable var model: ReviewModel
     let onProgress: () -> Void
+    @State private var meadowFrame = CGRect.zero
     @State private var cat = ReviewCatDriver()
     @State private var taskPoints: [String: CGPoint] = [:]
     @State private var keyboardTop: CGFloat?
     @State private var loadStatusHeight: CGFloat = 0
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.scenePhase) private var scenePhase
@@ -16,6 +16,7 @@ struct ReviewSessionView: View {
     @Environment(\.browserResourceActive) private var resourceActive
 
     var body: some View {
+        let breeze = resourceActive && scenePhase == .active && !reduceMotion && model.exercise == nil
         GeometryReader { geometry in
             ZStack(alignment: .top) {
                 ScrollView {
@@ -40,17 +41,19 @@ struct ReviewSessionView: View {
                 withAnimation(reduceMotion ? nil : .timingCurve(0.22, 1, 0.36, 1, duration: max(0.3, duration))) { keyboardTop = top }
             })
         }.background {
-            GeometryReader { geometry in
-                if let artwork = ReviewArtwork.lawn(dark: colorScheme == .dark, vertical: geometry.size.height > geometry.size.width) {
-                    Image(uiImage: artwork).resizable().scaledToFill()
-                        .frame(width: geometry.size.width, height: geometry.size.height)
-                        .clipped().accessibilityHidden(true)
-                }
-            }.ignoresSafeArea().allowsHitTesting(false)
-        }.background(LeximoryPalette.paper).ignoresSafeArea(.keyboard, edges: .bottom).tint(.primary)
+            ReviewMeadow(animated: breeze)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("review-viewport")) } action: { meadowFrame = $0 }
+                .ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
+        }
+        .coordinateSpace(name: "review-viewport")
+        .environment(\.reviewField, ReviewMeadow.Field(frame: meadowFrame, animated: breeze))
+        .background(LeximoryPalette.paper).ignoresSafeArea(.keyboard, edges: .bottom).tint(.primary)
             .onChange(of: model.snapshot?.percentage) { onProgress() }
             .onChange(of: resourceActive) { _, active in
                 if !active { model.exercise = nil; cat.stop(); onProgress() }
+            }
+            .onChange(of: reduceMotion) { _, reduced in
+                if reduced, let journey = cat.journey { cat.finish(journey.id) }
             }
             .onChange(of: scenePhase) { _, phase in if phase != .active { cat.stop() } }
             .task(id: ReviewObservation(active: scenePhase == .active && resourceActive, attempt: model.loadAttempt)) {
@@ -97,7 +100,9 @@ struct ReviewSessionView: View {
                 }
                 if model.snapshot?.conversation != nil {
                     Button { open(.conversation, target: "conversation") } label: {
-                        if let frame = ReviewArtwork.blackFrames[0] { Image(uiImage: frame).resizable().scaledToFit().frame(width: 146, height: 80).contentShape(.rect) }
+                        if let frame = ReviewArtwork.blackFrames[0] {
+                            ReviewCatSprite(frame: frame, lift: 0, height: 80).contentShape(.rect)
+                        }
                     }.buttonStyle(.plain).modifier(LeximoryFadeIn()).reviewTaskID("conversation", onPosition: { taskPoints["conversation"] = $0 })
                         .accessibilityLabel(model.snapshot?.conversationUnlocked == true ? "每日练笔" : "每日练笔，完成六成翻译后解锁")
                         .accessibilityIdentifier("review-task-conversation")
@@ -160,22 +165,4 @@ private struct ReviewTranslationItem: Identifiable {
 @MainActor enum ReviewArtwork {
     static let whiteFrames = CatFrames.load("review-white-cat.webp")
     static let blackFrames = CatFrames.load("review-black-cat.webp")
-    private static let day = UIImage(named: "ReviewMeadowLight")
-    private static let night = UIImage(named: "ReviewMeadowDark")
-    private static let portrait = rotate(day)
-    private static let portraitNight = rotate(night)
-    static func lawn(dark: Bool, vertical: Bool) -> UIImage? {
-        vertical ? (dark ? portraitNight : portrait) : (dark ? night : day)
-    }
-    private static func rotate(_ image: UIImage?) -> UIImage? {
-        guard let image else { return nil }
-        let format = UIGraphicsImageRendererFormat()
-        format.opaque = true
-        format.scale = image.scale
-        return UIGraphicsImageRenderer(size: CGSize(width: image.size.height, height: image.size.width), format: format).image { context in
-            context.cgContext.translateBy(x: image.size.height, y: 0)
-            context.cgContext.rotate(by: .pi / 2)
-            image.draw(in: CGRect(origin: .zero, size: image.size))
-        }
-    }
 }
