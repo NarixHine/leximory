@@ -226,7 +226,8 @@ import SwiftUI
         #expect(service.used == 2)
         #expect(model.exhausted)
         #expect(model.canGenerate == false)
-        #expect(model.error == "本期词点额度已用完。")
+        #expect(model.error == nil)
+        #expect(model.unavailableReason == nil)
         #expect(document.outlineRoot?.child(at: 0)?.label == "Original")
     }
 

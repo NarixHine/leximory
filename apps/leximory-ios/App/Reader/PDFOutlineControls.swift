@@ -3,7 +3,6 @@ import SwiftUI
 struct PDFOutlineControls: View {
     let model: PDFOutlineModel?
     let readOnly: Bool
-    let account: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -23,11 +22,10 @@ struct PDFOutlineControls: View {
                     Text(error).foregroundStyle(.secondary)
                 } else if !model.busy, let reason = model.unavailableReason {
                     Text(reason).foregroundStyle(.secondary)
-                }
-                if model.exhausted {
-                    Button("查看额度与订阅", action: account)
-                        .frame(minHeight: 44).contentShape(Rectangle())
-                        .accessibilityHint("在设定中查看额度和订阅计划")
+                } else if !model.busy, model.exhausted {
+                    AllowanceExhaustedNotice(kind: .definitions, role: .subheadline) {
+                        Task { await model.refreshAllowance() }
+                    }
                 }
             } else {
                 Text("暂时无法生成目录。").foregroundStyle(.secondary)

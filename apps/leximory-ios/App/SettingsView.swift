@@ -602,10 +602,7 @@ private struct SettingsQuotaRow: View {
         guard allowance.limit > 0 else { return 0 }
         return min(max(1 - allowance.used / allowance.limit, 0), 1)
     }
-    private var reset: String? {
-        guard allowance.resetsIn > 0 else { return nil }
-        return allowance.resetsIn >= 86_400 ? "\((allowance.resetsIn - 1) / 86_400 + 1)天后重置" : "1天内重置"
-    }
+    private var reset: String? { allowance.resetDescription }
 
     var body: some View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))

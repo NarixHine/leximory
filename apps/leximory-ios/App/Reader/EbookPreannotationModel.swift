@@ -22,7 +22,8 @@ struct EbookAnnotationSelection: Identifiable {
     private var pages: [String: EbookAnnotationPage] = [:]
     private var failed = Set<String>()
     private var windowRevision = UUID()
-    private var quotaBlocked = false
+    /// The AI 注解 allowance ran out; preparation waits until the reader returns or the allowance renews.
+    private(set) var quotaExhausted = false
     private var loaded = Set<String>()
     private var windowOrigin: String?
     private var settled = false
@@ -59,7 +60,7 @@ struct EbookAnnotationSelection: Identifiable {
         let changed = enabled != self.enabled
         self.enabled = enabled; revision += 1
         guard changed else { return }
-        failed.removeAll(); quotaBlocked = false
+        failed.removeAll(); quotaExhausted = false
         resetDwell()
         if enabled { units = [] } else { cancelPreparations(); loading?.cancel() }
     }
@@ -92,7 +93,7 @@ struct EbookAnnotationSelection: Identifiable {
         let recovering = (!self.online && online) || (!self.active && active)
         self.online = online; self.active = active
         if !active || !online { cancelPreparations(); resetDwell(); return }
-        if recovering { failed.removeAll(); quotaBlocked = false }
+        if recovering { failed.removeAll(); quotaExhausted = false }
         start()
     }
     func stop() { active = false; cancelPreparations(); loading?.cancel(); resetDwell() }
@@ -105,7 +106,7 @@ struct EbookAnnotationSelection: Identifiable {
         for preparation in pending { preparation.task.cancel() }
     }
     private func start() {
-        guard enabled, active, online, !quotaBlocked else { return }
+        guard enabled, active, online, !quotaExhausted else { return }
         guard settled else {
             guard settling == nil, !units.isEmpty else { return }
             settling = Task {
@@ -149,7 +150,7 @@ struct EbookAnnotationSelection: Identifiable {
                         if Task.isCancelled { return }
                         let failure = MobileClient.cause(of: error) as? MobileFailure
                         if failure?.error.code == "quota_exceeded" {
-                            quotaBlocked = true; return
+                            quotaExhausted = true; return
                         }
                         if failure?.error.retryable != false, attempt < 2 {
                             do { try await Task.sleep(for: .seconds(attempt + 1)) } catch { return }

@@ -42,6 +42,8 @@ struct BrowserImportSheet: View {
     @State private var initialRuleFolderID: String?
     @State private var busy = false
     @State private var failure: ImportFailure?
+    /// Saving the full text annotates it; an empty AI 注解 allowance keeps the draft and says so beside the folder.
+    @State private var annotationQuotaExhausted = false
     @State private var upgradeMessage: String?
     @State private var extractionFailed: Bool
     @State private var extracting = false
@@ -149,6 +151,8 @@ struct BrowserImportSheet: View {
                 } footer: {
                     if let upgradeMessage {
                         EbookUpgradePrompt(message: upgradeMessage) { self.upgradeMessage = nil }
+                    } else if annotationQuotaExhausted {
+                        AllowanceExhaustedNotice(kind: .definitions) { annotationQuotaExhausted = false }
                     }
                 }
                 if file == nil && fullText {
@@ -282,7 +286,7 @@ struct BrowserImportSheet: View {
         guard valid, let folder, !busy else { return }
         if file != nil { ebookDraft.stop() }
         titleFocused = false
-        busy = true; failure = nil; upgradeMessage = nil
+        busy = true; failure = nil; upgradeMessage = nil; annotationQuotaExhausted = false
         defer { busy = false }
         if file == nil && fullText {
             do {
@@ -313,6 +317,10 @@ struct BrowserImportSheet: View {
             if let failure = MobileClient.cause(of: error) as? MobileFailure {
                 if failure.error.code == "ebook_subscription_required" {
                     upgradeMessage = failure.error.message
+                    return
+                }
+                if failure.error.code == "quota_exceeded", file == nil, fullText {
+                    annotationQuotaExhausted = true
                     return
                 }
                 self.failure = .save(message: failure.error.message, retryable: failure.error.retryable)

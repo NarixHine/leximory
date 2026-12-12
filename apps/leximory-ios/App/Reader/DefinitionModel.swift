@@ -63,6 +63,7 @@ enum DefinitionSource {
         var isStreaming: Bool { if case .streaming = self { true } else { false } }
     }
     private(set) var elaboration: ElaborationState = .idle
+    private(set) var elaborationQuotaExhausted = false
     @ObservationIgnored private var elaborationTask: Task<Void, Never>?
     private var elaborationRequestID = UUID().uuidString
     var completionID: String? { if case .ready(_, let id) = state { id } else { nil } }
@@ -71,6 +72,7 @@ enum DefinitionSource {
         guard elaborationTask == nil, isReady else { return nil }
         if case .ready = elaboration { return nil }
         let retained = elaboration.text
+        elaborationQuotaExhausted = false
         elaboration = .streaming(retained)
         let task = Task {
             defer { elaborationTask = nil }
@@ -96,6 +98,7 @@ enum DefinitionSource {
             } catch {
                 guard !Task.isCancelled else { return }
                 let cause = MobileClient.cause(of: error)
+                elaborationQuotaExhausted = (cause as? MobileFailure)?.error.code == "quota_exceeded"
                 elaboration = .failed((cause as? MobileFailure)?.error.message ?? (error as? DefinitionFailure)?.message
                     ?? "暂时未能获取更多信息。", preview: elaboration.text)
             }

@@ -265,19 +265,98 @@ private struct MembershipPrivacyView: View {
 struct EbookUpgradePrompt: View {
     let message: String
     let upgraded: () -> Void
-    @Environment(\.accountSession) private var session
-    @State private var showsPlans = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(message)
                 .interfaceFont(.footnote).foregroundStyle(.secondary)
                 .accessibilityAddTraits(.updatesFrequently)
-            if let session, case .signedIn(let account) = session.state, account.plan == "beginner" {
+            UpgradeButton(role: .footnote, upgraded: upgraded)
+        }
+    }
+}
+
+/// The two AI allowances, named as 设定 names them.
+enum AIAllowanceKind {
+    case definitions, audio
+
+    var title: String {
+        switch self {
+        case .definitions: "AI 注解"
+        case .audio: "AI 朗读"
+        }
+    }
+    func allowance(in settings: AccountSettings) -> Account.Allowance {
+        switch self {
+        case .definitions: settings.definitions
+        case .audio: settings.audio
+        }
+    }
+    /// What ran out and when it renews, as one sentence.
+    func exhaustedMessage(_ allowance: Account.Allowance?) -> String {
+        "本期 \(title)额度已用完" + (allowance?.resetDescription.map { "，\($0)" } ?? "") + "。"
+    }
+    /// The current allowance with a fresh reset time; nil when it cannot be read.
+    @MainActor func currentAllowance(session: AccountSession?) async -> Account.Allowance? {
+        guard let session, session.state.isSignedIn,
+              let settings = try? await session.client.accountSettings() else { return nil }
+        return allowance(in: settings)
+    }
+}
+
+extension Account.Allowance {
+    /// When the allowance renews, in whole days as 设定 shows it.
+    var resetDescription: String? {
+        guard resetsIn > 0 else { return nil }
+        return resetsIn >= 86_400 ? "\((resetsIn - 1) / 86_400 + 1)天后重置" : "1天内重置"
+    }
+}
+
+/// An AI allowance that stopped a request: what ran out, when it renews, and on the free plan
+/// the one inline 升级 action. Every surface that meets `quota_exceeded` uses this wording.
+struct AllowanceExhaustedNotice: View {
+    let kind: AIAllowanceKind
+    var role: InterfaceRole = .footnote
+    var upgraded: () -> Void = {}
+    @Environment(\.accountSession) private var session
+    @State private var allowance: Account.Allowance?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(kind.exhaustedMessage(allowance))
+                .interfaceFont(role).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.updatesFrequently)
+            UpgradeButton(role: role, upgraded: upgraded)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityIdentifier("allowance-exhausted-\(kind)")
+        .task { allowance = await kind.currentAllowance(session: session) }
+    }
+}
+
+/// One 升级 action for a free account. It opens the membership sheet and reports an upgrade
+/// when the sheet closes. The container stays in place so the sheet survives the plan change.
+struct UpgradeButton: View {
+    var role: InterfaceRole = .footnote
+    let upgraded: () -> Void
+    @Environment(\.accountSession) private var session
+    @State private var showsPlans = false
+
+    private var freePlan: Bool {
+        if let session, case .signedIn(let account) = session.state { return account.plan == "beginner" }
+        return false
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if freePlan {
                 Button("升级") { showsPlans = true }
-                    .interfaceFont(.footnote, semibold: true)
+                    .interfaceFont(role, semibold: true)
                     .frame(minHeight: 44)
                     .buttonStyle(.borderless)
+                    .accessibilityHint("查看会员方案")
+                    .accessibilityIdentifier("upgrade-plan")
             }
         }
         .sheet(isPresented: $showsPlans, onDismiss: {
@@ -285,12 +364,12 @@ struct EbookUpgradePrompt: View {
                 upgraded()
             }
         }) {
-            if let session { EbookMembershipSheet(session: session) }
+            if let session { MembershipSheet(session: session) }
         }
     }
 }
 
-private struct EbookMembershipSheet: View {
+private struct MembershipSheet: View {
     let session: AccountSession
     @Environment(\.dismiss) private var dismiss
     @State private var settings: AccountSettings?

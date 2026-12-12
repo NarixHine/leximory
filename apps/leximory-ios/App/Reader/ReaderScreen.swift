@@ -387,10 +387,16 @@ struct DefinitionView: View {
                             .frame(maxWidth: .infinity, minHeight: topTrayHeight != nil ? 32 : 24)
                     } else if client == nil && guest == nil { Text("示例模式暂不支持生成语境释义。").foregroundStyle(LeximoryPalette.muted) }
                 case .failed(let message, _):
-                    Text(message).foregroundStyle(LeximoryPalette.muted)
-                    if guest != nil && model.quotaExhausted {
+                    if model.quotaExhausted, let guest {
+                        Text("免费体验的 \(guest.allowance?.limit ?? 20) 次猫忆查已用完。")
+                            .interfaceFont(.subheadline).foregroundStyle(.secondary)
                         Button("登录后继续查词") { account?.entry = AccountEntryContext(purpose: .service) }
-                    } else if client != nil || guest != nil { Button("重试", systemImage: "arrow.clockwise") { lookupAttempt += 1 } }
+                    } else if model.quotaExhausted {
+                        AllowanceExhaustedNotice(kind: .definitions, role: .subheadline) { lookupAttempt += 1 }
+                    } else {
+                        Text(message).foregroundStyle(LeximoryPalette.muted)
+                        if client != nil || guest != nil { Button("重试", systemImage: "arrow.clockwise") { lookupAttempt += 1 } }
+                    }
                 }
             }
         }.padding(item.isDynamic ? 20 : 24)
@@ -580,10 +586,20 @@ struct DefinitionView: View {
                         .foregroundStyle(LeximoryPalette.ink)
                 }
                 if case .failed(let message, _) = model.elaboration {
-                    Text(message).interfaceFont(.footnote).foregroundStyle(.secondary)
-                    Button("重试", systemImage: "arrow.clockwise") {
-                        if let client { model.elaborate(client: client, source: item.source) }
-                    }.interfaceFont(size: 14, relativeTo: .subheadline).disabled(sync?.online == false)
+                    if model.elaborationQuotaExhausted, let guest {
+                        Text("免费体验的 \(guest.allowance?.limit ?? 20) 次猫忆查已用完。").interfaceFont(.footnote).foregroundStyle(.secondary)
+                        Button("登录后继续查词") { account?.entry = AccountEntryContext(purpose: .service) }
+                            .interfaceFont(size: 14, relativeTo: .subheadline)
+                    } else if model.elaborationQuotaExhausted {
+                        AllowanceExhaustedNotice(kind: .definitions) {
+                            if let client { model.elaborate(client: client, source: item.source) }
+                        }
+                    } else {
+                        Text(message).interfaceFont(.footnote).foregroundStyle(.secondary)
+                        Button("重试", systemImage: "arrow.clockwise") {
+                            if let client { model.elaborate(client: client, source: item.source) }
+                        }.interfaceFont(size: 14, relativeTo: .subheadline).disabled(sync?.online == false)
+                    }
                 }
             }
             .padding(.top, 4)

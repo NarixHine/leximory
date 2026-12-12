@@ -12,6 +12,7 @@ import LeximoryCore
         case generating(Request)
         case ready(String)
         case failed(String)
+        case quotaExhausted
     }
 
     private(set) var state: State = .idle
@@ -32,6 +33,7 @@ import LeximoryCore
         if case .failed(let message) = state { return message }
         return nil
     }
+    var quotaExhausted: Bool { if case .quotaExhausted = state { true } else { false } }
 
     func update(document: ReadingDocument?, audioID: String?, canGenerate: Bool,
                 awaitsAnnotations: Bool = false, annotationRefresh: Bool = false) {
@@ -60,7 +62,7 @@ import LeximoryCore
         case .failure(let error):
             if let confirmedAudioID { state = .ready(confirmedAudioID) }
             else if let failure = MobileClient.cause(of: error) as? MobileFailure {
-                state = .failed(failure.error.code == "quota_exceeded" ? "本期 AI 朗读额度不足。" : failure.error.message)
+                state = failure.error.code == "quota_exceeded" ? .quotaExhausted : .failed(failure.error.message)
             } else {
                 state = .failed("全文录音暂未生成，请重试。")
             }
@@ -105,7 +107,9 @@ struct ArticleAudioButton: View {
                 .buttonStyle(ArticleAudioActionStyle())
                 .disabled(generating || !online)
                 .accessibilityIdentifier(audioID == nil ? "generate-article-audio" : "play-article-audio")
-                if let failure = model.failure {
+                if model.quotaExhausted {
+                    AllowanceExhaustedNotice(kind: .audio) { model.start() }
+                } else if let failure = model.failure {
                     Text(failure).interfaceFont(.footnote).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }

@@ -151,8 +151,10 @@ struct EbookScreen: View {
     @State private var scrubPosition: Double?
     @State private var actionsWidth: CGFloat = 0
     @State private var pageLabelWidth: CGFloat = 0
-    @State private var opensAccountAfterContents = false
     @Environment(\.accountSession) private var accountSession
+    /// Said once per open book when preannotation stops for the allowance, never as an error.
+    @State private var preannotationPause: String?
+    @State private var preannotationPauseShown = false
     @AppStorage("ebook.appearance") private var appearance = EbookAppearance.paper
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
@@ -266,6 +268,29 @@ struct EbookScreen: View {
             }
         }
         .sensoryFeedback(.error, trigger: reader.bookmarkNotice)
+        .overlay(alignment: .top) {
+            if let preannotationPause, reader.bookmarkNotice == nil {
+                Text(preannotationPause)
+                    .interfaceFont(.callout).multilineTextAlignment(.center)
+                    .padding(.horizontal, 20).padding(.vertical, 12)
+                    .background(.regularMaterial, in: Capsule())
+                    .padding(.top, 60).padding(.horizontal, 20)
+                    .allowsHitTesting(false)
+                    .accessibilityIdentifier("ebook-preannotation-paused")
+            }
+        }
+        .onChange(of: reader.preannotations?.quotaExhausted == true) { _, exhausted in
+            guard exhausted, !preannotationPauseShown else { return }
+            preannotationPauseShown = true
+            Task {
+                let allowance = await AIAllowanceKind.definitions.currentAllowance(session: accountSession)
+                let message = AIAllowanceKind.definitions.exhaustedMessage(allowance) + "预注释已暂停。"
+                preannotationPause = message
+                UIAccessibility.post(notification: .announcement, argument: message)
+                try? await Task.sleep(for: .seconds(5))
+                preannotationPause = nil
+            }
+        }
         .background {
             AnnotationPopover(item: Binding(get: { definition?.isDynamic == false ? definition : nil }, set: {
                 if $0 == nil, reader.annotationSelection?.id == definition?.requestID { reader.annotationSelection = nil }
@@ -414,10 +439,7 @@ struct EbookScreen: View {
         NavigationStack {
             VStack(spacing: 0) {
                 if format == "pdf" {
-                    PDFOutlineControls(model: reader.pdfOutline, readOnly: reader.readOnly) {
-                        opensAccountAfterContents = true
-                        tray = nil
-                    }
+                    PDFOutlineControls(model: reader.pdfOutline, readOnly: reader.readOnly)
                     .padding(.horizontal, 20)
                     .padding(.vertical, 8)
                 }
@@ -433,12 +455,6 @@ struct EbookScreen: View {
             }
             .background(LeximoryPalette.paper)
             .navigationTitle("目录").navigationBarTitleDisplayMode(.inline)
-        }
-        // Account is a sheet of its own; open it once the contents have finished closing.
-        .onDisappear {
-            guard opensAccountAfterContents else { return }
-            opensAccountAfterContents = false
-            accountSession?.settingsPresented = true
         }
         .frame(minWidth: sizeClass == .regular ? 360 : nil, idealHeight: min(540, CGFloat(reader.chapters.count) * 48 + (format == "pdf" ? 164 : 100)))
         .presentationCompactAdaptation(.sheet).presentationDetents([.medium, .large])

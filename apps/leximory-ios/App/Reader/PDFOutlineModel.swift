@@ -56,9 +56,6 @@ import LeximoryCore
         if document?.isLocked != false || document?.allowsDocumentChanges != true { return "这份 PDF 不允许修改目录。" }
         if document?.isEncrypted == true { return "加密 PDF 暂不支持生成目录。" }
         if (document?.pageCount ?? 0) > 40 { return "暂不支持为超过 40 页的 PDF 生成目录" }
-        if quotaBlocked { return "本期词点额度已用完。" }
-        guard let allowance else { return nil }
-        if allowance.limit - allowance.used < 1 { return "本期词点额度已用完。" }
         return nil
     }
     var exhausted: Bool { quotaBlocked || (allowance.map { $0.limit - $0.used < 1 } ?? false) }
@@ -142,7 +139,7 @@ import LeximoryCore
                 case "quota_exceeded":
                     quotaBlocked = true
                     pending = nil
-                    await refreshAllowance(); self.error = "本期词点额度已用完。"
+                    await refreshAllowance()
                 case "inaccessible", "unauthenticated", "stale_revision":
                     writable = false; self.error = "这份 PDF 已更新或暂不可修改，请重新打开。"
                 default: self.error = pending == nil ? "目录未能生成，请再试一次。" : "目录未能保存，请再试一次。"

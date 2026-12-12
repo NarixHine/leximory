@@ -59,7 +59,7 @@ struct ScreenAnnotationIntent: AppIntent, ProgressReportingIntent {
             if AccountSession.requiresSignIn(cause) || service?.error.code == "unauthenticated" {
                 throw Failure.signIn
             }
-            if service?.error.code == "quota_exceeded" { throw Failure.quota }
+            if service?.error.code == "quota_exceeded" { throw Failure.quota(try? await client.account()) }
             if service?.error.code == "language_unresolved" { throw Failure.language }
             if let connection = cause as? URLError,
                [.notConnectedToInternet, .networkConnectionLost].contains(connection.code) {
@@ -101,7 +101,7 @@ struct ScreenAnnotationIntent: AppIntent, ProgressReportingIntent {
     }
 
     private enum Failure: LocalizedError {
-        case signIn, invalidScreenshot, noSelection, language, quota, connection, unavailable
+        case signIn, invalidScreenshot, noSelection, language, quota(Account?), connection, unavailable
 
         var errorDescription: String? {
             switch self {
@@ -109,7 +109,9 @@ struct ScreenAnnotationIntent: AppIntent, ProgressReportingIntent {
             case .invalidScreenshot: "这次没能获取截图。请回到要查询的页面，再运行一次。"
             case .noSelection: "请选中要查询的词句，再运行一次快捷指令。"
             case .language: "这次没能识别所选文字的语言。请多选几个字后再试。"
-            case .quota: "本月的注释额度已用完。你可以在 Leximory 的「账号」中查看额度。"
+            case .quota(let account):
+                AIAllowanceKind.definitions.exhaustedMessage(account?.definitions)
+                    + (account?.plan == "beginner" ? "你可以在 Leximory 的「设定」中升级。" : "")
             case .connection: "连接中断，请检查网络后再试。"
             case .unavailable: "猫忆查暂时无法使用，请稍后再试。"
             }
