@@ -95,7 +95,8 @@ import PDFKit
         #expect(harness.reader.selection == nil)
         #expect(harness.markCount == 1)
         harness.scribble.endLookup()
-        try await Task.sleep(for: .milliseconds(400))
+        // The mark fades out; under load that can run past its nominal duration.
+        for _ in 0..<40 where harness.markCount != 0 { try await Task.sleep(for: .milliseconds(50)) }
         #expect(harness.markCount == 0)
     }
 
@@ -150,6 +151,7 @@ import PDFKit
         }
         #expect(!harness.pdf.subviews.contains { $0 is ScribbleTraceView })
     }
+
 
     @Test func pencilScrollsWhereverItTraces() throws {
         let harness = try harness()

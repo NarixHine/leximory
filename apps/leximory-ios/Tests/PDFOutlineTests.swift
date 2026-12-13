@@ -6,6 +6,22 @@ import SwiftUI
 @testable import Leximory
 
 @MainActor struct PDFOutlineTests {
+    @Test func highlightsShowTheirOutlineSection() {
+        let reader = EbookReaderState(); reader.format = "pdf"
+        reader.chapters = [EbookChapter(title: "Part one", location: "1"),
+                           EbookChapter(title: "The river", location: "3", depth: 1),
+                           EbookChapter(title: "The garden", location: "8", depth: 1)]
+        let saved = EbookBookmark(id: 1, quote: "Calm water", chapter: "5", location: "5")
+        #expect(reader.highlightHeading(saved) == "The river")
+        #expect(reader.highlightHeading(EbookBookmark(id: 2, quote: "Roses", chapter: "8", location: "8")) == "The garden")
+        #expect(reader.beginBookmark(EbookSelection(quote: "Stones", context: "Stones", offset: 0, location: "4", rect: .zero)).chapter == "The river")
+
+        reader.chapters = (1...9).map { EbookChapter(title: "\($0)", location: "\($0)") }
+        #expect(reader.highlightHeading(saved) == nil)
+        #expect(reader.highlightHeading(EbookBookmark(id: 3, quote: "Moss", chapter: "xii", location: "7")) == nil)
+        #expect(reader.highlightHeading(EbookBookmark(id: 4, quote: "Roses", chapter: "The garden", location: "8")) == "The garden")
+    }
+
     private static func fixture(outline: Bool = true, title: String = "Original") -> Data {
         let first = "BT /F1 18 Tf 20 540 Td (Chapter one. A river.) Tj ET"
         let second = "BT /F1 18 Tf 20 540 Td (Chapter two. The garden.) Tj ET"

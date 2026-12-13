@@ -252,6 +252,28 @@ import LeximoryCore
         #expect(!titles.contains(ReadingSelectionMenu.lookupTitle))
     }
 
+
+    @Test func nativeSelectionOutranksTheTrace() async throws {
+        try #require(ScribbleLookupPreference.isSupported, "Apple Pencil pairs only with iPad.")
+        let harness = try await harness()
+        defer { harness.close(); UserDefaults.standard.removeObject(forKey: ScribbleLookupPreference.key) }
+        let scribble = harness.scribble
+        let recognizers = harness.view.gestureRecognizers ?? []
+        func kind(_ name: String) throws -> UIGestureRecognizer {
+            try #require(recognizers.first { String(describing: type(of: $0)).contains(name) }, "\(name)")
+        }
+        // The loupe, drag-to-select and the selection's handles take the stroke from the trace.
+        #expect(scribble.yields(to: try kind("Loupe")))
+        #expect(scribble.yields(to: try kind("TextRefinementPan")))
+        #expect(scribble.yields(to: try kind("TextRangeAdjustment")))
+        // Scrolling waits on the trace instead, and touch-down highlights are no selection.
+        #expect(!scribble.yields(to: harness.view.panGestureRecognizer))
+        #expect(!scribble.yields(to: try kind("AnnotationTap")))
+        let highlight = UILongPressGestureRecognizer(); highlight.minimumPressDuration = 0
+        #expect(!scribble.yields(to: highlight))
+        #expect(!scribble.yields(to: scribble.recognizer))
+    }
+
     @Test func thePencilScrollsAndTraces() async throws {
         try #require(ScribbleLookupPreference.isSupported, "Apple Pencil pairs only with iPad.")
         let harness = try await harness()
@@ -324,6 +346,29 @@ import LeximoryCore
         }
         return null;
         """
+
+    @Test func aWebpagesOwnSelectionOutranksTheTrace() async throws {
+        try #require(ScribbleLookupPreference.isSupported, "Apple Pencil pairs only with iPad.")
+        let configuration = WKWebViewConfiguration(); configuration.websiteDataStore = .nonPersistent()
+        let web = BrowserWebView(frame: CGRect(x: 0, y: 0, width: 820, height: 1000), configuration: configuration)
+        let navigation = Navigation(); web.navigationDelegate = navigation
+        let scribble = WebScribbleLookup.webpage(web)
+        web.scribble = scribble
+        let host = try WebViewTestHost(web)
+        defer { scribble.tearDown(); host.close() }
+        web.loadHTMLString("<p>The quiet river winds.</p>", baseURL: URL(string: "https://example.com/notes"))
+        try await WebViewTestHost.waitUntil { navigation.finished }
+        func all(_ view: UIView) -> [UIGestureRecognizer] { (view.gestureRecognizers ?? []) + view.subviews.flatMap(all) }
+        let recognizers = all(web)
+        func kind(_ name: String) throws -> UIGestureRecognizer {
+            try #require(recognizers.first { String(describing: type(of: $0)) == name }, "\(name)")
+        }
+        #expect(scribble.yields(to: try kind("UIVariableDelayLoupeGesture")))
+        #expect(scribble.yields(to: try kind("UITextRefinementPanGestureRecognizer")))
+        // WebKit tracks every touch for the page's scripts; that is no selection.
+        #expect(!scribble.yields(to: try kind("WKTouchEventsGestureRecognizer")))
+        #expect(!scribble.yields(to: web.scrollView.panGestureRecognizer))
+    }
 
     @Test(arguments: [false, true])
     func circlingWordsOnAWebpageLooksThemUp(scrolled: Bool) async throws {

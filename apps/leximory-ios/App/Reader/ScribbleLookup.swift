@@ -284,7 +284,8 @@ enum ScribbleGeometry {
 /// Follows one Apple Pencil stroke while its intent is read. It begins once the stroke reads as a
 /// trace, and fails once it reads as moving the page, leaving the touch to the surface's scrolling or
 /// page turning, which waits on it. A tap stays a tap, and holding the Pencil still leaves the touch
-/// to the surface's own text selection.
+/// to the surface's own text selection. Whenever native selection claims the stroke, before or
+/// after it reads as a trace, the trace gives way to it.
 final class PencilTraceGestureRecognizer: UIGestureRecognizer {
     static let holdLimit: TimeInterval = 0.45
     private(set) var points: [CGPoint] = []
@@ -295,9 +296,12 @@ final class PencilTraceGestureRecognizer: UIGestureRecognizer {
     var touchedDown: (() -> Void)?
     /// The stroke turned out to move the page, or to be a tap or a hold.
     var steppedAside: (() -> Void)?
+    /// Gestures that win the stroke whenever they claim it, such as native text selection.
+    var yields: ((UIGestureRecognizer) -> Bool)?
     private(set) var reading = PencilIntent()
     private var touch: UITouch?
     private var startTime: TimeInterval = 0
+    private var holdCheck: DispatchWorkItem?
 
     override init(target: Any?, action: Selector?) {
         super.init(target: target, action: action)
@@ -317,10 +321,18 @@ final class PencilTraceGestureRecognizer: UIGestureRecognizer {
         reading = intent?(first) ?? PencilIntent()
         reading.add(first.preciseLocation(in: nil), at: first.timestamp)
         touchedDown?()
+        // A Pencil held perfectly still sends no further samples; the hold is noticed all the same.
+        let check = DispatchWorkItem { [weak self] in
+            guard let self, self.touch === first, self.state == .possible else { return }
+            if self.claimedElsewhere(first) || self.reading.isStill { self.stepAside() }
+        }
+        holdCheck = check
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.holdLimit, execute: check)
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
         guard let touch, touches.contains(touch) else { return }
+        if claimedElsewhere(touch) { giveWay(); return }
         for sample in event.coalescedTouches(for: touch) ?? [touch] {
             append(sample.preciseLocation(in: view))
             if state == .possible { reading.add(sample.preciseLocation(in: nil), at: sample.timestamp) }
@@ -338,6 +350,7 @@ final class PencilTraceGestureRecognizer: UIGestureRecognizer {
         guard let touch, touches.contains(touch) else { return }
         append(touch.preciseLocation(in: view))
         predicted = []
+        if claimedElsewhere(touch) { giveWay(); return }
         guard state == .possible else { state = .ended; return }
         // Lifted before the stroke said enough: short traces still look their words up.
         reading.add(touch.preciseLocation(in: nil), at: touch.timestamp)
@@ -351,6 +364,7 @@ final class PencilTraceGestureRecognizer: UIGestureRecognizer {
 
     override func reset() {
         super.reset()
+        holdCheck?.cancel(); holdCheck = nil
         touch = nil
         points = []
         predicted = []
@@ -363,6 +377,18 @@ final class PencilTraceGestureRecognizer: UIGestureRecognizer {
     private func stepAside() {
         state = .failed
         steppedAside?()
+    }
+
+    /// Whether a gesture this stroke yields to has begun with it.
+    private func claimedElsewhere(_ touch: UITouch) -> Bool {
+        guard let yields else { return false }
+        return (touch.gestureRecognizers ?? []).contains { other in
+            other !== self && (other.state == .began || other.state == .changed) && yields(other)
+        }
+    }
+
+    private func giveWay() {
+        if state == .possible { stepAside() } else { state = .cancelled }
     }
 
     private func append(_ point: CGPoint) {
@@ -442,6 +468,7 @@ final class PencilTraceGestureRecognizer: UIGestureRecognizer {
         }
         recognizer.touchedDown = { [weak self] in self?.traceMayBegin() }
         recognizer.steppedAside = { [weak self] in self?.traceWontBegin() }
+        recognizer.yields = { [weak self] other in self?.yields(to: other) ?? false }
         host.addGestureRecognizer(recognizer)
         approach.recognizer.delegate = self
         host.addGestureRecognizer(approach.recognizer)
@@ -497,6 +524,17 @@ final class PencilTraceGestureRecognizer: UIGestureRecognizer {
     }
 
     var isTracing: Bool { trace != nil || awaiting != nil }
+
+    /// Native text selection outranks tracing: its loupe, drag-to-select and handles, and the long
+    /// presses that open menus or lift a drag. Instant presses that only highlight on touch-down,
+    /// and the gestures that move the page, are not selection.
+    func yields(to other: UIGestureRecognizer) -> Bool {
+        guard other !== recognizer, other !== approach.recognizer,
+              !navigationRecognizers().contains(where: { $0 === other }) else { return false }
+        if let press = other as? UILongPressGestureRecognizer { return press.minimumPressDuration >= 0.1 }
+        let kind = String(describing: type(of: other))
+        return kind.contains("TextRefinement") || kind.contains("TextRangeAdjustment")
+    }
 
     // MARK: Gesture delegate
 

@@ -380,6 +380,44 @@ function highlightBookmarks() {
 }
 const retryHighlights = () => { highlightBookmarks(); requestAnimationFrame(highlightBookmarks); setTimeout(highlightBookmarks,100); setTimeout(highlightBookmarks,500); };
 window.readerBookmarks = quotes => { bookmarkQuotes=quotes;retryHighlights(); };
+// Reading order of saved highlights, each with the text since the previous one, for the
+// highlight overview to join highlights from one sentence. Sections are loaded apart from
+// the rendered pages, so chapters not on screen are placed too. Paragraphs are separated
+// by blank lines. The gap is null across chapters, for overlaps and beyond 1200 characters.
+window.readerHighlightOrder = async entries => {
+  const placed = [];
+  for (const entry of entries) {
+    if (!entry.location?.startsWith('epubcfi(')) continue;
+    try {
+      const section = book.spine.get(entry.location);
+      if (!section) continue;
+      await section.load(book.load.bind(book));
+      const range = new ePub.CFI(entry.location).toRange(section.document, bookmarkIgnoreClass);
+      if (range) placed.push({id: entry.id, location: entry.location, section, range});
+    } catch (_) {}
+  }
+  const cfi = new ePub.CFI();
+  placed.sort((a, b) => a.section.index - b.section.index || cfi.compare(a.location, b.location));
+  const blockOf = node => elementFor(node)?.closest(contextBlock) || null;
+  const gap = (previous, entry) => {
+    if (previous?.section !== entry.section) return null;
+    const between = entry.section.document.createRange();
+    between.setStart(previous.range.endContainer, previous.range.endOffset);
+    if (between.comparePoint(entry.range.startContainer, entry.range.startOffset) < 0) return null;
+    between.setEnd(entry.range.startContainer, entry.range.startOffset);
+    let text = '', block = blockOf(previous.range.endContainer);
+    for (const part of selectionTextRanges(between)) {
+      const next = blockOf(part.startContainer);
+      if (next !== block) text += '\n\n';
+      block = next; text += part.toString();
+      if (text.length > 1200) return null;
+    }
+    return blockOf(entry.range.startContainer) === block ? text : text + '\n\n';
+  };
+  return placed.map((entry, index) => {
+    try { return {id: entry.id, gap: gap(placed[index - 1], entry)}; } catch (_) { return {id: entry.id, gap: null}; }
+  });
+};
 window.readerClearSelection = () => {
   for (const contents of rendition.getContents()) contents.window.getSelection()?.removeAllRanges();
 };

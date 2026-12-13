@@ -509,7 +509,7 @@ final class ReaderUITests: XCTestCase {
         capture(app, name: "PDF one-tap highlighter")
     }
 
-    @MainActor func testPDFHighlightShowsChapterWithoutPageAndNavigates() {
+    @MainActor func testPDFHighlightShowsChapterAndPageAndNavigates() {
         let app = XCUIApplication()
         defer { app.terminate(); app.launchArguments = []; app.launch() }
         app.launchArguments = ["--fixtures", "--ebook-fixtures", "--ebook-bookmark-fixtures"]
@@ -522,7 +522,8 @@ final class ReaderUITests: XCTestCase {
         app.buttons["ebook-bookmarks"].tap()
         let bookmark = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "The final page", "The final PDF page")).firstMatch
         XCTAssertTrue(bookmark.waitForExistence(timeout: 5), app.debugDescription)
-        XCTAssertFalse(bookmark.label.contains("第2页"))
+        XCTAssertTrue(bookmark.label.contains("第2页"))
+        XCTAssertTrue(app.staticTexts["P2"].exists)
         capture(app, name: "PDF highlight with chapter name")
         bookmark.tap()
         let position = app.staticTexts["ebook-page-position"]

@@ -50,6 +50,8 @@ struct EbookBookmarkColorRequest: Equatable {
     /// Where on the page the PDF last came to rest.
     var pdfReadingSpot: PDFReadingSpot?
     var bookmarks: [EbookBookmark] = []
+    /// Reported by the renderer for the highlight overview.
+    var highlightOrder: [EbookHighlightOrderEntry] = []
     var location: String?
     var chapter: String?
     var chapterPage = 1
@@ -103,11 +105,38 @@ struct EbookBookmarkColorRequest: Equatable {
     var atStart = true
     var atEnd = false
     func beginBookmark(_ selection: EbookSelection, color: EbookHighlightColor = .sage) -> EbookBookmark {
-        let bookmark = EbookBookmark(id: -Int.random(in: 1...Int.max), quote: selection.quote, chapter: chapter, location: selection.location ?? location, color: color)
+        let location = selection.location ?? location
+        // A footnote reference the selection reached is not part of the excerpt.
+        let bookmark = EbookBookmark(id: -Int.random(in: 1...Int.max), quote: HighlightFootnotes.trimmingTrailingMarker(selection.quote),
+                                     chapter: format == "pdf" ? pdfSection(forPage: location) ?? chapter : chapter,
+                                     location: location, color: color)
         bookmarks.append(bookmark)
         bookmarkConfirmation = UUID()
         self.selection = nil; menuSelection = nil
         return bookmark
+    }
+    /// The outline section a PDF page falls in: the last entry starting on or before it.
+    /// A PDF without an outline lists its pages as chapters, so it has no sections.
+    func pdfSection(forPage location: String?) -> String? {
+        guard format == "pdf", let page = location.flatMap({ Int($0) }),
+              chapters.contains(where: { $0.title != $0.location }) else { return nil }
+        return chapters.enumerated()
+            .compactMap { index, chapter -> (start: Int, index: Int, title: String)? in
+                let title = chapter.title.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard let start = Int(chapter.location), start <= page, !title.isEmpty else { return nil }
+                return (start, index, title)
+            }
+            .max { ($0.start, $0.index) < ($1.start, $1.index) }?.title
+    }
+    /// The heading shown beside a highlight. A PDF highlight's section comes from the
+    /// outline when there is one. Highlights saved before sections were recorded carry a
+    /// page label instead, which the page marker already shows, so it is left out.
+    func highlightHeading(_ bookmark: EbookBookmark) -> String? {
+        guard format == "pdf" else { return bookmark.chapter }
+        if let section = pdfSection(forPage: bookmark.location) { return section }
+        guard let saved = bookmark.chapter?.trimmingCharacters(in: .whitespacesAndNewlines), saved != bookmark.location,
+              saved.wholeMatch(of: #/\d+|[ivxlcdm]+/#.ignoresCase()) == nil else { return nil }
+        return saved
     }
     func gutterSide(at point: CGPoint) -> Bool? {
         guard let pageBounds, point.y >= pageBounds.minY, point.y <= pageBounds.maxY else { return nil }
@@ -464,14 +493,15 @@ struct EbookScreen: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(spacing: 0) {
-                    ForEach(reader.bookmarks.enumerated(), id: \.element.id) { index, bookmark in
+                    ForEach(reader.highlightGroups(language: language).enumerated(), id: \.element.id) { index, group in
                         if index > 0 { Divider() }
                         Button {
-                            if let location = bookmark.location { reader.navigate("display", value: location); tray = nil }
+                            if let location = group.lead.location { reader.navigate("display", value: location); tray = nil }
                         } label: {
-                            EbookHighlightRow(bookmark: bookmark, number: index + 1, language: language, isPDF: format == "pdf")
+                            EbookHighlightRow(group: group, heading: reader.highlightHeading(group.lead), number: index + 1,
+                                              language: language, isPDF: format == "pdf")
                         }.buttonStyle(.plain)
-                            .disabled(bookmark.location?.isEmpty != false)
+                            .disabled(group.lead.location?.isEmpty != false)
                     }
                 }.padding(.horizontal, 20)
             }.background(LeximoryPalette.paper)
@@ -634,7 +664,7 @@ struct EbookScreen: View {
     private func load() async {
         reader.preannotations?.stop(); reader.preannotations = nil
         notes?.deactivate(); notes = nil; reader.drawingEnabled = false
-        reader.pdfOutline = nil
+        reader.pdfOutline = nil; reader.highlightOrder = []
         positionSaver?.flush()
         reader.positionSaver = nil; reader.location = nil; reader.resumeLocation = nil
         reader.pdfOpeningSpot = nil; reader.pdfReadingSpot = nil
@@ -806,17 +836,20 @@ struct EbookScreen: View {
 }
 
 private struct EbookHighlightRow: View {
-    let bookmark: EbookBookmark
+    let group: EbookHighlightGroup
+    let heading: String?
     let number: Int
     let language: String
     let isPDF: Bool
     @Environment(\.accessibilityDifferentiateWithoutColor) private var showColorName
     var body: some View {
-        let quote = isPDF ? PDFHighlightExcerpt.reflow(bookmark.quote, language: language) : bookmark.quote
-        let chapter = bookmark.chapter?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let bookmark = group.lead, quote = group.passage.text
+        let chapter = heading?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let page = isPDF ? bookmark.location.flatMap { Int($0) } : nil
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 12) {
-                Text(number.formatted(.number.precision(.integerLength(2...))))
+                Text(page.map { "P\($0)" } ?? number.formatted(.number.precision(.integerLength(2...))))
+                    .monospacedDigit()
                     .displayFont(.title3)
                     .foregroundStyle(Color.black.opacity(0.82))
                     .padding(.horizontal, 9)
@@ -837,7 +870,7 @@ private struct EbookHighlightRow: View {
                         .foregroundStyle(.secondary).accessibilityHidden(true)
                 }
             }
-            HighlightPassage(quote: quote, language: language)
+            HighlightPassage(pieces: group.passage.pieces, language: language)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .multilineTextAlignment(.leading)
@@ -845,7 +878,7 @@ private struct EbookHighlightRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-        .accessibilityLabel([bookmark.color.title, chapter, quote].filter { !$0.isEmpty }.joined(separator: "，"))
+        .accessibilityLabel([bookmark.color.title, page.map { "第\($0)页" } ?? "", chapter, quote].filter { !$0.isEmpty }.joined(separator: "，"))
     }
 
     private struct MarkerStroke: Shape {
@@ -861,8 +894,9 @@ private struct EbookHighlightRow: View {
     }
 }
 
+/// A highlight, or highlights from one sentence with faded ellipses for the words between.
 private struct HighlightPassage: UIViewRepresentable {
-    let quote: String
+    let pieces: [HighlightPassages.Piece]
     let language: String
     @Environment(\.colorScheme) private var scheme
 
@@ -874,7 +908,22 @@ private struct HighlightPassage: UIViewRepresentable {
     }
 
     func updateUIView(_ label: UILabel, context: Context) {
-        label.attributedText = ReaderAttributes.paragraph(quote, language: language, printInk: scheme == .light)
+        var omitted: [NSRange] = [], text = ""
+        for piece in pieces {
+            switch piece {
+            case .quote(let quote), .join(let quote): text += quote
+            case .ellipsis(let spaced):
+                let mark = spaced ? " … " : "…"
+                omitted.append(NSRange(location: (text as NSString).length, length: (mark as NSString).length))
+                text += mark
+            }
+        }
+        let passage = NSMutableAttributedString(attributedString: ReaderAttributes.paragraph(text, language: language, printInk: scheme == .light))
+        for range in omitted where NSMaxRange(range) <= passage.length {
+            let ink = passage.attribute(.foregroundColor, at: range.location, effectiveRange: nil) as? UIColor ?? .label
+            passage.addAttribute(.foregroundColor, value: ink.withAlphaComponent(0.35), range: range)
+        }
+        label.attributedText = passage
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UILabel, context: Context) -> CGSize? {
@@ -967,6 +1016,7 @@ private struct NativeEPUBReader: UIViewRepresentable {
                 _ = try? await web.callAsyncJavaScript("window.readerBookmarks(quotes)", arguments: ["quotes": bookmarks], in: nil, contentWorld: .page)
                 (web as? LearningWebView)?.refreshHighlightMenu()
                 coordinator?.pageTurn?.prepare()
+                await coordinator?.updateHighlightOrder(bookmarks, in: web)
             }
         }
         if reader.ready, let command, command.id != context.coordinator.commandID {
@@ -1002,6 +1052,15 @@ private struct NativeEPUBReader: UIViewRepresentable {
         var pageTurn: EPUBPageTurn?
         let gestures: EbookGestures
         init(_ parent: NativeEPUBReader) { self.parent = parent; gestures = EbookGestures(reader: parent.reader) }
+        func updateHighlightOrder(_ bookmarks: [[String: String]], in web: WKWebView) async {
+            let result = try? await web.callAsyncJavaScript("return await window.readerHighlightOrder(entries)",
+                                                            arguments: ["entries": bookmarks], in: nil, contentWorld: .page)
+            // A newer save asks again with its own list.
+            guard bookmarks == appliedBookmarks, let rows = result as? [[String: Any]] else { return }
+            parent.reader.highlightOrder = rows.compactMap { row in
+                (row["id"] as? String).flatMap(Int.init).map { EbookHighlightOrderEntry(id: $0, gapBefore: row["gap"] as? String) }
+            }
+        }
         func requestAnnotations() {
             guard parent.reader.preannotations?.enabled == true, parent.reader.ready, let web else { return }
             let origin = parent.reader.location
@@ -1364,6 +1423,7 @@ struct PDFReaderView: UIViewRepresentable {
             }
             bookmarkAnnotations.reverse()
             for (page, annotation) in bookmarkAnnotations { page.addAnnotation(annotation) }
+            reader.highlightOrder = PDFHighlightOrder.entries(reader.bookmarks, in: document)
         }
         weak var view: PDFView?
         let gestures: EbookGestures
