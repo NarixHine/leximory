@@ -13,7 +13,7 @@ export function Afterword() {
 
     return (
         <section className={styles.afterword} aria-labelledby="afterword">
-            <h2 id="afterword">后记</h2>
+            <h2 id="afterword">附录</h2>
             <p>一些 AI 的使用。我习惯英文 prompting。虽时而拼写语法有小问题，反正不影响 AI 的理解。</p>
             <details className={styles.example}>
                 <summary>1. 字体系统重整</summary>
@@ -47,7 +47,7 @@ export function Afterword() {
                 </blockquote>
             </details>
             <details className={styles.example}>
-                <summary>… 迭代 prompt</summary>
+                <summary>3. 「个性化预注释词汇难度」的迭代 prompt</summary>
                 <blockquote lang="en">
                     i think your english example sentence is a bit funny because there are actually only 2 slots that make a
                     difference on the slider (similar problem for other languages maybe the para is just too short). Also
@@ -114,20 +114,8 @@ export function Afterword() {
                         <td>译文为空时无法提交。网页加载失败可原地重试。</td>
                     </tr>
                     <tr>
-                        <th scope="row">拓展功能</th>
-                        <td>圈画查词、按词汇量预注释、自动出题与批改。首页热力图按日统计新增词条。</td>
-                    </tr>
-                    <tr>
                         <th scope="row">AI 辅助</th>
-                        <td>Codex 和 Claude Code 参与界面设计、编码和测试。采用了三套字体搭配，另改了预注释的分级示例。</td>
-                    </tr>
-                    <tr>
-                        <th scope="row">核查与修改</th>
-                        <td>日语测验曾把「仅仅的」和「仅仅」列作两个选项。现已限制同题选项，避免释义用字重叠。</td>
-                    </tr>
-                    <tr>
-                        <th scope="row">源码与运行</th>
-                        <td><a href="https://github.com/NarixHine/leximory">GitHub</a> · Mac、Xcode 26 及以上、iPad 模拟器。连接 leximory.com，无需本地建库。</td>
+                        <td>Codex 和 Claude Code。</td>
                     </tr>
                 </tbody>
             </table>

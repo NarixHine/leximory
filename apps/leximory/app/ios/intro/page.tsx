@@ -30,8 +30,9 @@ export default function Intro() {
                 </header>
 
                 <aside className={styles.award}>
-                    Responsible Disclosure<br></br>
-                    本文写作中用到 AI 的部分是：「后记」中的运行提示词以及项目信息。
+                    <b>Responsible AI Disclosure</b>
+                    <br></br>
+                    本文写作中用到 AI 的部分是：「附录」中的项目信息以及运行 prompt。
                 </aside>
 
                 <h2>前言</h2>
@@ -39,13 +40,13 @@ export default function Intro() {
                     一言以蔽之，Leximory Browser 是<strong>针对围绕阅读展开的语言学习流程设计的多合一浏览器</strong>
                     。它既是一个<strong>文库</strong>，也是一个<strong>词库</strong>
                     ，二者是用户在学习过程中自主导入、保存、充实的。Leximory Browser
-                    的主要特点是支持导入网页文本和&nbsp; &nbsp;<code>.pdf</code>/<code>.epub</code>&nbsp;
-                    电子书等阅读资料、在每一阅读环境中整合智能语境化查词功能、生词录入词汇本及每日生词翻译复习。
+                    的主要特点是支持导入网页文本和&nbsp;<code>.pdf</code>/<code>.epub</code>
+                    &nbsp;电子书等阅读资料、在每一阅读环境中整合智能语境化查词功能、生词录入词汇本及每日生词翻译复习。
                 </p>
 
                 <p>
                     制作 Leximory Browser
-                    的初衷是希望对通行的背诵词汇手册为主轴的语言学习方式有所纠偏，因为根据语言学理论和实践，大量的语料输入可以自然地且稳固地促进培养语感和积累词汇，而背诵考纲的过程留下的对语汇的印象终究是粗浅的。本应用的主要任务是促进阅读语料的过程，次要任务是通过必要的复习手段巩固学习成果。
+                    的初衷是希望对通行的背诵词汇手册为主轴的语言学习方式有所纠偏，因为根据语言学理论和实践，大量的语料输入可以自然地且稳固地促进语感培养和词汇积累，而背诵考纲的过程留下的对语汇的印象终究是粗浅的。本应用的主要任务是促进阅读语料的过程，次要任务是通过必要的复习手段巩固学习成果。
                 </p>
 
                 <p>
@@ -56,22 +57,22 @@ export default function Intro() {
                 </p>
 
                 <p>
-                    随着 Web 版本渐不能满足自身语言学习的需要，加之今年——尤其是本学期以来——AI Agent
-                    的能力飞速增长，我于本学期吸取运营 Leximory 的经验与教训、借助 Codex 和 Claude Code 从零制作了专为
+                    持续迭代两年有余后，随着 Web 版本渐不能满足自身语言学习的需要，加之今年——尤其是本学期以来——AI Agent
+                    的能力飞速增长，我于本学期吸取搭建 Leximory 的经验与教训、借助 Codex 和 Claude Code 从零制作了专为
                     iPhone 和 iPad 设计的 Leximory
                     Browser（本项目），并采取了从产品设计的角度而言新用户更易上手的“浏览器”这一 mental model。新技术栈为
                     Swift 前端、TypeScript + Next.js + Supabase 后端，
                     <Note n={1} />
-                    次要技术（Turborepo 等）此不赘。
+                    次要技术此不赘。
                 </p>
 
                 <p>
                     需要说明的是，由于本项目运行门槛较高（需要 Mac 和 Xcode
                     和其他潜在的配置），我无法确保可以助教的电脑上构建，只能提供详尽的介绍，带来无需亲自上手也可获取的基本了解。相信助教的
-                    Agent 足够强大，可以自己想出办法。当然，我也可以在课上演示 Live Demo，这是非常欢迎的！
+                    Agent 足够强大，可以自己想出运行的办法。当然，我也可以在课上演示 Live Demo，这是非常欢迎的！
                 </p>
 
-                <p>下文介绍 Leximory 的冰山一角。</p>
+                <p>下文介绍 Leximory Browser 的<strong>冰山一角</strong>。</p>
 
                 <aside className={styles.award}>
                     本项目的前世 Web 版 Leximory 曾于 2024 年获 PCXI Hackathon 第二名。
@@ -125,7 +126,7 @@ export default function Intro() {
                 </figure>
 
                 <p>
-                    有些网页生词较多，Leximory Browser 让你可以将这些网页存入文库后让 AI 先<strong>预注释</strong>
+                    有些网页生词较多，Leximory Browser 让你可以将这种网页存入文库后让 AI 先<strong>预注释</strong>
                     所有较难的词。
                     <Note n={3} />
                     然后只需点击一下即可弹出已注释词语的意思。
@@ -160,7 +161,7 @@ export default function Intro() {
 
                 <p>
                     电子书阅读器不仅同样内置了<strong>猫忆查</strong>
-                    ，还提供荧光笔和做笔记功能，力求使知识汲取和语言学习合二为一我。
+                    ，还提供荧光笔和做笔记功能，力求使知识汲取和语言学习合二为一。
                 </p>
 
                 <figure>
@@ -174,7 +175,7 @@ export default function Intro() {
 
                 <p>
                     由于词汇查询通过 AI 实现的缘故，Leximory Browser
-                    轻松支持多语言，并为英语、法语、日语、文言文作了优化。
+                    轻松支持多语言，并为对英语、法语、日语、文言文作了优化。
                 </p>
 
                 <figure>
@@ -224,7 +225,7 @@ export default function Intro() {
                         <li id="note-1">
                             Supabase 这一技术选型在2024年当时来看是合理的，但是今日若让我重新开发我会选择 Postgres/MySQL
                             + Better Auth + S3-compatible Storage。使用 Next.js 部署 API 端点只是因为现有 Web 端仍在使用
-                            Next.js。已有的前后段交互通过 Server Action 实现，必须全部重写。
+                            Next.js。已有的前后段交互通过 Server Action 实现，必须为 native 端全部重写。
                             <a href="#ref-1" aria-label="返回脚注 1 的引用处">
                                 ↩
                             </a>
@@ -244,7 +245,7 @@ export default function Intro() {
                     </ol>
                 </section>
                 <footer className="mt-16 text-center text-base italic">
-                    <Link href="https://github.com/NarixHine/">by @narixhine</Link>
+                    <Link href="https://github.com/NarixHine/">by @NarixHine on GitHub</Link>
                 </footer>
             </article>
         </main>
