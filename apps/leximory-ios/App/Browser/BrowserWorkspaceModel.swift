@@ -207,7 +207,7 @@ struct AnnotationActivity: Identifiable, Codable {
     private(set) var documents: [String: RemoteDocument] = [:]
     private(set) var recentlyOpened: [String: FixtureArticle] = [:]
     private(set) var reviewProgress: [String: ReviewDay.Progress] = [:]
-    var expandedFolders: Set<String> = []
+    var openFolderID: String?
     var error: BrowserWorkspaceFailure?
     var loading = true
     var opening = false

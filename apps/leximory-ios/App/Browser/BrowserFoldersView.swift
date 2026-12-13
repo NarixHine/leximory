@@ -15,86 +15,120 @@ struct BrowserFoldersView: View {
     @State private var editor: FolderEditorRequest?
     @State private var refreshFailed = false
     private var folders: [CatalogLibrary] { workspace.libraries.filter { !$0.shadow } }
+    @Namespace private var motion
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var selected: CatalogLibrary? {
+        folders.first { $0.id == workspace.openFolderID }
+    }
+
     var body: some View {
-        List {
-            Section {
-                HStack {
-                    Text("我的书签").displayFont(.largeTitle)
-                    Spacer()
-                    Button { editor = FolderEditorRequest() } label: {
-                        Label("新建文件夹", systemImage: "plus")
-                            .labelStyle(.iconOnly).font(.body.weight(.semibold))
-                            .frame(width: 44, height: 44).contentShape(.rect)
-                    }
-                    .buttonStyle(.borderless).disabled(sync?.online == false)
-                }.listRowBackground(Color.clear)
-            }
-            Group {
-                Section {
-                    ForEach(folders.filter { !$0.archived }) { library in folder(library) }
-                }
-                if folders.contains(where: \.archived) {
-                    Section {
-                        DisclosureGroup(isExpanded: $archiveExpanded) {
-                            ForEach(folders.filter(\.archived)) { library in folder(library) }
-                        } label: {
-                            Label { Text("已归档") } icon: { BrowserFolderIcon(symbol: "archivebox") }
-                        }.foregroundStyle(.primary)
-                    }
-                }
-                if folders.isEmpty && !workspace.loading {
-                    if sync?.catalogFailed == true {
-                        LeximoryUnavailableView("暂时无法加载书签", systemImage: "wifi.exclamationmark", message: "请检查网络后重试。") {
-                            Button("重试") { Task { await refreshBookmarks() } }
+        GeometryReader { proxy in
+            let spacious = proxy.size.width >= 700 && proxy.size.height >= 480
+            shelfView(spacious: spacious)
+        }
+        .padding(.bottom, chromeHeight)
+        .background(Color(uiColor: .systemBackground).ignoresSafeArea())
+    }
+
+    private func shelfView(spacious: Bool) -> some View {
+        ZStack {
+            ScrollView {
+                VStack(spacing: spacious ? 50 : 26) {
+                    HStack {
+                        Text("我的书签").displayFont(.largeTitle).accessibilityAddTraits(.isHeader)
+                        Spacer()
+                        Button { editor = FolderEditorRequest() } label: {
+                            Label("新建文件夹", systemImage: "plus")
+                                .labelStyle(.iconOnly).font(.body.weight(.semibold))
+                                .frame(width: 44, height: 44).contentShape(.circle)
+                                .glassEffect(.regular.interactive(), in: .circle)
                         }
-                    } else { LeximoryUnavailableView("还没有书签", systemImage: "bookmark", message: "保存网页，或打开一本电子书。") }
-                }
-            }
-            if refreshFailed {
-                Section {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("部分内容未能更新，请重试。").foregroundStyle(.secondary)
-                        Button("重试") { Task { await refreshBookmarks() } }
+                        .buttonStyle(.plain).disabled(sync?.online == false)
                     }
+                    shelf(folders.filter { !$0.archived }, spacious: spacious)
+                    if folders.contains(where: \.archived) {
+                        DisclosureGroup(isExpanded: $archiveExpanded) {
+                            shelf(folders.filter(\.archived), spacious: spacious).padding(.top, 16)
+                        } label: {
+                            Label("已归档", systemImage: "archivebox").frame(minHeight: 44)
+                        }
+                        .padding(.horizontal, 8)
+                    }
+                    if folders.isEmpty && !workspace.loading {
+                        if sync?.catalogFailed == true {
+                            LeximoryUnavailableView("暂时无法加载书签", systemImage: "wifi.exclamationmark", message: "请检查网络后重试。") {
+                                Button("重试") { Task { await refreshBookmarks() } }
+                            }
+                        } else { LeximoryUnavailableView("还没有书签", systemImage: "bookmark", message: "保存网页，或打开一本电子书。") }
+                    }
+                    refreshNotice
                 }
+                .padding(spacious ? 40 : 20)
+                .frame(maxWidth: spacious ? 960 : LeximoryLayout.libraryMeasure)
+                .frame(maxWidth: .infinity)
+            }
+            .accessibilityIdentifier("browser-bookmark-shelf")
+            .opacity(selected == nil ? 1 : 0)
+            .allowsHitTesting(selected == nil)
+            .accessibilityHidden(selected != nil)
+
+            if let selected {
+                BookmarkDesk(workspace: workspace, library: selected, motion: motion, editText: editText,
+                             close: { select(nil) }, refreshNotice: refreshNotice)
+                    .id(selected.id)
+                    .transition(.opacity)
             }
         }
-        .listStyle(.insetGrouped)
-        .animation(.default, value: workspace.expandedFolders)
         .interfaceFont(.body)
-        .frame(maxWidth: LeximoryLayout.libraryMeasure)
-        .frame(maxWidth: .infinity)
-        .background(Color(uiColor: .systemGroupedBackground))
-        .safeAreaPadding(.bottom, chromeHeight)
-        .overlay { if workspace.loading { ReadingLoadingIndicator("正在加载书签").padding(.bottom, chromeHeight) } }
+        .overlay { if workspace.loading && folders.isEmpty { ReadingLoadingIndicator("正在加载书签") } }
         .refreshable { await refreshBookmarks() }
         .sheet(item: $editor) { request in
             FolderEditorSheet(client: workspace.client, library: request.library) { workspace.upsertFolder($0) }
         }
         .tint(.primary)
-        .accessibilityIdentifier("browser-bookmarks")
     }
-    private func refreshBookmarks() async {
-        refreshFailed = false
-        workspace.folderFailures.removeAll()
-        if let sync {
-            let complete = await sync.refreshBookmarks(prioritizing: workspace.expandedFolders)
-            guard !Task.isCancelled else { return }
-            await workspace.refresh(online: false)
-            refreshFailed = !complete
-        } else {
-            await workspace.refresh(online: true)
-            for folder in folders where !folder.archived { await workspace.loadFolder(folder, online: true, refresh: true) }
+
+    @ViewBuilder private var refreshNotice: some View {
+        if refreshFailed {
+            VStack(spacing: 8) {
+                Text("部分内容未能更新，请重试。").foregroundStyle(.secondary)
+                Button("重试") { Task { await refreshBookmarks() } }
+            }
         }
     }
-    private func folder(_ library: CatalogLibrary) -> some View {
-        DisclosureGroup(isExpanded: Binding(get: { workspace.expandedFolders.contains(library.id) }, set: { expanded in
-            if expanded { workspace.expandedFolders.insert(library.id) }
-            else { workspace.expandedFolders.remove(library.id) }
-        })) {
-            BrowserFolderContents(workspace: workspace, library: library, editText: editText)
-        } label: {
-            BrowserFolderLabel(library: library).frame(maxWidth: .infinity, alignment: .leading)
+
+    private func select(_ id: String?) {
+        withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .spring(duration: 0.4, bounce: 0.08)) {
+            workspace.openFolderID = id
+        }
+    }
+
+    private func shelf(_ libraries: [CatalogLibrary], spacious: Bool) -> some View {
+        let gap: CGFloat = spacious ? 48 : 22
+        let minimum: CGFloat = typeSize.isAccessibilitySize ? 240 : (spacious ? 184 : 128)
+        let columns = [GridItem(.adaptive(minimum: minimum), spacing: gap, alignment: .top)]
+        return LazyVGrid(columns: columns, spacing: spacious ? 48 : 30) {
+            ForEach(libraries) { library in
+                Button { select(library.id) } label: {
+                    VStack(spacing: 10) {
+                        Color.clear.aspectRatio(1.32, contentMode: .fit)
+                            .overlay {
+                                if selected?.id != library.id {
+                                    FolderArtwork(library: library, count: workspace.texts[library.id]?.count, open: false)
+                                        .matchedGeometryEffect(id: library.id, in: motion, properties: reduceMotion ? [] : .frame)
+                                }
+                            }
+                            .frame(maxWidth: spacious ? 240 : 182)
+                        BookmarkFolderTitle(name: library.name, role: .title3)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .multilineTextAlignment(.center)
+                    }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(library.name)，\(library.preview.localizedLanguage)")
                 .accessibilityIdentifier("browser-folder-toggle-\(library.id)")
                 .contextMenu {
                     if library.owned {
@@ -104,38 +138,23 @@ struct BrowserFoldersView: View {
                         Task { await workspace.setArchived(library) }
                     }.disabled(sync?.online == false || workspace.archivingLibraries.contains(library.id))
                 }
+            }
         }
+        .frame(maxWidth: CGFloat(libraries.count) * ((spacious ? 240 : 182) + gap) - (libraries.isEmpty ? 0 : gap))
     }
-}
 
-private struct BrowserFolderContents: View {
-    let workspace: BrowserWorkspaceModel
-    let library: CatalogLibrary
-    let editText: (CatalogText) -> Void
-    @Environment(\.nativeSync) private var sync
-    @State private var loaded = false
-    var body: some View {
-        Group {
-            if let texts = workspace.texts[library.id] {
-                ForEach(texts) { text in
-                    BrowserResourceRow(text: text) { Task { await workspace.open(text) } }
-                        .contextMenu {
-                            if library.owned && !library.shadow && text.format != "bookmark" {
-                                Button("编辑", systemImage: "pencil") { editText(text) }
-                                    .disabled(sync?.online == false)
-                            }
-                        }
-                        .padding(.leading, 16)
-                }
-                if texts.isEmpty && !workspace.folderFailures.contains(library.id) { Text("还没有书签").foregroundStyle(.secondary).padding(.leading, 16) }
-                if workspace.folderFailures.contains(library.id) {
-                    Button("未能更新此文件夹，重试") { Task { await workspace.loadFolder(library, online: sync?.online != false, refresh: true) } }
-                        .padding(.leading, 16)
-                }
-            } else if !loaded { ProgressView().padding(.leading, 16) }
-            else { Button("重试") { Task { await workspace.loadFolder(library, online: sync?.online != false, refresh: true) } } }
+    private func refreshBookmarks() async {
+        refreshFailed = false
+        workspace.folderFailures.removeAll()
+        if let sync {
+            let complete = await sync.refreshBookmarks(prioritizing: selected.map { [$0.id] } ?? [])
+            guard !Task.isCancelled else { return }
+            await workspace.refresh(online: false)
+            refreshFailed = !complete
+        } else {
+            await workspace.refresh(online: true)
+            for folder in folders where !folder.archived { await workspace.loadFolder(folder, online: true, refresh: true) }
         }
-        .task(id: library.id) { await workspace.loadFolder(library, online: sync?.online != false); loaded = true }
     }
 }
 

@@ -1291,6 +1291,13 @@ private struct AnnotationLayoutProbeView: View {
 }
 
 @MainActor struct TypographyTests {
+    @Test func bookmarkTitleChecksTheWholeNameIgnoringEmojiAndPunctuation() {
+        #expect(!BookmarkFolderTitle.needsSans("我的书签"))
+        #expect(!BookmarkFolderTitle.needsSans("📚 我的书签 — ②・1️⃣ 👩🏽‍💻"))
+        #expect(BookmarkFolderTitle.needsSans("我的あ书签"))
+        #expect(BookmarkFolderTitle.needsSans("📚 书签 𠮷"))
+    }
+
     private func fonts(_ string: String, _ font: UIFont, language: String? = nil) -> [String] {
         var attributes: [NSAttributedString.Key: Any] = [.font: font]
         if let language { attributes[NSAttributedString.Key(kCTLanguageAttributeName as String)] = language }

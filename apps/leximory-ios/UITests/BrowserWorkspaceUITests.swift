@@ -995,6 +995,86 @@ final class BrowserWorkspaceUITests: XCTestCase {
         XCTAssertTrue(last.isHittable)
     }
 
+    @MainActor func testBookmarkDeskRotation() {
+        let app = launch(extraArguments: ["--dark-appearance"])
+        defer {
+            XCUIDevice.shared.orientation = .portrait
+            let upright = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                app.frame.width < app.frame.height
+            }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [upright], timeout: 10), .completed)
+            restore(app)
+        }
+        app.buttons["我的书签"].tap()
+        let folder = app.buttons["browser-folder-toggle-workspace-folder"]
+        XCTAssertTrue(folder.waitForExistence(timeout: 10))
+        folder.tap()
+        let first = app.buttons["browser-resource-fixture-reader"]
+        let second = app.buttons["browser-resource-workspace-epub"]
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        for orientation: UIDeviceOrientation in [.portrait, .landscapeLeft] {
+            XCUIDevice.shared.orientation = orientation
+            let rotated = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                (app.frame.width > app.frame.height) == (orientation == .landscapeLeft)
+            }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [rotated], timeout: 10), .completed)
+            XCTAssertTrue(first.isHittable)
+            XCTAssertTrue(second.waitForExistence(timeout: 5))
+            XCTAssertFalse(first.frame.intersects(second.frame))
+            let capture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            capture.name = orientation == .portrait ? "Portrait papers" : "Landscape papers"
+            capture.lifetime = .keepAlways
+            add(capture)
+        }
+        let openFolder = app.buttons["browser-open-folder"]
+        XCTAssertTrue(openFolder.waitForExistence(timeout: 5))
+        openFolder.tap()
+        XCTAssertTrue(openFolder.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(folder.waitForExistence(timeout: 5))
+    }
+
+    @MainActor func testBookmarkPaperDismissal() {
+        let app = launch()
+        defer { restore(app) }
+        app.buttons["我的书签"].tap()
+        let folder = app.buttons["browser-folder-toggle-workspace-japanese-folder"]
+        XCTAssertTrue(folder.waitForExistence(timeout: 5))
+        let shelf = XCTAttachment(screenshot: app.screenshot())
+        shelf.name = "Bookmark shelf"
+        shelf.lifetime = .keepAlways
+        add(shelf)
+        folder.tap()
+        let paper = app.buttons["browser-resource-workspace-japanese"]
+        XCTAssertTrue(paper.waitForExistence(timeout: 8))
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.83, dy: 0.57)).tap()
+        XCTAssertTrue(folder.waitForExistence(timeout: 5))
+        folder.tap()
+        XCTAssertTrue(paper.waitForExistence(timeout: 8))
+        let openFolder = app.buttons["browser-open-folder"]
+        XCTAssertTrue(openFolder.waitForExistence(timeout: 5))
+        openFolder.tap()
+        XCTAssertTrue(openFolder.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(folder.waitForExistence(timeout: 5))
+    }
+
+    @MainActor func testBookmarkArchiveDisclosure() {
+        let app = launch(extraArguments: ["--dark-appearance"])
+        defer { restore(app) }
+        app.buttons["我的书签"].tap()
+        let archive = app.buttons["已归档"]
+        XCTAssertTrue(archive.waitForExistence(timeout: 5))
+        let past = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Past reading")).firstMatch
+        XCTAssertFalse(past.exists)
+        let capture = XCTAttachment(screenshot: app.screenshot())
+        capture.name = "Bookmark folders in dark mode"
+        capture.lifetime = .keepAlways
+        add(capture)
+        archive.tap()
+        XCTAssertTrue(past.waitForExistence(timeout: 5))
+        archive.tap()
+        XCTAssertTrue(past.waitForNonExistence(timeout: 5))
+    }
+
     @MainActor func testInlineFoldersAndArticleHistory() {
         let app = launch(); defer { restore(app) }
         app.buttons["我的书签"].tap()
