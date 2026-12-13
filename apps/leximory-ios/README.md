@@ -212,6 +212,10 @@ The app bundles native WebKit rules converted from pinned EasyList and EasyPriva
 
 Check source and artifact hashes offline with `python3 apps/leximory-ios/scripts/prepare-browser-ad-rules.py --check`. To reproduce conversion, build `ConverterTool` from SafariConverterLib commit `7a2e93f0afa70479cc59985f332025236c3f0c39` using its committed package resolution, then pass `--check --converter /absolute/path/to/ConverterTool`. The release's standalone binary omits its PublicSuffixList resource, so use the source-built executable with its adjacent resource bundle. `--refresh --converter ...` explicitly downloads new source snapshots and regenerates the bundle; review the manifest, licenses, and native tests before shipping changed rules.
 
+## Browser dark mode
+
+While the app is dark, a moon at the trailing end of the address pill switches 网页深色模式 for every webpage. It starts on and takes effect on the open page at once. Light pages are inverted, with photos, video and embeds inverted back. Line art (SVGs, mostly transparent images, gray mostly light images) inverts with the page, so a black logo stays legible. Pages already drawn dark, by design or because they follow the system appearance, stay as they are. Fixed dialogs and cookie notices are ignored when judging, because they close. The browser surroundings and the area past the page match the inverted page. The script runs from document start in its own content world, so pages cannot see it or its report. In light appearance the moon is hidden and pages show as they are.
+
 ## Home Screen widgets
 
 Generate the project with `scripts/generate-project.sh`; the app embeds the `LeximoryWidgets` extension. Both targets use the `group.com.leximory.reader` App Group. For device builds, enable that group for both app identifiers under the selected development team. The extension includes its own bundled fonts and licenses.

@@ -113,6 +113,69 @@ import Network
         #expect(model.error?.url == currentURL)
     }
 
+    /// 网页深色模式 inverts light pages while the app is dark, leaves pages that are already dark as
+    /// they are, and follows the switch and the appearance live.
+    @Test func darkModeInvertsOnlyLightPagesWhileTheAppIsDark() async throws {
+        let stored = UserDefaults.standard.object(forKey: BrowserDarkMode.key)
+        defer { UserDefaults.standard.set(stored, forKey: BrowserDarkMode.key) }
+        UserDefaults.standard.removeObject(forKey: BrowserDarkMode.key)
+        let model = TextBrowserModel(websiteDataStore: .nonPersistent())
+        #expect(model.darkMode)
+        model.web.frame = CGRect(x: 0, y: 0, width: 600, height: 800)
+        model.web.overrideUserInterfaceStyle = .dark
+        let host = try WebViewTestHost(model.web)
+        defer { model.web.stopLoading(); host.close() }
+        func open(_ html: String) async throws {
+            model.web.loadHTMLString(html, baseURL: URL(string: "https://example.com/page"))
+            try await WebViewTestHost.waitUntil { model.url != nil && !model.web.isLoading }
+            try await Task.sleep(for: .milliseconds(300))
+        }
+        func filtered() async throws -> Bool {
+            let value = try await model.web.callAsyncJavaScript("return getComputedStyle(document.documentElement).filter",
+                arguments: [:], in: nil, contentWorld: .page) as? String
+            return value?.contains("invert") == true
+        }
+        let photo = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGM4oaGhUXGCQWOBzZ0tcgAi8AUz8/bpZAAAAABJRU5ErkJggg=="
+        let logo = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+        try await open("<body style='background:#fdfdfd'><p>A light page</p><img id='photo' src='\(photo)'><img id='logo' src='\(logo)'></body>")
+        try await WebViewTestHost.waitUntil { model.pageInverted }
+        #expect(model.pageInverted)
+        #expect(try await filtered())
+        // Photos are shown as they are; line art, such as a logo on transparency, inverts with the page.
+        func imageFilter(_ id: String) async throws -> String? {
+            try await model.web.callAsyncJavaScript("return getComputedStyle(document.getElementById(id)).filter",
+                arguments: ["id": id], in: nil, contentWorld: .page) as? String
+        }
+        for _ in 0..<40 where try await imageFilter("logo") != "none" { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(try await imageFilter("photo")?.contains("invert(1)") == true)
+        #expect(try await imageFilter("logo") == "none")
+        var white: CGFloat = 1, alpha: CGFloat = 0
+        _ = model.pageColor.resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark)).getWhite(&white, alpha: &alpha)
+        #expect(white < 0.3, "page color \(model.pageColor), under page \(String(describing: model.web.underPageBackgroundColor)), theme \(String(describing: model.web.themeColor))")
+        // The switch takes effect on the page now showing, and holds for the next.
+        model.setDarkMode(false)
+        try await WebViewTestHost.waitUntil { !model.pageInverted }
+        #expect(!(try await filtered()))
+        #expect(UserDefaults.standard.bool(forKey: BrowserDarkMode.key) == false)
+        model.setDarkMode(true)
+        try await WebViewTestHost.waitUntil { model.pageInverted }
+        #expect(try await filtered())
+        // A light appearance shows pages as they are.
+        model.web.overrideUserInterfaceStyle = .light
+        try await WebViewTestHost.waitUntil { !model.pageInverted }
+        #expect(!model.pageInverted)
+        model.web.overrideUserInterfaceStyle = .dark
+        try await WebViewTestHost.waitUntil { model.pageInverted }
+        // Pages that draw themselves dark, by design or by following the appearance, stay as they are.
+        for html in ["<body style='background:#111;color:#eee'><p>A dark page</p></body>",
+                     "<meta name='color-scheme' content='light dark'><body><p>A page that follows the appearance</p></body>"] {
+            try await open(html)
+            try await WebViewTestHost.waitUntil { !model.pageInverted }
+            #expect(!model.pageInverted)
+            #expect(!(try await filtered()))
+        }
+    }
+
     @Test func cancelledAndSupersededNavigationsDoNotShowFailure() throws {
         let model = TextBrowserModel(websiteDataStore: .nonPersistent())
         defer { model.web.stopLoading() }
@@ -475,6 +538,8 @@ import Network
         let navigation = BrowserTestNavigation()
         model.web.navigationDelegate = navigation
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        // In dark appearance 网页深色模式 inverts the light page; its colors are covered on their own.
+        window.overrideUserInterfaceStyle = .light
         window.rootViewController = UIViewController()
         window.rootViewController?.view.addSubview(model.web)
         model.web.frame = window.bounds

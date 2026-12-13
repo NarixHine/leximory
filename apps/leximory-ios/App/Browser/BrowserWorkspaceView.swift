@@ -506,6 +506,9 @@ struct BrowserWorkspaceView: View {
                             .contentTransition(.interpolate)
                     }.frame(maxWidth: minimized ? nil : .infinity, minHeight: minimized ? BrowserChromeMetrics.compactHeight : 48).contentShape(Capsule())
                 }.buttonStyle(.plain).accessibilityLabel("地址").accessibilityIdentifier("browser-address")
+                    // Balances the trailing switch so the address stays centered in the pill.
+                    .padding(.leading, offersDarkMode ? Self.darkModeWidth + 8 : 0)
+                if offersDarkMode { darkModeSwitch }
             }
         }.addressFont().padding(.horizontal, minimized ? 14 : 12)
             .frame(maxWidth: minimized ? 260 : .infinity, minHeight: minimized ? BrowserChromeMetrics.compactHeight : 48)
@@ -515,6 +518,22 @@ struct BrowserWorkspaceView: View {
                 guard workspace.canSwipe(distance) else { return }
                 workspace.go(distance)
             })
+    }
+    /// 网页深色模式 belongs to webpages, and shows only while the app is dark, where it takes effect.
+    private var offersDarkMode: Bool { colorScheme == .dark && workspace.current.isWeb && !minimized }
+    private static let darkModeWidth: CGFloat = 32
+    private var darkModeSwitch: some View {
+        let browser = workspace.browser
+        return Button { browser.setDarkMode(!browser.darkMode) } label: {
+            Image(systemName: browser.darkMode ? "moon.fill" : "moon")
+                .font(.system(size: 16, weight: .medium))
+                .foregroundStyle(browser.darkMode ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: Self.darkModeWidth, height: 48).contentShape(Rectangle())
+        }.buttonStyle(.plain)
+            .accessibilityLabel("网页深色模式")
+            .accessibilityAddTraits(browser.darkMode ? [.isToggle, .isSelected] : .isToggle)
+            .accessibilityIdentifier("browser-dark-mode")
     }
     private var more: some View {
         Menu {

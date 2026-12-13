@@ -2,9 +2,9 @@ import UIKit
 import WebKit
 import os
 
-/// 圈选查词 on web text: EPUB pages and webpages. When a trace begins, the page measures its visible
-/// characters once (`reading-scribble.js`); the trace is then read natively, as on a PDF or an
-/// article, and only the final words go back to the page to become a selection with its context.
+/// 圈选查词 on web text: EPUB pages and webpages. When a trace begins, the page measures the characters
+/// it draws once (`reading-scribble.js`); the trace is then read natively, as on a PDF or an article,
+/// and only the final words go back to the page to become a selection with its context.
 @MainActor final class WebScribbleLookup: ScribbleLookup {
     private struct Snapshot {
         let text: NSString
@@ -111,8 +111,51 @@ import os
 
     override func capture(_ points: [CGPoint]) -> Capture? {
         guard let snapshot, points.count >= 2,
-              let range = ScribbleGeometry.capture(text: snapshot.text, glyphs: snapshot.glyphs, trace: points, yDown: true) else { return nil }
+              let range = Self.capture(text: snapshot.text, glyphs: snapshot.glyphs, trace: points) else { return nil }
         return Capture(range: range, rects: ScribbleGeometry.lineRects(snapshot.glyphs, in: range))
+    }
+
+    /// Separates blocks in a page's measured text (`reading-scribble.js`).
+    static let blockSeparator = "\u{2029}"
+
+    /// The words a trace means, within one block. A page's text is measured in document order, which
+    /// need not be the order it shows in: a caption, a sidebar or a neighboring column can sit right
+    /// beside a paragraph and far from it in the document. A trace that strayed into one would
+    /// otherwise take every character in between, so only the block the trace covers most counts.
+    static func capture(text: NSString, glyphs: [ScribbleGeometry.Glyph], trace: [CGPoint]) -> NSRange? {
+        guard let range = ScribbleGeometry.capture(text: text, glyphs: glyphs, trace: trace, yDown: true) else { return nil }
+        let blocks = blocks(in: text, overlapping: range)
+        guard blocks.count > 1 else { return range }
+        let reach = ScribbleGeometry.boundingBox(trace)
+        var best: (block: NSRange, score: Int)?
+        for block in blocks {
+            let taken = NSIntersectionRange(block, range)
+            let score = glyphs.reduce(0) { $0 + (NSLocationInRange($1.index, taken) && $1.bounds.intersects(reach) ? 1 : 0) }
+            if score > (best?.score ?? -1) { best = (block, score) }
+        }
+        guard let block = best?.block else { return range }
+        let inside = glyphs.filter { NSLocationInRange($0.index, block) }
+        let confined = ScribbleGeometry.capture(text: text, glyphs: inside, trace: trace, yDown: true).map { NSIntersectionRange($0, block) }
+        if let confined, confined.length > 0 { return confined }
+        let taken = NSIntersectionRange(block, range)
+        return taken.length > 0 ? taken : nil
+    }
+
+    /// The whole blocks a range reaches into.
+    static func blocks(in text: NSString, overlapping range: NSRange) -> [NSRange] {
+        var blocks: [NSRange] = []
+        let before = text.range(of: blockSeparator, options: .backwards, range: NSRange(location: 0, length: range.location))
+        var start = before.location == NSNotFound ? 0 : NSMaxRange(before)
+        while start <= NSMaxRange(range), start < text.length {
+            let next = text.range(of: blockSeparator, range: NSRange(location: start, length: text.length - start))
+            let end = next.location == NSNotFound ? text.length : next.location
+            if end > start, NSIntersectionRange(NSRange(location: start, length: end - start), range).length > 0 {
+                blocks.append(NSRange(location: start, length: end - start))
+            }
+            guard next.location != NSNotFound else { break }
+            start = NSMaxRange(next)
+        }
+        return blocks
     }
 
     override func markSurface() -> (layer: CALayer, convert: (CGRect) -> CGRect, unit: CGFloat)? {

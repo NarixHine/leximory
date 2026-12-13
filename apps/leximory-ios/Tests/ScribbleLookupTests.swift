@@ -369,6 +369,62 @@ import LeximoryCore
         #expect(ScribbleDriver.markCount(in: web.scrollView.layer) == 0)
     }
 
+    /// A trace that strays from a paragraph into a block beside it, such as a sidebar that is far
+    /// away in the document, keeps to the paragraph instead of taking everything in between.
+    @Test func aTraceKeepsToTheBlockItCoversMost() {
+        let text = "alpha beta" + WebScribbleLookup.blockSeparator + "gamma" as NSString
+        var glyphs: [ScribbleGeometry.Glyph] = []
+        for index in 0..<text.length where ![" ", WebScribbleLookup.blockSeparator].contains(text.substring(with: NSRange(location: index, length: 1))) {
+            glyphs.append(.init(index: index, bounds: CGRect(x: CGFloat(index) * 10, y: 0, width: 10, height: 20)))
+        }
+        // Round "beta", reaching into the "g" of "gamma" drawn right after it.
+        let trace = [CGPoint(x: 55, y: -5), CGPoint(x: 116, y: -5), CGPoint(x: 116, y: 25), CGPoint(x: 55, y: 25), CGPoint(x: 55, y: -4)]
+        let unconfined = ScribbleGeometry.capture(text: text, glyphs: glyphs, trace: trace, yDown: true)
+        #expect(unconfined.map(text.substring(with:))?.contains("g") == true)
+        let range = WebScribbleLookup.capture(text: text, glyphs: glyphs, trace: trace)
+        #expect(range.map(text.substring(with:)) == "beta")
+        #expect(WebScribbleLookup.blocks(in: text, overlapping: NSRange(location: 6, length: 7)) == [NSRange(location: 0, length: 10), NSRange(location: 11, length: 5)])
+    }
+
+    /// Text that takes up room but is never drawn, or that lies beneath something opaque, is not
+    /// there to trace: closed menus, faded tooltips, clipped screen-reader labels, covered text.
+    @Test func onlyTheTextAPageDrawsCanBeTraced() async throws {
+        try #require(ScribbleLookupPreference.isSupported, "Apple Pencil pairs only with iPad.")
+        UserDefaults.standard.removeObject(forKey: ScribbleLookupPreference.key)
+        let configuration = WKWebViewConfiguration(); configuration.websiteDataStore = .nonPersistent()
+        let web = BrowserWebView(frame: CGRect(x: 0, y: 0, width: 820, height: 1000), configuration: configuration)
+        let navigation = Navigation(); web.navigationDelegate = navigation
+        let scribble = WebScribbleLookup.webpage(web)
+        web.scribble = scribble
+        var looked: [BrowserSelection] = []
+        web.lookup = { looked.append($0); return true }
+        let host = try WebViewTestHost(web)
+        defer { scribble.tearDown(); host.close() }
+        let over = "position:absolute;top:150px;left:24px;margin:0;padding:0;font:20px Georgia;z-index:2"
+        web.loadHTMLString("""
+            <meta name="viewport" content="width=device-width"><body style="font:20px Georgia;margin:24px">
+            <nav><ul style="\(over);visibility:hidden;list-style:none"><li>Hidden menu entry</li></ul>
+            <div style="\(over);opacity:0">Faded tooltip words</div>
+            <span style="\(over);width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Screen reader label here</span>
+            <div style="\(over);z-index:0">Covered sentence lies beneath</div></nav>
+            <div style="height:126px"></div>
+            <p style="position:relative;z-index:1;margin:0;background:#fff">The quiet river winds through the old garden.<a href="#" style="position:absolute;inset:0"></a></p>
+            </body>
+            """, baseURL: URL(string: "https://example.com/menu"))
+        try await WebViewTestHost.waitUntil { navigation.finished }
+        try await Task.sleep(for: .milliseconds(500))
+        let source = try #require(WebScribbleLookup.scribbleSource)
+        let measured = try await web.callAsyncJavaScript("if (!globalThis.leximoryScribble) { \(source) }\nreturn leximoryScribble.webpageSnapshot().text;",
+            arguments: [:], in: nil, contentWorld: BrowserWebView.world) as? String
+        let text = try #require(measured)
+        #expect(text.contains("The quiet river winds"))
+        for hidden in ["Hidden", "Faded", "Screen", "Covered"] { #expect(!text.contains(hidden), "\(hidden) was measured") }
+        ScribbleDriver.trace(try await loop(in: web, script: Self.findInPage, word: "quiet river", world: BrowserWebView.world), with: scribble)
+        try await ScribbleDriver.waitUntil { !looked.isEmpty }
+        #expect(looked.last?.quote == "quiet river")
+        #expect(ScribbleDriver.markCount(in: web.scrollView.layer) == 1)
+    }
+
     /// Circling one word of a separated expression looks up the whole expression and marks its
     /// other part beside the traced word; closing the lookup releases both.
     @Test func circlingPartOfASeparatedExpressionLooksUpTheExpression() async throws {

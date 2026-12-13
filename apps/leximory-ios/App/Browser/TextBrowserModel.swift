@@ -339,6 +339,10 @@ final class BrowserWebView: WKWebView {
     private(set) var canGoForward = false
     private(set) var navigationID = UUID()
     private(set) var pageColor: UIColor = .systemBackground
+    /// 网页深色模式, as the switch in the address bar sets it.
+    private(set) var darkMode = BrowserDarkMode.isEnabled
+    /// The page now showing is inverted by 网页深色模式.
+    private(set) var pageInverted = false
     var error: BrowserLoadFailure?
     var externalURL: URL?
     @ObservationIgnored private var requestedURL: URL?
@@ -364,9 +368,12 @@ final class BrowserWebView: WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = websiteDataStore
         configuration.defaultWebpagePreferences.preferredContentMode = UIDevice.current.userInterfaceIdiom == .phone ? .mobile : .desktop
-        // No app credentials or native message handlers are exposed to websites.
+        // No app credentials or native message handlers are exposed to websites. 网页深色模式
+        // reports from its own content world, which pages cannot reach.
+        configuration.userContentController.addUserScript(BrowserDarkMode.script(enabled: BrowserDarkMode.isEnabled))
         web = BrowserWebView(frame: .zero, configuration: configuration)
         super.init()
+        configuration.userContentController.add(BrowserDarkModeMessages(self), contentWorld: BrowserDarkMode.world, name: BrowserDarkMode.messageName)
         BrowserSemanticSelection.shared.preload()
         if ScribbleLookupPreference.isSupported {
             let scribble = WebScribbleLookup.webpage(web)
@@ -534,7 +541,10 @@ final class BrowserWebView: WKWebView {
         if concealsPreviousPage, web.backForwardList.currentItem !== concealedItem { revealPage() }
         url = web.url; title = web.title ?? ""; loading = web.isLoading
         canGoBack = web.canGoBack; canGoForward = web.canGoForward
-        pageColor = web.themeColor ?? web.underPageBackgroundColor
+        // While inverted, the area past the page is set to match it, and the page's theme color
+        // is inverted with it.
+        pageColor = pageInverted ? web.themeColor.map(BrowserDarkMode.inverted) ?? web.underPageBackgroundColor
+                                 : web.themeColor ?? web.underPageBackgroundColor
         web.backgroundColor = pageColor
         web.scrollView.backgroundColor = pageColor
     }
@@ -601,7 +611,28 @@ final class BrowserWebView: WKWebView {
         Logger(subsystem: "com.leximory.reader", category: "browser").error("Navigation failed: host=\(self.web.url?.host ?? "unknown", privacy: .private) domain=\(failure.domain, privacy: .public) code=\(failure.code)")
         self.error = BrowserLoadFailure(error, fallbackURL: requestedURL ?? web.url); update()
     }
-    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { webView.reload() }
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        pageInverted(false, background: .white, from: webView)
+        webView.reload()
+    }
+    func setDarkMode(_ enabled: Bool) {
+        guard darkMode != enabled else { return }
+        darkMode = enabled
+        UserDefaults.standard.set(enabled, forKey: BrowserDarkMode.key)
+        let controller = web.configuration.userContentController
+        // 网页深色模式 is the browser's only user script.
+        controller.removeAllUserScripts()
+        controller.addUserScript(BrowserDarkMode.script(enabled: enabled))
+        Task { _ = try? await web.callAsyncJavaScript(BrowserDarkMode.update, arguments: ["enabled": enabled], in: nil, contentWorld: BrowserDarkMode.world) }
+    }
+    /// The page reports whether it is inverted, with its own background, which the area past the
+    /// page matches while it is.
+    func pageInverted(_ inverted: Bool, background: UIColor, from webView: WKWebView?) {
+        guard webView === web else { return }
+        web.underPageBackgroundColor = inverted ? BrowserDarkMode.inverted(background) : nil
+        pageInverted = inverted
+        update()
+    }
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction) async -> WKNavigationActionPolicy {
         guard let destination = navigationAction.request.url else { return .cancel }
         let mainFrame = navigationAction.targetFrame?.isMainFrame != false
