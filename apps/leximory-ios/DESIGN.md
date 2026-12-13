@@ -98,7 +98,7 @@ spacing:
 
 ## Elevation & Depth
 
-Keep paper content opaque. Use native Liquid Glass for floating controls over content. Let the system supply the material and depth for sheets and popovers.
+Keep paper content opaque. Use native Liquid Glass for floating controls over content. Let the system supply the material and depth for sheets and popovers. Do not add drop shadows to content: folders, papers, chips and cards sit flat, and a hairline edge separates paper from the ground.
 
 ## Shapes
 

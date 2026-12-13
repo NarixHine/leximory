@@ -114,8 +114,11 @@ struct FolderArtwork: View {
                                 }.padding(width * 0.085)
                             }
                         }
+                        .overlay {
+                            RoundedRectangle(cornerRadius: width * 0.038)
+                                .strokeBorder(Color(actionTone: 0x53564E).opacity(0.16), lineWidth: 0.6)
+                        }
                         .frame(width: width * 0.81, height: height * 0.72)
-                        .shadow(color: .black.opacity(0.16), radius: 2, y: -1)
                         .rotationEffect(.degrees([-2, 4, -5, 3][depth]))
                         .offset(y: -height * (open ? 0.035 + CGFloat(depth) * 0.019 : 0.067 + CGFloat(depth) * 0.036))
                 }
@@ -136,7 +139,6 @@ struct FolderArtwork: View {
                             .padding(.horizontal, small ? 8 : 12).padding(.vertical, small ? 3 : 4)
                             .frame(minWidth: width * 0.44)
                             .background(Color(actionTone: 0xFFFCF0), in: .rect(cornerRadius: small ? 3 : 4))
-                            .shadow(color: .black.opacity(0.12), radius: 1, y: 1)
                             .padding(.horizontal, 8)
                             .offset(y: open ? -height * 0.09 : 0)
                     }
@@ -144,7 +146,6 @@ struct FolderArtwork: View {
                     .rotation3DEffect(.degrees(open ? -38 : -9), axis: (1, 0, 0), anchor: .bottom, perspective: 0.32)
             }
             .frame(width: width, height: height, alignment: .bottom)
-            .shadow(color: base.opacity(0.13), radius: 4, y: 4)
         }
         .accessibilityHidden(true)
     }
@@ -201,10 +202,8 @@ private struct WritingPaper: View {
                 }
                 .clipShape(page)
             }
-            .overlay { page.strokeBorder(LinearGradient(colors: [.white.opacity(0.32), .black.opacity(0.08)], startPoint: .top, endPoint: .bottom), lineWidth: 0.7) }
-            .compositingGroup()
-            .shadow(color: .black.opacity(0.12), radius: 0.8, y: 1)
-            .shadow(color: .black.opacity(0.09), radius: 5, x: 1, y: 4)
+            // A hairline edge, not a shadow, separates the page from the ground.
+            .overlay { page.strokeBorder(Color(actionTone: dark ? 0xFFFFFF : 0x302F2B).opacity(dark ? 0.1 : 0.14), lineWidth: 0.7) }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
