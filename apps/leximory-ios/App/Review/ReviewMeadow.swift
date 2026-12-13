@@ -76,6 +76,9 @@ struct ReviewMeadow: View {
                     TimelineView(.animation(minimumInterval: 1.0 / 24, paused: !field.animated)) { tick in
                         let time = field.animated ? tick.date.timeIntervalSinceReferenceDate : nil
                         Canvas { context, _ in
+                            // Seed heads cast a short shadow on the fur even when both are pale.
+                            context.addFilter(.shadow(color: Color(red: 0.10, green: 0.19, blue: 0.06)
+                                .opacity(scheme == .dark ? 0.42 : 0.55), radius: 1.25, x: 1.2, y: 2.2))
                             context.concatenate(transform)
                             for tuft in visible {
                                 context.opacity = tuft.plant == .tallGrass ? 1
@@ -113,14 +116,14 @@ struct ReviewMeadow: View {
             guard let image else { tufts = []; return }
             let dark = name == "ReviewMeadowDark"
             tufts = [
-                Tuft(image, dark: dark, plant: .tallGrass, x: 175, y: 176, width: 146, height: 90, root: CGPoint(x: 84, y: 248)),
-                Tuft(image, dark: dark, plant: .tallGrass, x: 213, y: 240, width: 138, height: 62, root: CGPoint(x: 136, y: 285)),
+                Tuft(image, dark: dark, plant: .tallGrass, x: 158, y: 181, width: 190, height: 104, root: CGPoint(x: 84, y: 248)),
+                Tuft(image, dark: dark, plant: .tallGrass, x: 183, y: 248, width: 205, height: 75, root: CGPoint(x: 136, y: 285)),
                 Tuft(image, dark: dark, plant: .clover, x: 47, y: 237, width: 85, height: 68, root: CGPoint(x: 39, y: 274)),
                 Tuft(image, dark: dark, plant: .tallGrass, x: 535, y: 54, width: 98, height: 89, root: CGPoint(x: 485, y: 110)),
                 Tuft(image, dark: dark, plant: .clover, x: 601, y: 65, width: 77, height: 66, root: CGPoint(x: 585, y: 96)),
                 Tuft(image, dark: dark, plant: .tallGrass, x: 660, y: 139, width: 118, height: 92, root: CGPoint(x: 704, y: 175)),
-                Tuft(image, dark: dark, plant: .tallGrass, x: 480, y: 381, width: 120, height: 73, root: CGPoint(x: 566, y: 408)),
-                Tuft(image, dark: dark, plant: .tallGrass, x: 427, y: 427, width: 113, height: 56, root: CGPoint(x: 493, y: 450)),
+                Tuft(image, dark: dark, plant: .tallGrass, x: 493, y: 382, width: 159, height: 76, root: CGPoint(x: 566, y: 408)),
+                Tuft(image, dark: dark, plant: .tallGrass, x: 438, y: 428, width: 142, height: 62, root: CGPoint(x: 493, y: 450)),
                 Tuft(image, dark: dark, plant: .clover, x: 572, y: 441, width: 89, height: 76, root: CGPoint(x: 561, y: 477)),
             ]
         }
@@ -176,9 +179,15 @@ struct ReviewMeadow: View {
                 let red = Int(pixels[i]) * 255 / alpha
                 let green = Int(pixels[i + 1]) * 255 / alpha
                 let contrast = dark ? green - 42 : max(red - 218, green - red - 35)
-                let weight = min(24, max(0, contrast))
+                let weight = min(18, max(0, contrast))
+                if !dark {
+                    // Deepen the warm ochre and green strokes against the white coat.
+                    pixels[i] = UInt8(Int(pixels[i]) * 78 / 100)
+                    pixels[i + 1] = UInt8(Int(pixels[i + 1]) * 81 / 100)
+                    pixels[i + 2] = UInt8(Int(pixels[i + 2]) * 63 / 100)
+                }
                 for channel in i...i+3 {
-                    pixels[channel] = UInt8(Int(pixels[channel]) * weight / 24)
+                    pixels[channel] = UInt8(Int(pixels[channel]) * weight / 18)
                 }
             }
             guard let result = bitmap.makeImage() else { return UIImage() }

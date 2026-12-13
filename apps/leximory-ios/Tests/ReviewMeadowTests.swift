@@ -18,7 +18,7 @@ import Testing
     func catPassesUnderTallGrassAndInFrontOfLowClover(dark: Bool) throws {
         let frame = try #require(ReviewArtwork.whiteFrames[4])
         func render(x: CGFloat, y: CGFloat, portrait: Bool, depth: Bool) throws -> UIImage {
-            let viewport = CGRect(x: 0, y: 0, width: portrait ? 540 : 720, height: portrait ? 720 : 540)
+            let viewport = CGRect(x: 0, y: 0, width: portrait ? 402 : 720, height: portrait ? 874 : 540)
             let scene = ZStack {
                 ReviewMeadow(animated: false)
                 ReviewCatSprite(frame: frame, lift: 0, height: 100).position(x: x, y: y)
@@ -32,9 +32,21 @@ import Testing
             return try #require(renderer.uiImage)
         }
         // In portrait the first seed head is below its root, well past the clover fade.
-        let underGrass = try render(x: 381, y: 180, portrait: true, depth: true)
+        let underGrass = try render(x: 274, y: 217, portrait: true, depth: true)
         Attachment.record(try #require(underGrass.pngData()), named: "meadow-\(dark ? "night" : "day").png")
-        #expect(underGrass.pngData() != (try render(x: 381, y: 180, portrait: true, depth: false)).pngData())
+        let unobstructed = try render(x: 274, y: 217, portrait: true, depth: false)
+        // A barely off-white seed head against white fur used to pass a whole-image inequality.
+        func luminance(_ image: UIImage) throws -> [UInt8] {
+            let crop = try #require(image.cgImage?.cropping(to: CGRect(x: 460, y: 390, width: 184, height: 88)))
+            let bitmap = try #require(CGContext(data: nil, width: crop.width, height: crop.height, bitsPerComponent: 8,
+                                               bytesPerRow: crop.width, space: CGColorSpaceCreateDeviceGray(),
+                                               bitmapInfo: CGImageAlphaInfo.none.rawValue))
+            bitmap.draw(crop, in: CGRect(x: 0, y: 0, width: crop.width, height: crop.height))
+            let data = try #require(bitmap.data)
+            return Array(UnsafeBufferPointer(start: data.assumingMemoryBound(to: UInt8.self), count: crop.width * crop.height))
+        }
+        let pixels = try zip(luminance(unobstructed), luminance(underGrass))
+        #expect(pixels.filter { Int($0.0) - Int($0.1) > 30 }.count > 100)
         // Sample the clover alone. A tall seed head also falls within the sprite canvas.
         func cloverPixels(catY: CGFloat, depth: Bool) throws -> Data {
             let scene = try render(x: 572, y: catY, portrait: false, depth: depth)
