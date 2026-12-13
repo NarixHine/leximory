@@ -64,7 +64,8 @@ public struct ReviewSnapshot: Codable, Sendable {
         if conversation?.status == .complete { return 100 }
         let total = translations?.count ?? 0
         let translationPercent = total == 0 ? 0 : Int(floor(Double(completedTranslations) / Double(total) * 100))
-        return max(story?.isEmpty == false ? 1 : 0, Int(floor(Double(translationPercent) * 0.6)))
+        // Translations measure the review; writing is a bonus shown by `conversationCompleted`.
+        return max(story?.isEmpty == false ? 1 : 0, translationPercent)
     }
     public var needsRefresh: Bool { inProgress || (translations ?? []).contains { $0.status == .pending } || conversation?.status == .pending }
 }

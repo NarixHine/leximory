@@ -5,7 +5,7 @@ import { getReviewCompletion, type ReviewConversation, type ReviewTranslation } 
 import { getTimelineWords } from '@/server/db/word'
 import { listFlashbacksWithin, type FlashbackReviewProgress } from '@/server/db/flashback'
 
-const REVIEW_STREAK_THRESHOLD = 60
+const REVIEW_STREAK_THRESHOLD = 100
 const REVIEW_STREAK_MARKER_DAYS = 7
 const REVIEW_STREAK_LOOKBACK_DAYS = 30
 

@@ -93,7 +93,7 @@ struct ReviewTests {
         #expect(merged.translations?.first?.feedback?.badPairs.first?.improved == "found")
     }
 
-    @Test(arguments: [(0, false, 1), (1, false, 12), (2, false, 24), (3, true, 36), (5, true, 60)])
+    @Test(arguments: [(0, false, 1), (1, false, 20), (2, false, 40), (3, true, 60), (5, true, 100)])
     func translationsUnlockWritingAtSixtyPercent(completed: Int, unlocked: Bool, percentage: Int) throws {
         let items = (0..<5).map { index in
             ReviewTranslation(prompt: "Translate", answer: "Answer", keyword: "word", submission: nil, status: index < completed ? .complete : .idle, feedback: nil)

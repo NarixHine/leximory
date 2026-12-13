@@ -15,7 +15,7 @@ interface DiscreteProgressProps {
     conversationCompleted?: boolean
 }
 
-const thresholdLabels = ['0%', '1%', '30%', '60%'] as const
+const thresholdLabels = ['0%', '1%', '50%', '100%'] as const
 
 export function DiscreteProgress({
     value,
@@ -26,7 +26,7 @@ export function DiscreteProgress({
     onClick,
     conversationCompleted,
 }: DiscreteProgressProps) {
-    const state = value < 1 ? 0 : value < 30 ? 1 : value < 60 ? 2 : 3
+    const state = value < 1 ? 0 : value < 50 ? 1 : value < 100 ? 2 : 3
     const langCode = lang ? getLanguageStrategy(lang).type : null
 
     const segments = [1, 2, 3] as const

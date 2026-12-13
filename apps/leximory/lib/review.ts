@@ -214,16 +214,10 @@ export function getReviewCompletion({
 
     const completedTranslations = normalizedTranslations.filter(isTranslationCompleted).length
     const completedUnits = (story ? 1 : 0) + completedTranslations + (conversationCompleted ? 1 : 0)
-    const baseStoryProgress = story ? 1 : 0
-    const translationProgress = Math.min(
-        REVIEW_CONVERSATION_UNLOCK_PERCENT,
-        Math.floor(
-            (unlockProgress.translationProgressPercent / 100) * REVIEW_CONVERSATION_UNLOCK_PERCENT,
-        ),
-    )
+    // Translations measure the review; the writing task is a bonus shown by `conversationCompleted`.
     const percentage = conversationCompleted
         ? 100
-        : Math.max(baseStoryProgress, translationProgress)
+        : Math.max(story ? 1 : 0, unlockProgress.translationProgressPercent)
 
     return {
         completedUnits,

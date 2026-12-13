@@ -85,9 +85,10 @@ actor ReviewFixtureTransport: ClientTransport {
         } else {
             let words = translations.enumerated().map { index, item in ["id": "review-\(index)", "word": item["keyword"]!, "lang": "en", "lib": "fixture", "fields": ["original": item["keyword"]!, "lemma": item["keyword"]!, "definition": "A word remembered from your reading."]] }
             let completed = translations.filter { $0["status"] as? String == "complete" }.count
-            let percentage = conversation["status"] as? String == "complete" ? 100 : completed * 12
+            let wrote = conversation["status"] as? String == "complete"
+            let percentage = wrote ? 100 : completed * 100 / max(translations.count, 1)
             var days: [[String: Any]] = [["date": "2026-10-12", "displayDate": "10/12", "dayOfWeek": "Mon", "words": words, "count": words.count,
-                                         "progressByLang": ["en": ["percentage": percentage, "conversationCompleted": percentage == 100]], "isToday": false]]
+                                         "progressByLang": ["en": ["percentage": percentage, "conversationCompleted": wrote]], "isToday": false]]
             if ProcessInfo.processInfo.arguments.contains("--review-timeline-history-fixture") {
                 let todayWords = words.prefix(1).map { word in
                     let phrase = "a quiet corner of the library overlooking the garden"
