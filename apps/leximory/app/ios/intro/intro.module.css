@@ -1,0 +1,152 @@
+.article {
+    max-width: 39rem;
+    margin: auto;
+    font-size: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
+    line-height: 1.95;
+    overflow-wrap: break-word;
+    text-wrap: pretty;
+}
+
+.cover {
+    width: min(58rem, 100vw - 3rem);
+    margin: 0 0 2.6rem 50%;
+    transform: translateX(-50%);
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    padding-bottom: 4%;
+    aspect-ratio: 2.65;
+    border-radius: 1.2rem;
+    background: url('/ios/intro/meadow-Light.webp') center bottom / cover;
+    color: #203d52;
+}
+
+:global(.dark) .cover {
+    background-image: url('/ios/intro/meadow-Dark.webp');
+    color: #eef4ff;
+}
+
+.cover h1 {
+    font-weight: 600;
+    font-size: clamp(1.55rem, 4.6vw, 2.8rem);
+    line-height: 1.45;
+    letter-spacing: 0.025em;
+    text-indent: 0.5em;
+}
+
+.article p {
+    margin-block: 1.05em;
+}
+.article h2 {
+    clear: both;
+    margin: 2.45em 0 0.75em;
+    font-size: 1.45em;
+    line-height: 1.5;
+    font-weight: 600;
+    text-wrap: balance;
+}
+
+.article strong {
+    font-weight: 600;
+    background: linear-gradient(transparent 75%, rgb(171 199 87 / 35%) 75% 94%, transparent 94%);
+}
+
+.article figure {
+    clear: both;
+    margin: 1.8em auto;
+}
+.article img {
+    width: 100%;
+    height: auto;
+    border-radius: 0.9rem;
+}
+
+.article picture {
+    display: block;
+}
+.article figcaption {
+    margin-top: 0.85rem;
+    opacity: 0.78;
+    font: 0.88rem/1.65 var(--font-ui);
+    text-align: center;
+    text-wrap: balance;
+}
+
+.article .books {
+    float: right;
+    width: 48%;
+    margin: 0.4rem 0 1rem 1.65rem;
+}
+
+.article blockquote {
+    margin-block: 1.1em;
+    font-size: clamp(1.3rem, 4vw, 2rem);
+    text-align: center;
+    font-style: italic;
+}
+
+.circle {
+    position: relative;
+}
+.circle svg {
+    position: absolute;
+    inset: -12% -19%;
+    width: 138%;
+    height: 132%;
+    fill: none;
+    stroke: #4597dc;
+    stroke-width: 2.3;
+    stroke-linecap: round;
+    stroke-dasharray: 1 4.5;
+    transform: rotate(-7deg);
+}
+
+.japanese {
+    display: grid;
+    grid-template-columns: 1fr 24%;
+    gap: 6%;
+    align-items: center;
+}
+
+.japanese p:first-child {
+    margin-top: 0;
+}
+.japanese p:last-child {
+    margin-bottom: 0;
+}
+
+@media (max-width: 640px) {
+    .cover {
+        width: 100vw;
+        aspect-ratio: 1.6;
+        border-radius: 0;
+        margin-bottom: 1.8rem;
+    }
+    .article .books {
+    }
+    .japanese {
+        grid-template-columns: 1fr min(32%, 7.4rem);
+        gap: 5%;
+    }
+}
+
+.recording {
+    display: block;
+    position: relative;
+    width: 100%;
+    cursor: pointer;
+    border-radius: 0.9rem;
+}
+.control {
+    position: absolute;
+    right: 0.5rem;
+    bottom: 0.5rem;
+    display: grid;
+    place-items: center;
+    height: 1.6rem;
+    width: 1.6rem;
+    border-radius: 50%;
+    background: rgb(28 41 36 / 64%);
+    color: white;
+    font-size: 0.8rem;
+}

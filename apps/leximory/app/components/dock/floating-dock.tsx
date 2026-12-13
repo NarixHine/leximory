@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils'
 import { MotionValue, motion, useMotionValue, useSpring, useTransform } from 'framer-motion'
 import { useAtomValue } from 'jotai'
 import Link, { useLinkStatus } from 'next/link'
+import { usePathname } from 'next/navigation'
 import { ReactNode, useRef } from 'react'
 import { isReaderModeAtom } from '../../atoms'
 import { Spinner } from '@heroui/spinner'
@@ -32,6 +33,7 @@ type IconContainerVerticalProps = IconContainerProps & {
 }
 
 export const FloatingDock = ({ items, className }: FloatingDockProps) => {
+    if (usePathname() === '/ios/intro') return null
     return (
         <>
             <FloatingDockHorizontal items={items} className={className} />
