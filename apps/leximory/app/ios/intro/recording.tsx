@@ -1,45 +1,75 @@
 'use client'
 
-import Image from 'next/image'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { PiPauseFill, PiPlayFill } from 'react-icons/pi'
 import styles from './intro.module.css'
 
-export function Recording({ name, alt, width, height }: { name: string; alt: string; width: number; height: number }) {
-    const [playing, setPlaying] = useState<boolean>()
-    const src = '/ios/intro/' + name
+function play(video: HTMLVideoElement) {
+    void video.play().catch(() => {
+        // The play button stays available if the browser blocks autoplay.
+    })
+}
+
+export function Recording({
+    name,
+    height,
+    alt,
+}: {
+    name: 'lookup' | 'pencil' | 'review'
+    height: number
+    alt: string
+}) {
+    const ref = useRef<HTMLVideoElement>(null)
+
+    const [playing, setPlaying] = useState(false)
+
+    useEffect(() => {
+        const video = ref.current
+        if (!video || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+
+        const observer = new IntersectionObserver(
+            ([entry]) => {
+                if (!entry?.isIntersecting) return
+                observer.disconnect()
+                if (video.currentTime === 0) play(video)
+            },
+            { threshold: 0.5 },
+        )
+        observer.observe(video)
+        return () => observer.disconnect()
+    }, [])
+
     return (
-        <button
-            type="button"
-            className={styles.recording}
-            onClick={() =>
-                setPlaying((active) => !(active ?? !window.matchMedia('(prefers-reduced-motion: reduce)').matches))
-            }
-        >
-            <picture>
-                {playing === undefined && <source media="(prefers-reduced-motion: reduce)" srcSet={src + '.webp'} />}
-                <Image
-                    unoptimized
-                    src={src + (playing === false ? '.webp' : '.gif')}
-                    alt={alt}
-                    width={width}
-                    height={height}
-                />
-            </picture>
-            <span className={styles.control}>
-                {playing !== false && (
-                    <span className={playing === undefined ? 'motion-reduce:hidden' : ''}>
-                        <PiPauseFill />
-                        <span className="sr-only">显示静帧</span>
-                    </span>
-                )}
-                {playing !== true && (
-                    <span className={playing === undefined ? 'motion-safe:hidden' : ''}>
-                        <PiPlayFill />
-                        <span className="sr-only">播放演示</span>
-                    </span>
-                )}
-            </span>
-        </button>
+        <div className={styles.recording}>
+            <video
+                ref={ref}
+                width={2360}
+                height={height}
+                muted
+                playsInline
+                onPlay={() => setPlaying(true)}
+                onPause={() => setPlaying(false)}
+                onEnded={() => setPlaying(false)}
+                preload="none"
+                src={`/ios/intro/${name}.mp4`}
+                poster={`/ios/intro/${name}.webp`}
+                aria-label={alt}
+            />
+            <button
+                type="button"
+                className={styles.toggle}
+                aria-label={playing ? '暂停视频' : '播放视频'}
+                onClick={() => {
+                    const video = ref.current
+                    if (!video) return
+                    if (video.paused) play(video)
+                    else video.pause()
+                }}
+            >
+                <span className={styles.control} aria-hidden="true">
+                    {playing ? <PiPauseFill /> : <PiPlayFill />}
+                </span>
+            </button>
+        </div>
     )
 }

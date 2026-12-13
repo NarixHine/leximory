@@ -1,12 +1,23 @@
 import type { Metadata } from 'next'
 import Image from 'next/image'
 import Link from 'next/link'
+import { Afterword } from './afterword'
 import { Recording } from './recording'
 import styles from './intro.module.css'
 
 export const metadata: Metadata = {
-    title: '我在 iPad 上读些什么？',
-    description: '从地铁上读的半篇外刊，到教学网上的参考文献，再到最近为考二外读的日文书。聊聊我自己怎么用 Leximory。',
+    title: '语言学地学语言',
+    description: '一言以蔽之，Leximory Browser 是针对围绕阅读展开的语言学习流程设计的多合一浏览器。',
+}
+
+function Note({ n }: { n: number }) {
+    return (
+        <sup id={`ref-${n}`}>
+            <a href={`#note-${n}`} aria-label={`脚注 ${n}`} role="doc-noteref">
+                {n}
+            </a>
+        </sup>
+    )
 }
 
 export default function Intro() {
@@ -14,163 +25,226 @@ export default function Intro() {
         <main className="overflow-x-clip px-5 pb-24 sm:pt-10">
             <article className={`${styles.article} font-formal`}>
                 <header className={styles.cover}>
-                    <div className="font-fancy text-xl italic tracking-wide">Leximory for iOS</div>
-                    <h1>我在 iPad 上读些什么？</h1>
+                    <div className="text-xl font-bold tracking-widest">语言学地学语言</div>
+                    <h1 className="italic font-fancy">Leximory Browser</h1>
                 </header>
+
+                <aside className={styles.award}>
+                    Responsible Disclosure<br></br>
+                    本文写作中用到 AI 的部分是：「后记」中的运行提示词以及项目信息。
+                </aside>
+
+                <h2>前言</h2>
                 <p>
-                    我读外刊、杂志，一篇文章往往要读两趟。上学路上在地铁里读一半，到教室，离上课还有几分钟，再把剩下的读完。
+                    一言以蔽之，Leximory Browser 是<strong>针对围绕阅读展开的语言学习流程设计的多合一浏览器</strong>
+                    。它既是一个<strong>文库</strong>，也是一个<strong>词库</strong>
+                    ，二者是用户在学习过程中自主导入、保存、充实的。Leximory Browser
+                    的主要特点是支持导入网页文本和&nbsp; &nbsp;<code>.pdf</code>/<code>.epub</code>&nbsp;
+                    电子书等阅读资料、在每一阅读环境中整合智能语境化查词功能、生词录入词汇本及每日生词翻译复习。
                 </p>
+
+                <p>
+                    制作 Leximory Browser
+                    的初衷是希望对通行的背诵词汇手册为主轴的语言学习方式有所纠偏，因为根据语言学理论和实践，大量的语料输入可以自然地且稳固地促进培养语感和积累词汇，而背诵考纲的过程留下的对语汇的印象终究是粗浅的。本应用的主要任务是促进阅读语料的过程，次要任务是通过必要的复习手段巩固学习成果。
+                </p>
+
+                <p>
+                    在此简述 Leximory 的开发史。三年前，我开发了初版
+                    Leximory，围绕阅读展开的方针与当今类同，但是学习流程和产品架构的方式迥异。由于彼时 AI Agent
+                    技术尚未出现，而高一的我时间与能力有限，采用了以 Next.js 为框架、TypeScript 为全栈语言、Supabase
+                    为后端的高 DX 技术栈开发初版 Web 应用，几乎全部是<strong>手写</strong>的。
+                </p>
+
+                <p>
+                    随着 Web 版本渐不能满足自身语言学习的需要，加之今年——尤其是本学期以来——AI Agent
+                    的能力飞速增长，我于本学期吸取运营 Leximory 的经验与教训、借助 Codex 和 Claude Code 从零制作了专为
+                    iPhone 和 iPad 设计的 Leximory
+                    Browser（本项目），并采取了从产品设计的角度而言新用户更易上手的“浏览器”这一 mental model。新技术栈为
+                    Swift 前端、TypeScript + Next.js + Supabase 后端，
+                    <Note n={1} />
+                    次要技术（Turborepo 等）此不赘。
+                </p>
+
+                <p>
+                    需要说明的是，由于本项目运行门槛较高（需要 Mac 和 Xcode
+                    和其他潜在的配置），我无法确保可以助教的电脑上构建，只能提供详尽的介绍，带来无需亲自上手也可获取的基本了解。相信助教的
+                    Agent 足够强大，可以自己想出办法。当然，我也可以在课上演示 Live Demo，这是非常欢迎的！
+                </p>
+
+                <p>下文介绍 Leximory 的冰山一角。</p>
+
+                <aside className={styles.award}>
+                    本项目的前世 Web 版 Leximory 曾于 2024 年获 PCXI Hackathon 第二名。
+                </aside>
+
+                <h2>猫忆浏览器 Leximory Browser</h2>
+
+                <p>
+                    大量阅读是外语水平的基石，而 Leximory Browser
+                    成为你阅读所有外语材料的入口。无论是在线外刊阅读、国外论坛冲浪，还是阅读学术材料或电子书，你都可以轻而易举地通过
+                    Leximory 阅读它们。
+                </p>
+
                 <figure>
                     <Image
                         src="/ios/intro/home-landscape.webp"
-                        width={1210}
-                        height={834}
-                        loading="eager"
+                        width={2000}
+                        height={1343}
                         unoptimized
-                        alt="iPad 首页的「继续浏览」列出最近读过的文章和书"
+                        alt="iPad 横屏首页，固定了《纽约时报》、The DESK 和北大教学网，右侧是最近读过的材料"
                     />
-                    <figcaption>iPad 首页。读到一半的文章都在「继续浏览」里。</figcaption>
                 </figure>
+
                 <p>
-                    所以我很喜欢 Leximory 的<strong>预注释</strong>
-                    。头天晚上翻到一篇想读的文章，在网页上选「导入并预注释全文」。第二天上地铁，生词底下就多了一道细线，点一下，释义就在手边。
-                </p>
-                <p>没画线的，选中，点「猫忆查」。</p>
-                <figure>
-                    <Recording name="notice" width={900} height={510} alt="点开 notice 的预注释" />
-                    <figcaption>
-                        点一下 <i>notice</i>，再点一下空白处，接着读。
-                    </figcaption>
-                </figure>
-                <p>
-                    做 Leximory
-                    有一点好处，我自己天天用。一个词要长按多久，释义弹出来会不会挡住原句，起初觉得无关紧要的事，读上几页，便很难不去计较了。
+                    无论你在 Leximory 里打开什么，都可以享受 <strong>“猫忆查”——词汇的智能语境化注释</strong>。
                 </p>
 
-                <h2>教学网上的三十页 PDF</h2>
-                <figure className={styles.books}>
-                    <Recording
-                        name="shelfmove"
-                        width={480}
-                        height={690}
-                        alt="从我的书签进入 Field notes 文件夹，找到电子书"
-                    />
-                    <figcaption>iPhone · 我的书签</figcaption>
-                </figure>
-                <p>老师说「有兴趣的同学可以读一读」，我一般是很有兴趣的。下载下来一看，三十几页，英文，双栏。</p>
                 <p>
-                    从教学网下载后，在共享菜单里选 Leximory。存在「文件」里的 PDF 和
-                    EPUB，也可以从首页的「打开电子书」导入。
+                    传统词汇查询通过词典匹配实现，不仅需要学习者自己翻找义项，而且许多词语的活用引申义未被主流词典收录，难以为汉语文化背景的学习者所理解。给出词组乃至短句在文中的含义也无法做到的。
+                    <Note n={2} />
+                    另外，iOS 自带词典功能无查询记录或复习功能。
                 </p>
+
                 <p>
-                    读论文，我会拿荧光笔标出作者给概念下的定义。读到后面，觉得他好像偷偷换了个意思，就在 PDF
-                    页边写一句「跟第 3 页说的是一回事吗？」
+                    而猫忆查通过 AI 实现词语、短语、句子的语境化释义，并且将字典的复杂条目简化为对外语学习最有帮助的：
                 </p>
+                <ul>
+                    <li>中英释义</li>
+                    <li>音标</li>
+                    <li>例句</li>
+                    <li>帮助学习者融会贯通的语源及同源词</li>
+                </ul>
+                <p>只需要选中一个词、点击猫忆查即可。点击保存按钮即可留待复习。</p>
+
                 <figure>
                     <Recording
-                        name="marker"
-                        width={1008}
-                        height={278}
-                        alt="长按 PDF 里的 walked，点荧光笔，选中的词被标成粉色"
+                        name="lookup"
+                        height={1584}
+                        alt="在《纽约时报》网页中选中 territorial，点击猫忆查，查看释义、例句、语源及同源词"
                     />
-                    <figcaption>选中文字，点「荧光笔」。手写笔记用右上角的笔尖。</figcaption>
                 </figure>
+
                 <p>
-                    几百页的书倒不必等它全部注完。打开「设定」里的「电子书预注释」，我读这一段，Leximory
-                    就先读后面几段。
+                    有些网页生词较多，Leximory Browser 让你可以将这些网页存入文库后让 AI 先<strong>预注释</strong>
+                    所有较难的词。
+                    <Note n={3} />
+                    然后只需点击一下即可弹出已注释词语的意思。
                 </p>
 
-                <h2>在纸上，我会把这个词圈起来</h2>
-                <blockquote lang="en">
-                    We walked along the{' '}
-                    <span className={styles.circle}>
-                        bank
-                        <svg aria-hidden="true" viewBox="0 0 100 56" preserveAspectRatio="none">
-                            <path d="M79 8 C55 -1 3 8 4 31 S89 61 96 29 Q100 5 64 5" />
-                        </svg>
-                    </span>
-                    .
-                </blockquote>
-                <p>以前圈起来，是提醒自己待会儿查。后来想，既然我都圈给你看了，何不现在就查给我？</p>
-                <p>
-                    这就是 iPad 上的<strong>圈选查词</strong>。拿 Apple Pencil
-                    圈一个词，或沿着一串词画道线，猫忆查就会连同上下文一起读。网页、文章、EPUB 和能选中文字的 PDF
-                    都可以。
-                </p>
-                <figure>
-                    <Image src="/ios/intro/bank.webp" width={834} height={252} alt="PDF 里的 bank 在这句话中指河岸" />
-                    <figcaption>
-                        同一句话，用手指点开 <i>bank</i> 的预注释。
-                    </figcaption>
-                </figure>
-                <p>我尤其喜欢拿它查那种每个词都认得、合起来却读不懂的句子。连该查哪个词都说不清，索性把整截圈给 AI。</p>
-
-                <h2>最近在准备考二外</h2>
-                <div className={styles.japanese}>
-                    <div>
-                        <p>
-                            因为学术发展的缘故，最近我又捡起了日语。以前介绍
-                            Leximory，老拿英语举例，竟很容易让人以为我做了本英文字典。
-                        </p>
-                        <p>
-                            日文书可以照原样竖着读。譬如《雨の庭》开头这一句，汉字我都认得，想查的偏偏是{' '}
-                            <strong lang="ja">聞きながら</strong>。
-                        </p>
-                        <p lang="ja">雨の音を聞きながら、静かに本を開いた。</p>
-                        <p>一边听着雨声，一边静静地翻开书。</p>
-                    </div>
-                    <Image src="/ios/intro/rain.webp" width={232} height={1008} alt="日文 EPUB《雨の庭》竖排原文" />
-                </div>
-                <p>换一门语言，给它另建个文件夹就好。读书、查词、复习，还是这一套。</p>
-
-                <h2>「这个词，我查过！」</h2>
-                <p>有时甚至记得在哪一页，左边还是右边。至于什么意思，忘了。</p>
                 <figure>
                     <Image
-                        src="/ios/intro/daily.webp"
-                        width={834}
-                        height={420}
-                        alt="每日复习时间线按日期列出保存的词和复习进度"
+                        src="/ios/intro/mea-culpa.webp"
+                        width={2000}
+                        height={1336}
+                        alt="外刊文章中已预注释的词语下有细线，点开 mea culpa 显示释义、拉丁语语源及同源词"
                     />
-                    <figcaption>首页 → 每日复习。按日期翻看存过的词。</figcaption>
                 </figure>
-                <p>于是做了「每日复习」。昨天查过的词，今天换个句子，自己用一遍。</p>
-                <figure>
-                    <Recording name="play" width={720} height={664} alt="选中 discover，小白猫跑过来，出现翻译练习" />
-                    <figcaption>
-                        点 <i>discover</i>，小白猫跑过来，出了一道翻译题。
-                    </figcaption>
-                </figure>
+
                 <p>
-                    「我们在河边发现了一个安静的地方。」我顺手就写了 <i>We find …</i>
+                    如果你有手写笔的话，这一查词过程的交互更加简单。只需点击或划过你想查询的词汇即可。我力求设计最简单流畅的交互方式。
                 </p>
+
                 <figure>
                     <Recording
-                        name="answer"
-                        width={800}
-                        height={198}
-                        alt="在翻译框中输入 We find a quiet place by the river. 并提交"
+                        name="pencil"
+                        height={1582}
+                        alt="用 Apple Pencil 在网页上圈选 apprehended 和 responsible for，分别查词和短语"
                     />
-                    <figcaption>写完，提交。</figcaption>
                 </figure>
+
+                <p>
+                    对于常和外文文献打交道的大学生来说，更常见的是阅读 PDF。可以在主页导入电子书，也可以在 Leximory
+                    Browser 中访问返回 PDF 的 URL 后一键保存。例如，在 Leximory Browser 中访问北大教学网，点击教学材料
+                    PDF，然后按右下角即可。
+                </p>
+
+                <p>
+                    电子书阅读器不仅同样内置了<strong>猫忆查</strong>
+                    ，还提供荧光笔和做笔记功能，力求使知识汲取和语言学习合二为一我。
+                </p>
+
+                <figure>
+                    <Image
+                        src="/ios/intro/pdf.webp"
+                        width={2000}
+                        height={1336}
+                        alt="PDF 页边的手写笔记、蓝绿两色荧光笔标记和 copious 的语境化注释"
+                    />
+                </figure>
+
+                <p>
+                    由于词汇查询通过 AI 实现的缘故，Leximory Browser
+                    轻松支持多语言，并为英语、法语、日语、文言文作了优化。
+                </p>
+
+                <figure>
+                    <Image
+                        src="/ios/intro/heike.webp"
+                        width={2000}
+                        height={1336}
+                        alt="竖排日文电子书《平家物语》中选中「さしたる」，弹出词性、读法及中日释义"
+                    />
+                </figure>
+
+                <div className={styles.timeline}>
+                    <figure>
+                        <Image
+                            src="/ios/intro/timeline.webp"
+                            width={921}
+                            height={1854}
+                            alt="每日复习时间线按日期列出保存的词汇和复习进度"
+                        />
+                    </figure>
+
+                    <div>
+                        <p>
+                            所有保存的单词都记录在案。除了每日复习页面里的时间轴以外，Leximory Browser
+                            主页的热力图也记录着你的学习足迹。
+                        </p>
+
+                        <p>
+                            <strong>每日复习</strong>的形式是，每天，AI
+                            会针对你所学习的单词出几道中译外的练习和一篇随笔。
+                        </p>
+                        <p>提交翻译之后会有检查和修改建议，点一下即可查看。</p>
+                    </div>
+                </div>
                 <figure>
                     <Recording
-                        name="feedback"
-                        width={900}
-                        height={428}
-                        alt="点开译文中的 We find，查看 AI 的润色建议 We found 和参考译文"
+                        name="review"
+                        height={1576}
+                        alt="选择 abrogate，输入译文并提交，点开润色建议，再回看 matrix 的译文"
                     />
-                    <figcaption>点开标记的地方，看 AI 给的「润色建议」。</figcaption>
+                    <figcaption>部分内容加速</figcaption>
                 </figure>
-                <p>
-                    时态漏了，<i>find</i> 得改成 <i>found</i>。再看一眼参考译文，
-                    <i>We discovered a quiet place by the river.</i>
-                </p>
-                <p>
-                    好嘛，专程来复习 <i>discover</i>，还是把它绕过去了。
-                </p>
+                <Afterword />
+
+                <section className={styles.notes} aria-label="脚注" role="doc-endnotes">
+                    <ol>
+                        <li id="note-1">
+                            Supabase 这一技术选型在2024年当时来看是合理的，但是今日若让我重新开发我会选择 Postgres/MySQL
+                            + Better Auth + S3-compatible Storage。使用 Next.js 部署 API 端点只是因为现有 Web 端仍在使用
+                            Next.js。已有的前后段交互通过 Server Action 实现，必须全部重写。
+                            <a href="#ref-1" aria-label="返回脚注 1 的引用处">
+                                ↩
+                            </a>
+                        </li>
+                        <li id="note-2">
+                            对日语等语言，词典查询就更不足了。由于日语屈折变化的特殊性，词典匹配算法无法很好地实现，常常出现在真实语境中查询词汇返回无匹配的情况。
+                            <a href="#ref-2" aria-label="返回脚注 2 的引用处">
+                                ↩
+                            </a>
+                        </li>
+                        <li id="note-3">
+                            Leximory Browser 有词汇量检测功能，会根据这一信息调整注解对象。
+                            <a href="#ref-3" aria-label="返回脚注 3 的引用处">
+                                ↩
+                            </a>
+                        </li>
+                    </ol>
+                </section>
                 <footer className="mt-16 text-center text-base italic">
-                    <Link href="/">Leximory</Link>
+                    <Link href="https://github.com/NarixHine/">by @narixhine</Link>
                 </footer>
             </article>
         </main>

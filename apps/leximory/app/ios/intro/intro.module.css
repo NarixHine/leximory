@@ -31,7 +31,6 @@
     font-size: clamp(1.55rem, 4.6vw, 2.8rem);
     line-height: 1.45;
     letter-spacing: 0.025em;
-    text-indent: 0.5em;
 }
 
 .article p {
@@ -55,15 +54,13 @@
     clear: both;
     margin: 1.8em auto;
 }
-.article img {
+.article img,
+.article video {
     width: 100%;
     height: auto;
     border-radius: 0.9rem;
 }
 
-.article picture {
-    display: block;
-}
 .article figcaption {
     margin-top: 0.85rem;
     opacity: 0.78;
@@ -72,49 +69,63 @@
     text-wrap: balance;
 }
 
-.article .books {
-    float: right;
-    width: 48%;
-    margin: 0.4rem 0 1rem 1.65rem;
-}
-
-.article blockquote {
-    margin-block: 1.1em;
-    font-size: clamp(1.3rem, 4vw, 2rem);
-    text-align: center;
-    font-style: italic;
-}
-
-.circle {
-    position: relative;
-}
-.circle svg {
-    position: absolute;
-    inset: -12% -19%;
-    width: 138%;
-    height: 132%;
-    fill: none;
-    stroke: #4597dc;
-    stroke-width: 2.3;
-    stroke-linecap: round;
-    stroke-dasharray: 1 4.5;
-    transform: rotate(-7deg);
-}
-
-.japanese {
-    display: grid;
-    grid-template-columns: 1fr 24%;
-    gap: 6%;
-    align-items: center;
-}
-
-.japanese p:first-child {
+.article h2:first-of-type {
     margin-top: 0;
 }
-.japanese p:last-child {
-    margin-bottom: 0;
+.article ul {
+    list-style: disc;
+    padding-inline-start: 1.4em;
 }
-
+.article code {
+    font-size: 0.87em;
+}
+.article sup {
+    font-variant-numeric: lining-nums;
+    font-size: 0.72em;
+}
+.article sup a,
+.notes a {
+    padding-inline: 0.25em;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+}
+.article [id] {
+    scroll-margin-top: 5rem;
+}
+.article [id]:target {
+    background-color: rgb(171 199 87 / 19%);
+}
+.award {
+    font-size: 0.95em;
+    text-align: center;
+    text-wrap: balance;
+}
+.award::before,
+.award::after {
+    content: '＊＊＊';
+    display: block;
+    margin: 1.5em 0;
+    letter-spacing: 0.6em;
+    text-indent: 0.6em;
+    opacity: 0.62;
+}
+.award + h2 {
+    margin-top: 1.2em;
+}
+.notes {
+    border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+    margin-top: 3rem;
+    padding-top: 1.5rem;
+    font-size: 0.85em;
+    line-height: 1.8;
+}
+.notes ol {
+    list-style: decimal;
+    padding-inline-start: 1.4em;
+}
+.notes li + li {
+    margin-top: 0.85em;
+}
 @media (max-width: 640px) {
     .cover {
         width: 100vw;
@@ -122,18 +133,14 @@
         border-radius: 0;
         margin-bottom: 1.8rem;
     }
-    .article .books {
-    }
-    .japanese {
-        grid-template-columns: 1fr min(32%, 7.4rem);
-        gap: 5%;
-    }
 }
 
 .recording {
-    display: block;
     position: relative;
-    width: 100%;
+}
+.toggle {
+    position: absolute;
+    inset: 0;
     cursor: pointer;
     border-radius: 0.9rem;
 }
@@ -149,4 +156,136 @@
     background: rgb(28 41 36 / 64%);
     color: white;
     font-size: 0.8rem;
+}
+
+.timeline {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 38%;
+    align-items: center;
+    gap: 6%;
+    margin: 2.5em 0;
+}
+.timeline figure {
+    grid-area: 1 / 2;
+    margin: 0;
+}
+.timeline p:first-child {
+    margin-top: 0;
+}
+.timeline p:last-child {
+    margin-bottom: 0;
+}
+.afterword {
+    margin-top: 3.5em;
+    padding-top: 2em;
+    border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+}
+.afterword h3 {
+    margin: 2em 0 0.8em;
+    font-weight: 600;
+    font-size: 1.17em;
+}
+.example {
+    border-bottom: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+}
+.afterword summary {
+    display: flex;
+    align-items: center;
+    gap: 0.8em;
+    padding-block: 0.75em;
+    cursor: pointer;
+    line-height: 1.55;
+    list-style: none;
+}
+.afterword summary::-webkit-details-marker {
+    display: none;
+}
+.afterword summary::before {
+    content: '';
+    width: 0.46em;
+    height: 0.46em;
+    flex: none;
+    margin-inline: 0.2em;
+    border-right: 1.5px solid;
+    border-bottom: 1.5px solid;
+    transform: rotate(-45deg);
+}
+.afterword details[open] > summary::before {
+    transform: rotate(45deg) translateY(-0.12em);
+}
+.afterword blockquote {
+    margin-block: 0.35em 1.4em;
+    overflow-wrap: anywhere;
+    padding-inline-start: 1.1em;
+    border-inline-start: 2px solid #91a780;
+    font-size: max(1.0625rem, 0.96em);
+    line-height: 1.65;
+    text-wrap: wrap;
+}
+.afterword a {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+}
+.sources {
+    display: flex;
+    gap: 1.5em;
+    font-size: 0.95em;
+}
+.instructions {
+    border-block: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+    font: 0.95rem/1.8 var(--font-ui);
+}
+.instructions button {
+    float: right;
+    min-height: 3.05em;
+    display: inline-flex;
+    gap: 0.35rem;
+    align-items: center;
+    cursor: pointer;
+}
+.instructions summary {
+    cursor: pointer;
+    width: fit-content;
+}
+.instructions pre {
+    clear: both;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font: inherit;
+    margin: 0.5em 0 1.25em;
+    text-wrap: wrap;
+}
+.afterword table {
+    width: 100%;
+    font-size: max(1rem, 0.9em);
+    line-height: 1.8;
+}
+.afterword th,
+.afterword td {
+    border-top: 1px solid color-mix(in srgb, currentColor 17%, transparent);
+    vertical-align: top;
+    text-align: left;
+    padding-block: 0.85em;
+}
+.afterword th {
+    width: 25%;
+    padding-right: 1em;
+    font-weight: 600;
+}
+@media (max-width: 520px) {
+    .timeline {
+        display: flow-root;
+    }
+    .timeline figure {
+        float: right;
+        width: 46%;
+        margin: 0 0 0.75em 1em;
+    }
+    .timeline p {
+        line-height: 1.8;
+    }
+    .afterword th {
+        width: 28%;
+        padding-right: 0.5em;
+    }
 }
