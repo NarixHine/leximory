@@ -282,6 +282,8 @@ struct SignInFailure: LocalizedError {
             if let cached = await client.localStore?.value(Account.self, for: "account"),
                generation == current, !Task.isCancelled {
                 state = .signedIn(cached)
+                // Listen for App Store transactions (renewals, Ask to Buy approvals) even while offline.
+                membership.start(session: self)
             }
             let account = try await client.account()
             guard generation == current, !Task.isCancelled else { return }

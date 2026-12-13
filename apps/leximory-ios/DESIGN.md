@@ -53,7 +53,7 @@ Three families, chosen by what the copy does, not by how important it should loo
 - **Annotations keep their own type**: Libre Baskerville with 寒蝉端黑宋 for definitions, headwords and review exercises (word pills, prompts, the keyword, answers and the composer), Source Code Pro for IPA and code. Its open forms stay legible at the 15–18 pt these surfaces use, where Garamond turns faint.
 - **The address bar keeps its serif**: Garamond with 寒蝉端黑宋 at 18 pt for the label, placeholder and input, and 17 pt for autocomplete. Han, CJK punctuation and full-width forms set at 85% to match Garamond's optical size. A string with kana takes 寒蝉端黑宋 JP, and its kana shrink too, except in autocomplete. Marked and committed IME text keep one size.
 
-Content passes its library language. Japanese display copy swaps 吉祥宋 for 寒蝉端黑宋 JP, since 吉祥宋 has no kana. Characters outside 吉祥宋's GB 2312 set fall back to 寒蝉端黑宋, keeping serif with serif.
+Content passes its library language. Japanese display copy swaps 吉祥宋 for 寒蝉端黑宋 JP, since 吉祥宋 has no kana. Characters outside 吉祥宋's GB 2312 set fall back to 寒蝉端黑宋, keeping serif with serif. A bookmark folder title with any letter outside that set sets all its Han and kana in 寒蝉端黑宋, so one title never mixes two CJK serifs.
 
 **Weight.** Interface uses Regular, plus Semibold (Urbanist SemiBold with Hei Medium) only for group headers, prominent button labels, plan names and badges; never for sentences. Display is always Regular: emphasize it with size, Latin italic or ink, never bold. Prose bold is Garamond 600 or 寒蝉端黑宋 Bold, and italic is Garamond Italic; CJK is never slanted or faux-bolded. Latin prose on light paper sets at weight 440 to match print ink, as EPUB does.
 
@@ -88,7 +88,7 @@ Annotation fields must remain readable in full, including in Shortcuts results. 
 
 ## Layout
 
-Use a 20 pt page inset for app content. Center long-form reading and My Bookmarks at up to 640 pt. Use the available width on compact screens. Token dimensions use the format's `px` syntax and map to points in the native app.
+Use a 20 pt page inset for app content. Center long-form reading and My Bookmarks at up to 640 pt. Use the available width on compact screens. My Bookmarks stacks three sections under display headings: 最近访问 (a scrolling row of recently opened texts on the same paper they sit on in their folder's desk, with the folder named beneath), 书签文件夹, and a collapsed 已归档. Folder size follows the available width, never the number of folders. Archived folders are always smaller and packed more densely than active ones. Token dimensions use the format's `px` syntax and map to points in the native app.
 
 ```yaml
 spacing:

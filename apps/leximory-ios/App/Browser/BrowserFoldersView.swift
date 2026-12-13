@@ -26,16 +26,17 @@ struct BrowserFoldersView: View {
     var body: some View {
         GeometryReader { proxy in
             let spacious = proxy.size.width >= 700 && proxy.size.height >= 480
-            shelfView(spacious: spacious)
+            shelfView(spacious: spacious, width: proxy.size.width)
         }
         .padding(.bottom, chromeHeight)
         .background(Color(uiColor: .systemBackground).ignoresSafeArea())
     }
 
-    private func shelfView(spacious: Bool) -> some View {
-        ZStack {
+    private func shelfView(spacious: Bool, width: CGFloat) -> some View {
+        let content = min(width, spacious ? 960 : LeximoryLayout.libraryMeasure) - (spacious ? 80 : 40)
+        return ZStack {
             ScrollView {
-                VStack(spacing: spacious ? 50 : 26) {
+                VStack(alignment: .leading, spacing: spacious ? 44 : 30) {
                     HStack {
                         Text("我的书签").displayFont(.largeTitle).accessibilityAddTraits(.isHeader)
                         Spacer()
@@ -47,14 +48,37 @@ struct BrowserFoldersView: View {
                         }
                         .buttonStyle(.plain).disabled(sync?.online == false)
                     }
-                    shelf(folders.filter { !$0.archived }, spacious: spacious)
-                    if folders.contains(where: \.archived) {
-                        DisclosureGroup(isExpanded: $archiveExpanded) {
-                            shelf(folders.filter(\.archived), spacious: spacious).padding(.top, 16)
-                        } label: {
-                            Label("已归档", systemImage: "archivebox").frame(minHeight: 44)
+                    recentSection(spacious: spacious)
+                    let active = folders.filter { !$0.archived }
+                    if !active.isEmpty {
+                        section {
+                            ShelfHeading("书签文件夹")
+                        } content: {
+                            grid(active, tier: .active(spacious: spacious), width: content)
                         }
-                        .padding(.horizontal, 8)
+                    }
+                    let archived = folders.filter(\.archived)
+                    if !archived.isEmpty {
+                        section {
+                            Button {
+                                withAnimation(reduceMotion ? nil : .snappy(duration: 0.28)) { archiveExpanded.toggle() }
+                            } label: {
+                                ShelfHeading("已归档", muted: true) {
+                                    Image(systemName: "chevron.right")
+                                        .font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                                        .rotationEffect(.degrees(archiveExpanded ? 90 : 0))
+                                }
+                                .contentShape(.rect)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("已归档")
+                            .accessibilityValue(archiveExpanded ? "已展开" : "已收起")
+                        } content: {
+                            if archiveExpanded {
+                                grid(archived, tier: .archive(spacious: spacious), width: content)
+                                    .transition(.opacity)
+                            }
+                        }
                     }
                     if folders.isEmpty && !workspace.loading {
                         if sync?.catalogFailed == true {
@@ -63,7 +87,7 @@ struct BrowserFoldersView: View {
                             }
                         } else { LeximoryUnavailableView("还没有书签", systemImage: "bookmark", message: "保存网页，或打开一本电子书。") }
                     }
-                    refreshNotice
+                    refreshNotice.frame(maxWidth: .infinity)
                 }
                 .padding(spacious ? 40 : 20)
                 .frame(maxWidth: spacious ? 960 : LeximoryLayout.libraryMeasure)
@@ -105,42 +129,108 @@ struct BrowserFoldersView: View {
         }
     }
 
-    private func shelf(_ libraries: [CatalogLibrary], spacious: Bool) -> some View {
-        let gap: CGFloat = spacious ? 48 : 22
-        let minimum: CGFloat = typeSize.isAccessibilitySize ? 240 : (spacious ? 184 : 128)
-        let columns = [GridItem(.adaptive(minimum: minimum), spacing: gap, alignment: .top)]
-        return LazyVGrid(columns: columns, spacing: spacious ? 48 : 30) {
-            ForEach(libraries) { library in
-                Button { select(library.id) } label: {
-                    VStack(spacing: 10) {
-                        Color.clear.aspectRatio(1.32, contentMode: .fit)
-                            .overlay {
-                                if selected?.id != library.id {
-                                    FolderArtwork(library: library, count: workspace.texts[library.id]?.count, open: false)
-                                        .matchedGeometryEffect(id: library.id, in: motion, properties: reduceMotion ? [] : .frame)
+    private func section<Heading: View, Content: View>(@ViewBuilder heading: () -> Heading,
+                                                        @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            heading()
+            content()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// What was opened most recently, across every folder.
+    private var recentItems: [CatalogText] {
+        let visible = Set(folders.map(\.id))
+        return Array(workspace.recentTexts.filter { visible.contains($0.libraryId) }.prefix(8))
+    }
+
+    @ViewBuilder private func recentSection(spacious: Bool) -> some View {
+        let items = recentItems
+        if !items.isEmpty {
+            let width: CGFloat = typeSize.isAccessibilitySize ? 240 : (spacious ? 176 : 148)
+            section {
+                ShelfHeading("最近访问")
+            } content: {
+                ScrollView(.horizontal) {
+                    HStack(alignment: .top, spacing: spacious ? 22 : 16) {
+                        ForEach(items) { text in
+                            let folder = folders.first { $0.id == text.libraryId }
+                            Button { Task { await workspace.open(text) } } label: {
+                                RecentBookmarkCard(text: text, folder: folder, width: width).contentShape(.rect)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(text.title)
+                            .accessibilityValue(folder?.name ?? "")
+                            .accessibilityIdentifier("browser-recent-bookmark-\(text.id)")
+                            .contextMenu {
+                                if let folder {
+                                    Button("打开所在文件夹", systemImage: "folder") { select(folder.id) }
                                 }
                             }
-                            .frame(maxWidth: spacious ? 240 : 182)
-                        BookmarkFolderTitle(name: library.name, role: .title3)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .multilineTextAlignment(.center)
+                        }
                     }
-                    .contentShape(.rect)
+                    // Papers in the row share the tallest one's height.
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.vertical, 6)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("\(library.name)，\(library.preview.localizedLanguage)")
-                .accessibilityIdentifier("browser-folder-toggle-\(library.id)")
-                .contextMenu {
-                    if library.owned {
-                        Button("重新命名", systemImage: "pencil") { editor = FolderEditorRequest(library: library) }.disabled(sync?.online == false)
-                    }
-                    Button(library.archived ? "取消归档" : "归档", systemImage: library.archived ? "tray.and.arrow.up" : "archivebox") {
-                        Task { await workspace.setArchived(library) }
-                    }.disabled(sync?.online == false || workspace.archivingLibraries.contains(library.id))
-                }
+                .scrollIndicators(.hidden)
+                .scrollClipDisabled()
             }
         }
-        .frame(maxWidth: CGFloat(libraries.count) * ((spacious ? 240 : 182) + gap) - (libraries.isEmpty ? 0 : gap))
+    }
+
+    private enum ShelfTier {
+        case active(spacious: Bool), archive(spacious: Bool)
+    }
+
+    /// Folder sizes follow the available width only, so a short row never grows to fill it.
+    /// Archived folders file away smaller and denser than the active shelf.
+    private func grid(_ libraries: [CatalogLibrary], tier: ShelfTier, width: CGFloat) -> some View {
+        let accessible = typeSize.isAccessibilitySize
+        let (minimum, maximum, gap, rows, title): (CGFloat, CGFloat, CGFloat, CGFloat, CGFloat) = switch tier {
+        case .active(let spacious): spacious ? (140, 200, 32, 36, 19) : (128, 182, 20, 26, 17)
+        case .archive(let spacious): spacious ? (92, 120, 20, 26, 15) : (76, 112, 14, 20, 14)
+        }
+        let floor = accessible ? max(minimum, 180) : minimum
+        let count = max(1, Int((width + gap) / (floor + gap)))
+        let item = min(maximum, max(0, (width - gap * CGFloat(count - 1)) / CGFloat(count)))
+        let columns = Array(repeating: GridItem(.fixed(item), spacing: gap, alignment: .top), count: count)
+        return LazyVGrid(columns: columns, alignment: .leading, spacing: rows) {
+            ForEach(libraries) { library in
+                folder(library, width: item, title: title)
+            }
+        }
+    }
+
+    private func folder(_ library: CatalogLibrary, width: CGFloat, title: CGFloat) -> some View {
+        Button { select(library.id) } label: {
+            VStack(spacing: width < 130 ? 6 : 9) {
+                Color.clear.aspectRatio(1.32, contentMode: .fit)
+                    .overlay {
+                        if selected?.id != library.id {
+                            FolderArtwork(library: library, count: workspace.texts[library.id]?.count, open: false)
+                                .matchedGeometryEffect(id: library.id, in: motion, properties: reduceMotion ? [] : .frame)
+                        }
+                    }
+                BookmarkFolderTitle(name: library.name, size: title)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(width: width)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(library.name)，\(library.preview.localizedLanguage)")
+        .accessibilityIdentifier("browser-folder-toggle-\(library.id)")
+        .contextMenu {
+            if library.owned {
+                Button("重新命名", systemImage: "pencil") { editor = FolderEditorRequest(library: library) }.disabled(sync?.online == false)
+            }
+            Button(library.archived ? "取消归档" : "归档", systemImage: library.archived ? "tray.and.arrow.up" : "archivebox") {
+                Task { await workspace.setArchived(library) }
+            }.disabled(sync?.online == false || workspace.archivingLibraries.contains(library.id))
+        }
     }
 
     private func refreshBookmarks() async {

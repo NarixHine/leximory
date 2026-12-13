@@ -142,6 +142,19 @@ struct BrowserWorkspacePreview: View {
             "texts/workspace-japanese-folder": try encode(["items": [ja], "nextCursor": NSNull()]),
             "texts/workspace-archive": try encode(["items": [], "nextCursor": NSNull()]),
             "browserRules": try encode(["items": []]), "vocabularyList": try encode(["items": [], "nextCursor": NSNull()])]
+        if ProcessInfo.processInfo.arguments.contains("--workspace-shelf-fixtures") {
+            // A full shelf beside a larger archive, for checking how the two tiers pack.
+            let extra: [(String, String, Bool)] = [("Essays", "en", false), ("Notes de lecture", "fr", false), ("读书笔记", "zh", false),
+                ("Old clippings", "en", true), ("旧文章", "zh", true), ("Carnet 2023", "fr", true), ("過去の記事", "ja", true),
+                ("A very long archived folder name", "en", true), ("Drafts", "en", true)]
+            var items = [folder, japanese, archive]
+            for (index, entry) in extra.enumerated() {
+                let id = "workspace-shelf-\(index)"
+                items.append(["id": id, "name": entry.0, "language": entry.1, "owned": true, "archived": entry.2, "shadow": false])
+                payloads["texts/" + id] = try encode(["items": [], "nextCursor": NSNull()])
+            }
+            payloads["libraries"] = try encode(["items": items, "nextCursor": NSNull()])
+        }
         for (index, article) in samples.enumerated() {
             guard let url = Bundle.main.url(forResource: article.resource, withExtension: "json") else { throw CocoaError(.fileNoSuchFile) }
             let hasAudio = index == 0 && ProcessInfo.processInfo.arguments.contains("--workspace-audio-fixtures")

@@ -1292,10 +1292,10 @@ private struct AnnotationLayoutProbeView: View {
 
 @MainActor struct TypographyTests {
     @Test func bookmarkTitleChecksTheWholeNameIgnoringEmojiAndPunctuation() {
-        #expect(!BookmarkFolderTitle.needsSans("我的书签"))
-        #expect(!BookmarkFolderTitle.needsSans("📚 我的书签 — ②・1️⃣ 👩🏽‍💻"))
-        #expect(BookmarkFolderTitle.needsSans("我的あ书签"))
-        #expect(BookmarkFolderTitle.needsSans("📚 书签 𠮷"))
+        #expect(!BookmarkFolderTitle.needsChill("我的书签"))
+        #expect(!BookmarkFolderTitle.needsChill("📚 我的书签 — ②・1️⃣ 👩🏽‍💻"))
+        #expect(BookmarkFolderTitle.needsChill("我的あ书签"))
+        #expect(BookmarkFolderTitle.needsChill("📚 书签 𠮷"))
     }
 
     private func fonts(_ string: String, _ font: UIFont, language: String? = nil) -> [String] {
@@ -1322,6 +1322,13 @@ private struct AnnotationLayoutProbeView: View {
         #expect(names.contains("Fontquan-XinYiJiXiangSong-Regular"))
         // Han outside 吉祥宋's GB 2312 set stays serif.
         #expect(fonts("丄", LeximoryTypography.displayUI(size)) == ["ChillDuanHeiSongRegular"])
+    }
+
+    @Test func chillDisplaySetsAllHanAndKanaInChill() {
+        let names = fonts("我的あ书签 Garamond", LeximoryTypography.displayUI(22, chill: true))
+        #expect(names.contains("EBGaramond-Regular"))
+        #expect(names.contains("ChillDuanHeiSongRegular"))
+        #expect(!names.contains { $0.contains("XinYiJiXiangSong") })
     }
 
     @Test func japaneseDisplayNeverUsesJixiangSong() {

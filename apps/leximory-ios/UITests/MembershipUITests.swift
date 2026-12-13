@@ -71,6 +71,19 @@ final class MembershipUITests: XCTestCase {
         XCTAssertTrue(purchase.waitForExistence(timeout: 10))
         XCTAssertFalse(purchase.isEnabled)
         XCTAssertTrue(app.staticTexts["App Store 订阅暂未开放，你可以继续免费使用。"].exists)
+        capture(app, name: "membership-unavailable")
+    }
+
+    @MainActor func testUnreachableAppStoreExplainsWithoutOfferingCheckout() throws {
+        let app = XCUIApplication()
+        defer { normalLaunch(app) }
+        app.launchArguments = ["--account-fixtures", "--account-plans-preview", "--purchase-unreachable"]
+        app.launch()
+        let purchase = app.buttons["membership-purchase"]
+        XCTAssertTrue(purchase.waitForExistence(timeout: 10))
+        XCTAssertFalse(purchase.isEnabled)
+        XCTAssertTrue(app.staticTexts["暂时无法连接 App Store，连接网络后可订阅。"].exists)
+        capture(app, name: "membership-unreachable")
     }
 
     @MainActor func testCancelledMembershipKeepsManagementAndHidesNewCheckout() throws {

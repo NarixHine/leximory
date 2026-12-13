@@ -10,7 +10,9 @@ enum MembershipPlan: String, CaseIterable, Identifiable {
 }
 
 @MainActor @Observable final class MembershipStore {
-    enum Availability: Equatable { case loading, available, unavailable }
+    /// `unavailable`: checkout is not offered. `unreachable`: offered, but the App Store has not answered yet;
+    /// loading keeps retrying while the plans are on screen. `restricted`: this device disallows purchases.
+    enum Availability: Equatable { case loading, available, unavailable, unreachable, restricted }
     enum Action: Equatable {
         case idle, purchasing, restoring, confirming, pending, success, purchaseFailed(String), restoreFailed(String), deliveryFailed(String)
         var isBusy: Bool { self == .purchasing || self == .restoring }
@@ -26,6 +28,9 @@ enum MembershipPlan: String, CaseIterable, Identifiable {
     @ObservationIgnored private var listener: Task<Void, Never>?
     @ObservationIgnored private var recovery: Task<Void, Never>?
     @ObservationIgnored private var deliveries: [UInt64: (id: UUID, task: Task<Void, Error>)] = [:]
+    /// Transactions the server permanently declined. Background recovery skips them until the person
+    /// retries, so an unowned transaction never turns into a request every 30 seconds.
+    @ObservationIgnored private var declined: Set<UInt64> = []
 
     private var hasUndeliveredPurchase: Bool { if case .deliveryFailed = action { return true }; return false }
     static var localTesting: Bool {
@@ -71,7 +76,7 @@ enum MembershipPlan: String, CaseIterable, Identifiable {
         listener?.cancel(); recovery?.cancel()
         listener = nil; recovery = nil; accountID = nil
         for delivery in deliveries.values { delivery.task.cancel() }
-        deliveries.removeAll()
+        deliveries.removeAll(); declined.removeAll()
         products = [:]; prices = [:]; enabled = false; eligible = false
         availability = .loading; action = .idle; confirmedPlan = nil
     }
@@ -80,7 +85,8 @@ enum MembershipPlan: String, CaseIterable, Identifiable {
         #if DEBUG && targetEnvironment(simulator)
         if preview {
             prices = [.bilingual: "US$4.49", .polyglot: "US$6.00"]
-            availability = ProcessInfo.processInfo.arguments.contains("--purchase-unavailable") ? .unavailable : .available
+            let arguments = ProcessInfo.processInfo.arguments
+            availability = arguments.contains("--purchase-unavailable") ? .unavailable : arguments.contains("--purchase-unreachable") ? .unreachable : .available
             return
         }
         #endif
@@ -94,8 +100,10 @@ enum MembershipPlan: String, CaseIterable, Identifiable {
         }
         #endif
         guard enabled, !catalog.isEmpty else { availability = .unavailable; return }
-        availability = products.isEmpty ? .loading : .available
-        for attempt in 0..<3 {
+        guard AppStore.canMakePayments else { availability = .restricted; return }
+        if products.isEmpty { availability = .loading }
+        // Retry silently while the plans are on screen; the view's task cancels this loop on dismissal.
+        for attempt in 0... {
             do {
                 let fetched = try await Product.products(for: catalog.map(\.1))
                 try Task.checkCancellation()
@@ -111,10 +119,13 @@ enum MembershipPlan: String, CaseIterable, Identifiable {
                 return
             } catch {
                 guard !Task.isCancelled else { return }
-                if attempt < 2 { try? await Task.sleep(for: .milliseconds(400 * (attempt + 1))) }
+                // Known prices stay usable; StoreKit reports purchase failures at checkout.
+                if !products.isEmpty { availability = .available; return }
+                // Explain only once the App Store stays unreachable past the quick retries.
+                if attempt >= 2 { availability = .unreachable }
+                do { try await Task.sleep(for: .milliseconds(min(30_000, 400 << min(attempt, 7)))) } catch { return }
             }
         }
-        if products.isEmpty { availability = .unavailable }
     }
 
     func purchase(_ plan: MembershipPlan, session: AccountSession? = nil) async {
@@ -140,10 +151,28 @@ enum MembershipPlan: String, CaseIterable, Identifiable {
                 let current = try await session.client.accountSettings()
                 guard session.generation == generation else { return }
                 guard current.appleBilling?.enabled == true, current.appleBilling?.purchaseEligible == true else {
-                    action = .purchaseFailed("请先确认已有会员或订阅状态，避免重复订阅。")
+                    action = .purchaseFailed("你的账号已有会员或订阅，无需再次购买。")
                     return
                 }
             }
+            // One subscription chain per App Store account and group. A purchase on a chain that
+            // another Leximory account owns would be charged but never delivered, so stop before paying.
+            switch await existingSubscription(for: token) {
+            case .otherAccount:
+                guard session.generation == generation else { return }
+                action = .purchaseFailed("此 App Store 账号的订阅属于另一个 Leximory 账号，请登录该账号后续订，或更换 App Store 账号。")
+                return
+            case .active(let existing):
+                // Already paid for this account: confirm it instead of asking the App Store again.
+                guard session.generation == generation else { return }
+                action = .confirming
+                try await deliver(existing, session: session, userInitiated: true)
+                guard session.generation == generation else { return }
+                action = .success
+                return
+            case .none: break
+            }
+            guard session.generation == generation else { return }
             let result = try await product.purchase(options: [.appAccountToken(token)])
             guard session.generation == generation else { return }
             switch result {
@@ -158,7 +187,8 @@ enum MembershipPlan: String, CaseIterable, Identifiable {
             }
         } catch {
             guard session.generation == generation, !Task.isCancelled else { return }
-            action = action == .confirming ? .deliveryFailed(Self.purchaseMessage(error)) : .purchaseFailed(Self.purchaseMessage(error))
+            if action != .confirming, Self.cancelled(error) { action = .idle; return }
+            action = action == .confirming ? .deliveryFailed(Self.purchaseMessage(error)) : .purchaseFailed(Self.checkoutMessage(error, otherwise: "购买未完成，请重试。"))
         }
     }
 
@@ -182,8 +212,8 @@ enum MembershipPlan: String, CaseIterable, Identifiable {
             try await AppStore.sync()
             var found = false
             for await result in Transaction.currentEntitlements {
-                guard case .verified(let transaction) = result else { throw PurchaseFailure.unverified }
-                guard transaction.productType == .autoRenewable else { continue }
+                // One unverifiable entitlement must not hide a valid subscription.
+                guard case .verified(let transaction) = result, transaction.productType == .autoRenewable else { continue }
                 action = .confirming
                 try await deliver(result, session: session, userInitiated: true)
                 found = true
@@ -192,7 +222,7 @@ enum MembershipPlan: String, CaseIterable, Identifiable {
             action = found ? .success : .restoreFailed("没有找到可恢复的订阅。请确认当前 App Store 账号与你购买时一致。")
         } catch {
             guard session.generation == generation, !Task.isCancelled else { return }
-            action = action == .confirming ? .deliveryFailed(Self.purchaseMessage(error)) : .restoreFailed(Self.purchaseMessage(error))
+            action = action == .confirming ? .deliveryFailed(Self.purchaseMessage(error)) : .restoreFailed(Self.checkoutMessage(error, otherwise: "暂时无法恢复购买，请稍后重试。"))
         }
     }
 
@@ -206,6 +236,7 @@ enum MembershipPlan: String, CaseIterable, Identifiable {
             await transaction.finish()
             return
         }
+        if userInitiated { declined.remove(transaction.id) } else if declined.contains(transaction.id) { return }
         if let existing = deliveries[transaction.id] { return try await existing.task.value }
         let generation = session.generation
         let client = session.client
@@ -230,11 +261,43 @@ enum MembershipPlan: String, CaseIterable, Identifiable {
         let deliveryID = UUID()
         deliveries[transaction.id] = (deliveryID, task)
         defer { if deliveries[transaction.id]?.id == deliveryID { deliveries[transaction.id] = nil } }
-        try await task.value
+        do { try await task.value } catch {
+            if (MobileClient.cause(of: error) as? MobileFailure)?.error.retryable == false { declined.insert(transaction.id) }
+            throw error
+        }
         if session.generation == generation, case .signedIn(let account) = session.state { confirmedPlan = MembershipPlan(rawValue: account.plan) }
         if !userInitiated && (action == .pending || action == .confirming || hasUndeliveredPurchase) { action = .success }
     }
     private enum PurchaseFailure: Error { case owner, unverified }
+    private enum ExistingSubscription { case none, active(VerificationResult<Transaction>), otherAccount }
+    /// The newest verified transaction this App Store account has in the membership group.
+    private func existingSubscription(for token: UUID) async -> ExistingSubscription {
+        var newest: (result: VerificationResult<Transaction>, transaction: Transaction)?
+        for product in products.values {
+            guard let result = await Transaction.latest(for: product.id), case .verified(let transaction) = result else { continue }
+            if newest.map({ transaction.purchaseDate > $0.transaction.purchaseDate }) ?? true { newest = (result, transaction) }
+        }
+        guard let newest else { return .none }
+        let transaction = newest.transaction
+        if let owner = transaction.appAccountToken, owner != token { return .otherAccount }
+        if transaction.appAccountToken == token, transaction.revocationDate == nil, !transaction.isUpgraded,
+           (transaction.expirationDate ?? .distantPast) > .now { return .active(newest.result) }
+        return .none
+    }
+    private static func cancelled(_ error: any Error) -> Bool {
+        if case .userCancelled? = error as? StoreKitError { return true }
+        return error is CancellationError
+    }
+    /// Failures before the App Store charged anything: say what to do next, never imply a payment.
+    private static func checkoutMessage(_ error: any Error, otherwise fallback: String) -> String {
+        if case .purchaseNotAllowed? = error as? Product.PurchaseError { return "此设备不允许 App 内购买，可在「屏幕使用时间」中调整。" }
+        if case .notAvailableInStorefront? = error as? StoreKitError { return "当前 App Store 地区暂不提供此订阅。" }
+        if case .networkError? = error as? StoreKitError { return "暂时无法连接，请检查网络后重试。" }
+        if MobileClient.isConnectionFailure(error) { return "暂时无法连接，请检查网络后重试。" }
+        if case PurchaseFailure.owner = error { return purchaseMessage(error) }
+        if let failure = MobileClient.cause(of: error) as? MobileFailure, failure.error.code == "purchase_account_mismatch" { return failure.error.message }
+        return fallback
+    }
     private static func purchaseMessage(_ error: any Error) -> String {
         if case PurchaseFailure.owner = error { return "此订阅属于另一个 Leximory 账号，请登录购买时使用的账号后恢复。" }
         if let failure = MobileClient.cause(of: error) as? MobileFailure, failure.error.code == "purchase_account_mismatch" { return failure.error.message }

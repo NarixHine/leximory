@@ -158,8 +158,8 @@ struct MembershipView: View {
                     .accessibilityIdentifier("membership-pending")
             } else if store.action == .confirming {
                 Text("正在确认订阅，请勿重复购买。")
-            } else if store.availability == .unavailable && !store.action.isBusy {
-                Text("App Store 订阅暂未开放，你可以继续免费使用。")
+            } else if !store.action.isBusy, let notice = availabilityNotice {
+                Text(notice).accessibilityIdentifier("membership-availability")
             }
             if case .purchaseFailed(let message) = store.action { Text(message) }
             if case .deliveryFailed(let message) = store.action { Text(message).accessibilityIdentifier("membership-error") }
@@ -176,7 +176,7 @@ struct MembershipView: View {
             .buttonStyle(.leximoryProminentText(tint: LeximoryPalette.sage))
             .disabled(!store.canPurchase)
             .accessibilityIdentifier("membership-purchase")
-            Text("按月自动续订，可随时取消。")
+            Text("按月自动续订，可随时在 App Store 中取消。")
                 .padding(.top, 8)
                 .accessibilityIdentifier("membership-renewal")
             HStack(spacing: 20) {
@@ -201,6 +201,15 @@ struct MembershipView: View {
         }
         .interfaceFont(.footnote)
         .foregroundStyle(.secondary).multilineTextAlignment(.center)
+    }
+
+    private var availabilityNotice: String? {
+        switch store.availability {
+        case .unavailable: "App Store 订阅暂未开放，你可以继续免费使用。"
+        case .unreachable: "暂时无法连接 App Store，连接网络后可订阅。"
+        case .restricted: "此设备不允许 App 内购买，可在「屏幕使用时间」中调整。"
+        case .loading, .available: nil
+        }
     }
 
     private var currentMembership: some View {

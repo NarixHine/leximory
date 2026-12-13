@@ -42,13 +42,19 @@ private struct FolderBack: Shape {
 
 struct BookmarkFolderTitle: View {
     let name: String
+    let size: CGFloat
     let role: DisplayRole
+
+    init(name: String, role: DisplayRole) { self.name = name; self.size = role.size; self.role = role }
+    /// An off-step size for shelf titles, scaled with the headline style.
+    init(name: String, size: CGFloat) { self.name = name; self.size = size; self.role = .headline }
 
     private static let coverage = CTFontCopyCharacterSet(
         LeximoryTypography.face("Fontquan-XinYiJiXiangSong-Regular", size: 17)
     ) as CharacterSet
 
-    static func needsSans(_ name: String) -> Bool {
+    /// A name 吉祥宋 cannot set whole switches all its Han and kana to 寒蝉端黑宋 rather than mixing serifs.
+    static func needsChill(_ name: String) -> Bool {
         name.precomposedStringWithCanonicalMapping.unicodeScalars.contains { scalar in
             // Only letters determine the face. Emoji, separators and numbering stay incidental.
             scalar.properties.isAlphabetic && !scalar.properties.isEmoji && !coverage.contains(scalar)
@@ -56,11 +62,7 @@ struct BookmarkFolderTitle: View {
     }
 
     var body: some View {
-        if Self.needsSans(name) {
-            Text(name).interfaceFont(size: role.size, relativeTo: .body, semibold: true)
-        } else {
-            Text(name).displayFont(role)
-        }
+        Text(name).displayFont(size: size, relativeTo: role, chill: Self.needsChill(name))
     }
 }
 
@@ -73,9 +75,12 @@ struct FolderArtwork: View {
     private var sheets: Int { min(count ?? 2, 4) }
 
     @Environment(\.accessibilityReduceTransparency) private var opaque
+    @Environment(\.colorScheme) private var scheme
 
-    private var highlighter: EbookHighlightColor {
-        switch library.language {
+    private var highlighter: EbookHighlightColor { Self.highlighter(library.language) }
+
+    static func highlighter(_ language: String) -> EbookHighlightColor {
+        switch language {
         case "en": .green
         case "ja": .pink
         case "zh": .yellow
@@ -88,7 +93,9 @@ struct FolderArtwork: View {
         GeometryReader { proxy in
             let width = proxy.size.width
             let height = proxy.size.height
+            // A little paper in the dye keeps the highlighter colours from reading as plastic.
             let base = Color(uiColor: highlighter.ink.withAlphaComponent(1))
+                .mix(with: Color(actionTone: 0xF4EEE2), by: scheme == .dark ? 0.06 : 0.26)
             let light = base.mix(with: .white, by: 0.14)
             let pocket = RoundedRectangle(cornerRadius: width * 0.085)
             ZStack(alignment: .bottom) {
@@ -120,13 +127,15 @@ struct FolderArtwork: View {
                                                            startPoint: .top, endPoint: .bottom), lineWidth: 1)
                     }
                     .overlay {
+                        // Archive-sized folders take a smaller tab so the label keeps the folder's proportions.
+                        let small = width < 190
                         Text(library.preview.localizedLanguage)
-                            .interfaceFont(.subheadline, semibold: true)
+                            .interfaceFont(width < 130 ? .caption2 : small ? .caption : .subheadline, semibold: true)
                             .foregroundStyle(Color(actionTone: 0x302F2B))
                             .lineLimit(1).minimumScaleFactor(0.75)
-                            .padding(.horizontal, 12).padding(.vertical, 4)
+                            .padding(.horizontal, small ? 8 : 12).padding(.vertical, small ? 3 : 4)
                             .frame(minWidth: width * 0.44)
-                            .background(Color(actionTone: 0xFFFCF0), in: .rect(cornerRadius: 4))
+                            .background(Color(actionTone: 0xFFFCF0), in: .rect(cornerRadius: small ? 3 : 4))
                             .shadow(color: .black.opacity(0.12), radius: 1, y: 1)
                             .padding(.horizontal, 8)
                             .offset(y: open ? -height * 0.09 : 0)
@@ -205,6 +214,10 @@ struct BookmarkPaper: View {
     let text: CatalogText
     let width: CGFloat
     let spacious: Bool
+    /// Height as a share of width. The desk keeps a full page; a recent row only needs what the text fills.
+    var proportion: CGFloat = 1.23
+    /// Stretch to the height offered, so a row of papers can share one height.
+    var fills = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -223,8 +236,56 @@ struct BookmarkPaper: View {
             }
         }
         .padding(spacious ? 21 : 15)
-        .frame(maxWidth: .infinity, minHeight: width * 1.23, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: width * proportion, maxHeight: fills ? .infinity : nil, alignment: .topLeading)
         .background { WritingPaper() }
+    }
+}
+
+/// A section heading on the bookmark shelf, with an optional trailing accessory.
+struct ShelfHeading<Accessory: View>: View {
+    let title: String
+    let muted: Bool
+    let accessory: Accessory
+
+    init(_ title: String, muted: Bool = false, @ViewBuilder accessory: () -> Accessory = { EmptyView() }) {
+        self.title = title; self.muted = muted; self.accessory = accessory()
+    }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(title).displayFont(.title3)
+                .foregroundStyle(muted ? .secondary : .primary)
+            accessory
+            Spacer(minLength: 0)
+        }
+        .frame(minHeight: 44)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// A recently opened text: the same paper it sits on in its folder's desk,
+/// with the folder named beneath it as folders are named on the shelf.
+struct RecentBookmarkCard: View {
+    let text: CatalogText
+    let folder: CatalogLibrary?
+    let width: CGFloat
+
+    // A slight, stable lean, as on the desk.
+    private var lean: Double {
+        [-1.4, 0.9, -0.6, 1.2][text.id.unicodeScalars.reduce(0) { $0 + Int($1.value) } % 4]
+    }
+
+    var body: some View {
+        VStack(spacing: 10) {
+            BookmarkPaper(text: text, width: width, spacious: false, proportion: 0.74, fills: true)
+                .frame(width: width)
+                .rotationEffect(.degrees(lean))
+            if let folder {
+                Text(folder.name).interfaceFont(.footnote).foregroundStyle(.secondary)
+                    .lineLimit(1).frame(width: width)
+            }
+        }
     }
 }
 
