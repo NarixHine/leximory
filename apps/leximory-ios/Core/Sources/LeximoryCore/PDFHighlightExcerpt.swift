@@ -1,9 +1,12 @@
 import Foundation
 
 public enum PDFHighlightExcerpt {
-    public static func reflow(_ quote: String, language: String) -> String {
+    /// Joins a PDF quote's lines as running text. A hyphen ending a line is dropped when `isWord`
+    /// accepts the two halves as one word, as in "exam-ple", and kept otherwise, as in "well-known".
+    public static func reflow(_ quote: String, language: String, isWord: (String) -> Bool = { _ in false }) -> String {
         let language = learningLanguageName(language)
         let usesCJKSpacing = language == "Chinese" || language == "Japanese"
+        let quote = softeningWrapHyphens(quote, isWord: isWord)
 
         return quote.replacing(#/(\u{00AD})?[ \t\u{3000}]*(?:\R[ \t\u{3000}]*)+/#) { match in
             let left = quote[..<match.range.lowerBound]
@@ -49,6 +52,17 @@ public enum PDFHighlightExcerpt {
             case .closePunctuation, .finalPunctuation: return ""
             default: return ",.!?:;…".contains(after) ? "" : " "
             }
+        }
+    }
+
+    /// Marks line-end hyphens that only break a word as soft hyphens, which the line join removes.
+    /// A non-breaking hyphen (U+2011) never wraps a line, so it always stays.
+    private static func softeningWrapHyphens(_ quote: String, isWord: (String) -> Bool) -> String {
+        quote.replacing(#/(\p{L}[\p{L}\p{M}]*)[-\u{2010}](?=(?:[ \t\u{3000}]*\R)+[ \t\u{3000}]*(\p{L}[\p{L}\p{M}]*))/#) { match in
+            let (head, tail) = (match.1, match.2)
+            // A capital after a lowercase start begins a name or a new part, as in "anti-American".
+            let capitalTail = tail.first?.isUppercase == true && head.first?.isLowercase == true
+            return capitalTail || !isWord(String(head + tail)) ? match.0 : head + "\u{00AD}"
         }
     }
 

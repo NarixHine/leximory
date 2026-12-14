@@ -29,4 +29,22 @@ struct PDFHighlightExcerptTests {
     func joinsPDFLines(language: String, quote: String, expected: String) {
         #expect(PDFHighlightExcerpt.reflow(quote, language: language) == expected)
     }
+
+    private static let words: Set<String> = ["example", "operation", "extraordinaire", "INTERNATIONAL", "antiamerican"]
+
+    @Test(arguments: [
+        ("English", "an exam-\nple here", "an example here"),
+        ("English", "an exam- \r\n  ple, too", "an example, too"),
+        ("English", "a well-\nknown fact", "a well-known fact"),
+        ("English", "co-op-\neration", "co-operation"),
+        ("English", "an INTER-\nNATIONAL body", "an INTERNATIONAL body"),
+        ("English", "anti-\nAmerican", "anti-American"),
+        ("English", "exam\u{2011}\nple", "exam\u{2011}ple"),
+        ("English", "exam-\n\nple", "example"),
+        ("English", "exam-ple", "exam-ple"),
+        ("French", "extra-\nordinaire et porte-\nmanteau", "extraordinaire et porte-manteau"),
+    ])
+    func dropsHyphensThatWrapAWord(language: String, quote: String, expected: String) {
+        #expect(PDFHighlightExcerpt.reflow(quote, language: language, isWord: Self.words.contains) == expected)
+    }
 }

@@ -17,6 +17,13 @@ import WebKit
         return try #require(PDFDocument(data: data))
     }
 
+    @Test func pdfHighlightsDropHyphensThatOnlyWrapAWord() {
+        let reader = EbookReaderState(); reader.format = "pdf"
+        reader.bookmarks = [EbookBookmark(id: 1, quote: "a well-\nknown exam-\nple", chapter: nil, location: "1")]
+        #expect(reader.highlightGroups(language: "en").map(\.passage.text) == ["a well-known example"])
+        #expect(reader.highlightGroups(language: "English").map(\.passage.text) == ["a well-known example"])
+    }
+
     @Test func pdfHighlightsJoinWithinASentenceAcrossAPageTurn() throws {
         let document = try Self.pdf(["The river we walked beside every morning was calm.12 Then the garden",
                                      "was quiet at dusk. Night fell."])

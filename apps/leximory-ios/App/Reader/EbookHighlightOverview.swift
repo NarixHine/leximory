@@ -1,4 +1,5 @@
 import PDFKit
+import UIKit
 import LeximoryCore
 
 /// A highlight's place in reading order, with the source text between it and the
@@ -42,8 +43,31 @@ extension EbookReaderState {
 
     /// Highlights saved before footnote references were removed on saving lose them here.
     private func displayQuote(_ bookmark: EbookBookmark, language: String) -> String {
-        let quote = format == "pdf" ? PDFHighlightExcerpt.reflow(bookmark.quote, language: language) : bookmark.quote
+        let quote = format == "pdf"
+            ? PDFHighlightExcerpt.reflow(bookmark.quote, language: language, isWord: PDFWrapSpelling.isWord(language: language))
+            : bookmark.quote
         return HighlightFootnotes.trimmingTrailingMarker(quote)
+    }
+}
+
+/// The system dictionary, which tells a hyphen that wraps a word across PDF lines from one
+/// that belongs to the word.
+@MainActor enum PDFWrapSpelling {
+    private static let checker = UITextChecker()
+
+    static func isWord(language: String) -> (String) -> Bool {
+        let code = learningLanguageCode(language)
+        guard let dictionary = UITextChecker.availableLanguages.first(where: { $0 == code })
+                ?? UITextChecker.availableLanguages.first(where: { $0.hasPrefix(code + "_") || $0.hasPrefix(code + "-") })
+        else { return { _ in false } }
+        return { word in
+            let range = NSRange(word.startIndex..., in: word)
+            return checker.rangeOfMisspelledWord(in: word, range: range, startingAt: 0, wrap: false, language: dictionary).location == NSNotFound
+        }
+    }
+
+    private static func learningLanguageCode(_ language: String) -> String {
+        ["English": "en", "French": "fr"][language] ?? language
     }
 }
 
