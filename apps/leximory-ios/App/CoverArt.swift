@@ -51,7 +51,6 @@ struct CoverArt: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
     @State private var visible = false
-    @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
 
     var body: some View {
         Canvas { context, size in
@@ -103,6 +102,7 @@ struct CoverArt: View {
             }
         }
         .background {
+            let lowPower = AmbientMotion.shared.conserving
             TimelineView(.animation(minimumInterval: 1.0 / 24, paused: !animated || reduceMotion || !visible || lowPower || scenePhase != .active)) { timeline in
                 let time = animated && !reduceMotion && !lowPower ? timeline.date.timeIntervalSinceReferenceDate : 0
                 CoverTexture(identity: identity, time: time, background: background)
@@ -110,9 +110,6 @@ struct CoverArt: View {
         }
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
         .onScrollVisibilityChange { visible = $0 }
-        .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
-            lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
-        }
         .accessibilityHidden(true)
     }
 }

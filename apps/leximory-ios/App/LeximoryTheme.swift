@@ -1,5 +1,23 @@
 import SwiftUI
 
+/// Decorative motion holds still in Low Power Mode or while the device runs hot.
+/// Motion that tells the reader something, such as a loading scene, keeps running.
+@MainActor @Observable final class AmbientMotion {
+    static let shared = AmbientMotion()
+    private(set) var conserving = AmbientMotion.current
+    private init() {
+        for name in [Notification.Name.NSProcessInfoPowerStateDidChange, ProcessInfo.thermalStateDidChangeNotification] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.conserving = AmbientMotion.current }
+            }
+        }
+    }
+    private static var current: Bool {
+        let info = ProcessInfo.processInfo
+        return info.isLowPowerModeEnabled || info.thermalState == .serious || info.thermalState == .critical
+    }
+}
+
 struct LeximoryUnavailableView<Actions: View>: View {
     let title: Text
     let systemImage: String

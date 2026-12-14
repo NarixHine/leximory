@@ -301,6 +301,24 @@ import LeximoryCore
         #expect(saved == ["3"])
     }
 
+    @Test func pageTurnsCheckpointLocallyAndSyncAtMostOncePerInterval() async throws {
+        var checkpoints: [String] = []
+        var synced = 0
+        let saver = EbookPositionSaver(checkpoint: { checkpoints.append($0) }, syncInterval: .milliseconds(200)) { _ in synced += 1 }
+        saver.schedule("1"); saver.schedule("2"); saver.schedule("3")
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(checkpoints == ["1", "2", "3"])
+        #expect(synced == 0)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(synced == 1)
+        saver.schedule("4"); saver.flush()
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(checkpoints == ["1", "2", "3", "4"])
+        #expect(synced == 2)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(synced == 2)
+    }
+
     @Test func pdfRestoresSavedPageAfterInitialLayout() async throws {
         let url = try #require(Bundle.main.url(forResource: "reader-fixture", withExtension: "pdf"))
         let reader = EbookReaderState()

@@ -16,7 +16,7 @@ struct ReviewSessionView: View {
     @Environment(\.browserResourceActive) private var resourceActive
 
     var body: some View {
-        let breeze = resourceActive && scenePhase == .active && !reduceMotion && model.exercise == nil
+        let breeze = resourceActive && scenePhase == .active && !reduceMotion && !AmbientMotion.shared.conserving && model.exercise == nil
         GeometryReader { geometry in
             ZStack(alignment: .top) {
                 ScrollView {

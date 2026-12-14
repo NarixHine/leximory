@@ -8,9 +8,15 @@ import UIKit
     private var task: Task<Void, Never>?
     private var writes: Task<Void, Never>?
     private var localWrite: Task<Void, Never>?
+    private var throttle: Task<Void, Never>?
+    private let syncInterval: Duration
 
-    init(checkpoint: ((String) async -> Void)? = nil, save: @escaping (String) async throws -> Void) {
+    /// With a `checkpoint`, every page is kept on this device at once, so the server hears about
+    /// the latest page at most once per `syncInterval` instead of waking the radio for each turn.
+    init(checkpoint: ((String) async -> Void)? = nil, syncInterval: Duration = .seconds(60),
+         save: @escaping (String) async throws -> Void) {
         self.checkpoint = checkpoint
+        self.syncInterval = syncInterval
         self.save = save
     }
 
@@ -24,6 +30,15 @@ import UIKit
                 await checkpoint(location)
             }
         }
+        if checkpoint != nil {
+            guard throttle == nil else { return }
+            throttle = Task {
+                do { try await Task.sleep(for: syncInterval) } catch { return }
+                throttle = nil
+                if let latest = pendingLocation { await persist(latest) }
+            }
+            return
+        }
         task?.cancel()
         task = Task {
             do { try await Task.sleep(for: .milliseconds(750)) }
@@ -36,7 +51,7 @@ import UIKit
     /// so it asks for background time instead of being suspended mid-request.
     func flush() {
         guard !suspended else { return }
-        task?.cancel()
+        task?.cancel(); throttle?.cancel(); throttle = nil
         guard let location = pendingLocation else { return }
         let background = BackgroundTime("Save reading position")
         task = Task {
@@ -47,6 +62,7 @@ import UIKit
 
     func suspend() async {
         suspended = true; pendingLocation = nil
+        throttle?.cancel(); throttle = nil
         task?.cancel(); await task?.value
         await writes?.value
         await localWrite?.value
