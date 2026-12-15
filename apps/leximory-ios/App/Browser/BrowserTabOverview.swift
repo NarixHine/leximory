@@ -17,6 +17,8 @@ struct BrowserTabOverview: View {
     let dismiss: () -> Void
     /// Turns the page beneath into a new tab. It runs as the desk starts to leave, so the desk clears onto it.
     let newTab: () -> Void
+    /// Puts Home beneath the desk while one tab is left, so lifting that sheet away uncovers it.
+    let revealHome: (Bool) -> Void
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -49,6 +51,7 @@ struct BrowserTabOverview: View {
     @State private var overscroll: CGFloat = 0
     @State private var confirmingCloseAll = false
     @State private var closures = 0
+    @State private var homeBeneath = false
     @State private var frames = SheetFrames()
     @State private var images = SnapshotImages()
     @FocusState private var keyboardFocus: Bool
@@ -70,9 +73,9 @@ struct BrowserTabOverview: View {
     }
 
     init(workspace: BrowserWorkspaceModel, screen: UIImage?, wallpaper: HomeWallpaper?,
-         dismiss: @escaping () -> Void, newTab: @escaping () -> Void) {
+         dismiss: @escaping () -> Void, newTab: @escaping () -> Void, revealHome: @escaping (Bool) -> Void) {
         self.workspace = workspace; self.screen = screen; self.wallpaper = wallpaper
-        self.dismiss = dismiss; self.newTab = newTab
+        self.dismiss = dismiss; self.newTab = newTab; self.revealHome = revealHome
         let current = workspace.currentTabID
         _screenTab = State(initialValue: current)
         let opening = current ?? workspace.tabs.last?.id
@@ -92,7 +95,9 @@ struct BrowserTabOverview: View {
                 // The desk takes every touch, so nothing reaches the page beneath.
                 Color.clear.contentShape(.rect)
                 // It leaves at once when the chosen sheet has landed.
-                ground.opacity(grounded && !landed ? 1 : 0)
+                // Lifting the last sheet clears and sharpens the desk as far as it has gone, onto Home beneath.
+                let reveal = homeReveal(deck)
+                ground(reveal).opacity(grounded && !landed ? 1 - reveal : 0)
                 sheets(deck).opacity(landed ? 0 : 1)
                 closeAllMark(deck)
                 if let flight { hero(flight, deck: deck).opacity(heroFade ? 0 : 1) }
@@ -126,10 +131,14 @@ struct BrowserTabOverview: View {
         .alert("关闭所有标签页？", isPresented: $confirmingCloseAll) {
             // Run once the alert has gone, or its dismissal swallows the sheets' departure.
             Button("关闭", role: .destructive) { Task { @MainActor in close(Set(workspace.tabs.map(\.id))) } }
-            Button("取消", role: .cancel) {}
+            Button("取消", role: .cancel) { if workspace.tabs.count > 1 { showHome(false) } }
         }
+        // Asking is a still moment; Home is built beneath then, ready for the sheets to leave onto.
+        .onChange(of: confirmingCloseAll) { _, asking in if asking { showHome(true) } }
         .accessibilityAction(.escape, done)
         .onChange(of: workspace.tabs.isEmpty) { _, empty in if empty { depart() } }
+        // Home is built while the desk is still, never under a moving sheet.
+        .onChange(of: settled && !leaving && workspace.tabs.count == 1) { _, alone in if alone { showHome(true) } }
     }
 
     // MARK: Deck
@@ -174,11 +183,13 @@ struct BrowserTabOverview: View {
     }
 
     /// Home's wallpaper softens and settles back as the sheets arrive, as if the desk drew away from the eye.
-    @ViewBuilder private var ground: some View {
-        let away = settled && !leaving
+    @ViewBuilder private func ground(_ reveal: CGFloat) -> some View {
+        // A thrown last sheet sharpens the desk with its own flight, not with the leaving fade.
+        let away = settled && (!leaving || reveal > 0)
+        let softness = 1 - reveal
         if let wallpaper {
-            HomeWallpaperBackdrop(wallpaper: wallpaper, blurRadius: away ? 6 : 0)
-                .overlay { (colorScheme == .dark ? Color.black : Color.white).opacity(away ? 0.06 : 0) }
+            HomeWallpaperBackdrop(wallpaper: wallpaper, blurRadius: away ? 6 * softness : 0)
+                .overlay { (colorScheme == .dark ? Color.black : Color.white).opacity(away ? 0.06 * softness : 0) }
                 .scaleEffect(away || reduceMotion || screenTab == nil ? 1 : 1.06)
         } else {
             LeximoryPalette.cover
@@ -220,7 +231,8 @@ struct BrowserTabOverview: View {
         let lifted = lift?.id == tab.id ? lift?.offset ?? 0 : 0
         let flying = flight?.id == tab.id
         let arriving = !settled && !flying
-        let departing = (leaving && !flying) || vanishing
+        // A thrown sheet finishes its own flight.
+        let departing = ((leaving && !flying) || vanishing) && lift?.id != tab.id
         // Sheets move relative to the one that is chosen, or the one the page shrinks onto.
         let anchor = flight.flatMap { flight in deckTabs.firstIndex { $0.id == flight.id } } ?? focusedIndex
         let side: CGFloat = index < anchor ? -1 : 1
@@ -308,11 +320,21 @@ struct BrowserTabOverview: View {
                 // It leaves at the speed it was thrown, and the others close the gap while it is still in flight.
                 let distance = -deck.full.height - y
                 let thrown = Double(min(0, velocity) / min(-1, distance))
+                // The last one leaves before Home is built beneath, so that work never stalls it mid-flight.
+                let last = workspace.tabs.count == 1
+                if last { withAnimation(.easeOut(duration: 0.14)) { leaving = true } }
                 withAnimation(reduceMotion ? nil : .interpolatingSpring(mass: 1, stiffness: 300, damping: 34,
                                                                          initialVelocity: thrown)) {
                     lift = (tab.id, -deck.full.height)
                 }
-                close([tab.id])
+                guard last else { close([tab.id]); return }
+                closures += 1
+                // The sheet is out of sight long before its spring settles; the desk clears from then.
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(200))
+                    frozen = (workspace.tabs, workspace.tabSnapshots); vanishing = true
+                    clear(closing: [tab.id], fading: false)
+                }
             } else {
                 withAnimation(.interpolatingSpring(mass: 1, stiffness: 320, damping: 26,
                                                    initialVelocity: Double(velocity / max(1, abs(y))))) { lift = nil }
@@ -387,6 +409,7 @@ struct BrowserTabOverview: View {
     private func done() { close(zoomingInto: workspace.currentTabID) }
     private func close(zoomingInto id: String?) {
         guard !leaving else { return }
+        showHome(false)
         guard !reduceMotion, let id, workspace.tabs.contains(where: { $0.id == id }) else { depart(); return }
         // The sheet lifts off the desk where it lies, on the same frame as the tap.
         flight = Flight(id: id, expanded: false)
@@ -417,17 +440,53 @@ struct BrowserTabOverview: View {
     }
 
     /// Leaves without growing a sheet: the sheets sink away first, so what lies beneath never shows through
-    /// one of them, and then the desk clears. The page beneath changes as they start, so it is ready by then.
+    /// one of them, and then the desk clears. Closed tabs go once the sheets are gone: Home is built beneath
+    /// while nothing moves, and the desk clears after it has drawn.
     private func depart(closing ids: Set<String> = [], preparing prepare: () -> Void = {}) {
         guard !vanishing else { return }
-        withAnimation(.easeOut(duration: 0.12)) { leaving = true; vanishing = true } completion: {
-            withAnimation(.easeOut(duration: 0.18)) { grounded = false } completion: { dismiss() }
+        if !ids.isEmpty { frozen = (workspace.tabs, workspace.tabSnapshots) }
+        // Closing every tab leaves onto Home; if it is not beneath yet, it is built before anything moves.
+        let sink = {
+            // Onto Home, the desk may start to clear while the sheets sink, since nothing else waits beneath.
+            withAnimation(.easeOut(duration: 0.12)) { leaving = true; vanishing = true } completion: {
+                if ids.isEmpty { clear(closing: ids) }
+            }
+            if !ids.isEmpty {
+                withAnimation(.easeOut(duration: 0.26).delay(0.06)) { grounded = false } completion: {
+                    clear(closing: ids, fading: false)
+                }
+            }
         }
-        if !ids.isEmpty {
-            frozen = (workspace.tabs, workspace.tabSnapshots)
-            workspace.closeTabs(ids)
+        if !ids.isEmpty && !homeBeneath {
+            showHome(true)
+            Task { @MainActor in try? await Task.sleep(for: .milliseconds(50)); sink() }
+        } else {
+            sink()
         }
         prepare()
+    }
+
+    private func showHome(_ shown: Bool) {
+        homeBeneath = shown
+        revealHome(shown)
+    }
+
+    /// Runs once no sheet is in sight: clears the desk onto the page beneath, unless the last sheet has already
+    /// lifted it away, and only then closes the tabs. Tearing their pages down takes a moment, so it happens
+    /// while nothing moves.
+    private func clear(closing ids: Set<String>, fading: Bool = true) {
+        let finish = {
+            if !ids.isEmpty { workspace.closeTabs(ids) }
+            dismiss()
+        }
+        guard fading else { finish(); return }
+        withAnimation(.easeOut(duration: 0.22)) { grounded = false } completion: { finish() }
+    }
+
+    /// How far the last sheet has been lifted toward leaving, from 0 to 1.
+    private func homeReveal(_ deck: Deck) -> CGFloat {
+        guard deckTabs.count == 1, let lift, lift.id == deckTabs.first?.id else { return 0 }
+        return min(1, max(0, -lift.offset) / (deck.card.height * 1.1))
     }
 
     // MARK: Controls

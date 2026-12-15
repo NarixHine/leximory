@@ -43,6 +43,8 @@ struct BrowserWorkspaceView: View {
     /// Reading collapses the bar into a compact address pill, as Safari does; see `collapsesChrome`.
     @State private var chromeMinimized = false
     @State private var showingTabs = false
+    /// Home shows beneath the tab overview while its last tab can be lifted away.
+    @State private var revealingHome = false
     /// The screen without its bar, taken as the overview opens so the page shrinks from what was there.
     @State private var tabsScreen: UIImage?
     @State private var capturingTabs = false
@@ -86,21 +88,22 @@ struct BrowserWorkspaceView: View {
     private var workspaceNavigation: some View {
         NavigationStack {
             GeometryReader { geometry in
-                HomeWallpaperSurface(wallpaper: isHome ? wallpapers[HomeWallpaperAppearance(colorScheme)] : nil,
-                    usesSystemBackground: isHome && wallpapers.choice(for: HomeWallpaperAppearance(colorScheme)) == .solid) {
+                HomeWallpaperSurface(wallpaper: showsHome ? wallpapers[HomeWallpaperAppearance(colorScheme)] : nil,
+                    usesSystemBackground: showsHome && wallpapers.choice(for: HomeWallpaperAppearance(colorScheme)) == .solid) {
                     ZStack {
                         TextBrowserScreen(client: client, bookmarkID: webBookmarkID, browser: workspace.browser)
                             .environment(\.openURL, openURL)
                             .id(ObjectIdentifier(workspace.browser))
-                            .opacity(workspace.current.isWeb ? 1 : 0)
+                            .opacity(workspace.current.isWeb && !revealingHome ? 1 : 0)
                             .blur(radius: editingAddress ? 3 : 0)
                             .allowsHitTesting(workspace.current.isWeb && !editingAddress)
                             .accessibilityHidden(!workspace.current.isWeb)
                         retainedResources.blur(radius: editingAddress ? 3 : 0).allowsHitTesting(!editingAddress)
+                            .opacity(revealingHome ? 0 : 1)
                         if editingAddress {
                             Color.black.opacity(0.18).ignoresSafeArea().onTapGesture { finishEditing() }
                         }
-                        if editingAddress || isHome {
+                        if editingAddress || showsHome {
                             BrowserHomeView(pins: workspace.homePins, pinImages: workspace.pinImages,
                                 openPin: { pin in Task { await workspace.openPin(pin) } },
                                 editPin: { editingPin = $0 }, deletePin: workspace.deletePin,
@@ -170,7 +173,7 @@ struct BrowserWorkspaceView: View {
                 // The overview zooms its own cards; arriving and leaving only fade the live page beneath.
                 BrowserTabOverview(workspace: workspace, screen: tabsScreen,
                                    wallpaper: wallpapers[HomeWallpaperAppearance(colorScheme)],
-                                   dismiss: hideTabs, newTab: openNewTab)
+                                   dismiss: hideTabs, newTab: openNewTab, revealHome: { revealingHome = $0 })
                     // The overview finishes its own exit; it leaves no fade behind.
                     .transition(.identity)
             }
@@ -435,6 +438,7 @@ struct BrowserWorkspaceView: View {
         findRequest = UUID()
     }
     private var isHome: Bool { if case .home = workspace.current.resource { true } else { false } }
+    private var showsHome: Bool { isHome || revealingHome }
     /// Places in history and every open text keep their view, so returning to them is immediate.
     private var retainedEntries: [RetainedResource] {
         var ids = Set<String>()
@@ -642,10 +646,6 @@ struct BrowserWorkspaceView: View {
                 }
             }
             Section {
-                if !workspace.tabs.isEmpty {
-                    Button("所有标签页", systemImage: "square.on.square") { showTabs() }
-                        .accessibilityIdentifier("browser-show-tabs")
-                }
                 if guest == nil {
                     Button { activitySheet = true } label: {
                         Label { Text("文章注释队列") } icon: { annotationQueueIcon }
@@ -774,6 +774,7 @@ struct BrowserWorkspaceView: View {
     }
     private func hideTabs() {
         // The bar returns once the page is back, rising slightly into place.
+        revealingHome = false
         withAnimation(.easeOut(duration: 0.24)) { showingTabs = false } completion: { tabsScreen = nil }
     }
     /// Home is the new tab page; it opens ready for an address, as Safari's new tab does. The overview asks for it
