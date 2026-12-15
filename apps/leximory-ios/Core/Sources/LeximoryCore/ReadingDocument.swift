@@ -118,6 +118,11 @@ public struct ReadingDocument: Codable, Hashable, Sendable {
     public let source: String
     public let blocks: [RenderBlock]
 
+    /// The document's first blocks, for previews that show only how it opens.
+    public func opening(_ count: Int) -> ReadingDocument {
+        ReadingDocument(version: version, revision: revision, source: source, blocks: Array(blocks.prefix(count)))
+    }
+
     /// Annotation markup changes source revisions and block IDs without changing the article text.
     public func hasSameArticleText(as other: ReadingDocument) -> Bool {
         blocks.count == other.blocks.count && zip(blocks, other.blocks).allSatisfy {

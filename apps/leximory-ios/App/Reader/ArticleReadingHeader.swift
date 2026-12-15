@@ -4,6 +4,8 @@ struct ArticleReadingHeader: View {
     let article: FixtureArticle
     let language: String
     var audio: ArticleAudioButton? = nil
+    /// The tab overview shows many headers at once; their covers hold still there.
+    var animatedCover = true
     var onTitleFrame: ((CGRect) -> Void)? = nil
     var onHeightChange: (() -> Void)? = nil
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -28,7 +30,7 @@ struct ArticleReadingHeader: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { _ in onHeightChange?() }
     }
     private var artwork: some View {
-        CoverArt(motif: article.cover, identity: article.id.rawValue, animated: true,
+        CoverArt(motif: article.cover, identity: article.id.rawValue, animated: animatedCover,
                  emoji: article.coverEmoji, cornerRadius: 0)
     }
     private var titleAndTopics: some View {

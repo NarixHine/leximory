@@ -2,7 +2,6 @@ import SwiftUI
 import LeximoryCore
 
 struct BrowserHomeView: View {
-    @ScaledMetric(relativeTo: .body) private var suggestionSize: CGFloat = 17
     var pins: [BrowserHomePin] = []
     var pinImages: [URL: UIImage] = [:]
     var openPin: (BrowserHomePin) -> Void = { _ in }
@@ -67,7 +66,7 @@ struct BrowserHomeView: View {
                                             }
                                         }.font(.system(size: 16, weight: .regular))
                                             .homeWallpaperInk(secondary: true).accessibilityHidden(true)
-                                        Text(LeximoryTypography.addressSuggestion(match.title, size: suggestionSize))
+                                        Text(match.title).interfaceFont(.body)
                                             .homeWallpaperInk().lineLimit(1).truncationMode(.tail)
                                     }.frame(maxWidth: .infinity).frame(height: matchRowHeight).contentShape(.rect)
                                 }.buttonStyle(.plain).accessibilityLabel(match.title)

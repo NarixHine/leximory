@@ -234,11 +234,6 @@ enum LeximoryTypography {
         scaledAddressText(string, size: size, japanese: containsKana(string), scalesKana: true)
     }
 
-    /// Autocomplete titles keep kana at the requested size.
-    static func addressSuggestion(_ string: String, size: CGFloat) -> AttributedString {
-        scaledAddressText(string, size: size, japanese: false, scalesKana: false)
-    }
-
     private static func scaledAddressText(_ string: String, size: CGFloat, japanese: Bool, scalesKana: Bool) -> AttributedString {
         var text = AttributedString(string)
         text.font = Font(addressFace(size, japanese: japanese))

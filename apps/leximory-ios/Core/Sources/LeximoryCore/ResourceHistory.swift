@@ -29,5 +29,16 @@ public struct ResourceHistory<Resource> {
         index = remaining.lastIndex(where: { $0.offset <= index }) ?? 0
         entries = remaining.map(\.element)
     }
+    /// Collapses runs of the same destination into their first entry, as closing a resource can leave behind.
+    public mutating func removeConsecutiveDuplicates(_ same: (Resource, Resource) -> Bool) {
+        var kept: [Resource] = []
+        var current = 0
+        for (offset, entry) in entries.enumerated() {
+            if let last = kept.last, same(last, entry) {} else { kept.append(entry) }
+            if offset <= index { current = kept.count - 1 }
+        }
+        entries = kept
+        index = current
+    }
     public mutating func reset(to home: Resource) { entries = [home]; index = 0 }
 }

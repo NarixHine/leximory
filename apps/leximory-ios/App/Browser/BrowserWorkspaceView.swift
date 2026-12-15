@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit.UIGestureRecognizerSubclass
 import UniformTypeIdentifiers
+import WebKit
 import LeximoryCore
 
 struct BrowserWorkspaceView: View {
@@ -41,6 +42,15 @@ struct BrowserWorkspaceView: View {
     @State private var chromeHeight: CGFloat = 64
     /// Reading collapses the bar into a compact address pill, as Safari does; see `collapsesChrome`.
     @State private var chromeMinimized = false
+    @State private var showingTabs = false
+    /// The screen without its bar, taken as the overview opens so the page shrinks from what was there.
+    @State private var tabsScreen: UIImage?
+    @State private var capturingTabs = false
+    @State private var window = WindowReference()
+    /// The webpage tab on screen, so leaving it can record how it looked for the tab overview.
+    @State private var shownWebTab: String?
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @State private var completionNotice = false
     @Environment(\.nativeSync) private var sync
@@ -148,15 +158,29 @@ struct BrowserWorkspaceView: View {
         .overlay(alignment: .bottom) {
                 controls.padding(.horizontal, BrowserWorkspaceMeasure.horizontalInset)
                     .padding(.bottom, minimized ? BrowserChromeMetrics.compactBottom : BrowserChromeMetrics.fullBottom)
-                    .opacity(finding ? 0 : 1).allowsHitTesting(!finding).accessibilityHidden(finding)
+                    .opacity(finding || showingTabs || capturingTabs ? 0 : 1).allowsHitTesting(!finding && !showingTabs)
+                    .offset(y: showingTabs && !reduceMotion ? 10 : 0)
+                    .accessibilityHidden(finding || showingTabs)
                     // Content keeps the full bar's clearance while it is collapsed, so pages, ebook
                     // pagination and floating reader controls never reflow as the bar steps aside.
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if !minimized { chromeHeight = $0 } }
             }
+        .overlay {
+            if showingTabs {
+                // The overview zooms its own cards; arriving and leaving only fade the live page beneath.
+                BrowserTabOverview(workspace: workspace, screen: tabsScreen,
+                                   wallpaper: wallpapers[HomeWallpaperAppearance(colorScheme)],
+                                   dismiss: hideTabs, newTab: openNewTab)
+                    // The overview finishes its own exit; it leaves no fade behind.
+                    .transition(.identity)
+            }
+        }
         .background {
-            BrowserChromeScrollObserver(enabled: collapsesChrome) { intent in setChromeMinimized(intent == .collapse) }
+            BrowserChromeScrollObserver(enabled: collapsesChrome && !showingTabs) { intent in setChromeMinimized(intent == .collapse) }
                 .allowsHitTesting(false).accessibilityHidden(true)
         }
+        .background { tabShortcuts }
+        .background { WindowReader(reference: window).allowsHitTesting(false).accessibilityHidden(true) }
         .environment(\.browserWorkspace, workspace)
         .environment(\.browserChromeHeight, chromeHeight)
         .environment(\.openURL, OpenURLAction { url in
@@ -242,6 +266,13 @@ struct BrowserWorkspaceView: View {
             catch { workspace.error = .openFile(oversized: (error as? URLError)?.code == .dataLengthExceedsMaximum) }
         }
         .task(id: sync?.revision) { await workspace.refresh(online: sync == nil) }
+        .task(id: workspace.tabs.map(\.id) + ["\(sizeClass == .regular && verticalSizeClass != .compact)", "\(colorScheme)"]) {
+            // Once the page has settled, so the overview opens as quickly the first time as every other.
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
+            BrowserTabPreviews.prepare(workspace.tabs, wide: sizeClass == .regular && verticalSizeClass != .compact,
+                                       printInk: colorScheme == .light)
+        }
         .task(id: editingAddress ? workspace.addressSearchFolders.map(\.id) + [sync?.online == false ? "offline" : "online"] : []) {
             guard editingAddress else { return }
             await workspace.prepareAddressSearch(online: sync?.online != false)
@@ -335,6 +366,7 @@ struct BrowserWorkspaceView: View {
             workspace.browser.web.allowsBackForwardNavigationGestures = enabled
         }
         .onChange(of: workspace.browser.loading) { _, _ in workspace.refreshRecentWebpageTitle() }
+        .onChange(of: colorScheme) { _, _ in workspace.forgetTextSnapshots() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background {
                 findInteraction?.dismissFindNavigator()
@@ -343,12 +375,21 @@ struct BrowserWorkspaceView: View {
             }
         }
         .onChange(of: workspace.current.id) { _, _ in
+            // The web view still shows the page being left until the next one commits.
+            if let shownWebTab, shownWebTab != workspace.currentTabID || !workspace.current.isWeb { captureWebSnapshot(for: shownWebTab) }
+            shownWebTab = workspace.current.isWeb ? workspace.currentTabID : nil
             chromeMinimized = false
             workspace.error = nil
             findDismissal?.stop(); findDismissal = nil
             workspace.browser.web.findInteraction?.dismissFindNavigator()
             findInteraction?.dismissFindNavigator()
             findRequest = nil; finding = false; findInteraction = nil
+        }
+        // A page that has settled records how it looks for the tab overview.
+        .task(id: "\(workspace.browser.navigationID)/\(workspace.browser.loading)/\(workspace.currentTabID ?? "")/\(scenePhase == .active)") {
+            guard scenePhase == .active, workspace.current.isWeb, !workspace.browser.loading else { return }
+            do { try await Task.sleep(for: .milliseconds(600)) } catch { return }
+            captureWebSnapshot(for: workspace.currentTabID)
         }
         .onChange(of: workspace.browser.navigationID) {
             if case .savePDF = workspace.error { workspace.error = nil }
@@ -393,34 +434,28 @@ struct BrowserWorkspaceView: View {
         findRequest = UUID()
     }
     private var isHome: Bool { if case .home = workspace.current.resource { true } else { false } }
-    private var retainedEntries: [BrowserEntry] {
+    /// Places in history and every open text keep their view, so returning to them is immediate.
+    private var retainedEntries: [RetainedResource] {
         var ids = Set<String>()
-        return workspace.history.entries.filter { entry in
-            switch entry.resource {
-            case .bookmarks: return ids.insert("bookmarks").inserted
-            case .review: return ids.insert("review").inserted
-            case .reviewSession(let model): return ids.insert("review/" + model.selection.id).inserted
-            case .document(let document): return ids.insert(document.text.id).inserted
-            default: return false
-            }
+        var retained: [RetainedResource] = []
+        for resource in workspace.history.entries.map(\.resource) + workspace.tabs.map(\.resource) {
+            guard let key = RetainedResource.key(resource), ids.insert(key).inserted else { continue }
+            let generation = if case .document(let document) = resource { workspace.readerGenerations[document.text.id] ?? 0 } else { 0 }
+            retained.append(RetainedResource(id: "\(key)#\(generation)", key: key, resource: resource))
         }
+        return retained
     }
-    private func active(_ entry: BrowserEntry) -> Bool {
-        switch (entry.resource, workspace.current.resource) {
-        case (.bookmarks, .bookmarks), (.review, .review): true
-        case (.reviewSession(let a), .reviewSession(let b)): a.selection == b.selection
-        case (.document(let a), .document(let b)): a.text.id == b.text.id
-        default: false
-        }
+    private func active(_ retained: RetainedResource) -> Bool {
+        retained.key == RetainedResource.key(workspace.current.resource)
     }
     private var retainedResources: some View {
-        ForEach(retainedEntries) { entry in
-            resource(entry).opacity(active(entry) ? 1 : 0).allowsHitTesting(active(entry))
-                .accessibilityHidden(!active(entry)).environment(\.browserResourceActive, active(entry))
+        ForEach(retainedEntries) { retained in
+            resource(retained.resource).opacity(active(retained) ? 1 : 0).allowsHitTesting(active(retained))
+                .accessibilityHidden(!active(retained)).environment(\.browserResourceActive, active(retained))
         }
     }
-    @ViewBuilder private func resource(_ entry: BrowserEntry) -> some View {
-        switch entry.resource {
+    @ViewBuilder private func resource(_ resource: BrowserResource) -> some View {
+        switch resource {
         case .bookmarks:
             if guest != nil { GuestAccountPrompt(title: "我的书签", message: "登录后查看你的文件夹和已保存内容。", purpose: .cloudLibrary) }
             else { BrowserFoldersView(workspace: workspace, editText: { editingText = $0 }) }
@@ -474,6 +509,7 @@ struct BrowserWorkspaceView: View {
                         }.buttonStyle(.plain).disabled(extracting || sync?.online == false || workspace.browser.loading || workspace.browser.error != nil)
                             .accessibilityLabel(workspace.browser.isPDF ? "保存 PDF" : "保存网页").accessibilityIdentifier("browser-magic-save")
                     }
+                    if showsTabsButton { tabsButton }
                     moreFace
                 }
             }
@@ -489,7 +525,7 @@ struct BrowserWorkspaceView: View {
             if editingAddress {
                 BrowserAddressField(address: address, editor: addressEditor, submit: submitAddress, search: { query in
                     finishEditing()
-                    workspace.search(query)
+                    workspace.search(query, inCurrentTab: true)
                 }, draftChanged: { addressQuery = $0 }, editingEnded: { editingAddress = false })
                     .frame(height: 48)
             } else {
@@ -513,7 +549,13 @@ struct BrowserWorkspaceView: View {
         }.addressFont().padding(.horizontal, minimized ? 14 : 12)
             .frame(maxWidth: minimized ? 260 : .infinity, minHeight: minimized ? BrowserChromeMetrics.compactHeight : 48)
             .simultaneousGesture(DragGesture(minimumDistance: 35).onEnded { value in
-                guard !editingAddress, abs(value.translation.width) > 60 else { return }
+                guard !editingAddress else { return }
+                // Swiping up on the address shows every tab, as in Safari.
+                if value.translation.height < -40, abs(value.translation.height) > abs(value.translation.width) * 1.5 {
+                    if !workspace.tabs.isEmpty { showTabs() }
+                    return
+                }
+                guard abs(value.translation.width) > 60 else { return }
                 let distance = value.translation.width > 0 ? -1 : 1
                 guard workspace.canSwipe(distance) else { return }
                 workspace.go(distance)
@@ -580,6 +622,10 @@ struct BrowserWorkspaceView: View {
                 }
             }
             Section {
+                if !workspace.tabs.isEmpty {
+                    Button("所有标签页", systemImage: "square.on.square") { showTabs() }
+                        .accessibilityIdentifier("browser-show-tabs")
+                }
                 if guest == nil {
                     Button { activitySheet = true } label: {
                         Label { Text("文章注释队列") } icon: { annotationQueueIcon }
@@ -650,6 +696,86 @@ struct BrowserWorkspaceView: View {
             Circle().fill(.red).frame(width: 8, height: 8).padding(3)
         }
     }
+    /// iPad shows open tabs beside More; iPhone keeps its bar and shows them where Home would be on Home.
+    private var showsTabsButton: Bool { !workspace.tabs.isEmpty && (sizeClass == .regular || isHome) }
+    private var tabsButton: some View {
+        let count = workspace.tabs.count
+        return Button(action: showTabs) {
+            Text(count > 99 ? "99+" : "\(count)").interfaceFont(.caption2, semibold: true)
+                .monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                .contentTransition(.numericText(value: Double(count)))
+                .padding(.horizontal, 3).frame(minWidth: 20, minHeight: 20)
+                .overlay { RoundedRectangle(cornerRadius: 5.5, style: .continuous).strokeBorder(lineWidth: 1.6) }
+                // A new tab lands with a small hop, as Safari's tab button does.
+                .keyframeAnimator(initialValue: CGFloat(1), trigger: count) { content, scale in
+                    content.scaleEffect(reduceMotion ? 1 : scale)
+                } keyframes: { _ in
+                    SpringKeyframe(1.22, duration: 0.14, spring: .snappy)
+                    SpringKeyframe(1, duration: 0.34, spring: .bouncy)
+                }
+                .animation(motion, value: count)
+                .frame(width: 44, height: BrowserChromeMetrics.fullHeight).contentShape(Circle())
+                .glassEffect(chromeGlass, in: .circle).glassEffectID("标签页", in: chromeNamespace)
+        }
+        .buttonStyle(.plain).accessibilityLabel("标签页").accessibilityValue("\(count) 个")
+            .accessibilityIdentifier("browser-tabs")
+    }
+    /// Keyboard commands for tabs, as Safari has them on iPad.
+    private var tabShortcuts: some View {
+        Group {
+            Button("所有标签页") { showingTabs ? hideTabs() : showTabs() }
+                .keyboardShortcut("\\", modifiers: [.command, .shift])
+            Button("下一个标签页") { workspace.selectAdjacentTab(1) }.keyboardShortcut(.tab, modifiers: .control)
+            Button("上一个标签页") { workspace.selectAdjacentTab(-1) }.keyboardShortcut(.tab, modifiers: [.control, .shift])
+            // On the Mac, Command-W closes the window.
+            if !ProcessInfo.processInfo.isMacCatalystApp, let id = workspace.currentTabID {
+                Button("关闭标签页") { workspace.closeTab(id) }.keyboardShortcut("w", modifiers: .command)
+            }
+        }
+        .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+    }
+    private func showTabs() {
+        guard !workspace.tabs.isEmpty, !showingTabs, !capturingTabs else { return }
+        finishEditing()
+        tabsScreen = nil
+        guard let id = workspace.currentTabID, let window = window.window, !reduceMotion else { showingTabs = true; return }
+        // The bar steps aside for one frame, so the page is taken as it reads and shrinks into its sheet.
+        capturingTabs = true
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(20))
+            let format = UIGraphicsImageRendererFormat(for: window.traitCollection)
+            format.scale = min(2, displayScale)
+            let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
+                window.drawHierarchy(in: window.bounds, afterScreenUpdates: false)
+            }
+            tabsScreen = image
+            workspace.setSnapshot(image, for: id)
+            showingTabs = true; capturingTabs = false
+        }
+    }
+    private func hideTabs() {
+        // The bar returns once the page is back, rising slightly into place.
+        withAnimation(.easeOut(duration: 0.24)) { showingTabs = false } completion: { tabsScreen = nil }
+    }
+    /// Home is the new tab page; it opens ready for an address, as Safari's new tab does. The overview asks for it
+    /// as it starts to leave, so the keyboard rises while the desk clears.
+    private func openNewTab() {
+        if !isHome { workspace.visit(.home) }
+        beginEditing()
+    }
+    private func captureWebSnapshot(for id: String?, then finish: (() -> Void)? = nil) {
+        let browser = workspace.browser
+        guard let id, browser.hasCommittedPage, browser.error == nil, !browser.concealsPreviousPage,
+              browser.web.window != nil, browser.web.bounds.width > 0 else { finish?(); return }
+        let configuration = WKSnapshotConfiguration()
+        // About two pixels per point of the overview's widest sheet.
+        configuration.snapshotWidth = NSNumber(value: Double(BrowserWorkspaceModel.snapshotPixels / max(1, displayScale)))
+        configuration.afterScreenUpdates = false
+        Task { [workspace] in
+            if let image = try? await browser.web.takeSnapshot(configuration: configuration) { workspace.setSnapshot(image, for: id) }
+            finish?()
+        }
+    }
     private func chromeButton(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) { Image(systemName: symbol).font(.system(size: 17, weight: .medium)).frame(width: 44, height: 48).contentShape(Circle()).glassEffect(chromeGlass, in: .circle).glassEffectID(title, in: chromeNamespace) }
             .buttonStyle(.plain).accessibilityLabel(title)
@@ -678,7 +804,7 @@ struct BrowserWorkspaceView: View {
     }
     private func submitAddress() {
         guard let url = TextBrowserModel.destination(addressEditor.field?.text ?? address, engine: searchEngine) else { return }
-        finishEditing(); workspace.openURL(url)
+        finishEditing(); workspace.openURL(url, inCurrentTab: true)
     }
     private func extract() async {
         guard guest == nil else { session?.entry = AccountEntryContext(purpose: .cloudLibrary); return }
@@ -757,6 +883,21 @@ private struct BrowserAnnotationSheet: View {
         window.addSubview(backdrop)
     }
     func stop() { backdrop.removeFromSuperview() }
+}
+
+private struct RetainedResource: Identifiable {
+    let id: String
+    let key: String
+    let resource: BrowserResource
+    static func key(_ resource: BrowserResource) -> String? {
+        switch resource {
+        case .bookmarks: "bookmarks"
+        case .review: "review"
+        case .reviewSession(let model): "review/" + model.selection.id
+        case .document(let document): "text/" + document.text.id
+        default: nil
+        }
+    }
 }
 
 private struct EbookChromeSignal: Equatable {
@@ -884,4 +1025,23 @@ enum BrowserChromeMetrics {
     static let fullBottom: CGFloat = 8
     /// Like Safari's, the collapsed pill settles a little lower than the full bar.
     static let compactBottom: CGFloat = 2
+}
+
+/// The window the workspace sits in, for taking the screen as the tab overview opens.
+final class WindowReference {
+    weak var window: UIWindow?
+}
+
+private struct WindowReader: UIViewRepresentable {
+    let reference: WindowReference
+    func makeUIView(context: Context) -> Probe {
+        let probe = Probe(); probe.reference = reference; probe.isUserInteractionEnabled = false
+        return probe
+    }
+    func updateUIView(_ probe: Probe, context: Context) { probe.reference = reference }
+
+    final class Probe: UIView {
+        weak var reference: WindowReference?
+        override func didMoveToWindow() { super.didMoveToWindow(); reference?.window = window }
+    }
 }

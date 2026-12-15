@@ -33,6 +33,8 @@ struct WebResource {
     var bookmarkID: String?
     var item: WKBackForwardListItem?
     var offset: CGFloat?
+    /// The tab this page belongs to. Links followed from a page stay in its tab.
+    var tabID = UUID()
 }
 
 private struct RecentReading: Codable {
@@ -156,8 +158,35 @@ struct BrowserEntry: Identifiable {
         }
     }
     var textID: String? { if case .document(let document) = resource { document.text.id } else { nil } }
+    /// Every text, ebook and webpage the reader opens is a tab; Home, My Bookmarks and review are places.
+    var tabID: String? {
+        switch resource {
+        case .web(let page): "web/" + page.tabID.uuidString
+        case .document(let document): "text/" + document.text.id
+        default: nil
+        }
+    }
+    /// Entries for the same destination, so closing a tab can merge the runs it leaves in history.
+    var destination: String {
+        switch resource {
+        case .home: "home"
+        case .bookmarks: "bookmarks"
+        case .review: "review"
+        case .reviewSession(let model): "review/" + model.selection.id
+        case .web(let page): "web/" + page.tabID.uuidString + "/" + page.url.absoluteString
+        case .document(let document): "text/" + document.text.id
+        }
+    }
     var isReviewLawn: Bool { if case .reviewSession = resource { true } else { false } }
     var isWeb: Bool { if case .web = resource { true } else { false } }
+}
+
+/// An open resource. It stays open, apart from Back and Forward, until the reader closes it.
+struct BrowserTab: Identifiable {
+    let id: String
+    var resource: BrowserResource
+    var isWeb: Bool { if case .web = resource { true } else { false } }
+    @MainActor var title: String { BrowserEntry(resource: resource).title }
 }
 
 enum AnnotationActivityState: String, Codable { case pending, ready, failed }
@@ -198,7 +227,18 @@ struct AnnotationActivity: Identifiable, Codable {
     private(set) var recentWebpages: [RecentWebpage] = []
     private(set) var webVisits: [BrowserWebVisit] = []
     private var recentReading = RecentReading()
-    private(set) var history = ResourceHistory(home: BrowserEntry(resource: .home))
+    private var historyStorage = ResourceHistory(home: BrowserEntry(resource: .home))
+    /// One Back and Forward sequence across every resource. Whatever it shows becomes or updates a tab.
+    private(set) var history: ResourceHistory<BrowserEntry> {
+        get { historyStorage }
+        set { historyStorage = newValue; adoptCurrentTab() }
+    }
+    /// Open resources in the order they were opened.
+    private(set) var tabs: [BrowserTab] = []
+    /// How each webpage tab last looked, for the tab overview, kept compressed.
+    private(set) var tabSnapshots: [String: Data] = [:]
+    /// Bumped when a text's reader must start over, so its retained view is rebuilt.
+    private(set) var readerGenerations: [String: Int] = [:]
     private(set) var libraries: [CatalogLibrary] = []
     private(set) var archivingLibraries: Set<String> = []
     private(set) var texts: [String: [CatalogText]] = [:]
@@ -554,6 +594,91 @@ struct AnnotationActivity: Identifiable, Codable {
         rememberCurrentWebpage()
         error = nil
     }
+    private func adoptCurrentTab() {
+        let entry = historyStorage.current
+        guard let id = entry.tabID else { return }
+        if let index = tabs.firstIndex(where: { $0.id == id }) { tabs[index].resource = entry.resource }
+        else { tabs.append(BrowserTab(id: id, resource: entry.resource)) }
+    }
+    var currentTabID: String? { current.tabID }
+    func selectTab(_ id: String) {
+        guard id != current.tabID, let tab = tabs.first(where: { $0.id == id }) else { return }
+        switch tab.resource {
+        case .web(let page):
+            let enteringWeb = !current.isWeb
+            visit(.web(page))
+            show(page, enteringWeb: enteringWeb)
+        case .document(let document): visit(.document(documents[document.text.id] ?? document))
+        default: break
+        }
+    }
+    /// Selects the neighbouring tab, wrapping around, as Control-Tab does in Safari.
+    func selectAdjacentTab(_ offset: Int) {
+        guard !tabs.isEmpty else { return }
+        let index = current.tabID.flatMap { id in tabs.firstIndex { $0.id == id } } ?? (offset > 0 ? -1 : 0)
+        selectTab(tabs[(index + offset + tabs.count) % tabs.count].id)
+    }
+    /// Closes resources and removes them from Back and Forward. The page before them takes their place.
+    func closeTabs(_ ids: Set<String>) {
+        guard !ids.isEmpty else { return }
+        let leaving = current.tabID.map(ids.contains) ?? false
+        let leavingWeb = leaving && current.isWeb
+        if leaving { synchronizeWebHistory() }
+        tabs.removeAll { ids.contains($0.id) }
+        tabSnapshots = tabSnapshots.filter { !ids.contains($0.key) }
+        history.removeAll { $0.tabID.map(ids.contains) ?? false }
+        history.removeConsecutiveDuplicates { $0.destination == $1.destination }
+        guard leaving else { return }
+        openRequest = UUID(); opening = false; error = nil
+        if case .web(let page) = current.resource { show(page, enteringWeb: !leavingWeb) }
+        else if leavingWeb { browser.web.stopLoading() }
+        rememberCurrentWebpage()
+        acknowledgeCurrent()
+        rememberCurrentReading()
+    }
+    func closeTab(_ id: String) { closeTabs([id]) }
+    func closeOtherTabs(_ id: String) { closeTabs(Set(tabs.map(\.id)).subtracting([id])) }
+    func closeAllTabs() { closeTabs(Set(tabs.map(\.id))) }
+    /// Texts taken in one appearance would show the wrong paper in the other; they fall back to their page
+    /// set afresh. Webpages keep their own colors and keep their pictures.
+    func forgetTextSnapshots() { tabSnapshots = tabSnapshots.filter { !$0.key.hasPrefix("text/") } }
+    /// Wide enough for the overview's largest sheet at two pixels per point.
+    static let snapshotPixels: CGFloat = 1100
+    /// Keeps how a tab looks, scaled to its sheet and compressed away from the main thread.
+    func setSnapshot(_ image: UIImage, for id: String) {
+        guard tabs.contains(where: { $0.id == id }) else { return }
+        let limit = Self.snapshotPixels
+        Task.detached(priority: .utility) { [weak self] in
+            let pixels = image.size.width * image.scale
+            let factor = min(1, limit / max(1, pixels))
+            let format = UIGraphicsImageRendererFormat.preferred(); format.scale = 1
+            let size = CGSize(width: (pixels * factor).rounded(), height: (image.size.height * image.scale * factor).rounded())
+            let scaled = factor < 1 ? UIGraphicsImageRenderer(size: size, format: format).image { _ in
+                image.draw(in: CGRect(origin: .zero, size: size))
+            } : image
+            guard let data = scaled.jpegData(compressionQuality: 0.72) else { return }
+            await MainActor.run {
+                guard let self, self.tabs.contains(where: { $0.id == id }) else { return }
+                self.tabSnapshots[id] = data
+            }
+        }
+    }
+    /// Shows a webpage the history already holds, from WebKit's back list when it still has it.
+    private func show(_ page: WebResource, enteringWeb: Bool) {
+        restoringWeb = true
+        if let item = page.item, browser.web.backForwardList.currentItem !== item {
+            if enteringWeb { browser.concealPreviousPage() }
+            if browser.go(to: item, offset: page.offset) == nil { browser.load(page.url, offset: page.offset) }
+        }
+        else if browser.web.url != page.url {
+            if enteringWeb { browser.concealPreviousPage() }
+            browser.load(page.url, offset: page.offset)
+        }
+        else {
+            restoringWeb = false
+            if let offset = page.offset { browser.restoreScrollPosition(offset) }
+        }
+    }
     func openReview(_ selection: ReviewSelection) {
         let existing = history.entries.compactMap { entry -> ReviewModel? in
             if case .reviewSession(let model) = entry.resource, model.selection == selection { return model }
@@ -577,37 +702,37 @@ struct AnnotationActivity: Identifiable, Codable {
         let enteringWeb = !current.isWeb
         guard history.go(distance) else { return }
         openRequest = UUID(); opening = false; error = nil
-        if case .web(let page) = current.resource {
-            restoringWeb = true
-            if let item = page.item, browser.web.backForwardList.currentItem !== item {
-                if enteringWeb { browser.concealPreviousPage() }
-                if browser.go(to: item, offset: page.offset) == nil { browser.load(page.url, offset: page.offset) }
-            }
-            else if browser.web.url != page.url {
-                if enteringWeb { browser.concealPreviousPage() }
-                browser.load(page.url, offset: page.offset)
-            }
-            else {
-                restoringWeb = false
-                if let offset = page.offset { browser.restoreScrollPosition(offset) }
-            }
-        }
+        if case .web(let page) = current.resource { show(page, enteringWeb: enteringWeb) }
         rememberCurrentWebpage()
         acknowledgeCurrent()
         rememberCurrentReading()
     }
-    func search(_ query: String) {
+    /// A search opens its own tab, unless the address bar edits the webpage on screen.
+    func search(_ query: String, inCurrentTab: Bool = false) {
         guard let url = TextBrowserModel.searchURL(query) else { return }
         if !current.isWeb { browser.concealPreviousPage() }
-        visit(.web(WebResource(url: url)))
+        visit(.web(webResource(url, bookmarkID: nil, inCurrentTab: inCurrentTab)))
         restoringWeb = true
         browser.load(url, animateSearch: true)
     }
-    func openURL(_ url: URL, bookmarkID: String? = nil) {
+    /// Opens a webpage in a new tab, or switches to the tab already showing it. The address bar passes
+    /// `inCurrentTab` so editing the address of a webpage navigates that page, as in Safari.
+    func openURL(_ url: URL, bookmarkID: String? = nil, inCurrentTab: Bool = false) {
+        if !inCurrentTab || !current.isWeb, let tab = tabs.first(where: { tab in
+            if case .web(let page) = tab.resource { return page.url == url }; return false
+        }) {
+            if tab.id != current.tabID { selectTab(tab.id) }
+            return
+        }
         if !current.isWeb { browser.concealPreviousPage() }
-        visit(.web(WebResource(url: url, bookmarkID: bookmarkID)))
+        visit(.web(webResource(url, bookmarkID: bookmarkID, inCurrentTab: inCurrentTab)))
         restoringWeb = true
         browser.load(url)
+    }
+    private func webResource(_ url: URL, bookmarkID: String?, inCurrentTab: Bool) -> WebResource {
+        var page = WebResource(url: url, bookmarkID: bookmarkID)
+        if inCurrentTab, case .web(let shown) = current.resource { page.tabID = shown.tabID }
+        return page
     }
     private func synchronizeWebHistory() {
         let web = browser.web
@@ -626,7 +751,7 @@ struct AnnotationActivity: Identifiable, Codable {
         let url = browser.web.url ?? item.url
         if restoringWeb || page.item === item {
             restoringWeb = false
-            let updated = WebResource(url: url, bookmarkID: page.bookmarkID, item: item, offset: page.offset)
+            let updated = WebResource(url: url, bookmarkID: page.bookmarkID, item: item, offset: page.offset, tabID: page.tabID)
             var entry = current; entry.resource = .web(updated); history.replaceCurrent(entry)
             rememberCurrentWebpage()
             return
@@ -638,10 +763,10 @@ struct AnnotationActivity: Identifiable, Codable {
         let backList = browser.web.backForwardList.backList
         if let anchor = backList.lastIndex(where: { $0 === page.item }) {
             for intermediate in backList.dropFirst(anchor + 1) {
-                history.visit(BrowserEntry(resource: .web(WebResource(url: intermediate.url, item: intermediate))))
+                history.visit(BrowserEntry(resource: .web(WebResource(url: intermediate.url, item: intermediate, tabID: page.tabID))))
             }
         }
-        visit(.web(WebResource(url: url, item: item)), rememberingWebPosition: false)
+        visit(.web(WebResource(url: url, item: item, tabID: page.tabID)), rememberingWebPosition: false)
     }
     func rememberCurrentWebpage() {
         guard case .web(let page) = current.resource, page.item != nil else { return }
@@ -816,6 +941,7 @@ struct AnnotationActivity: Identifiable, Codable {
             var entry = entry; entry.resource = .document(details)
             return entry
         }
+        if let index = tabs.firstIndex(where: { $0.id == "text/" + text.id }) { tabs[index].resource = .document(details) }
         let changedPins = homePins.compactMap { pin -> BrowserHomePin? in
             guard case .document(let previous) = pin.destination,
                   previous.id == text.id, previous != text else { return nil }
@@ -901,14 +1027,16 @@ struct AnnotationActivity: Identifiable, Codable {
         do {
             let details = try await client.documentDetails(textID: text.id)
             documents[text.id] = details
+            if reloadReader { readerGenerations[text.id, default: 0] += 1 }
             history.transform { entry in
                 guard entry.textID == text.id else { return entry }
                 if reloadReader { return BrowserEntry(resource: .document(details)) }
                 var entry = entry; entry.resource = .document(details)
                 return entry
             }
+            if let index = tabs.firstIndex(where: { $0.id == "text/" + text.id }) { tabs[index].resource = .document(details) }
         } catch {
-            history.removeAll { $0.textID == text.id }
+            closeTab("text/" + text.id)
         }
     }
     func contentRemoved(_ text: CatalogText) {
@@ -925,7 +1053,7 @@ struct AnnotationActivity: Identifiable, Codable {
         for pin in homePins {
             if case .document(let saved) = pin.destination, saved.id == text.id { deletePin(pin) }
         }
-        history.removeAll { $0.textID == text.id }
+        closeTab("text/" + text.id)
         if ebookTextID == text.id { ebookReader = nil; ebookTextID = nil }
     }
     private func persistRecentlyOpened() {
@@ -1076,6 +1204,8 @@ struct AnnotationActivity: Identifiable, Codable {
         browser = TextBrowserModel()
         connectBrowser()
         history.reset(to: BrowserEntry(resource: .home))
+        tabs = []
+        tabSnapshots = [:]
         recentWebpages = []
         webVisits = []
         recentImages = [:]

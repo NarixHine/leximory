@@ -25,9 +25,7 @@ enum HomeWallpaperChoice: String, Codable, Sendable {
 
 struct HomeWallpaper: Sendable {
     let image: UIImage
-    private let luminance: [Double]
     private var catPosition: CGFloat?
-    private static let sampleSize = 48
 
     static let defaultLight = bundled(named: "HomeWallpaperLight", catPosition: 0.126)
     static let defaultDark = bundled(named: "HomeWallpaperDark", catPosition: 0.184)
@@ -37,8 +35,8 @@ struct HomeWallpaper: Sendable {
     }
 
     private static func bundled(named name: String, catPosition: CGFloat) -> Self? {
-        guard let image = UIImage(named: name), let cgImage = image.cgImage else { return nil }
-        return Self(image: image, luminance: samples(cgImage), catPosition: catPosition)
+        guard let image = UIImage(named: name) else { return nil }
+        return Self(image: image, catPosition: catPosition)
     }
 
     static func prepare(_ data: Data) throws -> (wallpaper: Self, jpeg: Data) {
@@ -64,25 +62,7 @@ struct HomeWallpaper: Sendable {
         }
         CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: 0.88] as CFDictionary)
         guard CGImageDestinationFinalize(destination) else { throw CocoaError(.fileWriteUnknown) }
-        return (Self(image: UIImage(cgImage: image), luminance: samples(image)), jpeg as Data)
-    }
-
-    private static func samples(_ image: CGImage) -> [Double] {
-        let size = sampleSize
-        var bytes = [UInt8](repeating: 255, count: size * size * 4)
-        bytes.withUnsafeMutableBytes { buffer in
-            guard let context = CGContext(data: buffer.baseAddress, width: size, height: size,
-                bitsPerComponent: 8, bytesPerRow: size * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue) else { return }
-            context.draw(image, in: CGRect(x: 0, y: 0, width: size, height: size))
-        }
-        func linear(_ byte: UInt8) -> Double {
-            let value = Double(byte) / 255
-            return value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
-        }
-        return stride(from: 0, to: bytes.count, by: 4).map {
-            0.2126 * linear(bytes[$0]) + 0.7152 * linear(bytes[$0 + 1]) + 0.0722 * linear(bytes[$0 + 2])
-        }
+        return (Self(image: UIImage(cgImage: image)), jpeg as Data)
     }
 
     func imageFrame(in canvas: CGRect) -> CGRect {
@@ -102,22 +82,6 @@ struct HomeWallpaper: Sendable {
         let offset = canvas.width < 650 ? (width - canvas.width) / 2
             : min(width - canvas.width, max(0, width * catPosition - canvas.width * 0.12))
         return CGRect(x: canvas.minX - offset, y: canvas.maxY - height, width: width, height: height)
-    }
-
-    func usesLightInk(in rect: CGRect, canvas: CGRect) -> Bool {
-        guard canvas.width > 0, canvas.height > 0 else { return false }
-        let frame = imageFrame(in: canvas)
-        let visible = rect.intersection(canvas)
-        guard !visible.isNull, !visible.isEmpty else { return false }
-        let size = Self.sampleSize
-        let left = max(0, min(size - 1, Int((visible.minX - frame.minX) / frame.width * CGFloat(size))))
-        let right = max(left, min(size - 1, Int((visible.maxX - frame.minX) / frame.width * CGFloat(size))))
-        let top = max(0, min(size - 1, Int((visible.minY - frame.minY) / frame.height * CGFloat(size))))
-        let bottom = max(top, min(size - 1, Int((visible.maxY - frame.minY) / frame.height * CGFloat(size))))
-        var sum = 0.0
-        for y in top...bottom { for x in left...right { sum += luminance[y * size + x] } }
-        let average = sum / Double((right - left + 1) * (bottom - top + 1))
-        return (1.05 / (average + 0.05)) > ((average + 0.05) / 0.05)
     }
 }
 
@@ -251,6 +215,21 @@ struct HomeWallpaperSurface<Content: View>: View {
     }
 }
 
+/// The wallpaper behind the tab overview, framed as Home frames it so the two line up.
+struct HomeWallpaperBackdrop: View {
+    let wallpaper: HomeWallpaper
+    let blurRadius: CGFloat
+    var body: some View {
+        GeometryReader { geometry in
+            HomeWallpaperImage(wallpaper: wallpaper, size: geometry.size)
+                .blur(radius: blurRadius, opaque: true)
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 struct HomeWallpaperGlassBackdrop: View {
     let cornerRadius: CGFloat
     let blurRadius: CGFloat
@@ -274,24 +253,27 @@ struct HomeWallpaperGlassBackdrop: View {
     }
 }
 
-private struct WallpaperInk: ViewModifier {
-    let secondary: Bool
-    let shadow: Bool
-    @Environment(\.homeWallpaperContext) private var context
-    @Environment(\.colorScheme) private var colorScheme
-    @State private var frame = CGRect.zero
+/// Labels over a wallpaper read as Home Screen labels do: white, lifted by a soft shadow, whatever lies
+/// beneath. Over a solid color they take the ordinary system ink.
+struct HomeWallpaperLabel: ViewModifier {
+    let onWallpaper: Bool
+    var secondary = false
     @ViewBuilder func body(content: Content) -> some View {
-        if let context {
-            let light = context.wallpaper.usesLightInk(in: frame, canvas: context.bounds)
-            content.foregroundStyle(light ? Color.white : Color.black)
-                .shadow(color: (light ? Color.black : Color.white).opacity(shadow ? 0.52 : 0), radius: 2)
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(context.coordinateSpace)) } action: { frame = $0 }
+        if onWallpaper {
+            content.foregroundStyle(Color.white.opacity(secondary ? 0.82 : 1))
+                .shadow(color: .black.opacity(0.4), radius: 4)
         } else {
             content.foregroundStyle(secondary ? Color.secondary : Color.primary)
-                .shadow(color: (colorScheme == .dark ? Color.black : Color.white).opacity(shadow ? 0.36 : 0), radius: 2)
         }
     }
 }
+private struct WallpaperInk: ViewModifier {
+    let secondary: Bool
+    @Environment(\.hasHomeWallpaper) private var onWallpaper
+    func body(content: Content) -> some View {
+        content.modifier(HomeWallpaperLabel(onWallpaper: onWallpaper, secondary: secondary))
+    }
+}
 extension View {
-    func homeWallpaperInk(secondary: Bool = false, shadow: Bool = true) -> some View { modifier(WallpaperInk(secondary: secondary, shadow: shadow)) }
+    func homeWallpaperInk(secondary: Bool = false) -> some View { modifier(WallpaperInk(secondary: secondary)) }
 }

@@ -39,4 +39,14 @@ struct ResourceHistoryTests {
         #expect(history.entries == ["home"])
         #expect(history.canGoBack == false)
     }
+    @Test func closingADestinationCollapsesTheRunsItLeaves() {
+        var history = ResourceHistory(home: "home")
+        for entry in ["article", "website", "article", "ebook"] { history.visit(entry) }
+        history.go(-1)
+        history.removeAll { $0 == "website" }
+        history.removeConsecutiveDuplicates(==)
+        #expect(history.entries == ["home", "article", "ebook"])
+        #expect(history.current == "article")
+        #expect(history.canGoForward)
+    }
 }

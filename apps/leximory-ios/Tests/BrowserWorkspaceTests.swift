@@ -703,6 +703,48 @@ private final class ScrollHistoryServer: Sendable {
         #expect(reopened.activities.isEmpty)
         #expect(reopened.homePins.isEmpty)
     }
+    @Test func openedResourcesStayOpenAsTabsUntilClosed() async throws {
+        let namespace = "tabs-test." + UUID().uuidString
+        defer {
+            for key in ["browser.recent.", "browser.recent-web.", "browser.web-history.", "recent-access."] {
+                UserDefaults.standard.removeObject(forKey: key + namespace)
+            }
+        }
+        let workspace = BrowserWorkspaceModel(client: client(WorkspaceTransport()), namespace: namespace)
+        func shownURL() -> URL? { if case .web(let page) = workspace.current.resource { page.url } else { nil } }
+        let text = try await workspace.client.documentDetails(textID: "article").text
+        let first = try #require(URL(string: "https://first.invalid/page"))
+        let second = try #require(URL(string: "https://second.invalid/page"))
+        await workspace.open(text)
+        workspace.openURL(first)
+        // Editing the address of a webpage navigates that page, as links followed from it do.
+        workspace.openURL(second, inCurrentTab: true)
+        let page = try #require(workspace.currentTabID)
+        #expect(workspace.tabs.map(\.id) == ["text/" + text.id, page])
+        workspace.visit(.home)
+        workspace.openURL(first)
+        #expect(workspace.tabs.count == 3)
+        // Opening something already open switches to it.
+        workspace.openURL(second)
+        #expect(workspace.tabs.count == 3)
+        #expect(workspace.currentTabID == page)
+        #expect(shownURL() == second)
+        // Switching tabs is a visit, so Back returns to the previous resource.
+        workspace.selectTab("text/" + text.id)
+        #expect(workspace.current.textID == text.id)
+        workspace.go(-1)
+        #expect(shownURL() == second)
+        workspace.go(1)
+        // Closing a tab removes it from Back and Forward and shows what came before.
+        workspace.closeTab("text/" + text.id)
+        #expect(workspace.tabs.count == 2)
+        #expect(workspace.history.entries.allSatisfy { $0.textID == nil })
+        #expect(shownURL() == second)
+        workspace.closeAllTabs()
+        #expect(workspace.tabs.isEmpty)
+        #expect(workspace.history.entries.count == 1)
+        #expect(workspace.current.tabID == nil)
+    }
     private func client(_ transport: WorkspaceTransport) -> MobileClient {
         MobileClient(baseURL: URL(string: "https://workspace.test")!, transport: transport, token: { _ in "verified" })
     }
