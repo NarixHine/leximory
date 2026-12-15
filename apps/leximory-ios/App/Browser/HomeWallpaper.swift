@@ -27,16 +27,16 @@ struct HomeWallpaper: Sendable {
     let image: UIImage
     private var catPosition: CGFloat?
 
-    static let defaultLight = bundled(named: "HomeWallpaperLight", catPosition: 0.126)
-    static let defaultDark = bundled(named: "HomeWallpaperDark", catPosition: 0.184)
+    static let defaultLight = bundled(named: "HomeWallpaperLight")
+    static let defaultDark = bundled(named: "HomeWallpaperDark")
 
     static func defaultWallpaper(for appearance: HomeWallpaperAppearance) -> Self? {
         appearance == .light ? defaultLight : defaultDark
     }
 
-    private static func bundled(named name: String, catPosition: CGFloat) -> Self? {
+    private static func bundled(named name: String) -> Self? {
         guard let image = UIImage(named: name) else { return nil }
-        return Self(image: image, catPosition: catPosition)
+        return Self(image: image, catPosition: 0.126)
     }
 
     static func prepare(_ data: Data) throws -> (wallpaper: Self, jpeg: Data) {
