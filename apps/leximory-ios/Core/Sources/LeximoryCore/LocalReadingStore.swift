@@ -171,7 +171,7 @@ public actor LocalReadingStore {
         remove("word/\(id)")
         save((value([SavedWord].self, for: key) ?? []).filter { $0.id != id }, for: key)
         if let timeline = value(ReviewTimeline.self, for: "review-timeline") {
-            save(ReviewTimeline(days: timeline.days.removingWord(id), nextCursor: timeline.nextCursor), for: "review-timeline")
+            save(ReviewTimeline(days: timeline.days.removingWord(id), nextCursor: timeline.nextCursor, reviewedDates: timeline.reviewedDates), for: "review-timeline")
         }
     }
     public func removeLibrary(_ id: String) {

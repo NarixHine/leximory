@@ -90,11 +90,15 @@ actor ReviewFixtureTransport: ClientTransport {
             var days: [[String: Any]] = [["date": "2026-10-12", "displayDate": "10/12", "dayOfWeek": "Mon", "words": words, "count": words.count,
                                          "progressByLang": ["en": ["percentage": percentage, "conversationCompleted": wrote]], "isToday": false]]
             if ProcessInfo.processInfo.arguments.contains("--review-timeline-history-fixture") {
-                let todayWords = words.prefix(1).map { word in
+                var todayWords = words.prefix(1).map { word in
                     let phrase = "a quiet corner of the library overlooking the garden"
                     return word.merging(["id": "review-today-0", "word": phrase,
                                          "fields": ["original": phrase, "lemma": phrase, "definition": "A peaceful place to read."]]) { _, new in new }
                 }
+                todayWords.append(words[0].merging(["id": "review-today-en"]) { _, new in new })
+                todayWords.append(["id": "review-today-ja", "word": "木漏れ日", "lang": "ja", "lib": "fixture-ja",
+                                   "fields": ["original": "木漏れ日", "lemma": "木漏れ日", "definition": "Sunlight through leaves."]])
+                todayWords.append(words[1].merging(["id": "review-today-river"]) { _, new in new })
                 days.insert(["date": "2026-10-13", "displayDate": "10/13", "dayOfWeek": "Tue", "words": todayWords,
                              "count": todayWords.count, "progressByLang": [String: Any](), "isToday": true], at: 0)
                 let history = [("09", "Fri", 2, 100), ("08", "Thu", 4, 60), ("07", "Wed", 1, 0)]

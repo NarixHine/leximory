@@ -7,6 +7,7 @@ import { listFlashbacksWithin, type FlashbackReviewProgress } from '@/server/db/
 
 const REVIEW_STREAK_THRESHOLD = 100
 const REVIEW_STREAK_MARKER_DAYS = 7
+const TIMELINE_FULL_BLOOM_DAYS = 8
 const REVIEW_STREAK_LOOKBACK_DAYS = 30
 
 export interface DayData {
@@ -35,6 +36,7 @@ export interface DayData {
 export interface TimelineData {
     days: DayData[]
     nextCursor: string | undefined
+    reviewedDates?: string[]
 }
 
 const DEFAULT_TIMELINE_LIMIT = 100
@@ -53,7 +55,7 @@ export interface ReviewStreakData {
 export async function getTimelineData(
     userId: string,
     cursor?: string,
-    limit: number = DEFAULT_TIMELINE_LIMIT,
+    { limit = DEFAULT_TIMELINE_LIMIT, includeStreaks = false }: { limit?: number; includeStreaks?: boolean } = {},
 ): Promise<TimelineData> {
     const wordRows = await getTimelineWords({ userId, limit, cursor })
 
@@ -79,7 +81,10 @@ export async function getTimelineData(
     const endDate = dates[0]
     const flashbackRows = await listFlashbacksWithin({
         userId,
-        startDate,
+        // A page can split a date or a streak. Include the preceding days for the oldest flower.
+        startDate: includeStreaks
+            ? stdMoment(startDate).subtract(TIMELINE_FULL_BLOOM_DAYS - 1, 'day').format('YYYY-MM-DD')
+            : startDate,
         endDate,
     })
 
@@ -131,7 +136,11 @@ export async function getTimelineData(
     const lastWord = wordRows[wordRows.length - 1]
     const nextCursor = wordRows.length >= limit && lastWord ? lastWord.createdAt : undefined
 
-    return { days, nextCursor }
+    return {
+        days,
+        nextCursor,
+        ...(includeStreaks && { reviewedDates: [...getReviewedDates(flashbackRows)] }),
+    }
 }
 
 export async function getReviewStreakData(userId: string): Promise<ReviewStreakData> {

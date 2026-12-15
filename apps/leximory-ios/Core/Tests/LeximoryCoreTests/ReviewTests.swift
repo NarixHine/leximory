@@ -6,6 +6,27 @@ import OpenAPIRuntime
 @testable import LeximoryCore
 
 struct ReviewTests {
+    @Test func timelineCountsOneFinishedLanguagePerCalendarDay() throws {
+        func day(_ date: String, _ en: Int, _ ja: Int) -> ReviewDay {
+            ReviewDay(date: date, displayDate: date, dayOfWeek: "", words: [], progressByLang: [
+                "en": .init(percentage: en, conversationCompleted: false),
+                "ja": .init(percentage: ja, conversationCompleted: false)
+            ], isToday: false)
+        }
+        let timeline = ReviewTimeline(days: [
+            day("2026-03-05", 0, 100), day("2026-03-03", 100, 100), day("2026-03-02", 60, 99),
+            day("2026-03-01", 100, 0)
+        ], nextCursor: "older", reviewedDates: ["2026-02-28", "2026-03-01"])
+        let cached = try JSONDecoder().decode(ReviewTimeline.self, from: JSONEncoder().encode(timeline))
+        let streaks = cached.streaks(overrides: [:])
+        #expect(streaks["2026-03-01"] == 2)
+        #expect(streaks["2026-03-02"] == nil)
+        #expect(streaks["2026-03-03"] == 1)
+        let updated = cached.streaks(overrides: ["2026-03-02:ja": .init(percentage: 100, conversationCompleted: false)])
+        #expect(updated["2026-03-03"] == 4)
+        #expect(updated["2026-03-05"] == 1)
+    }
+
     @Test(.timeLimit(.minutes(1)))
     func firstReviewTranslationArrivesThroughURLSessionBeforeTheResponseEnds() async throws {
         let listener = try NWListener(using: .tcp, on: .any)

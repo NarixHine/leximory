@@ -96,8 +96,35 @@ public struct ReviewDay: Codable, Identifiable, Sendable {
 public struct ReviewTimeline: Codable, Sendable {
     public let days: [ReviewDay]
     public let nextCursor: String?
-    public init(days: [ReviewDay], nextCursor: String?) {
+    public let reviewedDates: Set<String>?
+    public init(days: [ReviewDay], nextCursor: String?, reviewedDates: Set<String>? = nil) {
+        self.reviewedDates = reviewedDates
         self.days = days; self.nextCursor = nextCursor
+    }
+
+    public func streaks(overrides: [String: ReviewDay.Progress]) -> [String: Int] {
+        var completed = reviewedDates ?? []
+        for day in days {
+            if day.progressByLang.contains(where: { language, progress in
+                let id = ReviewSelection(date: day.date, language: language).id
+                return (overrides[id] ?? progress).percentage == 100
+            }) {
+                completed.insert(day.date)
+            }
+        }
+
+        // Timeline keys are calendar dates, independent of the device time zone and DST.
+        let format = Date.ISO8601FormatStyle().year().month().day()
+        var result: [String: Int] = [:]
+        var previous: Date?
+        var count = 0
+        for key in completed.sorted() {
+            guard let date = try? format.parse(key) else { continue }
+            count = previous?.addingTimeInterval(86_400) == date ? count + 1 : 1
+            result[key] = count
+            previous = date
+        }
+        return result
     }
 }
 public struct ReviewSelection: Hashable, Identifiable, Sendable {

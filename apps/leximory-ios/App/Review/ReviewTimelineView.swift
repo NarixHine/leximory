@@ -6,6 +6,7 @@ struct ReviewTimelineView: View {
     let progressOverrides: [String: ReviewDay.Progress]
     let open: (ReviewSelection) -> Void
     @State private var days: [ReviewDay] = []
+    @State private var reviewedDates: Set<String> = []
     @State private var cursor: String?
     @State private var loading = false
     @State private var paginationVisible = false
@@ -16,14 +17,17 @@ struct ReviewTimelineView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var contentMutation = 0
     @Environment(\.colorScheme) private var scheme
+    @ScaledMetric(relativeTo: .body) private var highlightHeight: CGFloat = 7.5
     @State private var selectedWord: ReviewDay.Word?
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.browserChromeHeight) private var chromeHeight
 
     var body: some View {
+        let streaks = ReviewTimeline(days: days, nextCursor: cursor, reviewedDates: reviewedDates)
+            .streaks(overrides: progressOverrides)
         Group {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 14) {
                     if hasLoaded {
                         Text("每日复习")
                             .displayFont(.largeTitle)
@@ -37,7 +41,7 @@ struct ReviewTimelineView: View {
                     }
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(days) { day in
-                            dayRow(day)
+                            dayRow(day, stage: ReviewBloom(streak: streaks[day.date] ?? 0))
                         }
                         if cursor != nil && !loadFailed {
                             ProgressView().frame(maxWidth: .infinity)
@@ -64,6 +68,7 @@ struct ReviewTimelineView: View {
                 .task(id: scenePhase == .active && resourceActive) {
                     guard scenePhase == .active && resourceActive else { return }
                     if !hasLoaded, let cached = await client.localStore?.value(ReviewTimeline.self, for: "review-timeline") {
+                        reviewedDates = cached.reviewedDates ?? []
                         days = cached.days; cursor = cached.nextCursor; hasLoaded = true
                     }
                     await load(reset: true)
@@ -105,9 +110,8 @@ struct ReviewTimelineView: View {
     private static let weekday = Date.FormatStyle(locale: Locale(identifier: "zh_CN"), timeZone: .gmt)
         .weekday(.abbreviated)
 
-    private func dayRow(_ day: ReviewDay) -> some View {
+    private func dayRow(_ day: ReviewDay, stage: ReviewBloom) -> some View {
         let selections = day.progressByLang.keys.sorted().map { ReviewSelection(date: day.date, language: $0) }
-        let stage = ReviewBloom(today: day.isToday, progress: selections.map { percentage(for: $0, in: day) })
         return HStack(alignment: .top, spacing: 12) {
             stage.illustration
             VStack(alignment: .leading, spacing: 0) {
@@ -124,12 +128,18 @@ struct ReviewTimelineView: View {
                 ReviewFlowLayout(spacing: 14, rowSpacing: 0) {
                     ForEach(day.words) { word in wordButton(word, stage: stage) }
                 }
-                .padding(.top, 3.5)
+                .padding(.top, 3)
                 if !day.isToday {
                     ForEach(selections) { selection in
                         let row = ReviewProgressRow(value: percentage(for: selection, in: day),
                             language: LearningLanguageLabels.chineseName(for: selection.language))
-                        Button { open(selection) } label: { row }
+                        Button { open(selection) } label: {
+                            row
+                                .frame(minHeight: 20)
+                                .padding(.top, selection == selections.first ? 12 : 6)
+                                .padding(.bottom, selection == selections.last ? 12 : 6)
+                                .contentShape(.rect)
+                        }
                             .buttonStyle(.plain)
                             .accessibilityLabel(row.spokenLabel)
                             .accessibilityHint("打开当天的复习练习")
@@ -137,7 +147,7 @@ struct ReviewTimelineView: View {
                 }
             }
         }
-        .padding(.bottom, 18)
+        .padding(.bottom, 14)
         .background(alignment: .topLeading) {
             if day.id != days.last?.id {
                 LineOfDots()
@@ -153,12 +163,11 @@ struct ReviewTimelineView: View {
         Button { selectedWord = word } label: {
             Text(word.word).font(LeximoryTypography.annotation(17, language: learningLanguageName(word.lang)))
                 .foregroundStyle(ReviewStyle.ink)
-                .textRenderer(WordHighlighter(color: stage.highlight))
+                .textRenderer(WordHighlighter(color: stage.highlight, height: highlightHeight))
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 2)
-                // Half of the 15pt leading shared by every line in a day: word rows and review links alike.
-                .padding(.vertical, 7.5)
+                .padding(.vertical, 6)
                 .frame(minWidth: 44, alignment: .leading).contentShape(.rect)
         }.buttonStyle(.plain).disabled(word.fields == nil).accessibilityIdentifier("review-word-" + word.id)
             .popover(isPresented: Binding(get: { selectedWord?.id == word.id }, set: { if !$0 { selectedWord = nil } })) {
@@ -191,7 +200,7 @@ struct ReviewTimelineView: View {
             }
             return value
         }
-        await client.localStore?.save(ReviewTimeline(days: updated, nextCursor: cursor), for: "review-timeline")
+        await client.localStore?.save(ReviewTimeline(days: updated, nextCursor: cursor, reviewedDates: reviewedDates), for: "review-timeline")
     }
     @MainActor private func load(reset: Bool) async {
         guard !loading else { return }
@@ -203,7 +212,11 @@ struct ReviewTimelineView: View {
             let result = try await client.reviewTimeline(cursor: reset ? nil : cursor)
             try Task.checkCancellation()
             guard mutation == contentMutation else { return }
-            if reset { days = result.days } else {
+            if reset {
+                days = result.days
+                reviewedDates = result.reviewedDates ?? []
+            } else {
+                reviewedDates.formUnion(result.reviewedDates ?? [])
                 for day in result.days {
                     if let index = days.firstIndex(where: { $0.date == day.date }) {
                         let existingIDs = Set(days[index].words.map(\.id))
@@ -220,13 +233,14 @@ struct ReviewTimelineView: View {
 
 private struct WordHighlighter: TextRenderer {
     let color: Color
+    let height: CGFloat
 
     func draw(layout: Text.Layout, in context: inout GraphicsContext) {
         for line in layout {
             let bounds = line.typographicBounds.rect
             if bounds.width > 0 {
-                let height = bounds.height * 0.36
-                let stroke = CGRect(x: bounds.minX - 2, y: bounds.maxY - height - 1,
+                let baseline = bounds.minY + line.typographicBounds.ascent
+                let stroke = CGRect(x: bounds.minX - 2, y: baseline - height / 2,
                                     width: bounds.width + 4, height: height)
                 context.fill(Capsule().path(in: stroke), with: .color(color))
             }
@@ -244,35 +258,23 @@ private struct LineOfDots: Shape {
     }
 }
 
-private enum ReviewBloom {
-    case today, seedling, bud, flower
+private struct ReviewBloom {
+    let streak: Int
 
-    init(today: Bool, progress: [Int]) {
-        if today { self = .today }
-        else if !progress.isEmpty && progress.allSatisfy({ $0 == 100 }) { self = .flower }
-        else if progress.contains(where: { $0 > 0 }) { self = .bud }
-        else { self = .seedling }
-    }
+    private var cell: Int { min(streak, ReviewStyle.blooms.count - 1) }
+    private var palette: (highlight: Color, hue: Double) { ReviewStyle.blooms[cell] }
 
-    var highlight: Color {
-        switch self {
-        case .today: ReviewStyle.honey
-        case .seedling: ReviewStyle.leaf
-        case .bud: ReviewStyle.sky
-        case .flower: ReviewStyle.rose
-        }
-    }
+    var highlight: Color { palette.highlight }
 
-    // The four watercolors share a two-by-two sprite sheet.
     var illustration: some View {
-        Image("ReviewFlowers").resizable()
-            .frame(width: 88, height: 88)
-            .offset(x: self == .seedling || self == .flower ? -44 : 0,
-                    y: self == .bud || self == .flower ? -44 : 0)
-            .frame(width: 44, height: 44, alignment: .topLeading)
-            .mask {
-                RadialGradient(colors: [.black, .clear], center: .center, startRadius: 18, endRadius: 22)
-            }
+        let side: CGFloat = 44
+        return Image("ReviewFlowers").resizable()
+            .frame(width: side * 3, height: side * 3)
+            .offset(x: -side * CGFloat(cell % 3), y: -side * CGFloat(cell / 3))
+            .frame(width: side, height: side, alignment: .topLeading)
+            .clipped()
+            .hueRotation(.degrees(palette.hue))
+            .saturation(1.1)
             .environment(\.layoutDirection, .leftToRight)
             .accessibilityHidden(true)
     }

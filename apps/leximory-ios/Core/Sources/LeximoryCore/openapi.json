@@ -2453,6 +2453,13 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "reviewedDates": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "date"
+                      }
+                    },
                     "days": {
                       "type": "array",
                       "items": {

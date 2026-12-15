@@ -8,10 +8,18 @@ enum ReviewStyle {
     static let paper = Color(actionTone: 0xFFFEF9)
     static let ink = color(0x29372F, 0xFFF8E9)
     static let stem = color(0xBBD1A6, 0x587E76)
-    static let honey = color(0xFFEA9D, 0x735928)
-    static let leaf = color(0xD7F0A8, 0x405D31)
-    static let sky = color(0xD7E8FF, 0x344F79)
-    static let rose = color(0xFFDCD9, 0x713C50)
+    // One underline and petal tint per watercolor, in sprite-sheet order.
+    static let blooms: [(highlight: Color, hue: Double)] = [
+        (color(0xDAEFA6, 0x495F2E), 0),    // sprout
+        (color(0xC7E5FF, 0x315B80), 0),    // bud
+        (color(0xFFF3A6, 0x646122), 9),    // lemon
+        (color(0xFFDA89, 0x80551D), -5),   // gold
+        (color(0xFFC9A4, 0x824329), -9),   // apricot
+        (color(0xFFD1CD, 0x823A43), 4),    // coral
+        (color(0xFAC4E2, 0x77345D), -13),  // berry
+        (color(0xDDD1FF, 0x554389), 0),    // violet
+        (color(0xFFD2DC, 0x7C3B50), 0),    // rose
+    ]
     static let button = color(0x46552D, 0xE1E8B6)
     /// Exercise text uses the annotation faces, whose open forms stay legible at these sizes.
     static let promptSize: CGFloat = 18
@@ -50,17 +58,38 @@ struct ReviewFlowLayout: Layout {
     }
     private func arrange(width: CGFloat, subviews: Subviews) -> (size: CGSize, points: [CGPoint], sizes: [CGSize]) {
         var points: [CGPoint] = [], sizes: [CGSize] = []
-        var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0, usedWidth: CGFloat = 0
-        for subview in subviews {
-            let size = subview.sizeThatFits(ProposedViewSize(width: width, height: nil))
-            if x > 0 && x + size.width > width {
-                x = 0; y += rowHeight + rowSpacing; rowHeight = 0
+        var x: CGFloat = 0, y: CGFloat = 0, usedWidth: CGFloat = 0
+        var rowStart = 0
+        var ascent: CGFloat = 0, descent: CGFloat = 0
+
+        func finishRow() {
+            for index in rowStart..<points.count {
+                points[index].y += y + ascent
             }
-            points.append(CGPoint(x: x, y: y)); sizes.append(size)
-            usedWidth = max(usedWidth, x + size.width)
-            x += size.width + spacing; rowHeight = max(rowHeight, size.height)
+            y += ascent + descent
+            rowStart = points.count
+            ascent = 0
+            descent = 0
+            x = 0
         }
-        return (CGSize(width: width.isFinite ? width : usedWidth, height: y + rowHeight), points, sizes)
+
+        for subview in subviews {
+            let dimensions = subview.dimensions(in: ProposedViewSize(width: width, height: nil))
+            if x > 0 && x + dimensions.width > width {
+                finishRow()
+                y += rowSpacing
+            }
+            // Align mixed scripts on the first line while reserving space for wrapped phrases.
+            let baseline = dimensions[VerticalAlignment.firstTextBaseline]
+            ascent = max(ascent, baseline)
+            descent = max(descent, dimensions.height - baseline)
+            points.append(CGPoint(x: x, y: -baseline))
+            sizes.append(CGSize(width: dimensions.width, height: dimensions.height))
+            usedWidth = max(usedWidth, x + dimensions.width)
+            x += dimensions.width + spacing
+        }
+        finishRow()
+        return (CGSize(width: width.isFinite ? width : usedWidth, height: y), points, sizes)
     }
 }
 
@@ -91,9 +120,7 @@ struct ReviewProgressRow: View {
             }
         }
         .foregroundStyle(ReviewStyle.mint)
-        .padding(.vertical, 7.5)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(.rect)
     }
 }
 

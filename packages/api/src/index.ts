@@ -532,6 +532,7 @@ export const reviewSnapshotSchema = z.object({
     storyDocument: renderDocumentSchema.nullish(),
 })
 export const reviewTimelineSchema = z.object({
+    reviewedDates: z.array(z.iso.date()).optional(),
     days: z.array(
         z.object({
             date: z.string(),

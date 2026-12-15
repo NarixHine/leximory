@@ -18,12 +18,16 @@ final class ReviewUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["10/13"].exists)
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "周一")).firstMatch.exists)
         XCTAssertFalse(app.buttons["每日保存词汇量"].exists)
-        for (verb, percent) in [("继续", 24), ("查看", 100), ("继续", 60), ("开始", 0)] {
+        for (verb, percent) in [("继续", 40), ("查看", 100), ("继续", 60), ("开始", 0)] {
             let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label ENDSWITH %@",
                                                        verb, "复习进度 \(percent)%")).firstMatch
             for _ in 0..<4 where !row.isHittable { app.swipeUp() }
             XCTAssertTrue(row.isHittable)
             XCTAssertGreaterThanOrEqual(row.frame.height, 44)
+            if percent == 100 {
+                let lastWord = app.buttons["review-word-review-09-1"]
+                XCTAssertGreaterThanOrEqual(row.frame.midY - lastWord.frame.maxY, 22)
+            }
         }
     }
 

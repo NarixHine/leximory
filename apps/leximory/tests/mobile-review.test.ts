@@ -171,6 +171,7 @@ test('native timeline separates display words from definition markup', async () 
             ...dependencies,
             timeline: async () => ({
                 nextCursor: undefined,
+                reviewedDates: ['2026-10-11'],
                 days: [
                     {
                         date: '2026-10-12',
@@ -196,6 +197,7 @@ test('native timeline separates display words from definition markup', async () 
     const response = await handler(request(''))
     const data = await response.json()
     assert.equal(data.nextCursor, null)
+    assert.deepEqual(data.reviewedDates, ['2026-10-11'])
     assert.equal(data.days[0].count, 1)
     assert.equal(data.days[0].words[0].word, 'bank')
     assert.deepEqual(data.days[0].words[0].fields, {
