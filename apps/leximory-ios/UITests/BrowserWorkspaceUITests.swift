@@ -119,6 +119,8 @@ final class BrowserWorkspaceUITests: XCTestCase {
         let reader = app.otherElements["ebook-reader"]
         XCTAssertTrue(app.staticTexts["Page 1"].waitForExistence(timeout: 15), app.debugDescription)
         let position = app.staticTexts["ebook-page-position"]
+        XCTAssertTrue(position.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["browser-address"].frame.contains(CGPoint(x: position.frame.midX, y: position.frame.midY)))
         func page() -> Int? {
             guard let value = position.value as? String, let start = value.firstIndex(of: "第"), let end = value.firstIndex(of: "页") else { return nil }
             return Int(value[value.index(after: start)..<end])

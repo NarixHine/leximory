@@ -685,7 +685,20 @@ public struct MobileClient: Sendable {
         await localStore?.upsertText(text)
         return text
     }
-    private func stageEbook(kind: Operations.prepareEbookUpload.Input.Body.jsonPayload.kindPayload, targetID: String, title: String?, filename: String, data: Data, requestID: String, requestedAt: Date? = nil) async throws -> String? {
+    /// Replaces a PDF with a revision made on this device. The uploaded bytes are cached under the
+    /// new version, so the reader can switch to it without downloading the same file again. The
+    /// returned book opens at `location`, or the server's position without one. It is nil when the
+    /// replacement succeeded but its new descriptor could not be read.
+    public func replacePDF(textID: String, data: Data, location: String?, requestID: String = UUID().uuidString) async throws -> (text: CatalogText, book: LocalEbook?) {
+        let text = try await replaceEbook(id: textID, filename: "\(textID).pdf", data: data, requestID: requestID)
+        let version = await localStore?.version(for: "book/\(textID)") ?? 0
+        guard let descriptor = try? await MutationRetry.run(operation: { try await self.ebook(textID: textID) }),
+              descriptor.format == "pdf" else { return (text, nil) }
+        await localStore?.save(descriptor, for: "ebook/\(textID)")
+        try? await localStore?.saveBook(data, source: Self.bookSource(descriptor.url), textID: textID, ifUnchanged: version)
+        return (text, LocalEbook(descriptor: descriptor, data: data, location: location ?? descriptor.location))
+    }
+    private func stageEbook(kind:Operations.prepareEbookUpload.Input.Body.jsonPayload.kindPayload, targetID: String, title: String?, filename: String, data: Data, requestID: String, requestedAt: Date? = nil) async throws -> String? {
         guard data.count > EbookFileLimit.standardBytes else { return nil }
         let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
         let grant = try await MutationRetry.run {

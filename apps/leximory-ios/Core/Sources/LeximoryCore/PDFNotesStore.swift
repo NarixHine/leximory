@@ -145,6 +145,20 @@ public actor PDFNotesStore {
         guard var record = try record(for: key), case .blocked = record.state else { return }
         record.state = .dirty; try commit(record)
     }
+    /// Carries a document's notes to a new version of the same file with the same pages. Notes on
+    /// this device win over `remote` ones; the copies upload as new notes of the new version.
+    public func carryNotes(from old: PDFNoteDocument, to new: PDFNoteDocument, remote: [PDFPageDrawing]) throws {
+        var notes = Dictionary(remote.map { ($0.pageIndex, $0) }) { _, latest in latest }
+        for key in try keys() where key.document == old {
+            if let record = try record(for: key) { notes[key.pageIndex] = record.note }
+        }
+        for (page, note) in notes {
+            let key = PDFNoteKey(document: new, pageIndex: page)
+            guard try record(for: key) == nil else { continue }
+            try saveLocal(PDFPageDrawing(pageIndex: page, drawing: note.drawing, canvasWidth: note.canvasWidth,
+                                         canvasHeight: note.canvasHeight, formatVersion: note.formatVersion), for: key)
+        }
+    }
     public func retain(_ book: LocalEbook) throws {
         try requireOpen()
         guard book.descriptor.format == "pdf", let version = book.descriptor.pdfSourceVersion else { throw URLError(.badServerResponse) }

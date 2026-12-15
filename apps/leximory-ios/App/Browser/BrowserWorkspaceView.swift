@@ -531,22 +531,32 @@ struct BrowserWorkspaceView: View {
             } else {
                 if showsTabsButton { tabsButton }
                 // Collapsed, the first tap brings the controls back, as in Safari; the next one edits.
-                Button { if minimized { setChromeMinimized(false) } else { beginEditing() } } label: {
-                    HStack(spacing: minimized ? 4 : 6) {
-                        Group {
-                            if case .document(let document) = workspace.current.resource { BrowserTextIcon(text: document.text) }
-                            else if let id = webBookmarkID, let text = workspace.documents[id]?.text { BrowserTextIcon(text: text) }
-                            else { Image(systemName: workspace.current.symbol) }
-                        }.foregroundStyle(.secondary).scaleEffect(minimized ? 0.8 : 1)
-                        Text(LeximoryTypography.addressText(workspace.addressLabel, size: addressTextSize * (minimized ? 0.8 : 1)))
-                            .lineLimit(1).truncationMode(.middle)
-                            .contentTransition(.interpolate)
+                // The button lies beneath the label so the page position stays its own element for VoiceOver.
+                HStack(spacing: minimized ? 4 : 6) {
+                    Group {
+                        if case .document(let document) = workspace.current.resource { BrowserTextIcon(text: document.text) }
+                        else if let id = webBookmarkID, let text = workspace.documents[id]?.text { BrowserTextIcon(text: text) }
+                        else { Image(systemName: workspace.current.symbol) }
+                    }.foregroundStyle(.secondary).scaleEffect(minimized ? 0.8 : 1).accessibilityHidden(true)
+                    Text(LeximoryTypography.addressText(workspace.addressLabel, size: addressTextSize * (minimized ? 0.8 : 1)))
+                        .lineLimit(1).truncationMode(.middle)
+                        .contentTransition(.interpolate).accessibilityHidden(true)
+                    if let reader = pageReader {
+                        EbookPagePosition(reader: reader, title: workspace.addressLabel, color: .secondary)
+                            .font(Font(LeximoryTypography.addressFace(addressTextSize * (minimized ? 0.8 : 1))))
+                            .fixedSize().padding(.leading, minimized ? 2 : 4)
+                            .transition(.opacity)
                     }
+                }.allowsHitTesting(false)
                     .frame(maxWidth: minimized ? nil : .infinity, minHeight: minimized ? BrowserChromeMetrics.compactHeight : 48)
                     .padding(.leading, offersDarkMode && !showsTabsButton ? Self.accessoryWidth : 0)
                     .padding(.trailing, showsTabsButton && !offersDarkMode ? Self.accessoryWidth : 0)
-                    .contentShape(Rectangle())
-                }.buttonStyle(.plain).accessibilityLabel("地址").accessibilityIdentifier("browser-address")
+                    .background {
+                        Button { if minimized { setChromeMinimized(false) } else { beginEditing() } } label: {
+                            Color.clear.contentShape(Rectangle())
+                        }.buttonStyle(.plain).accessibilityLabel("地址").accessibilityIdentifier("browser-address")
+                    }
+                    .animation(motion, value: pageReader == nil)
                 if offersDarkMode { darkModeSwitch }
             }
         }.addressFont().padding(.horizontal, minimized ? 14 : (showsTabsButton || offersDarkMode ? 0 : 12))
@@ -563,6 +573,13 @@ struct BrowserWorkspaceView: View {
                 guard workspace.canSwipe(distance) else { return }
                 workspace.go(distance)
             })
+    }
+    /// The open ebook's reader once it knows its pages; its position joins the title in the address bar.
+    private var pageReader: EbookReaderState? {
+        guard case .document = workspace.current.resource, let reader = workspace.ebookReader, reader.ready,
+              workspace.ebookTextID == workspace.current.textID,
+              reader.totalPages > 0 || reader.chapterPages > 0 else { return nil }
+        return reader
     }
     /// 网页深色模式 belongs to webpages, and shows only while the app is dark, where it takes effect.
     private var offersDarkMode: Bool { colorScheme == .dark && workspace.current.isWeb && !minimized && !editingAddress }

@@ -704,8 +704,6 @@ final class ReaderUITests: XCTestCase {
         revealEbookControls(app)
         XCTAssertTrue(app.buttons["ebook-contents"].waitForExistence(timeout: 15))
         XCTAssertFalse(app.staticTexts["ebook-running-title"].exists)
-        XCTAssertEqual(app.staticTexts["ebook-page-position"].frame.midY, app.buttons["ebook-contents"].frame.midY, accuracy: 1)
-        XCTAssertEqual(app.staticTexts["ebook-page-position"].frame.midX, app.frame.midX, accuracy: 1)
         let reader = app.descendants(matching: .any).matching(identifier: "ebook-reader").firstMatch
         for _ in 0..<3 where app.staticTexts["ebook-page-position"].value as? String != "第2页，共2页" {
             reader.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).press(forDuration: 0.05, thenDragTo: reader.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.24)))
@@ -858,7 +856,7 @@ final class ReaderUITests: XCTestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "猫忆查")).firstMatch.tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "definition-tray").firstMatch.waitForExistence(timeout: 5))
     }
-    @MainActor func testEPUBControlsHaveFullTargetsAndTopPagination() {
+    @MainActor func testEPUBControlsHaveFullTargets() {
         let app = XCUIApplication()
         app.launchArguments = ["--fixtures", "--ebook-fixtures"]
         app.launch()
@@ -869,20 +867,14 @@ final class ReaderUITests: XCTestCase {
         let pagination = app.staticTexts["ebook-page-position"]
         XCTAssertTrue(pagination.waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["ebook-running-title"].exists)
-        XCTAssertLessThan(pagination.frame.maxY, app.frame.height * 0.2)
-        XCTAssertEqual(pagination.frame.midX, app.frame.midX, accuracy: 1)
-        let originalPosition = pagination.frame
         revealEbookControls(app)
-        XCTAssertEqual(pagination.frame.midY, originalPosition.midY, accuracy: 1)
-        XCTAssertEqual(pagination.frame.midX, app.frame.midX, accuracy: 1)
         let settings = app.buttons["ebook-settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 5))
         settings.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.9)).tap()
         XCTAssertTrue(app.segmentedControls["字号"].waitForExistence(timeout: 5))
         app.navigationBars["阅读选项"].swipeDown()
         XCTAssertTrue(app.buttons["ebook-settings"].waitForExistence(timeout: 5))
-        XCTAssertEqual(pagination.frame.midY, originalPosition.midY, accuracy: 1)
-        capture(app, name: "EPUB full control targets and top pagination")
+        capture(app, name: "EPUB full control targets")
     }
     @MainActor func testEPUBReadingPreferencesPreserveChapter() {
         let app = XCUIApplication()

@@ -67,3 +67,18 @@ public protocol PDFNotesRemote: Sendable {
     func pdfNotes(textID: String, pdfVersion: String, after: Int?) async throws -> PDFNotePage
     func savePDFNote(_ upload: PDFNoteUpload) async throws -> PDFPageDrawing
 }
+
+extension PDFNotesRemote {
+    /// Every note the server keeps for a document, one per page.
+    public func allPDFNotes(of document: PDFNoteDocument) async throws -> [PDFPageDrawing] {
+        var notes: [PDFPageDrawing] = []
+        var cursor: Int? = nil
+        repeat {
+            let page = try await pdfNotes(textID: document.textID, pdfVersion: document.pdfVersion, after: cursor)
+            notes += page.notes
+            if let next = page.nextCursor, next <= (cursor ?? -1) { throw URLError(.badServerResponse) }
+            cursor = page.nextCursor
+        } while cursor != nil
+        return notes
+    }
+}

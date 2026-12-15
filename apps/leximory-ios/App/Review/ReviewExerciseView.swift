@@ -54,7 +54,7 @@ struct ReviewExerciseView: View {
                                 .frame(maxWidth: .infinity, alignment: .leading).background(LeximoryPalette.cover, in: .rect(cornerRadius: 20))
                         }
                         if let submission = savedSubmission {
-                            section("你的回答", busy: evaluating ? "正在点评" : nil) {
+                            section("你的回答", busy: evaluating ? "正在检查" : nil) {
                                 ReviewAnnotatedAnswer(content: submission, feedback: evaluating ? nil : feedback, language: learningLanguage)
                                 if !evaluating, status == .complete, let feedback, feedback.badPairs.isEmpty {
                                     HStack(alignment: .firstTextBaseline, spacing: 6) {

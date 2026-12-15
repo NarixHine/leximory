@@ -56,7 +56,8 @@ struct BrowserWorkspacePreview: View {
                 UserDefaults.standard.removeObject(forKey: "browser.hidden-home-recents.workspace-fixture")
                 UserDefaults.standard.removeObject(forKey: "browser.home-pins.workspace-fixture")
                 for key in UserDefaults.standard.dictionaryRepresentation().keys
-                    where key.hasSuffix(".workspace-fixture") && (key.hasPrefix("browser.home-pins.") || key.hasPrefix("browser.pin-sync.")) {
+                    where key.hasSuffix(".workspace-fixture") && (key.hasPrefix("browser.home-pins.") || key.hasPrefix("browser.pin-sync."))
+                        || key.hasPrefix("pdfTextRepair.workspace-pdf.") {
                     UserDefaults.standard.removeObject(forKey: key)
                 }
                 UserDefaults.standard.removeObject(forKey: "browser.annotations.workspace-fixture")
@@ -238,6 +239,20 @@ private actor BrowserWorkspaceFixtureTransport: ClientTransport {
             try await store.saveData(data, for: "book/" + id)
             await store.save(source, for: "book-source/" + id)
             return (.init(status: .ok, headerFields: [.contentType: "application/json"]), HTTPBody(try JSONSerialization.data(withJSONObject: text)))
+        }
+        if operationID == "pdfNotes" {
+            return (.init(status: .ok, headerFields: [.contentType: "application/json"]), HTTPBody(#"{"notes":[],"nextCursor":null}"#))
+        }
+        if operationID == "replaceEbook", path.count >= 2, let body {
+            // A replaced file is a new source version; the device keeps the bytes it uploaded.
+            let id = path[path.count - 2]
+            let data = try await Data(collecting: body, upTo: BrowserEbookFile.maximumSize)
+            guard data.starts(with: Data("%PDF-".utf8)), let stored = payloads["ebook/" + id],
+                  var descriptor = try JSONSerialization.jsonObject(with: stored) as? [String: Any] else { throw URLError(.badServerResponse) }
+            descriptor["sourceVersion"] = "fixture-" + UUID().uuidString
+            payloads["ebook/" + id] = try JSONSerialization.data(withJSONObject: descriptor)
+            return (.init(status: .ok, headerFields: [.contentType: "application/json"]),
+                    HTTPBody(try JSONSerialization.data(withJSONObject: descriptor["text"] ?? [:])))
         }
         if operationID == "generateArticleAudio", path.count >= 2 {
             let key = "document/" + path[path.count - 2]

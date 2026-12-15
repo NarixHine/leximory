@@ -7,7 +7,7 @@ description: Paper and ink for reading, native controls for using the app.
 
 ## Overview
 
-**Simplicity is the ultimate sophistication. Always present the UI in a CONSIDERATE, intuitive way, and the copy with a user-facing awareness. Consistency is key.**
+**Simplicity is the ultimate sophistication. Always present the UI in a CONSIDERATE, intuitive way, and the copy with a user-facing awareness. Consistency (with Leximory's & iOS's design language) is key. Hold yourself to a high bar that Steve Jobs would have set.**
 
 **Leximory must feel native.** Use the platform's controls and interactions, including text selection. Preserve their standard gestures, keyboard, and accessibility behavior. Replacing system behavior requires explicit product approval.
 

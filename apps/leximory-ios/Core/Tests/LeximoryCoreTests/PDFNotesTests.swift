@@ -187,6 +187,33 @@ struct PDFNotesTests {
         #expect(url.queryItems?.first(where: { $0.name == "pdfVersion" })?.value == "source / + ?")
         #expect(url.queryItems?.first(where: { $0.name == "after" })?.value == "3")
     }
+    @Test func notesCarryToANewFileVersionWithLocalDrawingsWinning() async throws {
+        let root = try root(); defer { try? FileManager.default.removeItem(at: root) }
+        let store = try PDFNotesStore(root: root, origin: origin, accountID: "first")
+        let repaired = PDFNoteDocument(textID: document.textID, pdfVersion: "repaired")
+        let remote = NotesRemote(existing: [
+            PDFNoteKey(document: document, pageIndex: 0): note("server copy"),
+            PDFNoteKey(document: document, pageIndex: 2): note("only on server", page: 2),
+            PDFNoteKey(document: PDFNoteDocument(textID: "other", pdfVersion: "original"), pageIndex: 1): note("other book", page: 1),
+        ])
+        try await store.saveLocal(note("drawn here"), for: key)
+        let kept = note("already moved", page: 4)
+        try await store.saveLocal(kept, for: PDFNoteKey(document: repaired, pageIndex: 4))
+        try await store.saveLocal(note("superseded", page: 4), for: PDFNoteKey(document: document, pageIndex: 4))
+
+        let fetched = try await remote.allPDFNotes(of: document)
+        #expect(fetched.map(\.pageIndex) == [0, 2])
+        try await store.carryNotes(from: document, to: repaired, remote: fetched)
+
+        func carried(_ page: Int) async throws -> PDFNoteRecord? { try await store.record(for: PDFNoteKey(document: repaired, pageIndex: page)) }
+        #expect(try await carried(0)?.note.drawing == Data("drawn here".utf8))
+        #expect(try await carried(2)?.note.drawing == Data("only on server".utf8))
+        #expect(try await carried(4)?.note == kept)
+        #expect(try await carried(1) == nil)
+        let upload = try #require(try await store.prepareUpload(for: PDFNoteKey(document: repaired, pageIndex: 2)))
+        #expect(upload.baseRevision == nil)
+        #expect(upload.key.document == repaired)
+    }
 }
 
 private actor NotesTransport: ClientTransport {
