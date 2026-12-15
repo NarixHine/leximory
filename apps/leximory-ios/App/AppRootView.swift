@@ -24,7 +24,7 @@ struct AppRootView: View {
         try? fixtureWallpapers.removeAll()
         for key in ["browser.hidden-home-recents.workspace-fixture", "browser.home-pins.workspace-fixture", "browser.annotations.workspace-fixture", "browser.recent.workspace-fixture", "browser.recent-web.workspace-fixture", "browser.web-history.workspace-fixture", "recent-access.workspace-fixture"] { UserDefaults.standard.removeObject(forKey: key) }
         for key in UserDefaults.standard.dictionaryRepresentation().keys
-            where key.hasSuffix(".workspace-fixture") && (key.hasPrefix("browser.home-pins.") || key.hasPrefix("browser.pin-sync.") || key.hasPrefix("browser.guest-pins.")) {
+            where key.hasSuffix(".workspace-fixture") && (key.hasPrefix("browser.tabs.") || key.hasPrefix("browser.home-pins.") || key.hasPrefix("browser.pin-sync.") || key.hasPrefix("browser.guest-pins.")) {
             UserDefaults.standard.removeObject(forKey: key)
         }
         if ProcessInfo.processInfo.arguments.contains("--account-fixtures") || ProcessInfo.processInfo.arguments.contains("--fixtures") {

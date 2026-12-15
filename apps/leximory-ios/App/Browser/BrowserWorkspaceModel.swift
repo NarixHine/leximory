@@ -185,8 +185,34 @@ struct BrowserEntry: Identifiable {
 struct BrowserTab: Identifiable {
     let id: String
     var resource: BrowserResource
+    var needsDocumentLoad = false
     var isWeb: Bool { if case .web = resource { true } else { false } }
     @MainActor var title: String { BrowserEntry(resource: resource).title }
+}
+
+private enum SavedBrowserTab: Codable {
+    case web(id: UUID, url: URL, bookmarkID: String?, offset: CGFloat?)
+    case document(RemoteDocument)
+
+    init?(_ tab: BrowserTab, localOnly: Bool) {
+        switch tab.resource {
+        case .web(let page) where ["https", "http"].contains(page.url.scheme?.lowercased() ?? ""):
+            self = .web(id: page.tabID, url: page.url, bookmarkID: page.bookmarkID, offset: page.offset)
+        case .document(let details) where !localOnly:
+            self = .document(details.metadataOnly)
+        default: return nil
+        }
+    }
+
+    var tab: BrowserTab {
+        switch self {
+        case let .web(id, url, bookmarkID, offset):
+            let page = WebResource(url: url, bookmarkID: bookmarkID, offset: offset, tabID: id)
+            return BrowserTab(id: "web/" + id.uuidString, resource: .web(page))
+        case .document(let details):
+            return BrowserTab(id: "text/" + details.text.id, resource: .document(details), needsDocumentLoad: true)
+        }
+    }
 }
 
 enum AnnotationActivityState: String, Codable { case pending, ready, failed }
@@ -234,7 +260,16 @@ struct AnnotationActivity: Identifiable, Codable {
         set { historyStorage = newValue; adoptCurrentTab() }
     }
     /// Open resources in the order they were opened.
-    private(set) var tabs: [BrowserTab] = []
+    private(set) var tabs: [BrowserTab] = [] {
+        didSet { saveTabs() }
+    }
+    private var tabsKey: String { "browser.tabs." + client.webURL.absoluteString + "." + namespace }
+    private func saveTabs() {
+        guard !namespace.isEmpty else { return }
+        let saved = tabs.compactMap { SavedBrowserTab($0, localOnly: localOnly) }
+        if saved.isEmpty { pinDefaults.removeObject(forKey: tabsKey) }
+        else if let data = try? JSONEncoder().encode(saved) { pinDefaults.set(data, forKey: tabsKey) }
+    }
     /// How each webpage tab last looked, for the tab overview, kept compressed.
     private(set) var tabSnapshots: [String: Data] = [:]
     /// Bumped when a text's reader must start over, so its retained view is rebuilt.
@@ -255,7 +290,8 @@ struct AnnotationActivity: Identifiable, Codable {
     var ebookReader: EbookReaderState?
     var ebookTextID: String?
     @ObservationIgnored private var restoringWeb = false
-    @ObservationIgnored private var openRequest = UUID()
+    @ObservationIgnored private var openRequest = UUID() { didSet { restoringTabID = nil } }
+    @ObservationIgnored private var restoringTabID: String?
     @ObservationIgnored private let namespace: String
     /// When each pending article was first and last checked this session, and how often.
     @ObservationIgnored private var pollSchedule: [String: AnnotationPoll] = [:]
@@ -384,6 +420,10 @@ struct AnnotationActivity: Identifiable, Codable {
         }
         for pin in homePins {
             if let url = pin.iconURL, let data = pin.faviconData, let image = UIImage(data: data) { pinImages[url] = image }
+        }
+        if !namespace.isEmpty, let data = pinDefaults.data(forKey: tabsKey),
+           let saved = try? JSONDecoder().decode([SavedBrowserTab].self, from: data) {
+            tabs = saved.map(\.tab)
         }
         connectBrowser()
     }
@@ -597,7 +637,7 @@ struct AnnotationActivity: Identifiable, Codable {
     private func adoptCurrentTab() {
         let entry = historyStorage.current
         guard let id = entry.tabID else { return }
-        if let index = tabs.firstIndex(where: { $0.id == id }) { tabs[index].resource = entry.resource }
+        if let index = tabs.firstIndex(where: { $0.id == id }) { tabs[index] = BrowserTab(id: id, resource: entry.resource) }
         else { tabs.append(BrowserTab(id: id, resource: entry.resource)) }
     }
     var currentTabID: String? { current.tabID }
@@ -608,6 +648,13 @@ struct AnnotationActivity: Identifiable, Codable {
             let enteringWeb = !current.isWeb
             visit(.web(page))
             show(page, enteringWeb: enteringWeb)
+        case .document(let document) where tab.needsDocumentLoad:
+            let request = UUID()
+            openRequest = request
+            Task { [weak self] in
+                guard let self, openRequest == request, tabs.contains(where: { $0.id == id }) else { return }
+                await open(document.text, restoring: id)
+            }
         case .document(let document): visit(.document(documents[document.text.id] ?? document))
         default: break
         }
@@ -621,6 +668,9 @@ struct AnnotationActivity: Identifiable, Codable {
     /// Closes resources and removes them from Back and Forward. The page before them takes their place.
     func closeTabs(_ ids: Set<String>) {
         guard !ids.isEmpty else { return }
+        if let restoringTabID, ids.contains(restoringTabID) {
+            openRequest = UUID(); opening = false; self.restoringTabID = nil
+        }
         let leaving = current.tabID.map(ids.contains) ?? false
         let leavingWeb = leaving && current.isWeb
         if leaving { synchronizeWebHistory() }
@@ -909,7 +959,7 @@ struct AnnotationActivity: Identifiable, Codable {
         go(distance)
         return true
     }
-    private func rememberWebPosition() {
+    func rememberWebPosition() {
         guard !restoringWeb, case .web(var page) = current.resource else { return }
         page.offset = browser.scrollPosition
         var entry = current; entry.resource = .web(page); history.replaceCurrent(entry)
@@ -965,13 +1015,15 @@ struct AnnotationActivity: Identifiable, Codable {
         recordDocument(details)
         track(details)
     }
-    func open(_ text: CatalogText) async {
+    func open(_ text: CatalogText) async { await open(text, restoring: nil) }
+    private func open(_ text: CatalogText, restoring tabID: String?) async {
         if localOnly {
             if let document = documents[text.id] { visit(.document(document)) }
             return
         }
         let request = UUID(); openRequest = request; opening = true; error = nil
-        defer { if openRequest == request { opening = false } }
+        restoringTabID = tabID
+        defer { if openRequest == request { opening = false; restoringTabID = nil } }
         do {
             let details: RemoteDocument
             if let current = documents[text.id] { details = current }
@@ -1199,6 +1251,7 @@ struct AnnotationActivity: Identifiable, Codable {
         if let data = try? JSONEncoder().encode(activities) { UserDefaults.standard.set(data, forKey: "browser.annotations." + namespace) }
     }
     func clearHistory() {
+        openRequest = UUID(); opening = false
         browser.web.stopLoading()
         browser.web.lookup = nil
         browser = TextBrowserModel()

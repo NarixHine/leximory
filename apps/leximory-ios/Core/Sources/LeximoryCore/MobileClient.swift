@@ -124,6 +124,10 @@ public struct RemoteDocument: Codable, Equatable, Sendable {
     public let annotationProgress: String?
     public var fullArticleAudioId: String? = nil
 
+    public var metadataOnly: Self {
+        Self(text: text, library: library, document: nil, annotationProgress: nil)
+    }
+
     public func preservingArticleAudio(from previous: RemoteDocument?) -> Self {
         guard fullArticleAudioId == nil, let previous, previous.text.id == text.id,
               previous.library.language == library.language,

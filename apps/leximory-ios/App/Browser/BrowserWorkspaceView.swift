@@ -369,6 +369,7 @@ struct BrowserWorkspaceView: View {
         .onChange(of: colorScheme) { _, _ in workspace.forgetTextSnapshots() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background {
+                workspace.rememberWebPosition()
                 findInteraction?.dismissFindNavigator()
                 findDismissal?.stop(); findDismissal = nil
                 findRequest = nil; finding = false; findInteraction = nil
@@ -438,7 +439,7 @@ struct BrowserWorkspaceView: View {
     private var retainedEntries: [RetainedResource] {
         var ids = Set<String>()
         var retained: [RetainedResource] = []
-        for resource in workspace.history.entries.map(\.resource) + workspace.tabs.map(\.resource) {
+        for resource in workspace.history.entries.map(\.resource) + workspace.tabs.filter({ !$0.needsDocumentLoad }).map(\.resource) {
             guard let key = RetainedResource.key(resource), ids.insert(key).inserted else { continue }
             let generation = if case .document(let document) = resource { workspace.readerGenerations[document.text.id] ?? 0 } else { 0 }
             retained.append(RetainedResource(id: "\(key)#\(generation)", key: key, resource: resource))
@@ -509,7 +510,6 @@ struct BrowserWorkspaceView: View {
                         }.buttonStyle(.plain).disabled(extracting || sync?.online == false || workspace.browser.loading || workspace.browser.error != nil)
                             .accessibilityLabel(workspace.browser.isPDF ? "保存 PDF" : "保存网页").accessibilityIdentifier("browser-magic-save")
                     }
-                    if showsTabsButton { tabsButton }
                     moreFace
                 }
             }
@@ -521,7 +521,7 @@ struct BrowserWorkspaceView: View {
             .animation(motion, value: editingAddress)
     }
     private var addressControl: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 0) {
             if editingAddress {
                 BrowserAddressField(address: address, editor: addressEditor, submit: submitAddress, search: { query in
                     finishEditing()
@@ -529,6 +529,7 @@ struct BrowserWorkspaceView: View {
                 }, draftChanged: { addressQuery = $0 }, editingEnded: { editingAddress = false })
                     .frame(height: 48)
             } else {
+                if showsTabsButton { tabsButton }
                 // Collapsed, the first tap brings the controls back, as in Safari; the next one edits.
                 Button { if minimized { setChromeMinimized(false) } else { beginEditing() } } label: {
                     HStack(spacing: minimized ? 4 : 6) {
@@ -540,13 +541,15 @@ struct BrowserWorkspaceView: View {
                         Text(LeximoryTypography.addressText(workspace.addressLabel, size: addressTextSize * (minimized ? 0.8 : 1)))
                             .lineLimit(1).truncationMode(.middle)
                             .contentTransition(.interpolate)
-                    }.frame(maxWidth: minimized ? nil : .infinity, minHeight: minimized ? BrowserChromeMetrics.compactHeight : 48).contentShape(Capsule())
+                    }
+                    .frame(maxWidth: minimized ? nil : .infinity, minHeight: minimized ? BrowserChromeMetrics.compactHeight : 48)
+                    .padding(.leading, offersDarkMode && !showsTabsButton ? Self.accessoryWidth : 0)
+                    .padding(.trailing, showsTabsButton && !offersDarkMode ? Self.accessoryWidth : 0)
+                    .contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityLabel("地址").accessibilityIdentifier("browser-address")
-                    // Balances the trailing switch so the address stays centered in the pill.
-                    .padding(.leading, offersDarkMode ? Self.darkModeWidth + 8 : 0)
                 if offersDarkMode { darkModeSwitch }
             }
-        }.addressFont().padding(.horizontal, minimized ? 14 : 12)
+        }.addressFont().padding(.horizontal, minimized ? 14 : (showsTabsButton || offersDarkMode ? 0 : 12))
             .frame(maxWidth: minimized ? 260 : .infinity, minHeight: minimized ? BrowserChromeMetrics.compactHeight : 48)
             .simultaneousGesture(DragGesture(minimumDistance: 35).onEnded { value in
                 guard !editingAddress else { return }
@@ -562,8 +565,8 @@ struct BrowserWorkspaceView: View {
             })
     }
     /// 网页深色模式 belongs to webpages, and shows only while the app is dark, where it takes effect.
-    private var offersDarkMode: Bool { colorScheme == .dark && workspace.current.isWeb && !minimized }
-    private static let darkModeWidth: CGFloat = 32
+    private var offersDarkMode: Bool { colorScheme == .dark && workspace.current.isWeb && !minimized && !editingAddress }
+    private static let accessoryWidth: CGFloat = 44
     private var darkModeSwitch: some View {
         let browser = workspace.browser
         return Button { browser.setDarkMode(!browser.darkMode) } label: {
@@ -571,7 +574,7 @@ struct BrowserWorkspaceView: View {
                 .font(.system(size: 16, weight: .medium))
                 .foregroundStyle(browser.darkMode ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
                 .contentTransition(.symbolEffect(.replace))
-                .frame(width: Self.darkModeWidth, height: 48).contentShape(Rectangle())
+                .frame(width: Self.accessoryWidth, height: 48).contentShape(Rectangle())
         }.buttonStyle(.plain)
             .accessibilityLabel("网页深色模式")
             .accessibilityAddTraits(browser.darkMode ? [.isToggle, .isSelected] : .isToggle)
@@ -696,8 +699,7 @@ struct BrowserWorkspaceView: View {
             Circle().fill(.red).frame(width: 8, height: 8).padding(3)
         }
     }
-    /// iPad shows open tabs beside More; iPhone keeps its bar and shows them where Home would be on Home.
-    private var showsTabsButton: Bool { !workspace.tabs.isEmpty && (sizeClass == .regular || isHome) }
+    private var showsTabsButton: Bool { !editingAddress && !minimized && !workspace.tabs.isEmpty }
     private var tabsButton: some View {
         let count = workspace.tabs.count
         return Button(action: showTabs) {
@@ -714,8 +716,8 @@ struct BrowserWorkspaceView: View {
                     SpringKeyframe(1, duration: 0.34, spring: .bouncy)
                 }
                 .animation(motion, value: count)
-                .frame(width: 44, height: BrowserChromeMetrics.fullHeight).contentShape(Circle())
-                .glassEffect(chromeGlass, in: .circle).glassEffectID("标签页", in: chromeNamespace)
+                .foregroundStyle(.primary)
+                .frame(width: Self.accessoryWidth, height: 48).contentShape(Rectangle())
         }
         .buttonStyle(.plain).accessibilityLabel("标签页").accessibilityValue("\(count) 个")
             .accessibilityIdentifier("browser-tabs")

@@ -97,6 +97,10 @@ struct BrowserTabOverview: View {
                 closeAllMark(deck)
                 if let flight { hero(flight, deck: deck).opacity(heroFade ? 0 : 1) }
             }
+            .onTapGesture {
+                guard settled, !confirmingCloseAll, let tab = focusedTab else { return }
+                open(tab)
+            }
             .coordinateSpace(.named(Self.space))
             .overlay(alignment: .bottom) {
                 let shown = settled && !leaving
@@ -121,7 +125,7 @@ struct BrowserTabOverview: View {
         .sensoryFeedback(trigger: overscroll >= Self.closeAllDistance) { _, armed in armed ? .impact(weight: .medium) : nil }
         .alert("关闭所有标签页？", isPresented: $confirmingCloseAll) {
             // Run once the alert has gone, or its dismissal swallows the sheets' departure.
-            Button("关闭所有标签页", role: .destructive) { Task { @MainActor in close(Set(workspace.tabs.map(\.id))) } }
+            Button("关闭", role: .destructive) { Task { @MainActor in close(Set(workspace.tabs.map(\.id))) } }
             Button("取消", role: .cancel) {}
         }
         .accessibilityAction(.escape, done)
@@ -183,7 +187,8 @@ struct BrowserTabOverview: View {
 
     private func sheets(_ deck: Deck) -> some View {
         ScrollView(.horizontal) {
-            LazyHStack(alignment: .top, spacing: deck.gap) {
+            // Earlier sheets stay visible in the pile even after their layout frames scroll offscreen.
+            HStack(alignment: .top, spacing: deck.gap) {
                 ForEach(Array(deckTabs.enumerated()), id: \.element.id) { index, tab in
                     sheet(tab, index: index, deck: deck).id(tab.id)
                         .transition(.asymmetric(insertion: .identity, removal: .scale(scale: 0.92).combined(with: .opacity)))
@@ -230,6 +235,8 @@ struct BrowserTabOverview: View {
             .interfaceFont(.subheadline).labelStyle(.titleAndIcon)
             .modifier(HomeWallpaperLabel(onWallpaper: wallpaper != nil))
             .frame(width: deck.card.width, height: deck.title, alignment: .topLeading)
+            .contentShape(.rect)
+            .onTapGesture { open(tab) }
             // The chosen sheet's title settles in after it lands, and goes first when it is chosen.
             .opacity(flying && !(settled && !leaving) ? 0 : 1)
             .offset(y: flying && !(settled && !leaving) && !reduceMotion ? 6 : 0)

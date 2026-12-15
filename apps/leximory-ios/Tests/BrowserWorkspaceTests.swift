@@ -703,6 +703,50 @@ private final class ScrollHistoryServer: Sendable {
         #expect(reopened.activities.isEmpty)
         #expect(reopened.homePins.isEmpty)
     }
+    @Test(arguments: ["article", "ebook"])
+    func restoresTabsOnHome(format: String) async throws {
+        let namespace = "restore-tabs." + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: namespace))
+        defer {
+            defaults.removePersistentDomain(forName: namespace)
+            for prefix in ["browser.recent.", "browser.recent-web.", "browser.web-history.", "recent-access."] {
+                UserDefaults.standard.removeObject(forKey: prefix + namespace)
+            }
+        }
+        let transport = WorkspaceTransport(format: format)
+        let mobile = client(transport)
+        func launch() -> BrowserWorkspaceModel {
+            BrowserWorkspaceModel(client: mobile, namespace: namespace, pinDefaults: defaults)
+        }
+        let first = launch()
+        let details = try await mobile.documentDetails(textID: "article")
+        first.recordDocument(details)
+        first.visit(.document(details))
+        let url = try #require(URL(string: "https://example.invalid/last"))
+        first.openURL(url, bookmarkID: "saved")
+        let calls = await transport.calls
+        let restored = launch()
+        #expect(restored.current.destination == "home")
+        #expect(!restored.history.canGoBack && !restored.history.canGoForward)
+        #expect(restored.tabs.map(\.id) == first.tabs.map(\.id))
+        #expect(restored.documents.isEmpty)
+        #expect(await transport.calls == calls)
+        #expect(BrowserWorkspaceModel(client: mobile, namespace: namespace + "-other", pinDefaults: defaults).tabs.isEmpty)
+        let web = try #require(restored.tabs.last)
+        guard case .web(let page) = web.resource else { Issue.record("Missing web tab"); return }
+        #expect(page.url == url && page.bookmarkID == "saved")
+        restored.closeTab(web.id)
+        let next = launch()
+        #expect(next.tabs.map(\.id) == ["text/article"])
+        next.selectTab("text/article")
+        for _ in 0..<100 where next.currentTabID == nil { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(next.currentTabID == "text/article")
+        #expect(next.documents["article"]?.text.format == format)
+        #expect(next.tabs.count == 1)
+        next.clearHistory()
+        #expect(launch().tabs.isEmpty)
+    }
+
     @Test func openedResourcesStayOpenAsTabsUntilClosed() async throws {
         let namespace = "tabs-test." + UUID().uuidString
         defer {
