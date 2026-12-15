@@ -216,6 +216,20 @@ struct HomeWallpaperSurface<Content: View>: View {
 }
 
 /// The wallpaper behind the tab overview, framed as Home frames it so the two line up.
+/// How far Home has come into focus beneath the tab overview, from 0 to 1.
+@MainActor @Observable final class HomeRevealFocus {
+    var value: CGFloat = 0
+}
+
+/// Home beneath the tab overview is as soft as the overview's own desk, and sharpens as it is uncovered.
+struct HomeRevealBlur: ViewModifier {
+    let focus: HomeRevealFocus
+    let active: Bool
+    func body(content: Content) -> some View {
+        content.blur(radius: active ? 6 * (1 - focus.value) : 0)
+    }
+}
+
 struct HomeWallpaperBackdrop: View {
     let wallpaper: HomeWallpaper
     let blurRadius: CGFloat

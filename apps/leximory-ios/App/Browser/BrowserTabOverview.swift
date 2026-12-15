@@ -19,6 +19,8 @@ struct BrowserTabOverview: View {
     let newTab: () -> Void
     /// Puts Home beneath the desk while one tab is left, so lifting that sheet away uncovers it.
     let revealHome: (Bool) -> Void
+    /// How far Home beneath has come into focus, shared so only Home redraws as a sheet is lifted.
+    let homeFocus: HomeRevealFocus
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -51,7 +53,9 @@ struct BrowserTabOverview: View {
     @State private var overscroll: CGFloat = 0
     @State private var confirmingCloseAll = false
     @State private var closures = 0
+    /// Home lies beneath as the desk itself, so leaving onto it only brings it into focus.
     @State private var homeBeneath = false
+    @State private var homeRequest = 0
     @State private var frames = SheetFrames()
     @State private var images = SnapshotImages()
     @FocusState private var keyboardFocus: Bool
@@ -73,9 +77,10 @@ struct BrowserTabOverview: View {
     }
 
     init(workspace: BrowserWorkspaceModel, screen: UIImage?, wallpaper: HomeWallpaper?,
-         dismiss: @escaping () -> Void, newTab: @escaping () -> Void, revealHome: @escaping (Bool) -> Void) {
+         dismiss: @escaping () -> Void, newTab: @escaping () -> Void, revealHome: @escaping (Bool) -> Void,
+         homeFocus: HomeRevealFocus) {
         self.workspace = workspace; self.screen = screen; self.wallpaper = wallpaper
-        self.dismiss = dismiss; self.newTab = newTab; self.revealHome = revealHome
+        self.dismiss = dismiss; self.newTab = newTab; self.revealHome = revealHome; self.homeFocus = homeFocus
         let current = workspace.currentTabID
         _screenTab = State(initialValue: current)
         let opening = current ?? workspace.tabs.last?.id
@@ -95,9 +100,7 @@ struct BrowserTabOverview: View {
                 // The desk takes every touch, so nothing reaches the page beneath.
                 Color.clear.contentShape(.rect)
                 // It leaves at once when the chosen sheet has landed.
-                // Lifting the last sheet clears and sharpens the desk as far as it has gone, onto Home beneath.
-                let reveal = homeReveal(deck)
-                ground(reveal).opacity(grounded && !landed ? 1 - reveal : 0)
+                ground.opacity(grounded && !landed && !homeBeneath ? 1 : 0)
                 sheets(deck).opacity(landed ? 0 : 1)
                 closeAllMark(deck)
                 if let flight { hero(flight, deck: deck).opacity(heroFade ? 0 : 1) }
@@ -183,14 +186,12 @@ struct BrowserTabOverview: View {
     }
 
     /// Home's wallpaper softens and settles back as the sheets arrive, as if the desk drew away from the eye.
-    @ViewBuilder private func ground(_ reveal: CGFloat) -> some View {
-        // A thrown last sheet sharpens the desk with its own flight, not with the leaving fade.
-        let away = settled && (!leaving || reveal > 0)
-        let softness = 1 - reveal
+    @ViewBuilder private var ground: some View {
+        let away = settled && !leaving
         if let wallpaper {
-            HomeWallpaperBackdrop(wallpaper: wallpaper, blurRadius: away ? 6 * softness : 0)
-                .overlay { (colorScheme == .dark ? Color.black : Color.white).opacity(away ? 0.06 * softness : 0) }
-                .scaleEffect(away || reduceMotion || screenTab == nil ? 1 : 1.06)
+            HomeWallpaperBackdrop(wallpaper: wallpaper, blurRadius: away ? 6 : 0)
+                .overlay { (colorScheme == .dark ? Color.black : Color.white).opacity(away ? 0.06 : 0) }
+                .scaleEffect(away || vanishing || reduceMotion || screenTab == nil ? 1 : 1.06)
         } else {
             LeximoryPalette.cover
         }
@@ -313,6 +314,7 @@ struct BrowserTabOverview: View {
             guard !leaving, flight == nil else { return }
             // Pulled down, the sheet only gives a little.
             lift = (tab.id, y < 0 ? y : y / 6); lifting = true
+            homeFocus.value = homeReveal(deck)
         } ended: { y, velocity in
             guard lift?.id == tab.id else { return }
             Task { @MainActor in try? await Task.sleep(for: .milliseconds(120)); lifting = false }
@@ -326,6 +328,7 @@ struct BrowserTabOverview: View {
                 withAnimation(reduceMotion ? nil : .interpolatingSpring(mass: 1, stiffness: 300, damping: 34,
                                                                          initialVelocity: thrown)) {
                     lift = (tab.id, -deck.full.height)
+                    homeFocus.value = homeReveal(deck)
                 }
                 guard last else { close([tab.id]); return }
                 closures += 1
@@ -337,7 +340,10 @@ struct BrowserTabOverview: View {
                 }
             } else {
                 withAnimation(.interpolatingSpring(mass: 1, stiffness: 320, damping: 26,
-                                                   initialVelocity: Double(velocity / max(1, abs(y))))) { lift = nil }
+                                                   initialVelocity: Double(velocity / max(1, abs(y))))) {
+                    lift = nil
+                    homeFocus.value = 0
+                }
             }
         }
     }
@@ -452,23 +458,37 @@ struct BrowserTabOverview: View {
                 if ids.isEmpty { clear(closing: ids) }
             }
             if !ids.isEmpty {
-                withAnimation(.easeOut(duration: 0.26).delay(0.06)) { grounded = false } completion: {
+                withAnimation(.easeOut(duration: 0.26).delay(0.06)) { grounded = false; homeFocus.value = 1 } completion: {
                     clear(closing: ids, fading: false)
                 }
             }
         }
         if !ids.isEmpty && !homeBeneath {
-            showHome(true)
-            Task { @MainActor in try? await Task.sleep(for: .milliseconds(50)); sink() }
+            showHome(true, then: sink)
         } else {
             sink()
         }
         prepare()
     }
 
-    private func showHome(_ shown: Bool) {
-        homeBeneath = shown
-        revealHome(shown)
+    /// Home is built beneath while nothing moves; the desk then gives way to it.
+    private func showHome(_ shown: Bool, then next: @escaping () -> Void = {}) {
+        homeRequest += 1
+        let request = homeRequest
+        homeFocus.value = 0
+        guard shown else {
+            withAnimation(.easeOut(duration: 0.12)) { homeBeneath = false } completion: {
+                if homeRequest == request { revealHome(false) }
+            }
+            return
+        }
+        revealHome(true)
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(50))
+            guard homeRequest == request else { return }
+            withAnimation(.easeOut(duration: 0.3)) { homeBeneath = true }
+            next()
+        }
     }
 
     /// Runs once no sheet is in sight: clears the desk onto the page beneath, unless the last sheet has already
@@ -480,7 +500,7 @@ struct BrowserTabOverview: View {
             dismiss()
         }
         guard fading else { finish(); return }
-        withAnimation(.easeOut(duration: 0.22)) { grounded = false } completion: { finish() }
+        withAnimation(.easeOut(duration: 0.22)) { grounded = false; homeFocus.value = 1 } completion: { finish() }
     }
 
     /// How far the last sheet has been lifted toward leaving, from 0 to 1.

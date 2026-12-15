@@ -45,6 +45,7 @@ struct BrowserWorkspaceView: View {
     @State private var showingTabs = false
     /// Home shows beneath the tab overview while its last tab can be lifted away.
     @State private var revealingHome = false
+    @State private var homeFocus = HomeRevealFocus()
     /// The screen without its bar, taken as the overview opens so the page shrinks from what was there.
     @State private var tabsScreen: UIImage?
     @State private var capturingTabs = false
@@ -124,6 +125,8 @@ struct BrowserWorkspaceView: View {
                         else if extracting { ProgressView().padding(20).glassEffect(.regular, in: .circle).accessibilityLabel(workspace.browser.isPDF ? "正在打开" : "正在提取正文") }
                     }
                 }
+                // Beneath the tab overview, Home is its desk: soft, sharpening as it is uncovered.
+                .modifier(HomeRevealBlur(focus: homeFocus, active: revealingHome))
                 .simultaneousGesture(DragGesture(minimumDistance: 35).onEnded { gesture in
                     guard !editingAddress, abs(gesture.translation.width) > abs(gesture.translation.height) * 1.5 else { return }
                     if gesture.startLocation.x < 20, gesture.translation.width > 60 {
@@ -173,7 +176,7 @@ struct BrowserWorkspaceView: View {
                 // The overview zooms its own cards; arriving and leaving only fade the live page beneath.
                 BrowserTabOverview(workspace: workspace, screen: tabsScreen,
                                    wallpaper: wallpapers[HomeWallpaperAppearance(colorScheme)],
-                                   dismiss: hideTabs, newTab: openNewTab, revealHome: { revealingHome = $0 })
+                                   dismiss: hideTabs, newTab: openNewTab, revealHome: { revealingHome = $0 }, homeFocus: homeFocus)
                     // The overview finishes its own exit; it leaves no fade behind.
                     .transition(.identity)
             }
