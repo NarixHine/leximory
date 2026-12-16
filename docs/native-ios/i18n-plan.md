@@ -332,25 +332,35 @@ The review cat speaks the *target* language in conversation, as today. Its feedb
   - ja uses 。、「」 and です/ます.
   - en uses sentence case and curly quotes, with no trailing periods on labels.
 
-#### Fonts to source (checked 16 December 2026)
+#### Fonts to source (checked 16 December 2026, upstream repositories included)
 
-What was checked:
+**Upstream findings:**
 
-- The bundled files and the pinned upstream Fangrun release (its SHA-256 matches `bundle-fangrun.py`) have no Han `locl` or `aalt` alternates, and their only language system is `ZHS`. The subset removed nothing.
-- Fangrun is built on Noto Sans CJK SC, and 寒蝉端黑宋 on Source Han Serif SC. A rendering of 骨直角今令化 shows Simplified Chinese forms in both, and Japanese forms only in Leximory Song JP.
-- `ArticleMarkdownDocument.swift:87` maps Japanese bold to `LeximorySongJP-Regular`, because no Japanese bold is bundled.
+- **Fangrun 2.000** (`HowsenLiu/HowsenLiuFangrun`) ships one design in variable, static and TTC builds. There is no JP, TC or HK edition. Its README says "Simplified / Traditional regional variants are not split through `locl`", and the pinned file has no Han `locl` at all.
+  - It covers all 11,172 Hangul syllables, which `bundle-fangrun.py` currently strips.
+  - The README asks app makers to **confirm in writing before embedding the font in an app package** (「将字体嵌入 App … 建议事先书面确认」). Leximory already embeds it.
+- **寒蝉端黑宋** (`Warren2060/ChillDuanHeiSong`): the repository holds **寒蝉端黑宋Pro v1.500 Regular** (38 MB, 63,974 glyphs) and **ProJP v1.500 Regular**. The bundled faces are the older SC-only v1.200 Regular and Bold.
+  - Pro is pan-CJK, built on Source Han Serif. Its `locl` gives region forms for `ZHT` (7,950 Han substitutions), `ZHH` (7,406), `JAN` (8,733) and `KOR` (8,721), and it covers all Hangul.
+  - It carries the same mis-tagged GSUB `mark` feature that `bundle-chill-jp.py` already removes.
+  - Only Regular exists for Pro and ProJP. Git tags exist only for v1.000 and v1.200.
 
-| Need | Role | Language | Priority | Requirements | Where to look |
-| --- | --- | --- | --- | --- | --- |
-| Japanese interface sans, Regular and Medium | Interface (rows, buttons, menus, headers) | ja interface | Required | JP glyph forms; kana; JIS level 1 and 2 kanji; matches Fangrun's tone next to Urbanist; OFL or similar | Noto Sans CJK JP / Source Han Sans JP first, because it shares Fangrun's skeleton. A Fangrun JP edition, if the author makes one. Rounded alternatives: Zen Maru Gothic, M PLUS Rounded 1c |
-| Japanese serif Bold | Prose bold, annotation headwords and parts of speech, review answers | ja content and ja explanations | Required | The same design as Leximory Song JP: 寒蝉端黑宋Pro JP Bold, with the same GSUB `mark` fix | ChillType, the 寒蝉端黑宋 JP release |
-| Traditional Chinese serif, Regular and Bold | Prose, annotations, address bar, and the display fallback for zh-Hant (吉祥宋 is GB 2312 only) | zh-Hant explanations and interface; 文言文 for zh-Hant readers | Required | Taiwan-standard forms; the same design as 寒蝉端黑宋 so the family is unchanged | A ChillType 寒蝉端黑宋 TC or Pro edition with `ZHT` forms, or a TC build from Source Han Serif TC |
-| Traditional Chinese display face | Display titles and headings in zh-Hant | zh-Hant interface | Optional | Plays 吉祥宋's role, with character beyond the prose serif; Big5 common characters | A TC display Song; otherwise the TC serif above serves as display, as Japanese does |
-| Traditional Chinese interface sans | Interface | zh-Hant interface | Optional (D5) | Taiwan-standard forms in Fangrun's style | Noto Sans CJK TC / Source Han Sans TC |
-| Widget CJK subsets | Widget copy | All CJK interface languages | Required, but build only | Subsets limited to widget strings, to stay small for the extension | Built from the faces above; nothing to find |
-| Hangul in every family | All roles | Korean (next wave) | Later | — | — |
+**Technical decision.** Build region-specific files from Pro rather than relying on Core Text's `locl` at run time:
 
-No new fonts are needed for English: Urbanist, EB Garamond, Libre Baskerville and Source Code Pro already cover English and French punctuation and accents.
+- Bake the `ZHT` forms into the cmap, remove the `mark` feature, subset, and rename to **Leximory Song TC**.
+- Use the same script pattern as `bundle-chill-jp.py`.
+
+This gives deterministic glyph forms whatever language attribute the text carries, and a far smaller file.
+
+| Need | Role | Language | Status |
+| --- | --- | --- | --- |
+| TC serif Regular | Prose, annotations, address bar, zh-Hant display | zh-Hant | **Solved**: build Leximory Song TC from 寒蝉端黑宋Pro v1.500 |
+| JP serif Regular | Prose, annotations, display | ja | Already bundled (Leximory Song JP) |
+| **JP and TC serif Bold** | Bold prose, annotation headwords and parts of speech | ja and zh-Hant explanations | **Missing.** Pro and ProJP have no Bold, and the only Bold is v1.200 SC. Ask ChillType for Pro and ProJP Bold. The fallback is Source Han Serif Bold JP/TC, which is a visibly lighter, unthickened design |
+| **JP interface sans, Regular and Medium** | Interface | ja | **Missing.** Ask the Fangrun author for a JP-form build: Fangrun is Noto Sans CJK SC plus one fillet radius, so a Noto Sans CJK JP skeleton is a natural edition. Fallback: Noto Sans CJK JP (same skeleton, no rounding), or Zen Maru Gothic (rounded, different construction) |
+| TC interface sans | Interface | zh-Hant | Optional (D5). The same request to the Fangrun author covers it |
+| TC display face distinct from the prose serif | Display | zh-Hant | Optional. Leximory Song TC serves meanwhile, as Song JP does for Japanese |
+| Widget CJK subsets | Widget | All CJK | Build only |
+| Korean, next wave | All roles | ko | Nearly covered: Fangrun and 寒蝉端黑宋Pro both have Hangul. Only the Bold serif is missing |
 
 ### 3.7 Time
 
