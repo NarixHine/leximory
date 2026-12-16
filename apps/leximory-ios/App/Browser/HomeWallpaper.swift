@@ -194,7 +194,8 @@ private struct HomeWallpaperImage: View {
             .overlay {
                 // The still stays beneath, so nothing changes until the first frame is ready.
                 if animated, !reduceMotion, let loop = wallpaper.loop {
-                    HomeWallpaperLoop(url: loop, playing: scenePhase == .active)
+                    // Keyed by the clip, so switching appearance replaces the player instead of keeping the old loop.
+                    HomeWallpaperLoop(url: loop, playing: scenePhase == .active).id(loop)
                 }
             }
             .position(x: frame.midX, y: frame.midY)
