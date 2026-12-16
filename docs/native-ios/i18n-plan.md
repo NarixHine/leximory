@@ -332,6 +332,26 @@ The review cat speaks the *target* language in conversation, as today. Its feedb
   - ja uses 。、「」 and です/ます.
   - en uses sentence case and curly quotes, with no trailing periods on labels.
 
+#### Fonts to source (checked 16 December 2026)
+
+What was checked:
+
+- The bundled files and the pinned upstream Fangrun release (its SHA-256 matches `bundle-fangrun.py`) have no Han `locl` or `aalt` alternates, and their only language system is `ZHS`. The subset removed nothing.
+- Fangrun is built on Noto Sans CJK SC, and 寒蝉端黑宋 on Source Han Serif SC. A rendering of 骨直角今令化 shows Simplified Chinese forms in both, and Japanese forms only in Leximory Song JP.
+- `ArticleMarkdownDocument.swift:87` maps Japanese bold to `LeximorySongJP-Regular`, because no Japanese bold is bundled.
+
+| Need | Role | Language | Priority | Requirements | Where to look |
+| --- | --- | --- | --- | --- | --- |
+| Japanese interface sans, Regular and Medium | Interface (rows, buttons, menus, headers) | ja interface | Required | JP glyph forms; kana; JIS level 1 and 2 kanji; matches Fangrun's tone next to Urbanist; OFL or similar | Noto Sans CJK JP / Source Han Sans JP first, because it shares Fangrun's skeleton. A Fangrun JP edition, if the author makes one. Rounded alternatives: Zen Maru Gothic, M PLUS Rounded 1c |
+| Japanese serif Bold | Prose bold, annotation headwords and parts of speech, review answers | ja content and ja explanations | Required | The same design as Leximory Song JP: 寒蝉端黑宋Pro JP Bold, with the same GSUB `mark` fix | ChillType, the 寒蝉端黑宋 JP release |
+| Traditional Chinese serif, Regular and Bold | Prose, annotations, address bar, and the display fallback for zh-Hant (吉祥宋 is GB 2312 only) | zh-Hant explanations and interface; 文言文 for zh-Hant readers | Required | Taiwan-standard forms; the same design as 寒蝉端黑宋 so the family is unchanged | A ChillType 寒蝉端黑宋 TC or Pro edition with `ZHT` forms, or a TC build from Source Han Serif TC |
+| Traditional Chinese display face | Display titles and headings in zh-Hant | zh-Hant interface | Optional | Plays 吉祥宋's role, with character beyond the prose serif; Big5 common characters | A TC display Song; otherwise the TC serif above serves as display, as Japanese does |
+| Traditional Chinese interface sans | Interface | zh-Hant interface | Optional (D5) | Taiwan-standard forms in Fangrun's style | Noto Sans CJK TC / Source Han Sans TC |
+| Widget CJK subsets | Widget copy | All CJK interface languages | Required, but build only | Subsets limited to widget strings, to stay small for the extension | Built from the faces above; nothing to find |
+| Hangul in every family | All roles | Korean (next wave) | Later | — | — |
+
+No new fonts are needed for English: Urbanist, EB Garamond, Libre Baskerville and Source Code Pro already cover English and French punctuation and accents.
+
 ### 3.7 Time
 
 - **iOS sends `TimeZone.current.identifier`.**
