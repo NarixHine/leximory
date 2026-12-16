@@ -17,8 +17,8 @@ Proposals for decision D8 of the [i18n plan](i18n-plan.md), written to the [copy
 | **猫忆** | Chinese brand name | Leximory | Leximory | **貓憶** (alongside Leximory, as in zh-Hans) |
 | **猫忆查** | Contextual AI lookup (selection menu, Shortcuts, Pencil) | **Gloss** | **読み解く** | **貓憶查** |
 | **随时随地猫忆查** | 猫忆查 in other apps, through Shortcuts | **Gloss Anywhere** | **ほかのアプリで読み解く** | **隨時隨地貓憶查** |
-| **小黑猫** | The companion who replies in review (she) | **the black cat** | **こくろ** (pending native check) | **小黑貓** |
-| **小白猫** | The reader's voice in review (he) | **the white cat** | **こしろ** (pending native check) | **小白貓** |
+| **小黑猫** | The companion who replies in review (she) | **the black cat** | **こぐろ** (approved) | **小黑貓** |
+| **小白猫** | The reader's voice in review (he) | **the white cat** | **こじろ** (recommended to match) | **小白貓** |
 | **词汇足迹** | Home heat map of words saved per day | **Saved words** | **単語の足あと** | **詞彙足跡** |
 | **每日练笔** | Short daily note to the black cat | **Daily writing** | **今日のひとこと** | **每日練筆** |
 | **荧光笔** | Highlight passages in ebooks and articles | **Highlight** | **ハイライト** | **螢光筆** |
@@ -69,28 +69,32 @@ The name should come from the same paper-and-ink world as the rest of Leximory: 
 - **Rationale:** these follow the 猫忆查 names.
 - **Alternative: 「どこでも読み解く」.** Shorter, but the どこでも〜 pattern carries a strong Doraemon echo.
 
-### 小黑猫 and 小白猫: the black cat and the white cat / 黒ねこ and 白ねこ
+### 小黑猫 and 小白猫: the black cat and the white cat / こぐろ and こじろ
 
-- **English.** The Chinese names are descriptions, so the English should be too. "Write to the black cat" is storybook-plain and needs no explanation.
-  - **She, not it:** the black cat is "she" in the lore. Use "she" in any English line that needs a pronoun.
-  - **Rejected: "Kuro and Shiro".** These are Japanese names that English readers can't decode, and they add an exotic layer the original doesn't have.
-  - **Rejected: "Ink and Snow".** Invented poetry.
-- **Japanese.** Hiragana ねこ keeps the softness of 小 without the Chinese diminutive, which reads oddly in Japanese.
-  - **Avoid クロネコ.** It is strongly associated with Yamato Transport's black-cat mascot and marks.
-  - **Avoid 黒猫 in kanji.** It's fine but heavier, and evokes literary associations (Poe, Sōseki) that are a different mood.
-- **Gender in Japanese** needs no pronouns. Lines refer to こくろ by name.
+**Decided by the owner (16 December 2026):** the black cat is **こぐろ** in Japanese, with rendaku. The white cat takes the same form, **こじろ**, so the pair stays as symmetrical as 小黑猫 and 小白猫. The owner should confirm こじろ.
 
-**Owner proposal: こくろ and こしろ** (recommended, pending a native check)
+**Japanese**
 
-- **Why it fits:** こくろ reads 小 + 黒 the way 小黑猫 reads 小 + 黑: a small black cat, made into a name. In Japanese a name carries the character better than the description 黒ねこ. The *ko-* prefix is a natural affectionate pattern for pet names.
-- **It echoes the story.** こくろ sits one sound away from こころ (heart). That is quiet, not a pun you have to get, and it fits the story's line about language linking hearts. Don't explain it anywhere in the copy.
-- **Pair it with こしろ for the white cat,** so the two names stay as symmetrical as 小黑猫 and 小白猫. こしろ also sounds like a familiar given name (小四郎), which suits his warmer, plainer role.
-- **Write both in hiragana.** Katakana コクロ looks like a product or a robot. Hiragana keeps the quiet, curious voice of the persona brief.
-- **Things to check with a native reader:**
-  1. As a compound, 小黒 normally voices to こぐろ (it is a surname read おぐろ or こぐろ). Confirm that unvoiced こくろ reads as a deliberate name, not a typo.
-  2. In running text, a hiragana name can blur into the words around it, as in 「こくろの返事」 and 「こくろとおしゃべり」. Check these in context. If the name blurs, set it in the display face or bracket it 「こくろ」 on first mention per screen.
-  3. Search for existing characters, products and marks named こくろ or コクロ.
-- **English stays "the black cat" and "the white cat".** A transliterated Kokuro would mean nothing to English readers. The pair is descriptive in Chinese and English and named only in Japanese, where naming reads most natural.
+- **Why names, not descriptions.** 小黑猫 is 小 + 黑 made into a name. こぐろ does the same, and a name carries the character better in Japanese than the description 黒ねこ. The *ko-* prefix is a natural, affectionate pattern for pet names.
+- **Why rendaku.** 小黒 as a word normally voices to こぐろ (it is a surname read おぐろ or こぐろ). With the voicing, the name reads as a real word rather than a coinage, so no reader stumbles on it.
+- **こじろ** echoes the familiar given name 小次郎 (Kojirō). That suits the white cat's plainer, warmer role, and it reads as a name at once.
+- **Write both in hiragana.** Katakana コグロ or コジロ looks like a product or a robot. Hiragana keeps the quiet, curious voice of the persona brief.
+- **No pronouns are needed.** Lines refer to こぐろ by name.
+- **Avoid クロネコ** anywhere in copy. It is strongly associated with Yamato Transport's black-cat mascot and marks.
+- **Checks with a native reader before release:**
+  1. **Blurring.** A hiragana name can blur into the words around it, as in 「こぐろの返事」 and 「こぐろとおしゃべり」. Check these in context. If the name blurs, bracket it 「こぐろ」 on its first mention per screen.
+  2. **Slang.** Make sure nothing in the copy lets ぐろ read as the slang グロ.
+  3. **Existing marks.** Search for characters, products and marks named こぐろ, コグロ, こじろ or コジロ in the relevant classes.
+
+**English: "the black cat" and "the white cat"**
+
+- The Chinese names are descriptions, so the English stays descriptive. "Write to the black cat" is storybook-plain and needs no explanation.
+- **She, not it:** the black cat is "she" in the lore. Use "she" in any English line that needs a pronoun.
+- **Rejected: "Koguro" and "Kojiro".** Transliterations mean nothing to English readers.
+- **Rejected: "Kuro and Shiro".** These add an exotic layer the original doesn't have.
+- **Rejected: "Ink and Snow".** Invented poetry.
+
+**Traditional Chinese:** 小黑貓 and 小白貓.
 
 ### 词汇足迹: Saved words / 単語の足あと
 

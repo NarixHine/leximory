@@ -1,6 +1,6 @@
 # Copy plan for English, Japanese and Traditional Chinese
 
-Drafted 16 December 2026. This plan covers the interface copy for the [internationalization plan](i18n-plan.md). It covers how Leximory sounds today, the rules the new copy follows, what it must never sound like, the process, and sample translations that set the bar. Brand names still pending owner decision D8 are written as ⟦猫忆查⟧, ⟦小黑猫⟧ and so on; proposals are in [brand names](i18n-brand-names.md).
+Drafted 16 December 2026. This plan covers the interface copy for the [internationalization plan](i18n-plan.md). It covers how Leximory sounds today, the rules the new copy follows, what it must never sound like, the process, and sample translations that set the bar. Brand names follow [brand names](i18n-brand-names.md). 猫忆查 is Gloss / 読み解く / 貓憶查, and the cats are the black cat and the white cat / こぐろ and こじろ / 小黑貓 and 小白貓.
 
 ## 1. How Leximory sounds today
 
@@ -108,7 +108,7 @@ These are the canonical templates. A string that fits a pattern uses its templat
 | Clear data (message) | 将清除浏览记录、Cookie 和网站数据，并退出网站登录。书签和词汇会保留。 | This clears your history, cookies and website data, and signs you out of websites. Bookmarks and words are kept. | 履歴、Cookie、Webサイトのデータを消去し、Webサイトからサインアウトします。ブックマークと単語は残ります。 | 將清除瀏覽紀錄、Cookie 和網站資料，並登出網站。書籤和詞彙會保留。 |
 | Progress reassurance | 大约两分钟，进度自动保存 | About two minutes. Your progress is saved as you go | 約2分。進み具合は自動で保存されます | 大約兩分鐘，進度會自動儲存 |
 | Instructions | 知道语汇的意思选「认识」，不确定就选「不认识」，有时会抽查词义。中间会混入几个编造的词噢！ | Choose “I know it” if you know the meaning, and “I don't know it” if you're not sure. Some answers are checked, and a few words are made up. | 意味がわかれば「知っている」、自信がなければ「知らない」を選んでください。意味を確かめる問題もあります。作られた単語もいくつか混ざっています。 | 知道意思就選「認識」，不確定就選「不認識」，有時會抽查詞義。中間會混入幾個編造的詞喔！ |
-| Consent | 免费体验 20 次⟦猫忆查⟧。允许将所选词句交由第三方 AI 生成释义吗？ | Try ⟦猫忆查⟧ free 20 times. Allow Leximory to send the selected text to a third-party AI service to explain it? | ⟦猫忆查⟧を20回まで無料で試せます。選択した語句を外部のAIサービスに送信して、意味を調べることを許可しますか？ | 可免費體驗 20 次⟦猫忆查⟧。要允許將所選字詞交由第三方 AI 產生釋義嗎？ |
+| Consent | 免费体验 20 次猫忆查。允许将所选词句交由第三方 AI 生成释义吗？ | You can gloss 20 selections free. Allow Leximory to send the selected text to a third-party AI service to gloss it? | 「読み解く」を20回まで無料で試せます。選択した語句を外部のAIサービスに送信して、読み解くことを許可しますか？ | 可免費體驗 20 次貓憶查。要允許將所選字詞交由第三方 AI 產生釋義嗎？ |
 | Field labels | 释义 · 语源 · 同源词 | Meaning · Origin · Same root | 意味・語源・同語源 | 釋義・語源・同源詞 |
 | Account | 登录 / 退出登录？ | Sign in / Sign out? | サインイン / サインアウトしますか？ | 登入 / 要登出嗎？ |
 | Greeting | 你好 👋 | Hello 👋 | こんにちは 👋 | 你好 👋 |
@@ -131,7 +131,7 @@ These about 40 strings are written, not translated. Each gets two or three optio
 | 把喜欢的内容留下来 | Save sign-in | Keep what you like. | 気に入ったものを、手元に。 | 把喜歡的內容留下來 |
 | 开始语言学习之旅 | Registration | Start learning. (*No "journey".*) | 学びをはじめる | 開始語言學習 |
 | 阅读时保存词汇，明天在这里回忆旧知。 | Review empty state | Save words as you read. Review them here tomorrow. | 読みながら単語を保存すると、翌日ここで復習できます。 | 閱讀時儲存詞彙，明天在這裡溫習。 |
-| 完成 60% 翻译即可与⟦小黑猫⟧谈心！ | Review | Finish 60% of the translations to talk with ⟦小黑猫⟧. | 翻訳を6割終えると、⟦小黑猫⟧とおしゃべりできます。 | 完成 60% 翻譯，就能和⟦小黑猫⟧談心！ |
+| 完成 60% 翻译即可与小黑猫谈心！ | Review | Finish 60% of the translations to talk with the black cat. | 翻訳を6割終えると、こぐろとおしゃべりできます。 | 完成 60% 翻譯，就能和小黑貓談心！ |
 
 Some English lines deliberately lose the Chinese's literary weight. A plain English line beats a grand one.
 
@@ -154,10 +154,16 @@ The glossary is stored as `docs/native-ios/i18n-glossary.md` and as the lint's t
 | 荧光笔 | Highlight | ハイライト | 螢光筆 | |
 | 设定 | Settings | 設定 | 設定 | |
 | 每日复习 | Daily review | 毎日の復習 | 每日複習 | |
-| 每日练笔 | Daily writing | 今日のひとこと | 每日練筆 | Pending D8 |
+| 每日练笔 | Daily writing | 今日のひとこと | 每日練筆 | Proposed |
 | 词汇量 | vocabulary size | 語彙数 | 詞彙量 | |
 | 注解词汇难度 | Annotation level | 注釈のレベル | 註解詞彙難度 | |
-| 猫忆查, 小黑猫, 小白猫, 词汇足迹 | ⟦pending D8⟧ | ⟦pending D8⟧ | ⟦pending D8⟧ | Avoid クロネコ in Japanese (Yamato Transport) |
+| 猫忆查 | Gloss | 読み解く | 貓憶查 | Approved |
+| 随时随地猫忆查 | Gloss Anywhere | ほかのアプリで読み解く | 隨時隨地貓憶查 | Follows 猫忆查 |
+| 圈选查词 | Circle to Gloss | 囲んで読み解く | 圈選查詞 | Follows 猫忆查 |
+| 小黑猫 | the black cat (she) | こぐろ | 小黑貓 | Approved. Never クロネコ |
+| 小白猫 | the white cat (he) | こじろ | 小白貓 | Matches こぐろ; owner to confirm |
+| 词汇足迹 | Saved words | 単語の足あと | 詞彙足跡 | Proposed |
+| 词汇仓库 | Word bank | 単語帳 | 詞彙倉庫 | Proposed |
 | Plan names | Beginner / Bilingual / Polyglot | ビギナー / バイリンガル / ポリグロット | 初學者 / 雙語者 / 語言學人 | The English names already exist in `PLAN_LABELS` |
 
 ## 7. Process

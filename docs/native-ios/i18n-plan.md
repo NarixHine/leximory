@@ -140,21 +140,25 @@ Each decision has my recommendation, so you can accept it as is. The **must-deci
 | # | Decision | Options | Recommendation | Must decide before |
 | --- | --- | --- | --- | --- |
 | D7 | **Transcreation of hero copy** | AI translation, or native copywriters | Native copywriters for about 40 hero strings: slogans, onboarding, empty states, membership, review invitations and Home card titles. AI translation with native review for the rest | Translation |
-| D8 | **Names of signature features** | Keep the Chinese name, translate it, or coin a new one per language | One glossary entry per term, each with a decision for en, ja and zh-Hant. Below are suggestions to react to, not final names | Translation |
+| D8 | **Names of signature features** | Keep the Chinese name, translate it, or coin a new one per language | One glossary entry per term, each with a decision for en, ja and zh-Hant. **Partly decided**; see below and [brand names](i18n-brand-names.md) | Translation |
 | D9 | **Register per locale** | ja: です/ます or casual. en: playful or plain. zh-Hant: same register as zh-Hans | ja: polite です/ます in UI and a softer casual voice for the cat. en: plain, warm and brief, with no exclamation marks outside the cat's lines. zh-Hant: mirror zh-Hans | Translation |
 | D10 | **Place names and disputed territory in map labels** | Let the model choose, follow each reader's market convention, or omit the country for disputed places | Omit the country for disputed places in every explanation language and keep the continent only. It is the one policy that is safe in all four markets. This is a policy decision, so it is yours | Prompt work (`location.ts`) |
 | D11 | **App Store name, subtitle and keywords** | — | Keep "Leximory" everywhere. Write locale subtitles and keywords with an ASO pass per store | Release |
 
-Suggested names for D8:
+Names for D8 (full reasoning in [brand names](i18n-brand-names.md)):
 
-| zh-Hans | Role | en | ja | zh-Hant |
-| --- | --- | --- | --- | --- |
-| 猫忆查 | Contextual lookup from anywhere | "Leximory Lookup" | 「ねこ引き」 or keep 猫忆查 written as 猫憶査 | 貓憶查 |
-| 小黑猫 / 小白猫 | Review characters | Kuro / Shiro, or Ink / Snow | 黒ねこ / 白ねこ. **Avoid クロネコ**, which is strongly associated with Yamato Transport's mascot and marks | 小黑貓 / 小白貓 |
-| 荧光笔 | Highlight action | Highlight | ハイライト | 螢光筆 |
-| 词汇足迹 | Saved-words heat map | Word trail | ことばの足あと | 詞彙足跡 |
-| 每日练笔 | Daily writing | Daily writing | 今日のひとこと | 每日練筆 |
-| 文件夹 | Library | Folder | フォルダ | 資料夾 |
+| zh-Hans | Role | en | ja | zh-Hant | Status |
+| --- | --- | --- | --- | --- | --- |
+| 猫忆查 | Contextual lookup | Gloss | 読み解く | 貓憶查 | Approved |
+| 随时随地猫忆查 / 圈选查词 | Lookup in other apps / with Apple Pencil | Gloss Anywhere / Circle to Gloss | ほかのアプリで読み解く / 囲んで読み解く | 隨時隨地貓憶查 / 圈選查詞 | Follows 猫忆查 |
+| 小黑猫 / 小白猫 | Review characters (she / he) | the black cat / the white cat | こぐろ / こじろ | 小黑貓 / 小白貓 | こぐろ approved; こじろ to confirm; never クロネコ |
+| 荧光笔 | Highlight action | Highlight | ハイライト | 螢光筆 | Proposed |
+| 词汇足迹 | Saved-words heat map | Saved words | 単語の足あと | 詞彙足跡 | Proposed |
+| 每日练笔 | Daily writing | Daily writing | 今日のひとこと | 每日練筆 | Proposed |
+| 词汇仓库 | Per-language word store | Word bank | 単語帳 | 詞彙倉庫 | Proposed |
+| 文件夹 | Library | Folder | フォルダ | 資料夾 | Proposed |
+
+Before release: a native-reader check of こぐろ and こじろ in context, a trademark search for the distinctive English and Japanese names, and an on-device check of the selection menu (Look Up · Gloss · Highlight; 調べる · 読み解く · ハイライト).
 
 ### Learning content
 
