@@ -204,33 +204,111 @@ private struct HomeWallpaperImage: View {
     }
 }
 
+/// Plays a bundled clip on a loop without AVPlayer. A player activates the app's audio session even when
+/// muted and silent, which stops music from other apps; a sample-buffer layer never touches it.
 private struct HomeWallpaperLoop: UIViewRepresentable {
     let url: URL
     let playing: Bool
 
     func makeUIView(context: Context) -> LoopView { LoopView(url: url) }
-    func updateUIView(_ view: LoopView, context: Context) {
-        if playing { view.player.play() } else { view.player.pause() }
+    func updateUIView(_ view: LoopView, context: Context) { view.setPlaying(playing) }
+    static func dismantleUIView(_ view: LoopView, coordinator: ()) { view.stop() }
+
+    /// The clip's compressed frames, read once and re-timed for each pass of the loop.
+    struct Clip: @unchecked Sendable {
+        let samples: [CMSampleBuffer]
+        let duration: CMTime
+
+        static func load(_ url: URL) async throws -> Self {
+            let asset = AVURLAsset(url: url)
+            guard let track = try await asset.loadTracks(withMediaType: .video).first else { throw CocoaError(.fileReadCorruptFile) }
+            let duration = try await asset.load(.duration)
+            let reader = try AVAssetReader(asset: asset)
+            let output = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
+            reader.add(output)
+            guard reader.startReading() else { throw reader.error ?? CocoaError(.fileReadCorruptFile) }
+            var samples: [CMSampleBuffer] = []
+            while let sample = output.copyNextSampleBuffer() {
+                if CMSampleBufferGetNumSamples(sample) > 0 { samples.append(sample) }
+            }
+            guard !samples.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
+            return Self(samples: samples, duration: duration)
+        }
     }
-    static func dismantleUIView(_ view: LoopView, coordinator: ()) { view.player.pause() }
 
     final class LoopView: UIView {
-        override class var layerClass: AnyClass { AVPlayerLayer.self }
-        let player = AVQueuePlayer()
-        private var looper: AVPlayerLooper?
+        override class var layerClass: AnyClass { AVSampleBufferDisplayLayer.self }
+        private var displayLayer: AVSampleBufferDisplayLayer { layer as! AVSampleBufferDisplayLayer }
+        private var renderer: AVSampleBufferVideoRenderer { displayLayer.sampleBufferRenderer }
+        private let timebase: CMTimebase
+        private var clip: Clip?
+        private var nextSample = 0
+        private var pass: Int64 = 0
+        private var playing = false
+        private var loading: Task<Void, Never>?
 
         init(url: URL) {
+            var timebase: CMTimebase?
+            CMTimebaseCreateWithSourceClock(allocator: kCFAllocatorDefault, sourceClock: CMClockGetHostTimeClock(), timebaseOut: &timebase)
+            self.timebase = timebase!
             super.init(frame: .zero)
             isUserInteractionEnabled = false
-            player.isMuted = true
-            player.preventsDisplaySleepDuringVideoPlayback = false
-            player.audiovisualBackgroundPlaybackPolicy = .pauses
-            looper = AVPlayerLooper(player: player, templateItem: AVPlayerItem(url: url))
-            let playerLayer = layer as! AVPlayerLayer
-            playerLayer.player = player
-            playerLayer.videoGravity = .resize
+            displayLayer.videoGravity = .resize
+            displayLayer.controlTimebase = self.timebase
+            loading = Task { [weak self] in
+                guard let clip = try? await Clip.load(url), !Task.isCancelled else { return }
+                self?.start(clip)
+            }
         }
         required init?(coder: NSCoder) { nil }
+
+        func setPlaying(_ playing: Bool) {
+            self.playing = playing
+            // Decoding stops while the app is in the background; begin the loop afresh when it returns.
+            if playing, let clip, renderer.requiresFlushToResumeDecoding || renderer.status == .failed { start(clip) }
+            CMTimebaseSetRate(timebase, rate: playing && clip != nil ? 1 : 0)
+        }
+
+        func stop() {
+            loading?.cancel()
+            renderer.stopRequestingMediaData()
+            CMTimebaseSetRate(timebase, rate: 0)
+        }
+
+        private func start(_ clip: Clip) {
+            self.clip = clip
+            renderer.stopRequestingMediaData()
+            renderer.flush()
+            nextSample = 0; pass = 0
+            CMTimebaseSetTime(timebase, time: CMSampleBufferGetPresentationTimeStamp(clip.samples[0]))
+            renderer.requestMediaDataWhenReady(on: .main) { [weak self] in
+                MainActor.assumeIsolated { self?.enqueue() }
+            }
+            setPlaying(playing)
+        }
+
+        private func enqueue() {
+            guard let clip else { return }
+            while renderer.isReadyForMoreMediaData {
+                if let sample = retimed(clip.samples[nextSample], by: CMTimeMultiply(clip.duration, multiplier: Int32(truncatingIfNeeded: pass))) {
+                    renderer.enqueue(sample)
+                }
+                nextSample += 1
+                if nextSample == clip.samples.count { nextSample = 0; pass += 1 }
+            }
+        }
+
+        private func retimed(_ sample: CMSampleBuffer, by offset: CMTime) -> CMSampleBuffer? {
+            guard offset != .zero else { return sample }
+            var timing = CMSampleTimingInfo()
+            guard CMSampleBufferGetSampleTimingInfo(sample, at: 0, timingInfoOut: &timing) == noErr else { return nil }
+            timing.presentationTimeStamp = CMTimeAdd(timing.presentationTimeStamp, offset)
+            if timing.decodeTimeStamp.isValid { timing.decodeTimeStamp = CMTimeAdd(timing.decodeTimeStamp, offset) }
+            var copy: CMSampleBuffer?
+            guard CMSampleBufferCreateCopyWithNewTiming(allocator: kCFAllocatorDefault, sampleBuffer: sample,
+                    sampleTimingEntryCount: 1, sampleTimingArray: &timing, sampleBufferOut: &copy) == noErr else { return nil }
+            return copy
+        }
     }
 }
 
