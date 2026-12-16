@@ -760,8 +760,10 @@ struct BrowserWorkspaceView: View {
         guard !workspace.tabs.isEmpty, !showingTabs, !capturingTabs else { return }
         finishEditing()
         tabsScreen = nil
-        guard let id = workspace.currentTabID, let window = window.window, !reduceMotion else { showingTabs = true; return }
-        // The bar steps aside for one frame, so the page is taken as it reads and shrinks into its sheet.
+        let id = workspace.currentTabID
+        // A tab is taken to shrink into its sheet; a place is taken to lie beneath the sheets as their desk.
+        guard let window = window.window, id == nil || !reduceMotion else { showingTabs = true; return }
+        // The bar steps aside for one frame, so the screen is taken as it reads.
         capturingTabs = true
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(20))
@@ -771,7 +773,7 @@ struct BrowserWorkspaceView: View {
                 window.drawHierarchy(in: window.bounds, afterScreenUpdates: false)
             }
             tabsScreen = image
-            workspace.setSnapshot(image, for: id)
+            if let id { workspace.setSnapshot(image, for: id) }
             showingTabs = true; capturingTabs = false
         }
     }

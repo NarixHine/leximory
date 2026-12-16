@@ -9,11 +9,14 @@ import LeximoryCore
 struct BrowserTabOverview: View {
     let workspace: BrowserWorkspaceModel
     /// The screen as it looked when the overview was asked for, so the zoom starts from what was there.
+    /// Opened from a place rather than a tab, it is the desk itself: the place, blurred.
     let screen: UIImage?
     /// The tab that was on screen when it was taken. Kept as state: the view is rebuilt as tabs change.
     @State private var screenTab: String?
     /// Home's wallpaper, which the sheets lie on; nil when Home uses a solid color.
     let wallpaper: HomeWallpaper?
+    /// Titles read as Home Screen labels over the wallpaper, whether it is the desk or Home was the place opened from.
+    @State private var onWallpaper: Bool
     let dismiss: () -> Void
     /// Turns the page beneath into a new tab. It runs as the desk starts to leave, so the desk clears onto it.
     let newTab: () -> Void
@@ -83,13 +86,16 @@ struct BrowserTabOverview: View {
         self.dismiss = dismiss; self.newTab = newTab; self.revealHome = revealHome; self.homeFocus = homeFocus
         let current = workspace.currentTabID
         _screenTab = State(initialValue: current)
+        let fromHome = if case .home = workspace.current.resource { true } else { false }
+        _onWallpaper = State(initialValue: wallpaper != nil && (current != nil || fromHome || screen == nil))
         let opening = current ?? workspace.tabs.last?.id
         _opening = State(initialValue: opening)
         // The deck is laid out at its place from the first frame, before any sheet is measured.
         _position = State(initialValue: opening.map { ScrollPosition(id: $0, anchor: .leading) } ?? ScrollPosition(idType: String.self))
         let flight = current.flatMap { UIAccessibility.isReduceMotionEnabled ? nil : Flight(id: $0, expanded: true) }
         _flight = State(initialValue: flight)
-        _grounded = State(initialValue: flight != nil)
+        // A place lies beneath as it was, so its picture is the desk from the first frame.
+        _grounded = State(initialValue: flight != nil || (current == nil && screen != nil))
     }
 
     var body: some View {
@@ -185,10 +191,16 @@ struct BrowserTabOverview: View {
         }
     }
 
+    /// Opened from a place, the place itself is the desk; it stays beneath until the overview leaves.
+    private var placeBeneath: Bool { screenTab == nil && screen != nil }
+
     /// Home's wallpaper softens and settles back as the sheets arrive, as if the desk drew away from the eye.
+    /// Opened from a place, the place softens the same way where it is.
     @ViewBuilder private var ground: some View {
         let away = settled && !leaving
-        if let wallpaper {
+        if placeBeneath, let screen {
+            PlaceBackdrop(screen: screen, away: away, focus: homeFocus)
+        } else if let wallpaper {
             HomeWallpaperBackdrop(wallpaper: wallpaper, blurRadius: away ? 6 : 0)
                 .overlay { (colorScheme == .dark ? Color.black : Color.white).opacity(away ? 0.06 : 0) }
                 .scaleEffect(away || vanishing || reduceMotion || screenTab == nil ? 1 : 1.06)
@@ -246,7 +258,7 @@ struct BrowserTabOverview: View {
                 Image(systemName: symbol(tab))
             }
             .interfaceFont(.subheadline).labelStyle(.titleAndIcon)
-            .modifier(HomeWallpaperLabel(onWallpaper: wallpaper != nil))
+            .modifier(HomeWallpaperLabel(onWallpaper: onWallpaper))
             .frame(width: deck.card.width, height: deck.title, alignment: .topLeading)
             .contentShape(.rect)
             .onTapGesture { open(tab) }
@@ -476,6 +488,8 @@ struct BrowserTabOverview: View {
         homeRequest += 1
         let request = homeRequest
         homeFocus.value = 0
+        // A place opened from is already beneath, as it will be when the overview leaves.
+        guard !placeBeneath else { if shown { next() }; return }
         guard shown else {
             withAnimation(.easeOut(duration: 0.12)) { homeBeneath = false } completion: {
                 if homeRequest == request { revealHome(false) }
@@ -599,6 +613,23 @@ private final class SnapshotImages {
         guard let image = UIImage(data: data) else { return nil }
         decoded[id] = (data, image)
         return image
+    }
+}
+
+/// The place the overview was opened from, as it looked then: soft while the sheets lie on it, and coming into
+/// focus as the last sheet is lifted or the overview leaves, so it hands over to the live place without a seam.
+private struct PlaceBackdrop: View {
+    let screen: UIImage
+    let away: Bool
+    let focus: HomeRevealFocus
+    @Environment(\.colorScheme) private var colorScheme
+    var body: some View {
+        Image(uiImage: screen).resizable()
+            .blur(radius: away ? 6 * (1 - focus.value) : 0, opaque: true)
+            .overlay { (colorScheme == .dark ? Color.black : Color.white).opacity(away ? 0.06 : 0) }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 
