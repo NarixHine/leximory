@@ -1,4 +1,4 @@
-# Brand names in English, Japanese and Traditional Chinese
+# Brand names in English and Japanese
 
 Proposals for decision D8 of the [i18n plan](i18n-plan.md), written to the [copy plan](i18n-copy-plan.md)'s rules: plain, human, no invented wit. Each entry gives what the Chinese carries, a recommendation, and alternatives. The owner decides.
 
@@ -7,29 +7,29 @@ Proposals for decision D8 of the [i18n plan](i18n-plan.md), written to the [copy
 - **猫忆 is Leximory's Chinese name.** It is cat + memory, echoing the "-mory" of Leximory (`app/ios/intro`: 猫忆浏览器 Leximory Browser). So **猫忆查** literally means "Leximory lookup". It is not a pun to reproduce; it is the brand plus a verb.
 - **The two cats have a story** (`lib/review.ts`, `components/hero/story-section.tsx`): 「在猫忆的世界里，语言是心灵的纽带」. 小白猫 (he) loves 小黑猫 (she), but they don't share a language. In review, the reader writes as the white cat to the black cat, and she replies, quiet and curious, in the language being learned. The names are plain descriptions ("little black cat"), not given names. The translations should stay that plain.
 - **Where the names appear:**
-  - 猫忆查 sits in the selection menu next to the **system's own Look Up** (调べる in Japanese, 查詢 in Traditional Chinese). Its name has to be distinct from that item at a glance.
+  - 猫忆查 sits in the selection menu next to the **system's own Look Up** (調べる in Japanese). Its name has to be distinct from that item at a glance.
   - The Home card 词汇足迹 has an English counterpart already shipping in the widget: "Saved words".
 
 ## Recommendations
 
-| zh-Hans | What it is | English | 日本語 | 繁體中文 |
-| --- | --- | --- | --- | --- |
-| **猫忆** | Chinese brand name | Leximory | Leximory | **貓憶** (alongside Leximory, as in zh-Hans) |
-| **猫忆查** | Contextual AI lookup (selection menu, Shortcuts, Pencil) | **Gloss** | **読み解く** | **貓憶查** |
-| **随时随地猫忆查** | 猫忆查 in other apps, through Shortcuts | **Gloss Anywhere** | **ほかのアプリで読み解く** | **隨時隨地貓憶查** |
-| **小黑猫** | The companion who replies in review (she) | **the black cat** | **こぐろ** (approved) | **小黑貓** |
-| **小白猫** | The reader's voice in review (he) | **the white cat** | **こじろ** (recommended to match) | **小白貓** |
-| **词汇足迹** | Home heat map of words saved per day | **Saved words** | **単語の足あと** | **詞彙足跡** |
-| **每日练笔** | Short daily note to the black cat | **Daily writing** | **今日のひとこと** | **每日練筆** |
-| **荧光笔** | Highlight passages in ebooks and articles | **Highlight** | **ハイライト** | **螢光筆** |
-| **词汇仓库** | Per-language store for unfiled words | **Word bank** | **単語帳** | **詞彙倉庫** |
-| **圈选查词** | Circle a word with Apple Pencil to look it up | **Circle to Gloss** | **囲んで読み解く** | **圈選查詞** |
-| **初学者 / 双语者 / 语言学人** | Plans | Beginner / Bilingual / Polyglot (already in `PLAN_LABELS`) | ビギナー / バイリンガル / ポリグロット | 初學者 / 雙語者 / 語言學人 |
-| Story line | Review lore, prompts | **In Leximory, language is what connects hearts.** | **Leximoryでは、ことばが心をつなぐ。** | 「在貓憶的世界裡，語言是心靈的紐帶」 |
+| zh-Hans | What it is | English | 日本語 |
+| --- | --- | --- | --- |
+| **猫忆** | Chinese brand name | Leximory | Leximory |
+| **猫忆查** | Contextual AI lookup (selection menu, Shortcuts, Pencil) | **Gloss** | **読み解く** |
+| **随时随地猫忆查** | 猫忆查 in other apps, through Shortcuts | **Gloss Anywhere** | **ほかのアプリで読み解く** |
+| **小黑猫** | The companion who replies in review (she) | **the black cat** | **こぐろ** (approved) |
+| **小白猫** | The reader's voice in review (he) | **the white cat** | **こじろ** (recommended to match) |
+| **词汇足迹** | Home heat map of words saved per day | **Saved words** | **単語の足あと** |
+| **每日练笔** | Short daily note to the black cat | **Daily writing** | **今日のひとこと** |
+| **荧光笔** | Highlight passages in ebooks and articles | **Highlight** | **ハイライト** |
+| **词汇仓库** | Per-language store for unfiled words | **Word bank** | **単語帳** |
+| **圈选查词** | Circle a word with Apple Pencil to look it up | **Circle to Gloss** | **囲んで読み解く** |
+| **初学者 / 双语者 / 语言学人** | Plans | Beginner / Bilingual / Polyglot (already in `PLAN_LABELS`) | ビギナー / バイリンガル / ポリグロット |
+| Story line | Review lore, prompts | **In Leximory, language is what connects hearts.** | **Leximoryでは、ことばが心をつなぐ。** |
 
 ## Reasoning and alternatives
 
-### 猫忆查: Gloss / 読み解く / 貓憶查 (revised)
+### 猫忆查: Gloss / 読み解く (revised)
 
 A first draft proposed Explain / 解説. Those are accurate but generic: they could name any chatbot button. They lose what makes 猫忆查 Leximory's own:
 
@@ -62,8 +62,6 @@ The name should come from the same paper-and-ink world as the rest of Leximory: 
   - **注釈を見る.** Plain and accurate, but it collides with the existing name for annotations in general.
   - **Rejected: ねこ解説 and 猫憶査,** because ねこ解説 reads like a mascot gimmick and 猫憶 means nothing to a Japanese reader.
 
-**繁體中文: 貓憶查,** unchanged. The brand-plus-verb construction works there as it does in zh-Hans.
-
 ### 随时随地猫忆查: Gloss Anywhere / ほかのアプリで読み解く
 
 - **Rationale:** these follow the 猫忆查 names.
@@ -94,8 +92,6 @@ The name should come from the same paper-and-ink world as the rest of Leximory: 
 - **Rejected: "Kuro and Shiro".** These add an exotic layer the original doesn't have.
 - **Rejected: "Ink and Snow".** Invented poetry.
 
-**Traditional Chinese:** 小黑貓 and 小白貓.
-
 ### 词汇足迹: Saved words / 単語の足あと
 
 - **English.** The widget already titles the same data "Saved words". One name for one thing beats a second, cleverer one.
@@ -122,7 +118,7 @@ The name should come from the same paper-and-ink world as the rest of Leximory: 
 
 - English names exist and stay.
 - **Japanese** uses katakana, which App Store subscription names conventionally use.
-- **語言學人** stays in Traditional Chinese. In English the tier is "Polyglot", not "Linguist". That mismatch already exists in zh-Hans, so we don't fix it here.
+- In English the top tier is "Polyglot", not a translation of 语言学人 ("Linguist"). That mismatch already exists, so we don't fix it here.
 
 ## Checks before adopting
 
@@ -130,5 +126,4 @@ The name should come from the same paper-and-ink world as the rest of Leximory: 
 2. **On-device menu check.** On a device in each language, confirm the selection menu reads as distinct items:
    - English: Look Up · **Gloss** · Highlight.
    - Japanese: 調べる · **読み解く** · ハイライト.
-   - Traditional Chinese: 查詢 · **貓憶查** · 螢光筆.
 3. **App Intents phrases.** They must include the app name (Apple's requirement), for example "Gloss with Leximory" and 「Leximoryで読み解く」.
