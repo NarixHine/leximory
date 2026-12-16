@@ -17,8 +17,8 @@ Proposals for decision D8 of the [i18n plan](i18n-plan.md), written to the [copy
 | **猫忆** | Chinese brand name | Leximory | Leximory | **貓憶** (alongside Leximory, as in zh-Hans) |
 | **猫忆查** | Contextual AI lookup (selection menu, Shortcuts, Pencil) | **Gloss** | **読み解く** | **貓憶查** |
 | **随时随地猫忆查** | 猫忆查 in other apps, through Shortcuts | **Gloss Anywhere** | **ほかのアプリで読み解く** | **隨時隨地貓憶查** |
-| **小黑猫** | The companion who replies in review (she) | **the black cat** | **黒ねこ** | **小黑貓** |
-| **小白猫** | The reader's voice in review (he) | **the white cat** | **白ねこ** | **小白貓** |
+| **小黑猫** | The companion who replies in review (she) | **the black cat** | **こくろ** (pending native check) | **小黑貓** |
+| **小白猫** | The reader's voice in review (he) | **the white cat** | **こしろ** (pending native check) | **小白貓** |
 | **词汇足迹** | Home heat map of words saved per day | **Saved words** | **単語の足あと** | **詞彙足跡** |
 | **每日练笔** | Short daily note to the black cat | **Daily writing** | **今日のひとこと** | **每日練筆** |
 | **荧光笔** | Highlight passages in ebooks and articles | **Highlight** | **ハイライト** | **螢光筆** |
@@ -39,7 +39,7 @@ A first draft proposed Explain / 解説. Those are accurate but generic: they co
 
 The name should come from the same paper-and-ink world as the rest of Leximory: Garamond, covers, annotations in the margin.
 
-**English: Gloss** (recommended)
+**English: Gloss** (approved by the owner, 16 December 2026)
 
 - **Why it fits:** a gloss is the scholar's note written beside a word in a text to explain it *there*. It is the oldest name for exactly what this feature produces, and the trade Leximory's reading surfaces imitate. It is one short word and sits clearly apart from the system's Look Up. In the display-font accent that `DESIGN.md` reserves for this action it reads as a mark of the house, not a utility.
 - **In sentences:** "Gloss a word", "Gloss with Leximory" (App Intent), "Gloss Anywhere", "Circle to Gloss", "20 free glosses".
@@ -53,7 +53,7 @@ The name should come from the same paper-and-ink world as the rest of Leximory: 
   - **Leximory.** Just the app name, as Translate or Share are just verbs. It is the most ownable, but vague in sentences.
   - **Marginalia.** Evocative, but too long for a menu and plural by nature.
 
-**日本語: 読み解く** (recommended)
+**日本語: 読み解く** (approved by the owner, 16 December 2026)
 
 - **Why it fits:** 読み解く means to read something and work out what it means *in its setting*: context, nuance and background. That is the feature's whole point. It is an everyday verb with literary weight, used for texts, poems and history. It stands apart from 調べる (fetch a definition), and it is a verb, like the other menu items.
 - **In use:** 「Leximoryで読み解く」, 「ほかのアプリで読み解く」, 「囲んで読み解く」, and 「読み解きを20回まで無料で試せます」.
@@ -78,7 +78,19 @@ The name should come from the same paper-and-ink world as the rest of Leximory: 
 - **Japanese.** Hiragana ねこ keeps the softness of 小 without the Chinese diminutive, which reads oddly in Japanese.
   - **Avoid クロネコ.** It is strongly associated with Yamato Transport's black-cat mascot and marks.
   - **Avoid 黒猫 in kanji.** It's fine but heavier, and evokes literary associations (Poe, Sōseki) that are a different mood.
-- **Gender in Japanese** needs no pronouns. Lines refer to 黒ねこ by name.
+- **Gender in Japanese** needs no pronouns. Lines refer to こくろ by name.
+
+**Owner proposal: こくろ and こしろ** (recommended, pending a native check)
+
+- **Why it fits:** こくろ reads 小 + 黒 the way 小黑猫 reads 小 + 黑: a small black cat, made into a name. In Japanese a name carries the character better than the description 黒ねこ. The *ko-* prefix is a natural affectionate pattern for pet names.
+- **It echoes the story.** こくろ sits one sound away from こころ (heart). That is quiet, not a pun you have to get, and it fits the story's line about language linking hearts. Don't explain it anywhere in the copy.
+- **Pair it with こしろ for the white cat,** so the two names stay as symmetrical as 小黑猫 and 小白猫. こしろ also sounds like a familiar given name (小四郎), which suits his warmer, plainer role.
+- **Write both in hiragana.** Katakana コクロ looks like a product or a robot. Hiragana keeps the quiet, curious voice of the persona brief.
+- **Things to check with a native reader:**
+  1. As a compound, 小黒 normally voices to こぐろ (it is a surname read おぐろ or こぐろ). Confirm that unvoiced こくろ reads as a deliberate name, not a typo.
+  2. In running text, a hiragana name can blur into the words around it, as in 「こくろの返事」 and 「こくろとおしゃべり」. Check these in context. If the name blurs, set it in the display face or bracket it 「こくろ」 on first mention per screen.
+  3. Search for existing characters, products and marks named こくろ or コクロ.
+- **English stays "the black cat" and "the white cat".** A transliterated Kokuro would mean nothing to English readers. The pair is descriptive in Chinese and English and named only in Japanese, where naming reads most natural.
 
 ### 词汇足迹: Saved words / 単語の足あと
 
