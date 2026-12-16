@@ -1,6 +1,6 @@
 # Copy plan for English, Japanese and Traditional Chinese
 
-Drafted 16 December 2026. This plan covers the interface copy for the [internationalization plan](i18n-plan.md). It covers how Leximory sounds today, the rules the new copy follows, what it must never sound like, the process, and sample translations that set the bar. Brand names still pending owner decision D8 are written as ⟦猫忆查⟧, ⟦小黑猫⟧ and so on.
+Drafted 16 December 2026. This plan covers the interface copy for the [internationalization plan](i18n-plan.md). It covers how Leximory sounds today, the rules the new copy follows, what it must never sound like, the process, and sample translations that set the bar. Brand names still pending owner decision D8 are written as ⟦猫忆查⟧, ⟦小黑猫⟧ and so on; proposals are in [brand names](i18n-brand-names.md).
 
 ## 1. How Leximory sounds today
 
