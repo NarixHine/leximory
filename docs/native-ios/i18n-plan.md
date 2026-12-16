@@ -1,423 +1,441 @@
 # Internationalization plan for Leximory on Apple platforms
 
-Drafted 16 December 2026 from the code on `main`. This is a plan only. No code, prompt, schema or hosted setting has been changed, and no database operation was run.
+Revised 16 December 2026 from the code on `main`. This is a plan only. No code, prompt or hosted setting has been changed, and no database operation was run.
+
+**Goal:** a reader in Taipei, Tokyo or London gets a Leximory as considered as the one a reader in Shanghai gets. Translated copy is not enough. Every place where the app assumes a Chinese reader has to be found and redesigned for the new reader. Section 1 is the inventory of those assumptions. Section 2 lists the decisions only you can make. Section 3 lists the technical decisions I have made and why.
 
 ## Summary
 
-Leximory for iOS is a Chinese-first product. The interface, the server's error copy and every AI prompt assume one reader: a speaker of Simplified Chinese reading English, French, Japanese or Classical Chinese. Internationalizing it therefore covers more than translating the interface. Leximory has to separate three ideas the code currently treats as one:
+- **Languages:** add **Traditional Chinese (zh-Hant)**, **Japanese (ja)** and **English (en)**. Korean is the next wave. Release zh-Hant around week 6, and ja and en around week 12 (section 5).
+- **Three axes, kept separate:**
+  - **Interface language:** the copy the app shows.
+  - **Explanation language:** the reader's own language. It sets the language of definitions and feedback, and also what is worth annotating, because a Chinese reader and an English reader find different words opaque.
+  - **Content language:** what is being learned. Unchanged.
+- **No database schema change.** Section 3.4 explains why. My earlier draft proposed five columns; that was unnecessary.
+- **Simplified Chinese must not regress.** Every zh-Hans prompt and every zh-Hans interface string is locked by tests that require byte-for-byte equality with today's output.
+- **Effort and cost:**
+  - About 15 engineer-weeks of AI-assisted development, plus native copywriting and review.
+  - One-time model inference of about 40 M tokens, roughly $50–200.
+  - Running cost per definition rises 0–20%, about $0.21 → ≤ $0.25 per 1,000.
 
-| Axis | Meaning | Today | Owner after this plan |
-| --- | --- | --- | --- |
-| **Interface language** | The language of buttons, sheets, alerts, widgets, Shortcuts and App Store metadata | Always zh-Hans, hard-coded in Swift | iOS String Catalogs, from the system per-app language |
-| **Explanation language** (`gloss`) | The reader's own language: the language of definitions, elaborations, review feedback, translation prompts and map labels, plus the assumptions about what that reader already understands | Always Simplified Chinese, written into each prompt | A `GlossLanguage` contract in `@repo/schema`, sent with each request and stamped on content |
-| **Content language** | The language being learned (`Lang`: en, fr, ja, zh = Classical Chinese, nl = other) | Library property | Unchanged |
+---
 
-**Recommended languages:** **Traditional Chinese (zh-Hant)**, **Japanese (ja)** and **English (en)**, with Korean as the next wave. Release zh-Hant first, about six weeks in, and Japanese and English together about twelve weeks in.
+## 1. Where Leximory assumes a Chinese reader
 
-**Effort:** roughly 16 engineer-weeks with AI-assisted development, plus about 6 days of native-speaker review per language. That is about 12 calendar weeks with phases running in parallel.
+The inventory comes from reading `apps/leximory-ios`, the mobile API (`apps/leximory/app/api/mobile`, `server/mobile`), the prompts (`lib/prompt`, `server/ai`, `@repo/service/prompts`) and the bundled assets. Each item is tagged with the section that handles it.
 
-**Token cost:** the one-time cost is about 60–80 M model tokens, mostly prompt-evaluation runs, and should cost under $200 in inference. Ongoing per-request inference rises 0–15% for English and Japanese explanations, which is below $0.05 per 1,000 definitions at current DeepSeek rates. See [Cost estimates](#cost-estimates).
+### 1.1 Interface copy
 
-## 1. What iOS Leximory is, as far as i18n is concerned
+- **Volume.** 761 unique Chinese literals (1,043 occurrences, about 7,950 characters), all hard-coded. There are no `.xcstrings` or `.strings` files. `CFBundleDevelopmentRegion` is `zh_CN`. Today every unsupported device language falls back to Simplified Chinese. → 3.1
+- **Wordplay and literary voice that cannot be translated, only transcreated.** These need a copywriter, not a translator. → D7
+  - 语言学地学语言 puns on 语言学 ("linguistics") and 学语言 ("learning a language").
+  - 畅学语言，畅行天下 is a parallel couplet.
+  - 温故而知新 is from the *Analects*.
+  - 猫忆查 is a coined name.
+  - The playful particles 噢 and 吧 set the tone of onboarding.
+- **Sentences assembled from fragments.** These cannot be translated as they stand, because word order differs:
+  - `"\(verb)\(language)词汇复习"` in Review.
+  - `"（使用 " + word + " 翻译）"`.
+  - `"\(title)可用额度"`.
+  - `"剩余 \(percent)"`.
+  - `"\((resetsIn - 1) / 86_400 + 1)天后重置"`.
 
-Inventory taken from `apps/leximory-ios` and the mobile API in `apps/leximory`:
-
-- **App size:** 54k lines of Swift across the app, `LeximoryCore`, `LeximorySemantics`, `LeximoryWidgets` and the `LeximoryShare` extension. It targets iOS 26 and Mac Catalyst and is generated by XcodeGen (`project.yml`).
-- **No localization infrastructure:** there is no `.xcstrings` or `.strings` file. `CFBundleDevelopmentRegion` is `zh_CN` and `CFBundleLocalizations` is `[zh-Hans]`, except for the widget, which is `en`. Only 8 call sites use `LocalizedStringKey` or `LocalizedStringResource`, and only by accident of the SwiftUI API.
-  - **Consequence:** a phone set to any language, such as German or Korean, shows Simplified Chinese.
-- **Hard-coded copy:** 1,043 Chinese string literals, 761 of them unique, totalling about 7,950 Chinese characters. 61 are interpolated, which affects word order and plurals. The heaviest areas are `App/` (387), `App/Browser` (319) and `App/Reader` (223), followed by `Review`, `VocabularyLevel`, `Playback`, `Core` and `ShareExtension`.
-- **Forced locales:**
-  - Four date formatters force `Locale(identifier: "zh_CN")`: `BrowserHomeBento.swift:212`, `AccountView.swift:74`, `ReviewTimelineView.swift:110` and `MembershipView.swift:220`.
-  - The widget's day boundary is `Asia/Shanghai` (`Shared/SavedWordsSnapshot.swift:34`).
-  - Shortcut explanation text is laid out as `zh-Hans` (`SaveWordIntent.swift:104`).
+  There are 61 interpolated strings in total. → 3.1
+- **No plural handling.** Strings such as "\(count) 个词" and "N天后重置" are fine in Chinese and Japanese but wrong in English. → 3.1
+- **Forced Chinese formatting.** Four `Locale(identifier: "zh_CN")` date formatters, in `BrowserHomeBento`, `AccountView`, `ReviewTimelineView` and `MembershipView`. → 3.1
 - **Copy the server sends to the user:**
-  - `server/mobile/errors.ts` holds 13 Chinese `message` strings that iOS renders directly, for example in `BrowserImportSheet`, `TextManagementSheet` and `MembershipStore`.
-  - Import-gate failure reasons (`server/ai/import-gate.ts`).
-  - Language names (`@repo/languages`: 英文、法文、文言文…).
-  - The Markdown headings in Shortcuts results (`MobileClient.swift:53`: `### 语源`).
-  - StoreKit product names (`Leximory.storekit`: 双语者、语言学人).
-- **AI prompts:** 43 server files containing about 22,500 Chinese characters of prompt text. Every prompt that writes for the reader assumes a Chinese reader. Section 4 lists them.
-- **Bundled assets with text in them:**
-  - Six `ScreenAnnotation*` imagesets are screenshots of the Chinese Shortcuts UI.
-  - The 猫忆查 shortcut is a single iCloud link (`LEXIMORY_SCREEN_ANNOTATION_SHORTCUT_URL`) whose shortcut has a Chinese name.
-  - `vocabulary-bank.json` has 252 headwords with Chinese glosses, 50 pseudowords, and level labels anchored to Chinese exams (初中, 高考, 四级, 六级, 雅思托福, GRE).
-- **Typography (`DESIGN.md`):**
-  - Interface text is Urbanist plus Leximory Hei, a subset of 方润黑体 that keeps Latin, kana, CJK Unified Ideographs and full-width forms.
-  - Display text is EB Garamond plus 欣意吉祥宋. That face covers GB 2312 only, and the code already falls back to 寒蝉端黑宋 outside it.
-  - Japanese uses Leximory Song JP.
-  - There are no Hangul faces.
-  - The type APIs already take a *content* language, `.displayFont(.role, language:)`, but there is no notion of an *interface* language.
-- **Stored content carries explanations:**
-  - Article annotations are inline `{{form||lemma||definition||etymology||cognates}}` markers inside `texts.content`.
-  - Ebook pre-annotations live in `ebook_preannotations.annotations`, per user.
-  - Saved words are serialized markers in `lexicon.word`.
-  - The mobile definition cache key (`definition-generation.ts`) hashes `[cacheVersion, language, accent, context]`, so it has no explanation-language dimension.
-  - Libraries can be shared or sold. A shared library's annotations are written in its author's language.
+  - 13 error messages in `server/mobile/errors.ts`, which iOS displays verbatim in `BrowserImportSheet`, `TextManagementSheet`, `DefinitionModel` and `MembershipStore`.
+  - Import-gate reasons such as 网页有付费墙….
+  - Review dates formatted on the server as `M月D日` in `server/db/review.ts`.
+  - Language names in `@repo/languages` (英文、法文、文言文、其他).
+  - The `### 语源` heading in Shortcuts Markdown (`MobileClient.swift:53`).
 
-The good news is that the annotation wire format is positional and language-neutral, and `packages/utils/src/comment.ts` contains no CJK dependencies. Explanation language is a property of the *text inside* the fields, not of the format, so the parsers, renderers and the iOS tray need no format change.
+  → 3.1
+- **Images containing Chinese UI:** six `ScreenAnnotation*` screenshots of the Shortcuts app, and one iCloud shortcut whose actions carry Chinese names. → 3.8
+- **App Intents** (保存词汇, 猫忆查) have Chinese titles and no localized phrases. → 3.1
+- **StoreKit** products carry zh_CN names only (双语者, 语言学人). → D18
 
-## 2. Market selection
+### 1.2 Typography
 
-### Criteria
+Checked with fontTools against the bundled files.
 
-1. **Demand for what Leximory teaches.** Annotated extensive reading of English is the core strength, French and Japanese are mature, and Classical Chinese is a niche.
-2. **iOS reach and willingness to pay.** Leximory is iOS-only and paid by subscription.
-3. **Fit with existing assets.** CJK typography, Chinese explanation prompts and Japanese reading support already exist.
-4. **Gap in the market.** Few apps offer annotated reading of real content in the learner's own language.
+- **Coverage is fine.** Leximory Hei, 寒蝉端黑宋 and Leximory Song JP cover all 63 test characters each of common Traditional characters, Japanese shinjitai and kana.
+- **Glyph shapes are not.** Leximory Hei's GSUB has a `locl` feature only for `ZHS`. It has no `JAN`, `ZHT` or `ZHH` systems. Japanese and Traditional Chinese interface text would therefore render Han characters in **mainland Chinese forms**:
+  - In Japanese, the difference shows in characters such as 骨, 直, 角, 化 and 今. Japanese readers notice it immediately.
+  - In Taiwan, the standard forms of components such as 言, 青 and 糸 differ. Readers notice it less, but they do notice.
 
-### Scoring
+  → D5
+- **欣意吉祥宋 covers GB 2312 only:** 4 of the 63 Traditional test characters, and no kana. Display titles in zh-Hant would therefore always fall back to 寒蝉端黑宋. That fallback is already a rule in `DESIGN.md`, but for zh-Hant it would be the *only* display face. → D5
+- **Annotation text is set in Libre Baskerville + 寒蝉端黑宋.** Japanese explanations need the kana and JP forms of Leximory Song JP. English explanations need Libre Baskerville alone. → 3.6
+- **No Hangul anywhere.** This is why Korean is the next wave rather than this one.
 
-Scores run from 1 to 5. The data notes are approximate and should be checked before committing marketing spend.
+### 1.3 AI output
 
-| Market (interface/explanation) | Demand for en/fr/ja | iOS reach and spending | Asset fit | Gap | Notes | Total |
-| --- | --- | --- | --- | --- | --- | --- |
-| **Taiwan, Hong Kong, Macau (zh-Hant)** | 5: strong English demand (Taiwan's Bilingual 2030 policy, 學測, 全民英檢), and Japanese is very popular | 4: iOS is about half of mobile in Taiwan and more in Hong Kong; high ARPU | **5**: the Chinese prompts already exist; Classical Chinese is in both curricula | 4 | Cheapest and fastest to launch; validates the pipeline | **18** |
-| **Japan (ja)** | 5: Yano puts the language business at about ¥793 bn (FY2025); a long-standing 多読 (extensive reading) tradition; 英検 and TOEIC; French is a common second language | **5**: iOS is about 60% of mobile; one of the largest App Store markets | 4: Japanese fonts and ruby exist, but interface glyph shapes need checking | 4 | Highest revenue potential | **18** |
-| **English (en)**, global: US, UK, Canada, Australia, Singapore, and every unsupported locale | 4: French and Japanese rank 3rd and 4th worldwide on Duolingo's 2025 report; English with English explanations works as a learner's dictionary for any intermediate learner | 5: largest storefronts, and the fallback for every other device language | 3: needs new explanation prompts; the selection rules differ | 3: LingQ, Readlang and Migaku compete | **Required anyway** as the fallback and for App Review | **15–16** |
-| Korea (ko) | 5 (English and Japanese demand) | 3: about 25–30% iOS share; Korean App Store billings were about $26.8 bn in 2025, mostly physical goods | 2: no Hangul faces in any of the three families; new prompts | 4 | Best second-wave candidate | 14 |
-| Vietnam (vi) | 4 | 2: Android-dominant, low ARPU | 3 | 4 | Later | 13 |
-| Spanish and Portuguese (es/pt-BR) | 3: demand is mostly for English, which the English locale already covers monolingually | 2: Android-dominant in Latin America | 3 | 2 | Later | 10 |
+43 server files hold about 22,500 Chinese characters of prompt text. The table lists what each family assumes.
 
-### Decision
+| Prompt family | Files | Assumes a Chinese reader by… |
+| --- | --- | --- |
+| Article annotation | `annotation-prompt.ts`, `lib/prompt/{fr,ja,zh,nl}.prompt.ts`, `@repo/service/prompts/annotate.ts` | Chinese glosses; "为中文学习者"; CET-4 as the default English level; skipping kanji words "中文读者一望即知" and French words that look like English |
+| Ebook and webpage pre-annotation | `compactSelection`, `passageAnnotationGuide`, `server/articles/webpage-annotation.ts` | The same reader lines; Chinese reference annotations |
+| Tap-to-define | `WORD_GUIDE_MOBILE_EN`, `lib/prompt/*-word.prompt.ts`, `wordAnnotation*` | `**词性 中文释义**`; the etymology phrased as 语源“原义”; cognates glossed in Chinese; `[英]` and `[法]` tags |
+| 参考 elaboration | `server/mobile/elaboration.ts` | "使用中文解释" |
+| Reader level | `server/ai/reader-level.ts`, `vocabulary-bank.json` | Level names 初中, 高考, 四级, 六级; the phrase 大多认识… |
+| Review: daily writing | `app/api/review/workflow/route.ts` | The 小黑猫 persona; "不要添加…中文" |
+| Review: translation | `workflow/route.ts`, `lib/review-language.ts`, `evaluate-review-translation.ts` | The source sentence is Chinese (`sourceLanguageName: '中文'`); the marker checks "the meaning of the Chinese prompt" |
+| Review: conversation feedback | `evaluate-review-conversation.ts` | "附上简短中文说明" |
+| Map labels | `server/ai/location.ts` | The label "地名 / 国家 / 洲" is written in a configurable language, and it **names the country** (→ D10) |
+| Content-side metadata | emoji, ebook title, folder prediction, PDF outline, language detection, import gate | Nothing for the reader. The output is neutral or in the content language, so these stay unchanged |
 
-Add **zh-Hant, ja and en**.
+→ 3.5
 
-- **zh-Hant** is a low-cost, high-fit market. It goes first and proves the whole pipeline, including the explanation-language axis, with minimal prompt risk.
-- **ja** has the highest revenue potential. Leximory already reads Japanese well, and Japanese readers are the most active long-session learners.
-- **en** opens every storefront. It is the fallback interface for every unsupported device language, which today would be Simplified Chinese. It turns English with English explanations into a monolingual learner's-dictionary mode usable by intermediate learners anywhere, including Korea, Vietnam and Europe, before those markets get their own locale.
+### 1.4 Learning design
 
-**Korean is the next wave.** It needs a Hangul interface, display and prose face, which is a design project in itself, plus its own explanation profile.
+- **Vocabulary check** (`vocabulary-bank.json`):
+  - 252 headwords with Chinese glosses and 50 pseudowords.
+  - Level labels are Chinese exams.
+  - The rule "no two options share a character of meaning" only makes sense for Chinese.
+  - The Japanese list *omits kanji words a Chinese reader can decode*. That is exactly the vocabulary an English reader most needs tested.
 
-## 3. Target architecture
+  → D13, D14
+- **Review translation exercises** go from Chinese into the target language. For an English reader studying English there is no source language. → D15
+- **The reader's English accent** defaults to American (`englishAccentPrompt`) with no regional default. → 3.9
+- **Starter content** is Chinese-facing: 📚 外刊泛读入门, the welcome words in `@repo/languages`, and the membership artwork. → D16
 
-### 3.1 Locale model and resolution
+### 1.5 Time
 
-- **Shared contract.** Add one contract in `@repo/schema` (a new `i18n` export) and use it everywhere:
+- **Review days.** The server buckets review days with `stdMoment()`, which is the server's own time zone. On Vercel that is UTC, so a Shanghai reader's "day" already turns over at 08:00.
+- **Widget day boundary.** The widget uses `Asia/Shanghai` midnight (`SavedWordsSnapshot.swift:34`), so the two already disagree.
+- **Effect elsewhere.** In Tokyo the review day would start at 09:00. In London it would start at midnight, but the widget would start a new day at 16:00 or 17:00. → 3.7
 
-  ```ts
-  export const INTERFACE_LOCALES = ['zh-Hans', 'zh-Hant', 'ja', 'en'] as const
-  export const GLOSS_LANGUAGES = ['zh-Hans', 'zh-Hant', 'ja', 'en'] as const
-  export type GlossLanguage = (typeof GLOSS_LANGUAGES)[number]
-  export const GLOSS_HEADER = 'Leximory-Gloss-Language'
-  /** Which content languages each explanation language can annotate, and how. */
-  export const GLOSS_SUPPORT: Record<GlossLanguage, Partial<Record<Lang, 'bilingual' | 'monolingual'>>> = {
-      'zh-Hans': { en: 'bilingual', fr: 'bilingual', ja: 'bilingual', zh: 'bilingual', nl: 'bilingual' },
-      'zh-Hant': { en: 'bilingual', fr: 'bilingual', ja: 'bilingual', zh: 'bilingual', nl: 'bilingual' },
-      ja: { en: 'bilingual', fr: 'bilingual', nl: 'bilingual' }, // 漢文 (zh) is a later addition
-      en: { en: 'monolingual', fr: 'bilingual', ja: 'bilingual', nl: 'bilingual' },
-  }
-  ```
+### 1.6 Account, billing, legal and support
 
-- **Interface language** is the iOS per-app language (`Bundle.main.preferredLocalizations.first`). It can be changed in iOS Settings → Leximory → Language. Leximory adds no language picker of its own for the interface, so it stays native.
-- **Explanation language** defaults to a mapping of the interface language:
-  - zh-Hans, or Chinese in Singapore and Malaysia, maps to zh-Hans.
-  - zh-Hant, zh-TW and zh-HK map to zh-Hant.
-  - ja maps to ja.
-  - Anything else maps to en.
+- **Sign-in is email and password only.** There is no Sign in with Apple. → D19
+- **Legal text.** Terms link to Apple's standard EULA. The privacy disclosure says text is sent to "第三方 AI 提供商". Behind that are DeepSeek, Google (Gemini) and Fish Audio (TTS) through Vercel's AI Gateway. The only contacts are `privacy@leximory.com` and 联系支持. → D20, D21
+- **Pricing.** The local StoreKit configuration uses a USD storefront with prices of 4.49 and 6.00. There are no per-market price decisions. → D18
 
-  A single row in 设定, **释义语言 / Explanation language**, overrides it. That suits a Japanese reader who prefers English explanations, or a Taiwanese reader on an English-language phone. iOS sends it as `Leximory-Gloss-Language` on every mobile API request, alongside `Accept-Language` for the interface locale, from one place in `MobileClient`.
-- **Server resolution.** A `resolveGloss(request, subject)` helper in `server/mobile/http.ts` reads the header, validates it against `GLOSS_LANGUAGES` and falls back to `zh-Hans`, so existing builds are unchanged. Combinations missing from `GLOSS_SUPPORT` fall back to `en`, or to `zh-Hans` for Classical Chinese. Background jobs never read request headers: every Inngest or QStash payload captures `gloss` when the job is enqueued, as it already does for `lang`.
-- **Library creation.** In the native create-library sheet, a library language not supported for the current explanation language, such as 文言文 with Japanese explanations, is unavailable with a footer saying why. It is not hidden.
+### 1.7 Browser
 
-### 3.2 iOS interface localization
+- **Search.** The search engine defaults to **Bing** for everyone, and the options include 百度. → 3.9
+- **Ad blocking.** It uses EasyList and EasyPrivacy only, which cover Japanese, Taiwanese and Hong Kong ad networks poorly. → D23
 
-1. **Switch the development language to English** and add `zh-Hans` as a full localization. If Chinese stayed the development region, every unsupported locale would fall back to Chinese.
+---
 
-   Migrate with a script, `scripts/extract-strings.py`, rather than by hand:
-   - It parses each Chinese literal in UI position (`Text`, `Button`, `Label`, `.navigationTitle`, `.alert`, `ContentUnavailableView`, `.accessibilityLabel`, `.help`, error messages, and so on).
-   - It assigns an English key.
-   - It writes `zh-Hans` = the original literal **byte for byte** into the catalog.
+## 2. Decisions you need to make
 
-   A test asserts that the zh-Hans value for every migrated key equals the literal from the commit before migration. A phone set to Simplified Chinese therefore sees identical copy. Comments in the catalog carry the screen and role, which helps translators.
-2. **Catalogs per bundle:**
-   - `App/Localizable.xcstrings`.
-   - `Core/Sources/LeximoryCore/Resources/Localizable.xcstrings`, used through `Bundle.module` with `String(localized:bundle:)`.
-   - `Widgets/Localizable.xcstrings`, replacing the English-only widget copy.
-   - `ShareExtension/Localizable.xcstrings`.
-   - `InfoPlist.xcstrings` per target, for the display name, permission strings and document type names.
-   - `AppShortcuts.xcstrings`, for App Intents titles, parameter names and phrases (保存词汇, 猫忆查).
+Each decision has my recommendation, so you can accept it as is. The **must-decide-before** column shows which phase each one blocks.
 
-   `project.yml` sets `CFBundleLocalizations: [en, zh-Hans, zh-Hant, ja]` on all three targets and `LOCALIZATION_PREFERS_STRING_CATALOGS: YES`, and enables `SWIFT_EMIT_LOC_STRINGS`.
-3. **Usage rules:**
-   - Views use `LocalizedStringKey` or `LocalizedStringResource`.
-   - Models and Core use `String(localized:)`.
-   - Interpolations become catalog format strings with **plural and device variants**. English needs "1 word / 3 words" and "resets in 1 day / 3 days". Chinese and Japanese need no plurals.
-   - Never build sentences by concatenation, for example `"\(a)：\(b)"` in `MembershipView`.
-   - A SwiftLint custom rule, or a unit test that scans sources, fails on any CJK literal outside catalogs, fixtures, tests and the curated typography samples.
-4. **Formatting:**
-   - Delete every forced `zh_CN` locale and use `Locale.current` with `.formatted(...)` styles, `Date.RelativeFormatStyle` for "N 天后重置", and `Measurement` or `ByteCountFormatStyle` for "4.5 MB / 15 MB".
-   - Widget day boundaries use the user's calendar and time zone. The saved-words counts endpoint takes a `timeZone` parameter, defaulting to `Asia/Shanghai` for old builds, so the server and the widget agree.
-5. **Server copy:**
-   - iOS stops displaying `error.message` and maps `MobileErrorCode` to catalog strings, with `message` as a last resort for codes it doesn't know.
-   - Import-gate reasons become codes (`paywalled`, `paginated`, `blocked`, `empty`, `not_article`), which the API already has as keys.
-   - Language names come from the catalog, using `Locale.localizedString(forLanguageCode:)` for nl's sample languages, not from `@repo/languages`.
-   - The server error table keeps its Chinese text for the web and gains `en`, `ja` and `zh-Hant` entries selected by `Accept-Language`, so older native builds and the web never regress.
-6. **Typography:**
-   - Add an interface-language environment value, `\.leximoryInterfaceLanguage`, read by `.interfaceFont` and `.displayFont` when no content language is passed.
-   - **zh-Hant:** set display copy in 寒蝉端黑宋, as Japanese does, because 吉祥宋 covers GB 2312 only. Audit the coverage of Leximory Hei and 寒蝉端黑宋 against Taiwan's 4,808 常用國字 and Hong Kong's 常用字字形表 with a new `scripts/check-font-coverage.py`. Any glyph Leximory Hei lacks falls back to the system and breaks the one-family rule.
-   - **ja:** Leximory Hei is a Chinese-designed face, so Han characters take Chinese forms (for example 直, 骨, 角, 化) in Japanese interface copy. Japanese readers notice this. If 方润黑体 has no JP `locl` forms, choose an OFL rounded Japanese gothic close to it, such as Zen Maru Gothic or M PLUS Rounded 1c. Subset it with the existing bundler as **Leximory Hei JP** and add it to the cascade for `ja` only. This is a product-design decision; see Open decisions.
-   - **en:** no font work is needed.
-   - **Size:** the bundle already carries about 60 MB of CJK fonts. A new Japanese interface face adds about 10 MB after subsetting.
-7. **Copy rules.** Extend `DESIGN.md` → Voice with a per-locale style sheet:
-   - **zh-Hant:** Taiwan usage by default, with 「」 quotes and full-width punctuation; Hong Kong shares zh-Hant at launch.
-   - **ja:** です/ます style, with 。、 and 「」.
-   - **en:** sentence case, curly quotes, no trailing periods on labels.
+### Market and scope
 
-   Add a **glossary** of brand terms, each with a decision to translate, keep or transliterate: 猫忆查, 荧光笔, 词汇足迹, 文件夹, 小黑猫, 小白猫, 预注释, plan names, and AI 注解 / AI 朗读. Store it as `docs/native-ios/i18n-glossary.md` and paste it into every translation prompt.
-8. **Layout.** English runs 1.6–2.5× the width of Chinese.
-   - Add the double-length and right-to-left pseudolanguages to a UI-test scheme, so that RTL catches hard-coded leading and trailing assumptions even though no RTL locale is planned.
-   - Add the interface locale as a dimension in the screenshot export the widget tests already use.
-   - Audit capsules, Home action tiles, bento headings, the bottom bar's resource identity and the review cards for truncation. The DESIGN rule against truncating annotations already applies.
-9. **Assets and links:**
-   - Localize the six `ScreenAnnotation*` imagesets in the asset catalog. Their screenshots are retaken on devices set to each language.
-   - Publish one iCloud shortcut per locale, named in that language. `LEXIMORY_SCREEN_ANNOTATION_SHORTCUT_URL` becomes `..._URL_EN`, `_JA`, `_ZH_HANT` and `_ZH_HANS`, chosen by interface language.
-   - The default search engine follows the region: Bing stays the default for China; Google is the default elsewhere, matching iOS Safari's regional defaults.
-10. **App Store and StoreKit:**
-    - Localize the App Store Connect metadata (name, subtitle, keywords, description, What's New, screenshots and privacy nutrition labels) for each locale.
-    - Localize the subscription display names and descriptions, and add them to `Leximory.storekit` so local StoreKit tests cover them.
-    - Prices come from Apple's storefront tiers. The pricing page and membership sheet already format with the system currency style; verify this.
+| # | Decision | Options | Recommendation | Must decide before |
+| --- | --- | --- | --- | --- |
+| D1 | **Who the reader is in each market** | Students preparing for exams, or adult self-learners reading real content | Adult self-learners, as the current 外刊泛读 positioning implies. This sets level anchors, starter content and tone | Content work, prompt examples |
+| D2 | **Which learning languages each market gets at launch** | See the matrix in 3.5 | zh-Hant: all five. ja: English, French and other; 漢文 later. en: French, Japanese, other, plus English with English explanations | Prompt work |
+| D3 | **English-on-English (monolingual) mode** | Ship it at launch, mark it beta, or omit it | Ship it. It is what makes the English locale useful to intermediate learners worldwide, including Korean, Vietnamese and European readers, before those markets get their own languages. Its quality gate is the same as the others | Prompt work |
+| D4 | **Explanation language as a separate setting** | Follow the interface language only, or add one 设定 row | Add the row, defaulting to the interface language. It serves a Taiwanese reader with an English-language phone, and a Japanese reader who wants English explanations | iOS work |
+| D5 | **Japanese and Traditional Chinese glyph forms** | (a) Accept mainland forms in Leximory Hei. (b) Add a JP-form interface face, such as an OFL rounded gothic like Zen Maru Gothic or M PLUS Rounded 1c, subset as **Leximory Hei JP**, and use 寒蝉端黑宋 for zh-Hant display. (c) Commission or source a TC-form face as well | (b). Mainland forms in Japanese UI look foreign to Japanese readers and undercut "Leximory must feel native". Taiwan readers tolerate mainland forms in a rounded sans far better. Revisit TC forms if Taiwan feedback asks for it. Bundle cost is about 10 MB | Typography work |
+| D6 | **Hong Kong** | Share zh-Hant (Taiwan usage), or add zh-HK | Share zh-Hant at launch with neutral wording. Avoid terms that differ sharply, such as 軟體/軟件, by choosing wording deliberately in the glossary | Translation |
 
-### 3.3 Prompt architecture: every instruction that sets the output language
+### Brand and voice
 
-#### Principle
+| # | Decision | Options | Recommendation | Must decide before |
+| --- | --- | --- | --- | --- |
+| D7 | **Transcreation of hero copy** | AI translation, or native copywriters | Native copywriters for about 40 hero strings: slogans, onboarding, empty states, membership, review invitations and Home card titles. AI translation with native review for the rest | Translation |
+| D8 | **Names of signature features** | Keep the Chinese name, translate it, or coin a new one per language | One glossary entry per term, each with a decision for en, ja and zh-Hant. Below are suggestions to react to, not final names | Translation |
+| D9 | **Register per locale** | ja: です/ます or casual. en: playful or plain. zh-Hant: same register as zh-Hans | ja: polite です/ます in UI and a softer casual voice for the cat. en: plain, warm and brief, with no exclamation marks outside the cat's lines. zh-Hant: mirror zh-Hans | Translation |
+| D10 | **Place names and disputed territory in map labels** | Let the model choose, follow each reader's market convention, or omit the country for disputed places | Omit the country for disputed places in every explanation language and keep the continent only. It is the one policy that is safe in all four markets. This is a policy decision, so it is yours | Prompt work (`location.ts`) |
+| D11 | **App Store name, subtitle and keywords** | — | Keep "Leximory" everywhere. Write locale subtitles and keywords with an ASO pass per store | Release |
 
-Today the explanation language is implicit in the instruction language, in phrases like "为中文学习者", "使用中文解释" and "**v. 被表明是**". Make it explicit and data-driven, without disturbing prompts that have already been evaluated.
+Suggested names for D8:
+
+| zh-Hans | Role | en | ja | zh-Hant |
+| --- | --- | --- | --- | --- |
+| 猫忆查 | Contextual lookup from anywhere | "Leximory Lookup" | 「ねこ引き」 or keep 猫忆查 written as 猫憶査 | 貓憶查 |
+| 小黑猫 / 小白猫 | Review characters | Kuro / Shiro, or Ink / Snow | 黒ねこ / 白ねこ. **Avoid クロネコ**, which is strongly associated with Yamato Transport's mascot and marks | 小黑貓 / 小白貓 |
+| 荧光笔 | Highlight action | Highlight | ハイライト | 螢光筆 |
+| 词汇足迹 | Saved-words heat map | Word trail | ことばの足あと | 詞彙足跡 |
+| 每日练笔 | Daily writing | Daily writing | 今日のひとこと | 每日練筆 |
+| 文件夹 | Library | Folder | フォルダ | 資料夾 |
+
+### Learning content
+
+| # | Decision | Options | Recommendation | Must decide before |
+| --- | --- | --- | --- | --- |
+| D12 | **Definition style per explanation language** | ja: 英和-style part-of-speech labels (名・動・形) or `n. v. adj.`; IPA or katakana pronunciation. en: learner's-dictionary defining vocabulary or free definitions | ja: 英和 labels and IPA, as modern 英和 dictionaries do. en: a controlled defining vocabulary of about 3,000 words for monolingual mode, with etymology and cognates in English | Prompt examples |
+| D13 | **Level names shown in 注解词汇难度** | Exam names or CEFR only | English: zh-Hant 會考・學測・全民英檢; ja 英検・TOEIC; en CEFR. French: CEFR. Japanese: JLPT. Show exam names as references only. 英検, TOEIC and GEPT are trademarks, so use them descriptively and never in the app name or icon | Content work |
+| D14 | **Vocabulary-check word lists for non-Chinese readers** | Reuse the Chinese-calibrated lists, or extend them | Extend the Japanese list with kanji words for en readers, so the check measures what those readers actually lack. Keep ranks from wordfreq so calibration carries over | Content work |
+| D15 | **Review exercise for monolingual mode** | Drop translation, or replace it | Replace it with "rewrite this sentence using the keyword". The prompt and marker already exist in spirit; it is a new review type. The cat conversation is unchanged | Review prompt work |
+| D16 | **Starter libraries per market** | Licensed news, public domain, commissioned, or none | Public-domain texts (Gutenberg; 青空文庫 for Japanese learners) plus a few commissioned short articles per locale, annotated by the production pipeline and reviewed by a native speaker. Do not reuse 外刊 articles unless their licence covers new markets | Content work |
+| D17 | **Classical Chinese** | Offer 文言文 libraries to zh-Hant only, also to ja as 漢文, or to everyone | zh-Hant now: 文言文 is in both the Taiwan and Hong Kong curricula. ja (漢文訓読) is a separate later project with its own prompts. Not for en | Prompt work |
+
+### Business, legal and support
+
+| # | Decision | Options | Recommendation | Must decide before |
+| --- | --- | --- | --- | --- |
+| D18 | **Prices per storefront** | Apple's automatic equalization, or manual local price points | Manual for JP, TW and HK, using local psychological points (¥ and NT$ tiers rather than converted cents). Automatic elsewhere. Localize the subscription names and descriptions in App Store Connect | Release |
+| D19 | **Sign in with Apple** | Keep email-only, or add Apple | Add it before the ja and en launch. Email-plus-password with a confirmation email is a real conversion cost outside China, and Apple sign-in is expected on iOS in Japan. It is a separate small project and needs Supabase Apple-provider setup | Release |
+| D20 | **Storefront availability** | Everywhere, or a curated list | Launch ja, en and zh-Hant in JP, TW, HK, MO, US, CA, AU, NZ, SG and UK. Add the EU after a GDPR and DSA review (trader status, an Article 27 representative, AI-provider data-transfer disclosures). UK GDPR needs the same review before the UK launch | Legal, release |
+| D21 | **Privacy policy and terms** | Apple EULA plus a Chinese disclosure, or a localized policy | Write a real privacy policy and terms in all four languages. Name the AI providers and the regions they process in, which matters especially in Japan (APPI) and the UK and EU. Keep the Apple EULA for subscriptions if you like | Release |
+| D22 | **Support language** | Each language, or English plus Chinese | Support in Chinese and English, stated on the App Store page. Draft Japanese replies with AI and have them reviewed. Add a support URL per locale | Release |
+| D23 | **Regional ad-block lists** | EasyList only, or add Japanese and Chinese regional lists | Add them only if their licences are compatible with the current CC BY-SA 3.0 attribution approach. Some regional lists are GPL-only. Otherwise ship EasyList only and revisit | Optional |
+| D24 | **Web app and landing site** | Native-only, or localize `leximory.com` landing pages too | Native app first, plus localized landing pages for the App Store marketing URL. The web app stays Chinese for now. The shared contracts make a later web i18n incremental | Release |
+| D25 | **Success metrics per market** | — | Day-7 retention, lookups per active reader, conversion to paid, and the rate of "this explanation is wrong" edits, per explanation language | Release |
+
+---
+
+## 3. Technical decisions
+
+I've made these decisions; the rationale for each is included.
+
+### 3.1 iOS interface localization
+
+- **Development language becomes English, with zh-Hans as a full localization.** With Chinese as the development region, every unsupported locale falls back to Chinese.
+
+  The migration is done by a script, `scripts/extract-strings.py`:
+  - It finds Chinese literals in UI positions.
+  - It assigns an English key.
+  - It writes the zh-Hans value **byte for byte** from the literal.
+
+  A test compares every zh-Hans catalog value with the literal at the pre-migration commit. Simplified Chinese users see identical copy.
+- **String Catalogs per bundle:**
+  - App.
+  - `LeximoryCore`, through `Bundle.module`.
+  - Widgets, replacing the English-only widget copy.
+  - ShareExtension.
+  - `InfoPlist.xcstrings` per target.
+  - `AppShortcuts.xcstrings` for App Intents titles, parameters and invocation phrases.
+
+  `project.yml` sets `CFBundleLocalizations: [en, zh-Hans, zh-Hant, ja]` on all targets and turns on `SWIFT_EMIT_LOC_STRINGS`.
+- **Every fragment-built sentence becomes one catalog string with arguments.** Strings with counts get plural variants, and long strings get device variants where the iPhone width needs a shorter form. A test fails on any CJK literal outside catalogs, fixtures, tests and typography samples.
+- **Formatting moves to Foundation APIs:**
+  - `Date.FormatStyle` with the current locale.
+  - `Date.RelativeFormatStyle`.
+  - `ByteCountFormatStyle` and `.percent`.
+  - Remove every forced `zh_CN`.
+  - The server sends ISO dates, not `M月D日`. Old builds keep the formatted field.
+- **Server copy:**
+  - iOS maps `MobileErrorCode` and the import-gate reason codes to catalog strings.
+  - The server's `message` becomes a fallback, localized by `Accept-Language`, so old builds and the web are unchanged.
+  - Language names come from the catalog.
+- **Translation workflow:**
+  - Export with `xcodebuild -exportLocalizations` to XLIFF.
+  - The AI draft uses the glossary (D8), register (D9) and a screenshot per screen as context.
+  - Native review follows.
+  - Re-import, then check in context on TestFlight.
+  - Catalog comments name the screen and role of every string.
+
+### 3.2 The explanation-language contract
+
+- Add a `GlossLanguage` type, a header name and a support matrix in `@repo/schema` (contracts belong there per `AGENTS.md`):
+  - `'zh-Hans' | 'zh-Hant' | 'ja' | 'en'`
+  - Header: `Leximory-Gloss-Language`.
+  - The matrix is in 3.5.
+- **iOS** resolves it as follows: the 设定 override (D4), else the interface language, else `en` for any other language. `MobileClient` sends it on every request, beside `Accept-Language`.
+- **The server** reads it in `server/mobile/http.ts` and falls back to `zh-Hans`, so existing builds are unchanged. Any combination outside the support matrix degrades to `en`, or to `zh-Hans` for 文言文.
+- **Background work** never reads headers. The Inngest and QStash payloads for article annotation, ebook pre-annotation and review generation capture `gloss` when they are enqueued, exactly as they capture `lang` today.
+
+### 3.3 Where the explanation-language preference is stored
+
+- **On the device** in the account's reading store, so it applies offline and instantly.
+- **On the account** in Supabase Auth `user_metadata.gloss_language`, which `account-store.ts` already reads for the profile. A second device then picks it up. Writing it uses the existing authenticated account-update path. No table changes.
+
+### 3.4 Why no schema change is needed
+
+The earlier draft proposed columns on `users`, `libraries`, `lexicon`, `ebook_preannotations` and `flashbacks`. Each one is unnecessary:
+
+| Proposed column | Why it isn't needed |
+| --- | --- |
+| `users.gloss_language` | Every native AI request starts from a request that carries the header, or from a job enqueued by one. Cross-device sync uses Auth `user_metadata` (3.3). Server-initiated pushes to the web are web-only and stay Chinese |
+| `libraries.gloss_language` (stamp for annotations embedded in `texts.content`) | An annotation's explanation language is **self-describing**: its text is in that language. The reader only needs it for typography, and the renderer can detect it per annotation from script (kana → JP face; Han → Chinese face; otherwise Latin), as the address bar already does with kana. Shared libraries show their author's annotations, and tap-to-define still answers in the reader's own language |
+| `lexicon.gloss_language` | Same reason. A saved word's serialized marker carries its own text. Review prompts take the stored definition as given and write *new* output in the current explanation language |
+| `ebook_preannotations.gloss_language` | Rows are per user. If a reader switches explanation language mid-book, already-annotated passages keep their language and new passages use the new one. That matches the existing rule for vocabulary levels: "Already annotated passages keep their annotations". It needs no key change |
+| `flashbacks.gloss_language` | The day's review is generated once. A switch takes effect from the next review day, which is the same rule |
+| Caches | Redis only: add `gloss` to the mobile definition cache hash (`mobile-definition-v4`), the completion receipt and the review progress key |
+
+The only hosted change is the deployment itself. The release check confirms that the deployed API recognizes `Leximory-Gloss-Language` before the iOS build ships. That check is a read-only call against the target, outside Turbo caching.
+
+### 3.5 Prompt architecture
 
 ```
 prompt = compose(
-    taskRules[task][instructionLang],     // what to do: selection, field order, quoting; existing text for zh
-    readerProfile[content][gloss],        // who reads, and what is transparent to them
-    fieldSpec[gloss],                     // POS style, label words, punctuation, etymology and cognate phrasing
-    examples[content][gloss],             // few-shot, written natively in the explanation language
-    readerLevel(content, gloss, level),   // exam anchors meaningful to that reader
+    taskRules[task][instructionLanguage],   // today's zh text for zh-Hans, unchanged
+    readerProfile[content][gloss],          // who reads; what is transparent to them
+    fieldSpec[gloss],                       // part-of-speech style, labels, punctuation, etymology and cognate phrasing
+    examples[content][gloss],               // few-shot examples written natively
+    readerLevel(content, gloss, level),     // anchors that mean something to this reader
 )
 ```
 
-#### Profiles
+- **zh-Hans is frozen.** Snapshot tests assert that every composed zh-Hans prompt is byte-identical to today's, across every task, language and option. The evaluated wins recorded in `lib/prompt/index.ts`, such as 4.6 against 4.1 for the English word guide, remain valid.
+- **zh-Hant** starts from the zh-Hans prompts. They go through OpenCC `s2twp` and are then edited by hand, and all few-shot definitions are rewritten in Traditional Chinese. The models answer in the script their examples use, so the examples matter more than the instructions.
+- **ja and en** use English instructions with native examples and field labels. Run one A/B test for ja, comparing English and Japanese instructions, and keep the winner.
+- **`EN_ANNOTATION_PROMPT`** in `@repo/service` takes an optional `gloss` that defaults to `zh-Hans`, so the quiz and PouncePen apps are untouched.
+- **Content-side prompts stay as they are**, with a code comment saying they must not be localized: emoji, title, folder, outline, language detection and import gate.
 
-Each explanation language has a `GlossProfile`, kept in `apps/leximory/lib/prompt/gloss/<gloss>.ts` because it is Leximory-only, with:
+#### Support matrix and selection rules
 
-- `outputLanguageName`
-- `instructionLanguage`: `zh-Hans`, `zh-Hant` or `en`
-- `fieldSpec`
-- `examples[content]`
-- `selection[content]`: include and skip rules for that reader's first language
-- `levelAnchors[content]`
-- `review`: copy and persona voice
-- `validator`
+Selection changes with the reader's first language, not just the output language.
 
-`EN_ANNOTATION_PROMPT` in `@repo/service` takes an optional `gloss` that defaults to `zh-Hans`, so the quiz and PouncePen apps are untouched.
-
-#### The zh-Hans prompts are frozen
-
-Snapshot tests assert that every composed prompt for `gloss = zh-Hans` is **byte-identical** to today's output, for every task × language × option combination. The existing evaluation results, such as the English word guide that scored 4.6 against 4.1 in `lib/prompt/index.ts`, stay valid, and no current user can regress.
-
-#### Instruction language per explanation language
-
-- **zh-Hant:** start from the zh-Hans prompts converted with an OpenCC `s2twp` pass, then hand-edit for Taiwan phrasing (例如 程式 for 程序, 品質 for 质量). The few-shot definitions are rewritten in Traditional Chinese. This keeps the evaluated instruction structure while removing the Simplified anchoring that makes models answer in Simplified.
-- **en and ja:** instructions are in English, which is the most reliable instruction language for both models. All examples and field labels are written natively in the explanation language. Run one A/B in the evaluation harness for ja, comparing English and Japanese instructions, and keep the winner.
-
-#### Where the reader's first language changes *selection*, not just wording
-
-| Content | zh-Hans / zh-Hant (current) | ja | en |
+| Content | zh-Hans (current) / zh-Hant | ja | en |
 | --- | --- | --- | --- |
-| English | Skip CET-4 high-frequency words; Chinese gloss; 英/美 accent | Level anchored to 英検 / TOEIC; do **not** skip katakana-loan cognates automatically (e.g. strategy / ストラテジー); 英和 style POS (名・動・形) | **Monolingual**: definitions in a controlled defining vocabulary of about 3,000 words, like a learner's dictionary; etymology and cognates in English; no translation |
-| French | Skip English look-alikes (Chinese learners know English) | Skip only obvious English look-alikes; Japanese explanations | Skip English cognates aggressively; flag false friends (éventuellement, actuellement) |
-| Japanese | **Skip kanji words a Chinese reader decodes on sight**; annotate same-form, different-meaning words | n/a (native) | **Never** skip kanji words; always give readings (ruby) and on/kun cues; JLPT anchors |
-| Classical Chinese | Current rules; zh-Hant writes 古今異義 etc. in Traditional | Later: 漢文 訓読 explanations | Not offered |
+| English | Current rules (CET-4 default) | 英検 or TOEIC anchor; do not auto-skip katakana-loan cognates; 英和 part-of-speech labels | Monolingual: controlled defining vocabulary; etymology and cognates in English |
+| French | Skip English look-alikes | Skip only transparent English look-alikes | Skip cognates aggressively and flag false friends (éventuellement, actuellement) |
+| Japanese | Skip kanji words a Chinese reader decodes on sight | — | Never skip kanji words; always give readings |
+| 文言文 | Current rules | Later (漢文訓読) | — |
 | Other (nl) | Current | Japanese explanations | English explanations |
-
-#### Inventory of prompts that write output for the user
-
-Each must take `gloss`:
-
-1. Article annotation: `annotationPrompt` (`server/ai/annotation-prompt.ts`), `instruction[lang]` (`lib/prompt/*.prompt.ts`) and `EN_ANNOTATION_PROMPT` (`@repo/service/prompts`). Callers are the Inngest annotate job, the article-annotation workflow and `service/text.ts`.
-2. Compact pre-annotation (ebooks, webpages): `compactSelection` ("为中文学习者…", `COMPACT_SELECTION` reader lines), `passageAnnotationGuide`, `PASSAGE_REFERENCE_WORDS`, and `server/articles/webpage-annotation.ts` ("你在为中文学习者注解…").
-3. Tap-to-define: `mobileWordGuide` (`WORD_GUIDE_MOBILE_EN`, `fr-word`, `ja-word`, `zh-word` and `nl-word` prompts), `englishAccentPrompt`, `wordAnnotationInstructions` and `wordAnnotationPrompt`. `CHUNK_EXAMPLES` and `WORD_FIELDS` carry Chinese field names.
-4. Shortcuts: 保存词汇 (`/shortcuts/words`) and 猫忆查 (`server/mobile/screen-annotation-generation.ts`). Transcription is language-neutral; only the definition step takes `gloss`.
-5. 参考 elaboration (`server/mobile/elaboration.ts`: "使用中文解释").
-6. Reader level (`server/ai/reader-level.ts`: Chinese level names and phrasing; `vocabulary-bank.json` labels).
-7. Review:
-   - The daily writing prompt (`app/api/review/workflow/route.ts`: "不要添加…中文", the 小黑猫 persona).
-   - The translation exercises. The source sentence is currently Chinese; it becomes the explanation language. `lib/review-language.ts`: `sourceLanguageName: '中文'`.
-   - Translation marking (`evaluate-review-translation.ts`: "meaning of the Chinese prompt").
-   - Conversation feedback (`evaluate-review-conversation.ts`: "附上简短中文说明", "用中文简短指出").
-8. Map labels (`server/ai/location.ts`). The label and explanation are written "用${language}", so make that the explanation language.
-9. Metadata whose output must **stay in the content language or be neutral**: emoji choice (`text-metadata.ts`, `emoji.ts`), ebook title suggestion, folder prediction (`predict-library.ts`), PDF outline titles (`pdf-outline-*`), language detection (`browser-language.ts`) and import gating (`import-gate.ts`, codes only). These need no `gloss`. Document that in the code so nobody "localizes" them by mistake. Their Chinese *instructions* can stay.
 
 #### Output guard
 
-Each profile ships a cheap validator:
+Each profile has a validator that runs before streaming completes, which makes it cheap:
 
-- **ja:** the definition field must contain kana.
+- **ja:** the definition field contains kana.
 - **zh-Hant:** no Simplified-only characters, checked against an s2t difference table.
-- **en:** no Han characters in the definition field unless quoted from the source.
+- **en:** no Han in the definition field unless quoted from the source.
 - **All:** the field count matches the contract.
 
-A failed check triggers **one silent regeneration** with the same request ID, and then the result is accepted. Per `AGENTS.md`, automatic recovery never notifies the user. Log the failure rate per profile, which also serves as the regression signal.
+On failure the request regenerates once, silently, with the same request ID, as `AGENTS.md` requires for automatic recovery. The failure rate is logged per profile.
 
-### 3.4 Data and caching
+#### Evaluation gate
 
-#### Caches (no schema change)
+There are 12 explanation × content pairs, each with 150 word cases and 20 passages. A multilingual judge rubric scores:
 
-- Bump the cache version (`mobile-definition-v4`) and add `gloss` to the definition cache hash and the completion receipt, so explanations in different languages never mix.
-- Review progress keys (`review:${userId}:${date}:${lang}`) gain `gloss`.
+- accuracy;
+- explanation-language correctness;
+- register;
+- hallucinated etymology;
+- selection fit for the reader.
 
-#### Schema proposal (requires explicit authorization; not to be run by an agent)
+**A pair ships only when it scores at least as well as zh-Hans on the same content.**
 
-This is needed before the Japanese and English launch. zh-Hant can launch without it, because Traditional readers read Simplified annotations in shared libraries fluently.
+#### Persona
 
-```sql
-begin;
-alter table public.users add column gloss_language text check (gloss_language in ('zh-Hans','zh-Hant','ja','en'));
-alter table public.libraries add column gloss_language text not null default 'zh-Hans'
-    check (gloss_language in ('zh-Hans','zh-Hant','ja','en'));
-alter table public.lexicon add column gloss_language text check (gloss_language in ('zh-Hans','zh-Hant','ja','en'));
-alter table public.ebook_preannotations add column gloss_language text not null default 'zh-Hans'
-    check (gloss_language in ('zh-Hans','zh-Hant','ja','en'));
-alter table public.flashbacks add column gloss_language text not null default 'zh-Hans'
-    check (gloss_language in ('zh-Hans','zh-Hant','ja','en'));
-commit;
-```
+The review cat speaks the *target* language in conversation, as today. Its feedback notes use the explanation language. The persona brief (娴静、探问、好奇) is translated into the profile, not left for the model to infer.
 
-Each column has one job:
+### 3.6 Typography
 
-- `users.gloss_language` lets server-initiated work, such as daily review generation and the web, use the reader's choice. NULL means "follow the device".
-- `libraries.gloss_language` stamps the language of annotations embedded in `texts.content`. Texts inherit it, so no per-text column is needed, because the owner annotates a library in one language.
-- `ebook_preannotations` and `flashbacks` are per-user generated artefacts. The column makes a language switch regenerate them instead of mixing languages. Update the relevant unique keys to include it; spell that out in the migration PR after reading the current constraints.
-- `lexicon.gloss_language` lets review and the 词汇足迹 views show saved words with the right typography, and lets future export features label them. NULL means legacy zh-Hans.
+- **New environment value.** `\.leximoryInterfaceLanguage` drives `.interfaceFont` and `.displayFont` when no content language is given.
+- **ja interface:** use Leximory Hei JP if D5(b) is chosen.
+- **zh-Hant display:** always 寒蝉端黑宋, as Japanese uses its JP serif.
+- **Annotation cascade** follows the script of the explanation text, per annotation:
+  - Libre Baskerville + 寒蝉端黑宋 for Chinese.
+  - Libre Baskerville + Leximory Song JP when the text contains kana.
+  - Libre Baskerville alone for Latin.
 
-#### Shared libraries in another explanation language
+  This also makes shared libraries in another explanation language render correctly with no stored stamp.
+- **Coverage check.** `scripts/check-font-coverage.py` checks every bundled face against each catalog's actual characters and against Taiwan's 4,808 常用國字. It runs in the iOS tests.
+- **DESIGN.md gets a per-locale Voice section:**
+  - zh-Hant uses 「」『』 and full-width punctuation.
+  - ja uses 。、「」 and です/ます.
+  - en uses sentence case and curly quotes, with no trailing periods on labels.
 
-A reader whose explanation language differs from the library's sees the annotations as written. The text's header gives a deliberate, user-facing note, for example "Annotations in Simplified Chinese", using the existing header metadata line, not a banner. Tap-to-define still answers in the reader's language.
+### 3.7 Time
 
-The marketplace filters by explanation language by default. Re-annotating someone else's library into another language is out of scope for v1, because it would need per-user overlays on `texts.content`.
+- **iOS sends `TimeZone.current.identifier`.**
+- **The review timeline and widget counts bucket days in the reader's time zone**, instead of server UTC and `Asia/Shanghai` respectively.
+- **Old builds:** a missing header keeps today's behaviour, so old builds are unaffected.
+- **Effect on Simplified Chinese users.** On new builds they get midnight day boundaries instead of 08:00. That is a fix, but it is a visible change. Ship it with the zh-Hant release, and note it in the release notes.
 
-#### Release checks
+### 3.8 Assets and Shortcuts
 
-Follow the hosted-resource rule in `AGENTS.md`. Add `pnpm --dir apps/leximory run check:i18n-schema`, which reads the five columns without writing. Run it in Vercel builds **outside Turbo caching**, as `check:vocabulary-levels` is, and fail the build when the API that sends `gloss_language` is deployed without the columns. Verify real writes only against an authorized staging project.
+- **Screenshots.** Localize the six `ScreenAnnotation*` imagesets with per-locale screenshots taken on devices set to each language.
+- **Shortcut links.** Publish one iCloud shortcut per locale, named in that language. `LEXIMORY_SCREEN_ANNOTATION_SHORTCUT_URL` becomes `…_ZH_HANS`, `…_ZH_HANT`, `…_JA` and `…_EN`.
+- **App Intents** get localized phrases. Shortcuts results use the localized heading for 语源.
+- **The Shortcuts explanation text** is laid out in the explanation language instead of fixed `zh-Hans` (`SaveWordIntent.swift:104`).
 
-### 3.5 Vocabulary check (注解词汇难度)
+### 3.9 Regional defaults
 
-- **Glosses.** Add glosses for each explanation language, `{"word", "gloss": {"zh-Hans", "zh-Hant", "ja", "en"}}`, for 252 headwords. `make-vocabulary-bank.py` regenerates both mirrors. Two rules change by language:
-  - The "no two options share a character of meaning" rule becomes "no two options share a content word" for en.
-  - The Japanese headword list currently omits kanji words a Chinese reader decodes on sight. For ja-content checks taken by en-explanation readers, add back a kanji-word subset. Ranks are still wordfreq ranks, so calibration of the ranks carries over.
-- **Level labels and anchors per explanation language:**
+- **Search engine.** Default to Google in JP, TW, HK and English storefronts, matching Safari's regional defaults. Keep Bing for mainland China. Hide 百度 outside zh-Hans; it remains available in 设定.
+- **English accent.** Default to BrE for en-GB, en-AU and en-NZ regions and to AmE elsewhere. This is overridable as today.
+- **Welcome words** (`@repo/languages`) get per-explanation-language variants.
 
-  | Content | Explanation language | Anchors |
-  | --- | --- | --- |
-  | English | zh-Hans | 初中, 高考, 四级, 六级, 雅思托福, GRE (unchanged) |
-  | English | zh-Hant | 會考, 學測, 全民英檢中高級, 雅思托福, GRE |
-  | English | ja | 英検3級–1級, TOEIC bands |
-  | English | en | CEFR |
-  | French | all | CEFR |
-  | Japanese | all | JLPT |
-
-  Recalibrate the label cut-offs from the same sampled exam word lists. Prompts keep using the level's centre rank, so annotation density is unaffected by labels.
-
-### 3.6 Onboarding and sample content
-
-The example shared library (`EXAMPLE_SHARED_LIB`, 📚 外刊泛读入门), the welcome words (`@repo/languages`) and the fixtures are Chinese-facing. Each locale needs:
-
-- one public starter library per content language, annotated in its explanation language with the production pipeline;
-- localized welcome-word markers;
-- a localized membership hero.
-
-## 4. Delivery plan
-
-| Phase | Work | Effort (eng-weeks) | Depends on |
-| --- | --- | --- | --- |
-| 0. Decisions | Glossary; Japanese interface face; Hong Kong variant; schema approval; explanation-support matrix | 0.5 | — |
-| 1. iOS string migration | Development region en; extraction script; byte-identical zh-Hans test; catalogs for all bundles; App Intents; formatters; forced-locale removal; CJK-literal lint; error-code mapping | 3 | 0 |
-| 2. Server locale contract | `@repo/schema` i18n export; header plumbing in `MobileClient` and `http.ts`; job payloads; cache keys; localized error table; import-gate codes; widget time zone | 1 | 0 |
-| 3a. Prompt refactor | `GlossProfile` composition; byte-identical zh-Hans snapshot tests; validators and silent retry | 1.5 | 2 |
-| 3b. zh-Hant profile | Converted and hand-edited prompts and examples; evaluation | 0.5 | 3a |
-| 3c. ja and en profiles | Selection rules, field specs and examples for every supported content pair; review prompts; elaboration; location labels | 2.5 | 3a |
-| 3d. Evaluation harness | Multilingual judge rubric (accuracy, explanation language, register, hallucinated etymology, selection fit); 12 pairs × 3 rounds | 1.5 | 3b, 3c |
-| 4. Data | Schema check script; library stamping; marketplace filter; shared-library note | 1 | authorization |
-| 5. Typography | Coverage audit; Leximory Hei JP bundle if chosen; interface-language environment; display rules for zh-Hant | 1 | 0 |
-| 6. Content | Vocabulary-bank glosses and labels; starter libraries; ScreenAnnotation screenshots; per-locale iCloud shortcuts; App Store metadata and screenshots; StoreKit localizations | 1.5 | 1, 3 |
-| 7. Translation and LQA | AI draft of about 760 strings per locale with glossary; native review (2–3 days per locale); in-context review on TestFlight (2 days per locale) | 1, plus about 6 reviewer-days per locale | 1 |
-| 8. Verification and release | Pseudolocale and screenshot matrix; DESIGN verification list per locale; staging end-to-end with real writes; phased release | 1.5 | all |
-| **Total** | | **≈ 16 eng-weeks** | |
-
-**Calendar.** With phases 1, 2 and 5 in parallel, and 6 and 7 overlapping 3, the timeline is:
-
-- Week 1: Phase 0.
-- Weeks 1–4: iOS strings and server contract.
-- Weeks 4–6: zh-Hant profile and evaluation. **zh-Hant TestFlight in week 6.** zh-Hant needs no schema change.
-- Weeks 5–10: ja and en profiles, evaluation, schema (once authorized), content and typography.
-- Weeks 10–12: LQA and verification. **ja and en release in week 12.**
-
-Each phase ships behind a server allowlist on `GLOSS_SUPPORT`, so an incomplete profile is unreachable.
-
-## 5. Cost estimates
-
-Prices are DeepSeek V4.1 Flash on Vercel AI Gateway at $0.10 per M input tokens and $0.40 per M output tokens (Vercel model page, December 2026). Gemini prices were not confirmed and are shown as a range. The token counts below are estimates and should be checked against gateway usage logs after the first evaluation round.
-
-### 5.1 One-time
-
-| Item | Basis | Tokens | Inference cost |
-| --- | --- | --- | --- |
-| Interface string translation | ~8k Chinese characters (≈10k tokens) × 3 locales × (draft + review pass) with glossary and per-string context | ~0.5 M | < $5 with any frontier model |
-| Prompt authoring | ~22.5k characters of prompt corpus (≈25k tokens) reworked into 3 profiles over several iterations | ~2 M | < $20 |
-| Evaluation runs | 12 explanation × content pairs × (150 word cases × ~4.2k tokens + 20 passages × ~18k tokens) ≈ 1 M per pair per round, × 3 rounds | ~36 M (≈14 M generation, ≈22 M judging) | Generation ≈ $3; judging $40–150 depending on judge model |
-| Starter libraries and vocabulary glosses | ~30 articles × 3 locales × ~12k tokens; 252 × 3 glosses with review | ~1.2 M | < $2 |
-| AI-assisted engineering (Claude Code sessions) | ~40 sessions over 16 weeks, about 1.5–2.5 M input tokens each (mostly cache reads of large Swift and TS files) and 60–100k output | ~60–100 M input (≥ 85% cached), ~3–4 M output | Billed under the existing plan; not inference spend |
-
-**Total model inference:** about 40 M tokens, roughly **$50–200**. This excludes development-assistant usage. Human costs dominate: about 6 native-reviewer days per locale, and App Store screenshots.
-
-### 5.2 Ongoing, per request
-
-The baseline is a tap-to-define call of about 1,180 tokens (≈880 input + 300 output, from the screen-annotation verification note in `apps/leximory-ios/README.md`). That costs ≈ $0.088 + $0.120 ≈ **$0.21 per 1,000 definitions**.
-
-| Explanation language | Input Δ | Output Δ | Cost per 1,000 definitions | Note |
-| --- | --- | --- | --- | --- |
-| zh-Hans | 0 | 0 | $0.21 | Frozen |
-| zh-Hant | ~0 | +0–5% | $0.21 | Traditional characters tokenize slightly worse |
-| ja | +5% (English instructions are more compact; Japanese examples) | +10–20% (kana-heavy) | ≈ $0.22–0.23 | |
-| en (bilingual or monolingual) | ~0 | +15–30% (English definitions are longer than Chinese ones) | ≈ $0.23–0.25 | |
-| Output-guard retries | — | +1–3% expected | negligible | Measured per profile |
-
-- **Article and ebook pre-annotation** (Gemini Flash, up to 12k output tokens) scale with the same output ratios, about +10–25% for en and ja. At an assumed $0.50 / $3 per M tokens, a 4k-input, 8k-output article goes from about $0.026 to $0.029–0.032.
-- **Quota points** (`ACTION_QUOTA_COST`) remain language-neutral. The differences are within the noise the 0.25-point definition cost already absorbs.
-- **Definition cache:** adding `gloss` to the key splits the Redis cache (24-hour TTL) by explanation language. Hit rate falls only where readers in different languages define the same context within a day, which is mostly marketplace libraries. The expected effect is a few percentage points of hit rate, not a cost driver.
-
-## 6. Verification
+### 3.10 Verification
 
 - **Unit and snapshot tests:**
-  - Byte-identical zh-Hans prompts.
-  - Byte-identical zh-Hans catalog values compared with the pre-migration literals.
-  - `GLOSS_SUPPORT` resolution.
+  - zh-Hans prompts byte-identical.
+  - zh-Hans catalog values byte-identical.
+  - Error-code coverage.
+  - Support-matrix fallback.
   - Validators.
-  - Cache key separation.
-  - Error-code mapping covers every `MobileErrorCode`.
-- **UI checks.** Run the existing DESIGN verification list (phone and iPad, portrait and landscape, dark mode, long titles, Dynamic Type) per locale and in the double-length pseudolanguage. Also check:
-  - Widgets in each locale.
-  - Shortcuts phrases in each locale.
-  - Mac Catalyst keyboard and menus.
-  - Selection menu learning actions (猫忆查 and 荧光笔 labels).
-- **Evaluation gate.** Each new pair must score at least as well as zh-Hans on the same judge rubric for accuracy and hallucination flags, with an explanation-language error rate below 1% after the guard. Record the scores in this doc's successor.
-- **Configuration and end-to-end.** Report these separately, per `AGENTS.md`:
-  - `check:i18n-schema` passes read-only against production.
-  - Against authorized staging only, a ja account imports an article, defines a word, saves it and completes a review, and every artefact carries `gloss_language = 'ja'`.
-- **Before handing off,** remove fixture launch arguments and leave the real app in normal account mode.
+  - Cache-key separation.
+  - Time-zone bucketing at day boundaries in Tokyo, London and Shanghai.
+- **UI checks.** Run the existing DESIGN verification list (phone and iPad, portrait and landscape, dark mode, long titles, Dynamic Type) per locale. Add:
+  - Xcode's double-length pseudolanguage, for truncation in capsules, Home tiles, the bottom bar and review cards.
+  - The right-to-left pseudolanguage, for hard-coded leading and trailing assumptions.
+  - A screenshot export with the locale as a dimension.
+- **End-to-end, reported separately from fixture tests.** Against authorized staging only, a ja account and an en account each:
+  - import an article;
+  - define, elaborate and save a word;
+  - take the vocabulary check;
+  - complete a review.
 
-## 7. Open decisions for the owner
+  Every output must be in the right language. Before handoff, remove fixture arguments and leave the real app in normal account mode.
 
-1. **Japanese interface face:** accept Chinese glyph forms in Leximory Hei, or bundle an OFL Japanese rounded gothic as Leximory Hei JP (recommended).
-2. **Brand terms:** decide which to translate and which to keep (猫忆查, 荧光笔, 词汇足迹, 小黑猫). A suggestion is to keep the cat names as characters and translate the features. Will the translated names need trademark checks?
-3. **Hong Kong:** share zh-Hant with Taiwan phrasing at launch (recommended), or ship zh-HK later.
-4. **Schema:** authorize the five-column migration above for the ja and en launch, or launch them with shared libraries filtered strictly by explanation language and no stamp.
-5. **Web parity:** the web app stays Chinese. The new `@repo/schema` contract and the localized server error table make a later web i18n incremental, but it is not part of this plan.
+---
+
+## 4. Market choice (unchanged)
+
+| Market | Why | Score |
+| --- | --- | --- |
+| Taiwan, Hong Kong, Macau (zh-Hant) | Strong English demand (Bilingual 2030, 學測, 全民英檢) and Japanese demand; about half of mobile is iOS; the Chinese prompts and 文言文 are already in place, so it is the cheapest and fastest | 18 |
+| Japan (ja) | ¥793 bn language business (Yano, FY2025); 多読 culture; iOS about 60% of mobile; the largest revenue upside | 18 |
+| English (global) | The fallback for every unsupported locale; French and Japanese are #3 and #4 on Duolingo (2025); monolingual mode serves intermediate learners everywhere | 15–16 |
+| Korea (next wave) | Strong demand and $26.8 bn of App Store billings (Apple), but no Hangul faces in any family and about 25–30% iOS share | 14 |
+
+## 5. Schedule
+
+| Phase | Work | Effort (eng-weeks) |
+| --- | --- | --- |
+| 0 | Decisions D1–D25; glossary; style sheets | 0.5 (plus your time) |
+| 1 | iOS string migration, catalogs, formatting, error mapping, lint | 3 |
+| 2 | Server contract, header plumbing, job payloads, caches, ISO dates, time zones | 1.5 |
+| 3a | Prompt composition with frozen zh-Hans and validators | 1.5 |
+| 3b | zh-Hant profile and evaluation | 0.5 |
+| 3c | ja and en profiles: annotation, define, elaborate, level, review, monolingual exercise, location policy | 2.5 |
+| 3d | Evaluation harness and three rounds | 1.5 |
+| 4 | Typography: JP face, annotation cascade, coverage tests | 1 |
+| 5 | Content: vocabulary bank, starter libraries, screenshots, shortcuts, StoreKit, App Store metadata | 1.5 |
+| 6 | Translation, transcreation and in-context native review | 1, plus about 6 reviewer-days and about 2 copywriter-days per locale |
+| 7 | Verification and phased release | 1.5 |
+| **Total** | | **≈ 15 eng-weeks; about 12 calendar weeks with overlap** |
+
+- **zh-Hant TestFlight in week 6.** It needs no transcreated hero copy beyond conversion and review, and no new learning design.
+- **ja and en in week 12.** They depend on D5, D7, D12–D16, D19 and D20–D21.
+- Sign in with Apple (D19), if approved, adds about 1 week in parallel.
+
+## 6. Token and cost estimates
+
+Prices are DeepSeek V4.1 Flash on Vercel AI Gateway at $0.10 per M input tokens and $0.40 per M output tokens. Gemini Flash is shown at an assumed $0.50 / $3 per M tokens, because I could not confirm its price.
+
+### One-time
+
+| Item | Tokens | Cost |
+| --- | --- | --- |
+| Interface translation drafts and review passes (761 strings × 3 locales, with context) | ~0.5 M | < $5 |
+| Prompt authoring | ~2 M | < $20 |
+| Evaluation (12 pairs × about 1 M tokens per round × 3 rounds) | ~36 M | ≈ $3 for generation; $40–150 for judging |
+| Starter libraries and vocabulary glosses | ~1.2 M | < $2 |
+| AI-assisted engineering sessions | ~60–100 M input (mostly cached), ~3–4 M output | Under the existing plan |
+
+### Running
+
+The baseline definition is about 1,180 tokens, which is **$0.21 per 1,000**.
+
+| Explanation language | Change | Cost per 1,000 definitions |
+| --- | --- | --- |
+| zh-Hans | None | $0.21 |
+| zh-Hant | Output +0–5% | $0.21 |
+| ja | Output +10–20% | $0.22–0.23 |
+| en | Output +15–30% | $0.23–0.25 |
+
+- **Validator retries** should add 1–3%.
+- **Article pre-annotation** scales by the same ratios. Quotas can stay language-neutral.
 
 ## Sources
 
 - [StatCounter: mobile OS share, Japan](https://gs.statcounter.com/os-market-share/mobile/japan)
-- [Apple Newsroom: South Korean App Store ecosystem, 2025](https://www.apple.com/kr/newsroom/2026/08/new-data-shows-south-korean-developers-are-thriving-on-app-store/) · [Korea Times](https://www.koreatimes.co.kr/business/companies/20260806/korean-app-store-spending-topped-268-bil-in-2025-apple)
-- [Apple Newsroom: App Store ecosystem 2025](https://www.apple.com/hk/en/newsroom/2026/06/app-store-ecosystem-reaches-1-point-4-trillion-usd-as-developers-thrive-globally/)
-- [Yano Research: 語学ビジネス市場 2025](https://www.yano.co.jp/market_reports/C67102900) · [press release](https://www.yano.co.jp/press-release/show/press_id/4199)
-- [Duolingo 2025 language report summaries](https://voxbooster.com/blog/language-learning-statistics-2026) · [duolingoguides.com](https://duolingoguides.com/duolingo-language-report/)
+- [Apple: South Korean App Store ecosystem](https://www.apple.com/kr/newsroom/2026/08/new-data-shows-south-korean-developers-are-thriving-on-app-store/) · [Korea Times](https://www.koreatimes.co.kr/business/companies/20260806/korean-app-store-spending-topped-268-bil-in-2025-apple)
+- [Apple: App Store ecosystem 2025](https://www.apple.com/hk/en/newsroom/2026/06/app-store-ecosystem-reaches-1-point-4-trillion-usd-as-developers-thrive-globally/)
+- [Yano Research 2025](https://www.yano.co.jp/market_reports/C67102900) · [press release](https://www.yano.co.jp/press-release/show/press_id/4199)
+- [Duolingo 2025 report summaries](https://voxbooster.com/blog/language-learning-statistics-2026) · [duolingoguides.com](https://duolingoguides.com/duolingo-language-report/)
 - [Vercel AI Gateway: DeepSeek V4.1 Flash](https://vercel.com/ai-gateway/models/deepseek-v4.1-flash-1214)
 
-Market figures for Taiwan and Hong Kong iOS share and Korean iOS share are approximate industry estimates. Confirm them with StatCounter for a fixed date range before using them in planning.
+Taiwan, Hong Kong and Korea iOS shares are approximate. Confirm them before committing marketing spend.
