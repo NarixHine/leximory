@@ -71,8 +71,9 @@ struct RecentWebpage: Codable, Equatable, Identifiable {
 struct BrowserWebVisit: Codable, Equatable {
     var page: RecentWebpage
     var visitedAt: Date
+    static let lifetime: TimeInterval = 30 * 24 * 60 * 60
     func isRecent(at now: Date) -> Bool {
-        visitedAt > now.addingTimeInterval(-24 * 60 * 60) && visitedAt <= now
+        visitedAt > now.addingTimeInterval(-Self.lifetime) && visitedAt <= now
     }
 }
 
