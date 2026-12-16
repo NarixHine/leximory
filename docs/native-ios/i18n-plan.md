@@ -61,7 +61,7 @@ Checked with fontTools against the bundled files.
 
 - **Coverage is fine.** Leximory Hei, 寒蝉端黑宋 and Leximory Song JP cover all 63 test characters each of Japanese shinjitai and kana.
 - **Glyph shapes are not.** Leximory Hei (a subset of 方润黑体) has a `locl` feature only for `ZHS`, and only for digits and punctuation. It has no Japanese forms. Japanese interface text would render Han characters in **mainland Chinese forms**, visible in characters such as 骨, 直, 角, 化 and 今. Japanese readers notice it immediately. → D5, 3.6
-- **欣意吉祥宋 covers GB 2312 only,** with no kana, so it cannot set Japanese display titles. → 3.6
+- **欣意吉祥宋 cannot set Japanese.** It covers GB 2312 only: no kana, none of the 1,085 JIS level-1 kanji outside GB 2312 (気, 駅, 図, 売, 読…), and the kanji it does have are drawn in mainland forms. A Japanese title in it would be a patchwork of fallbacks. → 3.6
 - **There is no Japanese bold.** Leximory Song JP exists in Regular only; bold Japanese in articles is set in Regular today (`ArticleMarkdownDocument.swift:87`). → 3.6
 - **Annotation text is set in Libre Baskerville + 寒蝉端黑宋.** Japanese explanations need the kana and JP forms of Leximory Song JP. English explanations need Libre Baskerville alone. → 3.6
 - **No Hangul in the bundle.** The upstream fonts have it (3.6), but the bundled subsets strip it.
@@ -129,7 +129,7 @@ Each decision has my recommendation, so you can accept it as is. The **must-deci
 | D2 | **Which learning languages each market gets at launch** | See the matrix in 3.5 | ja: English, French and other; 漢文 later. en: French, Japanese, other, plus English with English explanations | Prompt work |
 | D3 | **English-on-English (monolingual) mode** | Ship it at launch, mark it beta, or omit it | Ship it. It is what makes the English locale useful to intermediate learners worldwide, including Korean, Vietnamese and European readers, before those markets get their own languages. Its quality gate is the same as the others | Prompt work |
 | D4 | **Explanation language as a separate setting** | Follow the interface language only, or add one 设定 row | Add the row, defaulting to the interface language. It serves a Chinese reader with an English-language phone, and a Japanese reader who wants English explanations | iOS work |
-| D5 | **Japanese typefaces** | Interface: M PLUS Rounded 1c (**decided by the owner**). Serif: (a) Shippori Mincho replaces Leximory Song JP in every Japanese serif role, or (b) Shippori Mincho only for Japanese explanations and display, with Leximory Song JP kept for Japanese reading | (a). One family with a real Bold, instead of Shippori Bold next to Song JP Regular, which visibly clash. It changes how existing readers of Japanese books and articles see their text, so it ships only after the checks in 3.6 | Typography work |
+| D5 | **Japanese typefaces** | Interface: M PLUS Rounded 1c. Serif: Noto Serif JP (**both decided by the owner**). Open point: (a) Leximory Song JP stays the Regular and Noto Serif JP supplies only the Bold, or (b) Noto Serif JP Regular and Bold replace Leximory Song JP | (a). Leximory Song JP is built on Source Han Serif JP, which is the same design as Noto Serif JP, so the Bold matches its kana and kanji and existing Japanese reading is unchanged. (b) is the fallback if the Bold looks foreign next to the heavier 端黑 strokes on a device | Typography work |
 | D6 | ~~Hong Kong~~ | — | Withdrawn with Traditional Chinese | — |
 | D7 | **Transcreation of hero copy** | AI translation, or native copywriters | Native copywriters for about 40 hero strings: slogans, onboarding, empty states, membership, review invitations and Home card titles. AI translation with native review for the rest | Translation |
 | D8 | **Names of signature features** | Keep the Chinese name, translate it, or coin a new one per language | One glossary entry per term, each with a decision for en and ja. **Partly decided**; see below and [brand names](i18n-brand-names.md) | Translation |
@@ -309,7 +309,7 @@ The review cat speaks the *target* language in conversation, as today. Its feedb
 
 - **New environment value.** `\.leximoryInterfaceLanguage` drives `.interfaceFont` and `.displayFont` when no content language is given.
 - **ja interface:** Urbanist + M PLUS Rounded 1c, Regular for regular roles and Medium for the roles that use Leximory Hei Medium today.
-- **ja display, prose, annotation and address bar:** EB Garamond or Libre Baskerville + the Japanese serif (D5), as Leximory Song JP is used for Japanese content today. 欣意吉祥宋 is never used for Japanese.
+- **ja display, prose, annotation and address bar:** EB Garamond or Libre Baskerville + Leximory Song JP for Regular and Noto Serif JP Bold for bold (D5). 欣意吉祥宋 is never used for Japanese, including display titles.
 - **Annotation cascade** follows the script of the explanation text, per annotation:
   - Libre Baskerville + 寒蝉端黑宋 for Chinese.
   - Libre Baskerville + the Japanese serif when the text contains kana.
@@ -324,21 +324,21 @@ The review cat speaks the *target* language in conversation, as today. Its feedb
 
 #### Japanese fonts (checked 16 December 2026)
 
-Both are from the owner's choice on Google Fonts, under the SIL Open Font License 1.1 with no Reserved Font Name, so subsetting and renaming are allowed. Measured with fontTools on the files in `google/fonts`.
+Both are the owner's choice, from Google Fonts, under the SIL Open Font License 1.1 with no Reserved Font Name, so subsetting and renaming are allowed. Measured with fontTools on the files in `google/fonts`.
 
 | Font | Role | Weights to bundle | Coverage | Notes |
 | --- | --- | --- | --- | --- |
-| **M PLUS Rounded 1c** v1.060 | Japanese interface, paired with Urbanist | Regular 400 and Medium 500 (Bold 700 exists) | 8,546 glyphs. Kana complete. JIS level 1 kanji 3,039 of 3,059; level 2 1,869 of 3,296 (4,908 of the 6,355 JIS kanji) | Japanese forms; rounded, so it sits close to Leximory Hei's tone. About 3.4 MB per weight, about 6.8 MB for both. Has `vert`, so vertical text works |
-| **Shippori Mincho** v3.110 | Japanese serif: display, prose, annotations, address bar, ruby | Regular and Bold (SemiBold, Medium and ExtraBold exist) | 16,359 glyphs. All 6,355 JIS kanji | Classic high-contrast mincho, which pairs with EB Garamond better than the low-contrast 端黑宋 does. Has `vert`, `vrt2`, `vkna`, vertical metrics, and `jp78`/`jp83`/`nlck` form variants. About 8.6 MB per weight |
+| **M PLUS Rounded 1c** v1.060 | Japanese interface, paired with Urbanist | Regular 400 and Medium 500 (Bold 700 exists) | 8,546 glyphs. Kana complete. 4,908 of the 6,355 JIS level-1 and level-2 kanji | Japanese forms; rounded, so it sits close to Leximory Hei's tone. About 3.4 MB per weight, about 6.8 MB for both. Has `vert` |
+| **Noto Serif JP** v2.003 | Bold for Japanese serif text (prose, annotation headwords and parts of speech, display); Regular too if D5 (b) | Bold 700, as a static instance of the variable file (weights 200–900) | 17,923 glyphs. All kana and all 6,355 JIS kanji | Source Han Serif JP under the Noto name: the design Leximory Song JP is built on. Has `vert`, `vrt2`, `ruby`, `locl`, `jp78`/`jp83`/`jp90` and `nlck`. A static Bold instance is about 8.1 MB before subsetting |
 
-**Bundle size.** M PLUS Rounded 1c adds about 6.8 MB. Under D5 (a), Shippori Regular and Bold (about 17 MB) replace Leximory Song JP (11 MB), a net +6 MB; subsetting to JIS kanji plus kana and punctuation should take both down. Under D5 (b), Shippori adds the full 17 MB.
+**Bundle size.** M PLUS Rounded 1c adds about 6.8 MB and Noto Serif JP Bold about 8.1 MB, both before subsetting to JIS kanji, kana and punctuation, which should roughly halve them. Under D5 (b) the Regular adds another 8.1 MB and Leximory Song JP (11 MB) is removed.
 
-**Checks before Shippori replaces Leximory Song JP (D5 a):**
+**Checks before release:**
 
-1. A Japanese EPUB in vertical writing, with ruby, renders and paginates without clipping or misplaced ruby, using real books, not fixtures.
-2. Japanese annotation headwords and parts of speech in bold.
-3. Address-bar title detection by kana switches to the new face.
-4. `DESIGN.md` and the README name the new face; `bundle-chill-jp.py` and Leximory Song JP are removed in the same change.
+1. On a device, Noto Serif JP Bold next to Leximory Song JP Regular in an article and in annotations reads as one family. If not, take D5 (b).
+2. A Japanese EPUB in vertical writing, with ruby, renders and paginates without clipping or misplaced ruby, using real books, not fixtures.
+3. `ArticleMarkdownDocument.swift:87` uses the Bold for bold Japanese instead of Song JP Regular.
+4. The bundle script subsets Noto Serif JP from a pinned upstream file with a recorded SHA-256, as the existing font scripts do; `DESIGN.md` and the README name the new faces.
 5. The widget bundle needs no Japanese face unless a widget shows Japanese text; if it does, add a small subset.
 
 **Other font notes:**
@@ -409,7 +409,7 @@ Both are from the owner's choice on Google Fonts, under the SIL Open Font Licens
 | 3a | Prompt composition with frozen zh-Hans and validators | 1.5 |
 | 3c | ja and en profiles: annotation, define, elaborate, level, review, monolingual exercise, location policy | 2.5 |
 | 3d | Evaluation harness and three rounds | 1.5 |
-| 4 | Typography: M PLUS Rounded 1c and Shippori Mincho, annotation cascade, fallback, coverage tests, vertical and ruby checks | 1 |
+| 4 | Typography: M PLUS Rounded 1c and Noto Serif JP Bold, annotation cascade, fallback, coverage tests, vertical and ruby checks | 1 |
 | 5 | Content: vocabulary bank, starter libraries, screenshots, shortcuts, StoreKit, App Store metadata | 1.5 |
 | 6 | Translation, transcreation and in-context native review | 1, plus about 6 reviewer-days and about 2 copywriter-days per locale |
 | 7 | Verification and phased release | 1.5 |
