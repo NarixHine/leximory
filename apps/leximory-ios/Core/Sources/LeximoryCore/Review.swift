@@ -35,7 +35,6 @@ public struct ReviewConversation: Codable, Sendable {
 public struct ReviewSnapshot: Codable, Sendable {
     public let exists: Bool
     public let inProgress: Bool
-    public let story: String?
     public let translations: [ReviewTranslation]?
     public let conversation: ReviewConversation?
     /// Generation publishes partial snapshots. An omitted item is not a deletion.
@@ -54,7 +53,6 @@ public struct ReviewSnapshot: Codable, Sendable {
                 status: new.status ?? old.status, feedback: new.feedback ?? old.feedback)
         }
         return ReviewSnapshot(exists: exists, inProgress: inProgress,
-                              story: story ?? previous.story,
                               translations: items, conversation: conversation ?? previous.conversation)
     }
     public var completedTranslations: Int { (translations ?? []).filter { $0.status == .complete }.count }
@@ -63,9 +61,8 @@ public struct ReviewSnapshot: Codable, Sendable {
     public var percentage: Int {
         if conversation?.status == .complete { return 100 }
         let total = translations?.count ?? 0
-        let translationPercent = total == 0 ? 0 : Int(floor(Double(completedTranslations) / Double(total) * 100))
         // Translations measure the review; writing is a bonus shown by `conversationCompleted`.
-        return max(story?.isEmpty == false ? 1 : 0, translationPercent)
+        return total == 0 ? 0 : Int(floor(Double(completedTranslations) / Double(total) * 100))
     }
     public var needsRefresh: Bool { inProgress || (translations ?? []).contains { $0.status == .pending } || conversation?.status == .pending }
 }

@@ -6,8 +6,6 @@ import { normalizeReviewConversation, normalizeReviewConversationPayload } from 
 
 type CachedReviewProgress = {
     stage: string
-    exercisesReady?: true
-    story?: string | null
     translations?: unknown
     conversation?: unknown
 }
@@ -30,12 +28,11 @@ export async function checkReview(req: Request, userId: string, native = false) 
         if (cached) {
             const normalized = normalizeReviewConversationPayload(cached.translations, cached.conversation)
 
-            if (cached.stage === 'complete' || (native && cached.exercisesReady)) {
+            if (cached.stage === 'complete') {
                 return NextResponse.json({
                     exists: true,
                     inProgress: false,
                     stage: cached.stage,
-                    story: cached.story,
                     translations: normalized.translations,
                     conversation: normalized.conversation,
                 })
@@ -45,7 +42,6 @@ export async function checkReview(req: Request, userId: string, native = false) 
                 exists: false,
                 inProgress: true,
                 stage: cached.stage,
-                story: cached.story,
                 translations: normalized.translations,
                 conversation: normalized.conversation,
             })
@@ -59,7 +55,6 @@ export async function checkReview(req: Request, userId: string, native = false) 
                 progressKey,
                 {
                     stage: 'complete',
-                    story: existingFlashback.story,
                     translations: existingFlashback.translations,
                     conversation: existingFlashback.conversation,
                 },
@@ -69,7 +64,6 @@ export async function checkReview(req: Request, userId: string, native = false) 
                 exists: true,
                 inProgress: false,
                 stage: 'complete',
-                story: existingFlashback.story,
                 translations: existingFlashback.translations,
                 conversation: normalizeReviewConversation(existingFlashback.conversation),
             })

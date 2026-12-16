@@ -204,7 +204,6 @@ export function ConversationExercise({
                     previous:
                         | {
                               exists?: boolean
-                              story?: string
                               translations?: ReviewTranslation[]
                               conversation?: ReviewConversation | null
                           }

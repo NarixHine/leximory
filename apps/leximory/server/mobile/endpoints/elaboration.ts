@@ -6,6 +6,7 @@ import { catalogStore } from '../store'
 import { browserStore } from '../browser-store'
 import { definitionServices } from '../definition-services'
 import { createElaborationOperations, elaborationInstructions } from '../elaboration'
+import { mobileNanoAI } from '../ai-config'
 
 const operations = createElaborationOperations({
     definitions: definitionServices,
@@ -13,8 +14,7 @@ const operations = createElaborationOperations({
     catalog: catalogStore,
     async *generate({ context, language, definition, signal }) {
         const result = streamText({
-            model: 'deepseek/deepseek-v4.1-flash-1017',
-            reasoning: 'low',
+            ...mobileNanoAI,
             abortSignal: signal,
             maxOutputTokens: 4096,
             instructions: elaborationInstructions,

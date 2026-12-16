@@ -189,7 +189,6 @@ test(
             assert.equal(review.status, 200, output + '\n' + (await review.clone().text()))
             const snapshot = await review.json()
             assert.equal(snapshot.exists, true)
-            assert.equal(snapshot.storyDocument.blocks[0].displayText, 'A quiet place.')
             const pinsURL = origin + '/api/mobile/v1/browser/home-pins'
             const pinHeaders = { authorization: 'Bearer fixture-token', 'content-type': 'application/json' }
             const pinId = '11111111-1111-4111-8111-111111111112'

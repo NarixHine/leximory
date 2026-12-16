@@ -163,7 +163,6 @@ export function TranslationExercise({
                     previous:
                         | {
                               exists?: boolean
-                              story?: string
                               translations?: ReviewTranslation[]
                           }
                         | undefined,

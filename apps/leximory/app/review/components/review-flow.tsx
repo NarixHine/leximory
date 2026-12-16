@@ -4,7 +4,6 @@ import { useState, useCallback, useMemo, useRef } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useMediaQuery } from 'usehooks-ts'
 import { Lawn, LawnRef, type LawnItem } from './lawn'
-import { StoryDrawer } from './story-drawer'
 import { TranslationExercise } from './translation-popover'
 import { ConversationExercise } from './conversation-popover'
 import { useReviewProgress } from '../hooks/use-review-progress'
@@ -24,7 +23,7 @@ import {
 
 interface ReviewItem {
     id: string
-    type: 'story' | 'translation' | 'conversation'
+    type: 'translation' | 'conversation'
     label: string
     x: number
     y: number
@@ -38,7 +37,7 @@ interface ReviewFlowProps {
     onExit: (progress: ReviewProgressData) => void
 }
 
-type OpenPanel = 'story' | 'translation' | 'conversation' | null
+type OpenPanel = 'translation' | 'conversation' | null
 
 function rotateLandscapePointToPortrait(x: number, y: number) {
     return {
@@ -71,7 +70,7 @@ export function ReviewFlow({ date, lang, onExit }: ReviewFlowProps) {
     const closeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
     const usePortraitLawn = useMediaQuery('(max-width: 767px)')
 
-    const { progress, story, translations, conversation } = useReviewProgress({ date, lang })
+    const { progress, translations, conversation } = useReviewProgress({ date, lang })
 
     const positionsRef = useRef<Map<string, { x: number; y: number }>>(new Map())
 
@@ -80,12 +79,8 @@ export function ReviewFlow({ date, lang, onExit }: ReviewFlowProps) {
 
         const getItemFootprint = (item: Pick<LawnItem, 'type' | 'label'>) => ({
             width:
-                item.type === 'story'
-                    ? 20
-                    : item.type === 'conversation'
-                      ? 26
-                      : Math.min(28, Math.max(12, 8 + item.label.length * 1.15)),
-            height: item.type === 'story' ? 9 : item.type === 'conversation' ? 12 : 7,
+                item.type === 'conversation' ? 26 : Math.min(28, Math.max(12, 8 + item.label.length * 1.15)),
+            height: item.type === 'conversation' ? 12 : 7,
         })
 
         const overlaps = (
@@ -139,18 +134,6 @@ export function ReviewFlow({ date, lang, onExit }: ReviewFlowProps) {
             return pos
         }
 
-        if (story) {
-            const pos = getPosition('story', 'story', '故事')
-            result.push({
-                id: 'story',
-                type: 'story',
-                label: '故事',
-                x: pos.x,
-                y: pos.y,
-                data: story,
-            })
-        }
-
         if (translations) {
             translations.forEach((translation, index) => {
                 const id = `translation-${index}`
@@ -180,15 +163,15 @@ export function ReviewFlow({ date, lang, onExit }: ReviewFlowProps) {
         }
 
         return result
-    }, [date, lang, story, translations, conversation])
+    }, [date, lang, translations, conversation])
 
     const unlockProgress = useMemo(
         () => getConversationUnlockProgress(translations),
         [translations],
     )
     const reviewCompletion = useMemo(
-        () => getReviewCompletion({ story, translations, conversation }),
-        [story, translations, conversation],
+        () => getReviewCompletion({ translations, conversation }),
+        [translations, conversation],
     )
 
     const currentProgress = useMemo<ReviewProgressData>(
@@ -265,7 +248,6 @@ export function ReviewFlow({ date, lang, onExit }: ReviewFlowProps) {
 
     const statusText = {
         init: 'Initializing...',
-        story: 'Writing story...',
         translations: 'Generating exercises...',
         conversation: 'Creating conversation...',
         complete: '',
@@ -353,13 +335,6 @@ export function ReviewFlow({ date, lang, onExit }: ReviewFlowProps) {
                     />
                 </div>
             </div>
-
-            <StoryDrawer
-                isOpen={openPanel === 'story'}
-                onClose={handleClose}
-                content={story}
-                lang={lang}
-            />
 
             <TranslationExercise
                 date={date}

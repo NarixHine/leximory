@@ -1,7 +1,7 @@
 import { writeFile } from 'node:fs/promises'
 import { generateText } from 'ai'
 import { instruction } from '@/lib/prompt'
-import { miniAI } from '@/server/ai/config'
+import { DEEPSEEK_FLASH_MODEL, GEMINI_FLASH_MODEL, miniAI } from '@/server/ai/config'
 
 const passages = [
     {
@@ -19,11 +19,11 @@ To be clear, I am not arguing that we should try to build conscious A.I. On the 
 ]
 
 const variants = [
-    { label: 'Gemini · medium', model: 'google/gemini-3.8-flash', reasoning: null },
-    { label: 'DeepSeek · none', model: 'deepseek/deepseek-v4.1-flash-1017', reasoning: 'none' },
-    { label: 'DeepSeek · low', model: 'deepseek/deepseek-v4.1-flash-1017', reasoning: 'low' },
-    { label: 'DeepSeek · medium', model: 'deepseek/deepseek-v4.1-flash-1017', reasoning: 'medium' },
-    { label: 'DeepSeek · high', model: 'deepseek/deepseek-v4.1-flash-1017', reasoning: 'high' },
+    { label: 'Gemini · medium', model: GEMINI_FLASH_MODEL, reasoning: null },
+    { label: 'DeepSeek · none', model: DEEPSEEK_FLASH_MODEL, reasoning: 'none' },
+    { label: 'DeepSeek · low', model: DEEPSEEK_FLASH_MODEL, reasoning: 'low' },
+    { label: 'DeepSeek · medium', model: DEEPSEEK_FLASH_MODEL, reasoning: 'medium' },
+    { label: 'DeepSeek · high', model: DEEPSEEK_FLASH_MODEL, reasoning: 'high' },
 ] as const
 
 async function main() {

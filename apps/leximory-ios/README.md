@@ -47,7 +47,7 @@ In Leximory, open **设定 → 随时随地猫忆查** to get the shortcut and s
 
 ### Verify the deployment
 
-Deploy the mobile API with `POST /api/mobile/v1/shortcuts/screen-annotation` before distributing the iOS update. Set `AI_GATEWAY_API_KEY` in the Leximory Vercel project's target environment. If the project uses a model allowlist, allow `google/gemini-3.5-flash-lite` to read the screenshot, `typesafe-ai/jev` to identify the language from the extracted text, and `deepseek/deepseek-v4.1-flash-1017` for 猫忆查.
+Deploy the mobile API with `POST /api/mobile/v1/shortcuts/screen-annotation` before distributing the iOS update. Set `AI_GATEWAY_API_KEY` in the Leximory Vercel project's target environment. If the project uses a model allowlist, allow `google/gemini-3.5-flash-lite` to read the screenshot, `typesafe-ai/jev` to identify the language from the extracted text, and `deepseek/deepseek-v4.1-flash-1214` for 猫忆查.
 
 Run `pnpm --dir apps/leximory run check:screen-annotation-ai` with the target key to read the model catalog and verify gateway credentials. Vercel builds run this check outside Turbo caching. To verify live inference and the quota charge together, run the shortcut against an authorized staging account with a synthetic selection. Verify the selection and explanation on a full-size iPad screenshot and a phone screenshot. Confirm a single 0.6-point debit. The sampled screenshot lookups used about 2,770 total model tokens, approximately 2.35 times the 1,180 tokens of the standard 0.25-point definition call.
 

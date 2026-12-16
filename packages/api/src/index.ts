@@ -526,10 +526,8 @@ const reviewConversation = z.object({
 export const reviewSnapshotSchema = z.object({
     exists: z.boolean(),
     inProgress: z.boolean(),
-    story: z.string().nullish(),
     translations: z.array(reviewTranslation).nullish(),
     conversation: reviewConversation.nullish(),
-    storyDocument: renderDocumentSchema.nullish(),
 })
 export const reviewTimelineSchema = z.object({
     reviewedDates: z.array(z.iso.date()).optional(),

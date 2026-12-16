@@ -55,7 +55,7 @@ actor ReviewFixtureTransport: ClientTransport {
                     pendingConversation = false
                 }
             }
-            payload = ["exists": true, "inProgress": false, "stage": "complete", "story": "A quiet story", "translations": translations, "conversation": conversation]
+            payload = ["exists": true, "inProgress": false, "stage": "complete", "translations": translations, "conversation": conversation]
             if ProcessInfo.processInfo.arguments.contains("--review-stream-fixture"),
                request.headerFields[.accept] == "application/x-ndjson", reads == 1 {
                 let frames: [[String: Any]] = [

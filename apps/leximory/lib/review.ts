@@ -186,18 +186,16 @@ export function getConversationUnlockProgress(
 }
 
 export function getReviewCompletion({
-    story,
     translations,
     conversation,
 }: {
-    story?: string | null
     translations?: ReviewTranslation[] | null
     conversation?: ReviewConversation | null
 }) {
     const normalizedTranslations = translations ?? []
     const unlockProgress = getConversationUnlockProgress(normalizedTranslations)
     const conversationCompleted = isConversationCompleted(conversation)
-    const totalUnits = (story ? 1 : 0) + normalizedTranslations.length + (conversation ? 1 : 0)
+    const totalUnits = normalizedTranslations.length + (conversation ? 1 : 0)
     if (totalUnits === 0) {
         return {
             completedUnits: 0,
@@ -213,11 +211,9 @@ export function getReviewCompletion({
     }
 
     const completedTranslations = normalizedTranslations.filter(isTranslationCompleted).length
-    const completedUnits = (story ? 1 : 0) + completedTranslations + (conversationCompleted ? 1 : 0)
+    const completedUnits = completedTranslations + (conversationCompleted ? 1 : 0)
     // Translations measure the review; the writing task is a bonus shown by `conversationCompleted`.
-    const percentage = conversationCompleted
-        ? 100
-        : Math.max(story ? 1 : 0, unlockProgress.translationProgressPercent)
+    const percentage = conversationCompleted ? 100 : unlockProgress.translationProgressPercent
 
     return {
         completedUnits,
@@ -228,8 +224,6 @@ export function getReviewCompletion({
         translationProgressPercent: unlockProgress.translationProgressPercent,
         conversationUnlocked: unlockProgress.isUnlocked,
         conversationCompleted,
-        isComplete: conversation
-            ? completedUnits === totalUnits
-            : completedUnits === (story ? 1 : 0) + normalizedTranslations.length,
+        isComplete: completedUnits === totalUnits,
     }
 }

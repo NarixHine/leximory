@@ -34,7 +34,7 @@ async function main() {
                     bindings.elements.some(
                         (binding) => !binding.isTypeOnly && (binding.propertyName ?? binding.name).text === 'Client',
                     ) &&
-                    !['server/workflows/publish.ts', 'app/api/review/steps/generate-story.ts'].includes(module)
+                    !['server/workflows/publish.ts', 'app/api/review/steps/start-review-workflow.ts'].includes(module)
                 )
                     violations.push(`${module}: publish iOS workflows through server/workflows/publish.ts`)
                 if (

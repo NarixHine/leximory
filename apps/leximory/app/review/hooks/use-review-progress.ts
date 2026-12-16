@@ -5,8 +5,7 @@ import { useQuery, useMutation } from '@tanstack/react-query'
 import type { ReviewConversation, ReviewTranslation } from '@/lib/review'
 
 interface ReviewProgress {
-    stage: 'init' | 'story' | 'translations' | 'conversation' | 'complete'
-    story?: string
+    stage: 'init' | 'translations' | 'conversation' | 'complete'
     translations?: ReviewTranslation[]
     conversation?: ReviewConversation | null
 }
@@ -15,7 +14,6 @@ interface CheckResponse {
     exists: boolean
     inProgress?: boolean
     stage?: ReviewProgress['stage']
-    story?: string
     translations?: ReviewProgress['translations']
     conversation?: ReviewProgress['conversation']
 }
@@ -165,7 +163,6 @@ export function useReviewProgress({ date, lang }: { date: string | null; lang: s
                 if (data.type === 'connected') return
                 setSseProgress(previous => ({
                     stage: data.stage ?? previous?.stage ?? 'init',
-                    story: data.story ?? previous?.story,
                     translations: data.translations ?? previous?.translations,
                     conversation: data.conversation ?? previous?.conversation,
                 }))
@@ -187,7 +184,6 @@ export function useReviewProgress({ date, lang }: { date: string | null; lang: s
         checkQuery.data?.exists || checkQuery.data?.inProgress
             ? {
                   stage: checkQuery.data.stage ?? (checkQuery.data.exists ? 'complete' : 'init'),
-                  story: checkQuery.data.story,
                   translations: checkQuery.data.translations,
                   conversation: checkQuery.data.conversation,
               }
@@ -199,7 +195,6 @@ export function useReviewProgress({ date, lang }: { date: string | null; lang: s
                   queryProgress.stage === 'complete'
                       ? 'complete'
                       : (sseProgress?.stage ?? queryProgress.stage),
-              story: sseProgress?.story ?? queryProgress.story,
               translations: mergeTranslations(
                   sseProgress?.translations,
                   queryProgress.translations,
@@ -219,7 +214,6 @@ export function useReviewProgress({ date, lang }: { date: string | null; lang: s
         progress: liveProgress,
         isLoading: checkQuery.isLoading || startMutation.isPending,
         hasCheckedCache: checkQuery.isSuccess,
-        story: liveProgress.story,
         translations: liveProgress.translations,
         conversation: liveProgress.conversation,
     }

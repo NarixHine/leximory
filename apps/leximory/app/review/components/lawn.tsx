@@ -10,7 +10,7 @@ import {
 } from 'react'
 import { motion, useAnimationControls, AnimatePresence } from 'framer-motion'
 import { CAT_FRAME_ASPECT, CAT_FRAMES, CatSprite } from './cat-sprite'
-import { CatTaskPill, WordPill, StoryPill } from './lawn-items'
+import { CatTaskPill, WordPill } from './lawn-items'
 import { DiscreteProgress } from './discrete-progress'
 import {
     useCatMovement,
@@ -22,7 +22,7 @@ import type { Lang } from '@repo/env/config'
 
 export interface LawnItem {
     id: string
-    type: 'story' | 'translation' | 'conversation'
+    type: 'translation' | 'conversation'
     label: string
     x: number
     y: number
@@ -415,17 +415,7 @@ export const Lawn = forwardRef<LawnRef, LawnProps>(function Lawn(
 
                     <AnimatePresence>
                         {items.map(item =>
-                            item.type === 'story' ? (
-                                <StoryPill
-                                    key={item.id}
-                                    id={item.id}
-                                    x={item.displayX}
-                                    y={item.displayY}
-                                    delay={item.delay}
-                                    onClick={() => onItemClick?.(item)}
-                                    isActive={item.isActive}
-                                />
-                            ) : item.type === 'conversation' ? (
+                            item.type === 'conversation' ? (
                                 <CatTaskPill
                                     key={item.id}
                                     id={item.id}

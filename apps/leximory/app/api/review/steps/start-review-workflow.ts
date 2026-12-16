@@ -2,30 +2,20 @@ import { Client } from '@upstash/workflow'
 import env from '@repo/env'
 import { prefixUrl } from '@repo/env/config'
 
-interface TriggerStoryWorkflowParams {
+interface StartReviewWorkflowParams {
     date: string
     lang: string
     userId: string
-    storyStyle?: string
     progressKey: string
     generationId?: string
-    exercisesFirst?: true
 }
 
 const workflowClient = new Client({ token: env.QSTASH_TOKEN })
 
-export async function generateStory({
-    date,
-    lang,
-    userId,
-    storyStyle,
-    progressKey,
-    generationId,
-    exercisesFirst,
-}: TriggerStoryWorkflowParams) {
+export async function startReviewWorkflow({ date, lang, userId, progressKey, generationId }: StartReviewWorkflowParams) {
     const { workflowRunId } = await workflowClient.trigger({
         url: prefixUrl('/api/review/workflow'),
-        body: { date, lang, userId, storyStyle, progressKey, generationId, exercisesFirst },
+        body: { date, lang, userId, progressKey, generationId },
         retries: 2,
     })
 

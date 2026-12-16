@@ -19,6 +19,7 @@ import {
 import { testMobileHandler } from './helpers/mobile'
 import { streamEbookAnnotations, type EbookAnnotationDebugEvent } from '../server/mobile/ebook-annotation-generation'
 import { annotationPrompt } from '../server/ai/annotation-prompt'
+import { DEEPSEEK_FLASH_MODEL } from '../server/ai/config'
 
 const subject = mobileSubjectSchema.parse({ userId: 'reader' })
 const definition = { lemma: 'bank', definition: 'n. 河岸', etymology: null, cognates: null }
@@ -416,7 +417,7 @@ test(
         })
         const previousProvider = globalThis.AI_SDK_DEFAULT_PROVIDER
         globalThis.AI_SDK_DEFAULT_PROVIDER = new MockProviderV4({
-            languageModels: { 'deepseek/deepseek-v4.1-flash-1017': model },
+            languageModels: { [DEEPSEEK_FLASH_MODEL]: model },
         })
         t.after(() => {
             globalThis.AI_SDK_DEFAULT_PROVIDER = previousProvider

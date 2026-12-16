@@ -58,7 +58,6 @@ export async function submitReviewConversation(request: Request, userId: string)
 
         const progressKey = getReviewProgressKey(userId, date, lang)
         await publishReviewEvaluation(progressKey, {
-            story: flashback.story,
             translations: flashback.translations,
             conversation: nextConversation,
         })
@@ -97,7 +96,6 @@ export async function submitReviewConversation(request: Request, userId: string)
                 })
 
                 await publishReviewEvaluation(progressKey, {
-                    story: latestFlashback.story,
                     translations: latestFlashback.translations,
                     conversation: completedConversation,
                 })
@@ -126,7 +124,6 @@ export async function submitReviewConversation(request: Request, userId: string)
                 })
 
                 await publishReviewEvaluation(progressKey, {
-                    story: latestFlashback.story,
                     translations: latestFlashback.translations,
                     conversation: failedConversation,
                 })

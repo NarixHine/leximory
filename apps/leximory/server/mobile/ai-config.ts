@@ -1,7 +1,8 @@
 import 'server-only'
+import { DEEPSEEK_FLASH_MODEL } from '@/server/ai/config'
 
 export const mobileNanoAI = {
-    model: 'deepseek/deepseek-v4.1-flash-1017',
+    model: DEEPSEEK_FLASH_MODEL,
     reasoning: 'low',
     providerOptions: {},
 } as const

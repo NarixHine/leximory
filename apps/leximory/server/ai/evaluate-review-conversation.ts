@@ -1,7 +1,7 @@
 import { generateObject } from 'ai'
 import { Lang } from '@repo/env/config'
 import { z } from '@repo/schema'
-import { miniAI } from './config'
+import { reviewAI } from './config'
 import { getReviewLanguageCopy } from '@/lib/review-language'
 import { LEXIMORY_WORLD_VIEW, type ReviewConversationFeedback } from '@/lib/review'
 
@@ -35,7 +35,7 @@ export async function evaluateReviewConversation({
     const reviewCopy = getReviewLanguageCopy(lang)
 
     const { object } = await generateObject({
-        ...miniAI,
+        ...reviewAI,
         schema: ReviewConversationEvaluationSchema,
         prompt: `<prompt>
 <world>${LEXIMORY_WORLD_VIEW}</world>

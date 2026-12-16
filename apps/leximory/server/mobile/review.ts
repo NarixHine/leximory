@@ -12,11 +12,9 @@ import {
 import { parseCommentParams } from '@/lib/comment'
 import type { getTimelineData } from '@/server/db/review'
 import { mobileErrorFromStatus } from './errors'
-import { renderDocument } from './render-document'
 import { checkedResponse, jsonBody, query, type MobileContext, type MobileOperation } from './http'
 
 const reviewStreamType = 'application/x-ndjson'
-const checkPayload = reviewSnapshotSchema.omit({ storyDocument: true }).passthrough()
 
 type ReviewBackendOperation = (request: Request, userId: string) => Promise<Response>
 type ReviewDependencies = {
@@ -86,14 +84,11 @@ export function createReviewOperations(dependencies: ReviewDependencies) {
                 const forwarded = new Request(request.url, { method: 'GET', headers: request.headers, signal })
                 const response = await dependencies.check(forwarded, subject.userId)
                 if (!response.ok) throw mobileErrorFromStatus(response.status)
-                return checkedResponse(checkPayload, await response.json())
+                return checkedResponse(reviewSnapshotSchema, await response.json())
             }
             const first = await read(signal)
             if (request.headers.get('accept') !== reviewStreamType) {
-                return checkedResponse(reviewSnapshotSchema, {
-                    ...first,
-                    storyDocument: first.story ? renderDocument(first.story) : null,
-                })
+                return first
             }
 
             const encoder = new TextEncoder()

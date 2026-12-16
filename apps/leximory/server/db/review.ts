@@ -91,14 +91,12 @@ export async function getTimelineData(
     const flashbackByDateAndLang = new Map<
         string,
         {
-            story: string
             translations: ReviewTranslation[]
             conversation: ReviewConversation | null
         }
     >()
     for (const row of flashbackRows) {
         flashbackByDateAndLang.set(`${row.date}:${row.lang}`, {
-            story: row.story,
             translations: row.translations,
             conversation: row.conversation,
         })
@@ -112,7 +110,6 @@ export async function getTimelineData(
         for (const lang of langs) {
             const flashback = flashbackByDateAndLang.get(`${date}:${lang}`)
             const completion = getReviewCompletion({
-                story: flashback?.story,
                 translations: flashback?.translations,
                 conversation: flashback?.conversation,
             })
@@ -259,7 +256,6 @@ function getReviewedDates(rows: FlashbackReviewProgress[]) {
 
 function isLanguageReviewCompleted(row: FlashbackReviewProgress) {
     const completion = getReviewCompletion({
-        story: row.story,
         translations: row.translations,
         conversation: row.conversation,
     })

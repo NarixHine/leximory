@@ -23,7 +23,6 @@ export async function startBackendFixture() {
         `review:${userId}:2026-10-12:en`,
         JSON.stringify({
             stage: 'complete',
-            story: 'A {{quiet||quiet||安静的}} place.',
             translations: [],
             conversation: null,
         }),

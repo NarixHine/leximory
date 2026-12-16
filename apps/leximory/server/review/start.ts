@@ -2,7 +2,7 @@ import 'server-only'
 import { randomUUID } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import { redis } from '@repo/kv/redis'
-import { generateStory } from '@/app/api/review/steps/generate-story'
+import { startReviewWorkflow } from '@/app/api/review/steps/start-review-workflow'
 import { getFlashback } from '@/server/db/flashback'
 import { replaceNativeReviewProgress } from './native-progress'
 
@@ -30,7 +30,6 @@ export async function startReview(req: Request, userId: string, native = false) 
                 progressKey,
                 {
                     stage: 'complete',
-                    story: existingFlashback.story,
                     translations: existingFlashback.translations,
                     conversation: existingFlashback.conversation,
                 },
@@ -41,7 +40,7 @@ export async function startReview(req: Request, userId: string, native = false) 
         }
 
         const generationId = native ? randomUUID() : undefined
-        const initial = { stage: 'story', story: null, translations: null, conversation: null }
+        const initial = { stage: 'translations', translations: null, conversation: null }
         const claimed = generationId
             ? await redis.set(
                   progressKey,
@@ -53,14 +52,7 @@ export async function startReview(req: Request, userId: string, native = false) 
         if (!claimed) return NextResponse.json({ success: true, inProgress: true })
 
         try {
-            await generateStory({
-                date,
-                lang,
-                userId,
-                progressKey,
-                generationId,
-                exercisesFirst: generationId ? true : undefined,
-            })
+            await startReviewWorkflow({ date, lang, userId, progressKey, generationId })
         } catch (error) {
             if (generationId) await replaceNativeReviewProgress(progressKey, generationId, null)
             throw error

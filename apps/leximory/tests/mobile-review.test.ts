@@ -66,32 +66,6 @@ test('review selections reject unsupported languages and malformed dates', async
     }
 })
 
-test('native stories preserve embedded vocabulary in the existing reader contract', async () => {
-    const handler = testMobileHandler(
-        createReviewOperations({
-            ...dependencies,
-            check: async (_, owner) => {
-                assert.equal(owner, subject.userId)
-                return Response.json({
-                    exists: true,
-                    inProgress: false,
-                    stage: 'complete',
-                    story: 'A {{quiet||quiet||安静的}} place.',
-                    translations: [],
-                    conversation: null,
-                })
-            },
-        }),
-        verify,
-    )
-    const response = await handler(request('/check?date=2026-10-12&lang=en'))
-    const data = await response.json()
-    assert.equal(data.storyDocument.blocks[0].displayText, 'A quiet place.')
-    assert.equal(data.storyDocument.blocks[0].spans[0].kind, 'definition')
-    assert.equal(data.storyDocument.blocks[0].spans[0].definition, '安静的')
-    assert.equal(response.headers.get('cache-control'), 'private, no-store')
-})
-
 test('review checks preserve identity, headers and cancellation across Fetch implementations', async () => {
     for (const cancel of [false, true]) {
         const controller = new AbortController()
@@ -117,7 +91,7 @@ test('review checks preserve identity, headers and cancellation across Fetch imp
         )
         const response = await handler(input)
         assert.equal(response.status, cancel ? 503 : 200)
-        if (!cancel) assert.deepEqual(await response.json(), { exists: false, inProgress: false, storyDocument: null })
+        if (!cancel) assert.deepEqual(await response.json(), { exists: false, inProgress: false })
     }
 })
 
@@ -280,7 +254,7 @@ test('review forwarding preserves headers and cancellation after consuming JSON'
 
 test('invalid review provider data is a retryable server failure', async () => {
     const handler = testMobileHandler(
-        createReviewOperations({ ...dependencies, check: async () => Response.json({ story: 123 }) }),
+        createReviewOperations({ ...dependencies, check: async () => Response.json({ exists: 'yes' }) }),
         verify,
     )
     const response = await handler(request('/check?date=2026-10-12&lang=en'))

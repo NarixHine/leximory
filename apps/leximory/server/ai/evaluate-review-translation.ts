@@ -1,6 +1,6 @@
 import { generateObject } from 'ai'
 import { Lang } from '@repo/env/config'
-import { miniAI } from './config'
+import { reviewAI } from './config'
 import { ReviewTranslationFeedbackSchema, type ReviewTranslationFeedback } from '@/lib/review'
 import { getReviewLanguageCopy } from '@/lib/review-language'
 
@@ -20,7 +20,7 @@ export async function evaluateReviewTranslation({
     const reviewCopy = getReviewLanguageCopy(lang)
 
     const { object } = await generateObject({
-        ...miniAI,
+        ...reviewAI,
         prompt: `<prompt>
 <role>You are a strict, objective marker for a ${reviewCopy.targetLanguageName} translation exercise.</role>
 

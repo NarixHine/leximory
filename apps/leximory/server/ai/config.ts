@@ -1,7 +1,10 @@
 import { GoogleLanguageModelOptions } from '@ai-sdk/google'
 
+export const GEMINI_FLASH_MODEL = 'google/gemini-3.8-flash'
+export const DEEPSEEK_FLASH_MODEL = 'deepseek/deepseek-v4.1-flash-1214'
+
 export const nanoAI = {
-    model: 'google/gemini-3.8-flash',
+    model: GEMINI_FLASH_MODEL,
     providerOptions: {
         google: {
             thinkingConfig: {
@@ -30,7 +33,7 @@ export const nanoAI = {
 } as const
 
 export const miniAI = {
-    model: 'google/gemini-3.8-flash',
+    model: GEMINI_FLASH_MODEL,
     providerOptions: {
         google: {
             thinkingConfig: {
@@ -75,6 +78,14 @@ export const locationAI = {
  * Dynamic per-word annotation
  */
 export const wordAI = {
-    model: 'deepseek/deepseek-v4.1-flash-1017',
+    model: DEEPSEEK_FLASH_MODEL,
     reasoning: 'none',
+} as const
+
+/**
+ * Daily review generation and answer evaluation
+ */
+export const reviewAI = {
+    model: DEEPSEEK_FLASH_MODEL,
+    reasoning: 'low',
 } as const

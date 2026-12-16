@@ -114,19 +114,19 @@ struct ReviewTests {
         #expect(merged.translations?.first?.feedback?.badPairs.first?.improved == "found")
     }
 
-    @Test(arguments: [(0, false, 1), (1, false, 20), (2, false, 40), (3, true, 60), (5, true, 100)])
+    @Test(arguments: [(0, false, 0), (1, false, 20), (2, false, 40), (3, true, 60), (5, true, 100)])
     func translationsUnlockWritingAtSixtyPercent(completed: Int, unlocked: Bool, percentage: Int) throws {
         let items = (0..<5).map { index in
             ReviewTranslation(prompt: "Translate", answer: "Answer", keyword: "word", submission: nil, status: index < completed ? .complete : .idle, feedback: nil)
         }
-        let review = ReviewSnapshot(exists: true, inProgress: false, story: "Story", translations: items, conversation: nil)
+        let review = ReviewSnapshot(exists: true, inProgress: false, translations: items, conversation: nil)
         #expect(review.conversationUnlocked == unlocked)
         #expect(review.percentage == percentage)
         #expect(review.requiredTranslations == 3)
     }
     @Test func writingCompletesTheReviewAndEmptyTranslationsStayLocked() {
         let writing = ReviewConversation(prompt: "Write", keywords: [], submission: "Hello", status: .complete, feedback: nil, reply: "Hello")
-        let review = ReviewSnapshot(exists: true, inProgress: false, story: "Story", translations: [], conversation: writing)
+        let review = ReviewSnapshot(exists: true, inProgress: false, translations: [], conversation: writing)
         #expect(review.percentage == 100)
         #expect(!review.conversationUnlocked)
         #expect(!review.needsRefresh)
@@ -197,7 +197,7 @@ struct ReviewTests {
                 if failSubmission { throw URLError(.networkConnectionLost) }
                 return (HTTPResponse(status: .ok), HTTPBody(#"{"success":true}"#))
             }
-            return (HTTPResponse(status: .ok), HTTPBody(#"{"exists":true,"inProgress":false,"stage":"complete","story":"A story","translations":[],"conversation":null}"#))
+            return (HTTPResponse(status: .ok), HTTPBody(#"{"exists":true,"inProgress":false,"stage":"complete","translations":[],"conversation":null}"#))
         }
     }
 }
