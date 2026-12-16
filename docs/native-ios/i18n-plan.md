@@ -6,7 +6,7 @@ Revised 16 December 2026 from the code on `main`. This is a plan only. No code, 
 
 ## Summary
 
-- **Languages:** add **Japanese (ja)** and **English (en)**, released together around week 11 (section 5). Traditional Chinese was dropped by the owner on 16 December 2026. Korean is the next candidate if a third language is wanted (section 4).
+- **Languages:** add **Japanese (ja)** and **English (en)**, released together around week 11 (section 5). The owner dropped Traditional Chinese and decided on two languages for this release (16 December 2026). Korean is a later wave (section 4).
 - **Three axes, kept separate:**
   - **Interface language:** the copy the app shows.
   - **Explanation language:** the reader's own language. It sets the language of definitions and feedback, and also what is worth annotating, because a Chinese reader and an English reader find different words opaque.
@@ -129,7 +129,7 @@ Each decision has my recommendation, so you can accept it as is. The **must-deci
 | D2 | **Which learning languages each market gets at launch** | See the matrix in 3.5 | ja: English, French and other; 漢文 later. en: French, Japanese, other, plus English with English explanations | Prompt work |
 | D3 | **English-on-English (monolingual) mode** | Ship it at launch, mark it beta, or omit it | Ship it. It is what makes the English locale useful to intermediate learners worldwide, including Korean, Vietnamese and European readers, before those markets get their own languages. Its quality gate is the same as the others | Prompt work |
 | D4 | **Explanation language as a separate setting** | Follow the interface language only, or add one 设定 row | Add the row, defaulting to the interface language. It serves a Chinese reader with an English-language phone, and a Japanese reader who wants English explanations | iOS work |
-| D5 | **Japanese typefaces** | Interface: M PLUS Rounded 1c. Serif: Noto Serif JP (**both decided by the owner**). Open point: (a) Leximory Song JP stays the Regular and Noto Serif JP supplies only the Bold, or (b) Noto Serif JP Regular and Bold replace Leximory Song JP | (a). Leximory Song JP is built on Source Han Serif JP, which is the same design as Noto Serif JP, so the Bold matches its kana and kanji and existing Japanese reading is unchanged. (b) is the fallback if the Bold looks foreign next to the heavier 端黑 strokes on a device | Typography work |
+| D5 | **Japanese typefaces** | Interface: M PLUS Rounded 1c. Display: Corporate Mincho ver3, in place of 欣意吉祥宋. Serif: Noto Serif JP (**all decided by the owner**). Open point: (a) Leximory Song JP stays the Regular and Noto Serif JP supplies only the Bold, or (b) Noto Serif JP Regular and Bold replace Leximory Song JP | (a). Leximory Song JP is built on Source Han Serif JP, which is the same design as Noto Serif JP, so the Bold matches its kana and kanji and existing Japanese reading is unchanged. (b) is the fallback if the Bold looks foreign next to the heavier 端黑 strokes on a device | Typography work |
 | D6 | ~~Hong Kong~~ | — | Withdrawn with Traditional Chinese | — |
 | D7 | **Transcreation of hero copy** | AI translation, or native copywriters | Native copywriters for about 40 hero strings: slogans, onboarding, empty states, membership, review invitations and Home card titles. AI translation with native review for the rest | Translation |
 | D8 | **Names of signature features** | Keep the Chinese name, translate it, or coin a new one per language | One glossary entry per term, each with a decision for en and ja. **Partly decided**; see below and [brand names](i18n-brand-names.md) | Translation |
@@ -309,7 +309,8 @@ The review cat speaks the *target* language in conversation, as today. Its feedb
 
 - **New environment value.** `\.leximoryInterfaceLanguage` drives `.interfaceFont` and `.displayFont` when no content language is given.
 - **ja interface:** Urbanist + M PLUS Rounded 1c, Regular for regular roles and Medium for the roles that use Leximory Hei Medium today.
-- **ja display, prose, annotation and address bar:** EB Garamond or Libre Baskerville + Leximory Song JP for Regular and Noto Serif JP Bold for bold (D5). 欣意吉祥宋 is never used for Japanese, including display titles.
+- **ja display:** EB Garamond + **Corporate Mincho**, in the roles where zh-Hans uses EB Garamond + 欣意吉祥宋 (`.displayFont`). Japanese titles of user content (article and book titles) also use it. 欣意吉祥宋 is never used for Japanese.
+- **ja prose, annotation and address bar:** EB Garamond or Libre Baskerville + Leximory Song JP for Regular and Noto Serif JP Bold for bold (D5).
 - **Annotation cascade** follows the script of the explanation text, per annotation:
   - Libre Baskerville + 寒蝉端黑宋 for Chinese.
   - Libre Baskerville + the Japanese serif when the text contains kana.
@@ -324,14 +325,15 @@ The review cat speaks the *target* language in conversation, as today. Its feedb
 
 #### Japanese fonts (checked 16 December 2026)
 
-Both are the owner's choice, from Google Fonts, under the SIL Open Font License 1.1 with no Reserved Font Name, so subsetting and renaming are allowed. Measured with fontTools on the files in `google/fonts`.
+All three are the owner's choice and are under the SIL Open Font License 1.1, so bundling, subsetting and renaming are allowed; each copy must ship with the copyright notice and licence. Measured with fontTools on the files from `google/fonts` and from logotype.jp.
 
 | Font | Role | Weights to bundle | Coverage | Notes |
 | --- | --- | --- | --- | --- |
 | **M PLUS Rounded 1c** v1.060 | Japanese interface, paired with Urbanist | Regular 400 and Medium 500 (Bold 700 exists) | 8,546 glyphs. Kana complete. 4,908 of the 6,355 JIS level-1 and level-2 kanji | Japanese forms; rounded, so it sits close to Leximory Hei's tone. About 3.4 MB per weight, about 6.8 MB for both. Has `vert` |
+| **Corporate Mincho ver3** (コーポレート明朝, Logotype JP, version 12.000, 2022) | Japanese display, replacing 欣意吉祥宋 | Its only weight, Medium 500 (3.6 MB) | 10,358 glyphs. All kana and all 6,355 JIS kanji; Latin and Japanese punctuation | Source Han Serif kanji, condensed slightly and with vertical strokes thickened, plus original kana from the Logotype JP "Corporate Logo" design: classic and a little retro, which suits display use as 欣意吉祥宋 does. Japanese forms. Has `vert`, `vrt2`, `vkna` and `kern`. Its name table carries Adobe's Reserved Font Name **"Source"**, so the subset must not be named with "Source"; **Leximory Display JP** is fine. Download: `logotype.jp/wp-content/uploads/2022/10/Corporate-Mincho-ver3.zip`, SHA-256 `3cf0fbf3fb072e53e51b10a4264adc99c2ad2640a64d1ef3c88a0cb8df7b0b8a` |
 | **Noto Serif JP** v2.003 | Bold for Japanese serif text (prose, annotation headwords and parts of speech, display); Regular too if D5 (b) | Bold 700, as a static instance of the variable file (weights 200–900) | 17,923 glyphs. All kana and all 6,355 JIS kanji | Source Han Serif JP under the Noto name: the design Leximory Song JP is built on. Has `vert`, `vrt2`, `ruby`, `locl`, `jp78`/`jp83`/`jp90` and `nlck`. A static Bold instance is about 8.1 MB before subsetting |
 
-**Bundle size.** M PLUS Rounded 1c adds about 6.8 MB and Noto Serif JP Bold about 8.1 MB, both before subsetting to JIS kanji, kana and punctuation, which should roughly halve them. Under D5 (b) the Regular adds another 8.1 MB and Leximory Song JP (11 MB) is removed.
+**Bundle size.** M PLUS Rounded 1c adds about 6.8 MB, Corporate Mincho about 3.6 MB and Noto Serif JP Bold about 8.1 MB, both before subsetting to JIS kanji, kana and punctuation, which should roughly halve them. Under D5 (b) the Regular adds another 8.1 MB and Leximory Song JP (11 MB) is removed.
 
 **Checks before release:**
 
@@ -339,12 +341,13 @@ Both are the owner's choice, from Google Fonts, under the SIL Open Font License 
 2. A Japanese EPUB in vertical writing, with ruby, renders and paginates without clipping or misplaced ruby, using real books, not fixtures.
 3. `ArticleMarkdownDocument.swift:87` uses the Bold for bold Japanese instead of Song JP Regular.
 4. The bundle script subsets Noto Serif JP from a pinned upstream file with a recorded SHA-256, as the existing font scripts do; `DESIGN.md` and the README name the new faces.
-5. The widget bundle needs no Japanese face unless a widget shows Japanese text; if it does, add a small subset.
+5. Japanese display titles in Corporate Mincho fit the layouts sized for 欣意吉祥宋. Its kanji are condensed and its kana smaller, so long titles may wrap differently.
+6. The widget bundle needs no Japanese face unless a widget shows Japanese text; if it does, add a small subset.
 
 **Other font notes:**
 
 - **Fangrun (Leximory Hei)'s README asks app makers to confirm in writing before embedding it in an app** (「将字体嵌入 App … 建议事先书面确认」). Leximory already embeds it, so send that confirmation request regardless of this plan.
-- **Korean, if chosen later.** Fangrun 2.000 covers all 11,172 Hangul syllables, which `bundle-fangrun.py` currently strips. 寒蝉端黑宋Pro v1.500 has Hangul and Korean forms in Regular only, so a Korean Bold serif would still be missing.
+- **Korean, in a later wave.** Fangrun 2.000 covers all 11,172 Hangul syllables, which `bundle-fangrun.py` currently strips. 寒蝉端黑宋Pro v1.500 has Hangul and Korean forms in Regular only, so a Korean Bold serif would still be missing.
 
 ### 3.7 Time
 
@@ -396,7 +399,7 @@ Both are the owner's choice, from Google Fonts, under the SIL Open Font License 
 | --- | --- | --- |
 | Japan (ja) | ¥793 bn language business (Yano, FY2025); 多読 culture; iOS about 60% of mobile; the largest revenue upside | 18 |
 | English (global) | The fallback for every unsupported locale; French and Japanese are #3 and #4 on Duolingo (2025); monolingual mode serves intermediate learners everywhere | 15–16 |
-| Korea (candidate third language) | Strong demand and $26.8 bn of App Store billings (Apple); about 25–30% iOS share. The upstream fonts have Hangul (3.6); a Korean Bold serif is the only missing face | 14 |
+| Korea (later wave; the owner chose two languages for now) | Strong demand and $26.8 bn of App Store billings (Apple); about 25–30% iOS share. The upstream fonts have Hangul (3.6); a Korean Bold serif is the only missing face | 14 |
 | ~~Taiwan, Hong Kong, Macau (zh-Hant)~~ | Dropped by the owner on 16 December 2026. Readers there can use the English or Simplified Chinese interface | — |
 
 ## 5. Schedule
@@ -409,7 +412,7 @@ Both are the owner's choice, from Google Fonts, under the SIL Open Font License 
 | 3a | Prompt composition with frozen zh-Hans and validators | 1.5 |
 | 3c | ja and en profiles: annotation, define, elaborate, level, review, monolingual exercise, location policy | 2.5 |
 | 3d | Evaluation harness and three rounds | 1.5 |
-| 4 | Typography: M PLUS Rounded 1c and Noto Serif JP Bold, annotation cascade, fallback, coverage tests, vertical and ruby checks | 1 |
+| 4 | Typography: M PLUS Rounded 1c, Corporate Mincho and Noto Serif JP Bold, annotation cascade, fallback, coverage tests, vertical and ruby checks | 1 |
 | 5 | Content: vocabulary bank, starter libraries, screenshots, shortcuts, StoreKit, App Store metadata | 1.5 |
 | 6 | Translation, transcreation and in-context native review | 1, plus about 6 reviewer-days and about 2 copywriter-days per locale |
 | 7 | Verification and phased release | 1.5 |
