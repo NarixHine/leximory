@@ -1,4 +1,5 @@
 import SwiftUI
+import AVFoundation
 import CryptoKit
 import ImageIO
 import UniformTypeIdentifiers
@@ -25,18 +26,21 @@ enum HomeWallpaperChoice: String, Codable, Sendable {
 
 struct HomeWallpaper: Sendable {
     let image: UIImage
+    /// A seamless loop that starts on the still's exact frame and plays over it on Home.
+    private(set) var loop: URL?
     private var catPosition: CGFloat?
 
-    static let defaultLight = bundled(named: "HomeWallpaperLight")
-    static let defaultDark = bundled(named: "HomeWallpaperDark")
+    static let defaultLight = bundled(named: "HomeWallpaperLight", loops: true)
+    static let defaultDark = bundled(named: "HomeWallpaperDark", loops: true)
 
     static func defaultWallpaper(for appearance: HomeWallpaperAppearance) -> Self? {
         appearance == .light ? defaultLight : defaultDark
     }
 
-    private static func bundled(named name: String) -> Self? {
+    private static func bundled(named name: String, loops: Bool = false) -> Self? {
         guard let image = UIImage(named: name) else { return nil }
-        return Self(image: image, catPosition: 0.126)
+        let loop = loops ? Bundle.main.url(forResource: name, withExtension: "mp4") : nil
+        return Self(image: image, loop: loop, catPosition: 0.126)
     }
 
     static func prepare(_ data: Data) throws -> (wallpaper: Self, jpeg: Data) {
@@ -177,15 +181,55 @@ extension EnvironmentValues {
 private struct HomeWallpaperImage: View {
     let wallpaper: HomeWallpaper
     let size: CGSize
+    /// Only Home itself plays the loop; blurred backdrops keep the still, where motion would not show.
+    var animated = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         let frame = wallpaper.imageFrame(in: CGRect(origin: .zero, size: size))
         Image(uiImage: wallpaper.image)
             .resizable()
             .frame(width: frame.width, height: frame.height)
+            .overlay {
+                // The still stays beneath, so nothing changes until the first frame is ready.
+                if animated, !reduceMotion, let loop = wallpaper.loop {
+                    HomeWallpaperLoop(url: loop, playing: scenePhase == .active)
+                }
+            }
             .position(x: frame.midX, y: frame.midY)
             .frame(width: size.width, height: size.height)
             .clipped()
+    }
+}
+
+private struct HomeWallpaperLoop: UIViewRepresentable {
+    let url: URL
+    let playing: Bool
+
+    func makeUIView(context: Context) -> LoopView { LoopView(url: url) }
+    func updateUIView(_ view: LoopView, context: Context) {
+        if playing { view.player.play() } else { view.player.pause() }
+    }
+    static func dismantleUIView(_ view: LoopView, coordinator: ()) { view.player.pause() }
+
+    final class LoopView: UIView {
+        override class var layerClass: AnyClass { AVPlayerLayer.self }
+        let player = AVQueuePlayer()
+        private var looper: AVPlayerLooper?
+
+        init(url: URL) {
+            super.init(frame: .zero)
+            isUserInteractionEnabled = false
+            player.isMuted = true
+            player.preventsDisplaySleepDuringVideoPlayback = false
+            player.audiovisualBackgroundPlaybackPolicy = .pauses
+            looper = AVPlayerLooper(player: player, templateItem: AVPlayerItem(url: url))
+            let playerLayer = layer as! AVPlayerLayer
+            playerLayer.player = player
+            playerLayer.videoGravity = .resize
+        }
+        required init?(coder: NSCoder) { nil }
     }
 }
 
@@ -202,7 +246,7 @@ struct HomeWallpaperSurface<Content: View>: View {
             .background {
                 if let wallpaper {
                     GeometryReader { geometry in
-                        HomeWallpaperImage(wallpaper: wallpaper, size: geometry.size)
+                        HomeWallpaperImage(wallpaper: wallpaper, size: geometry.size, animated: true)
                     }
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(coordinates)) } action: { bounds = $0 }
                     .ignoresSafeArea()
