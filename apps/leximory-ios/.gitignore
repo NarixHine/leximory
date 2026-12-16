@@ -5,5 +5,6 @@ DerivedData/
 *.xcresult
 
 .tools/
+.development-team
 
 App/Resources/Connection.json

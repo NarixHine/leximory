@@ -149,7 +149,7 @@ Check phone and iPad widths, portrait/landscape, dark appearance, long titles an
 
 Build Catalyst with an Apple development team and automatic provisioning enabled. `LeximoryMac.entitlements` gives the Mac app its own Keychain access group. A development signature without this entitlement cannot save the Supabase session, so successful password authentication is followed by the generic 登录未成功 message. Do not use an unsigned Catalyst build to verify real-account sign-in.
 
-After generating the project, select your development team in Xcode, or pass `DEVELOPMENT_TEAM=<your-team-id>` and `-allowProvisioningUpdates` to `xcodebuild`. When using the current SDK on macOS 26, also pass `MACOSX_DEPLOYMENT_TARGET=26.0`. Run the focused `LeximoryTests/AccountSessionTests` test on the Mac Catalyst destination to verify saving and reopening a dummy Keychain value without accessing an account.
+After generating the project, select your development team in Xcode once; `pnpm ios:project` (or `scripts/generate-project.sh`) remembers it in the ignored `.development-team` file and applies it to every target on later regenerations. Set `DEVELOPMENT_TEAM` to override it. For command-line builds, pass `DEVELOPMENT_TEAM=<your-team-id>` and `-allowProvisioningUpdates` to `xcodebuild`. When using the current SDK on macOS 26, also pass `MACOSX_DEPLOYMENT_TARGET=26.0`. Run the focused `LeximoryTests/AccountSessionTests` test on the Mac Catalyst destination to verify saving and reopening a dummy Keychain value without accessing an account.
 
 ## 设定 and Account
 

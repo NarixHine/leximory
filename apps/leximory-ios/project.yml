@@ -11,6 +11,8 @@ settings:
         TARGETED_DEVICE_FAMILY: '1,2'
         SUPPORTS_MACCATALYST: YES
         CODE_SIGN_STYLE: Automatic
+        # Filled in by scripts/generate-project.sh from the team you last chose, so regenerating keeps signing.
+        DEVELOPMENT_TEAM: ${DEVELOPMENT_TEAM}
 packages:
     Supabase:
         url: https://github.com/supabase/supabase-swift

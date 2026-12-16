@@ -6,6 +6,7 @@
     "scripts": {
         "check-types": "turbo check-types",
         "dev": "turbo dev --concurrency=15",
+        "ios:project": "apps/leximory-ios/scripts/generate-project.sh",
         "ios:tunnel": "cloudflared tunnel --protocol http2 run --token \"$LEXIMORY_CLOUDFLARE_TUNNEL_TOKEN\"",
         "format": "prettier --write",
         "format:check": "prettier --check"
