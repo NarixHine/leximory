@@ -15,35 +15,59 @@ Proposals for decision D8 of the [i18n plan](i18n-plan.md), written to the [copy
 | zh-Hans | What it is | English | 日本語 | 繁體中文 |
 | --- | --- | --- | --- | --- |
 | **猫忆** | Chinese brand name | Leximory | Leximory | **貓憶** (alongside Leximory, as in zh-Hans) |
-| **猫忆查** | Contextual AI lookup (selection menu, Shortcuts, Pencil) | **Explain** | **解説** | **貓憶查** |
-| **随时随地猫忆查** | 猫忆查 in other apps, through Shortcuts | **Explain Anywhere** | **ほかのアプリで解説** | **隨時隨地貓憶查** |
+| **猫忆查** | Contextual AI lookup (selection menu, Shortcuts, Pencil) | **Gloss** | **読み解く** | **貓憶查** |
+| **随时随地猫忆查** | 猫忆查 in other apps, through Shortcuts | **Gloss Anywhere** | **ほかのアプリで読み解く** | **隨時隨地貓憶查** |
 | **小黑猫** | The companion who replies in review (she) | **the black cat** | **黒ねこ** | **小黑貓** |
 | **小白猫** | The reader's voice in review (he) | **the white cat** | **白ねこ** | **小白貓** |
 | **词汇足迹** | Home heat map of words saved per day | **Saved words** | **単語の足あと** | **詞彙足跡** |
 | **每日练笔** | Short daily note to the black cat | **Daily writing** | **今日のひとこと** | **每日練筆** |
 | **荧光笔** | Highlight passages in ebooks and articles | **Highlight** | **ハイライト** | **螢光筆** |
 | **词汇仓库** | Per-language store for unfiled words | **Word bank** | **単語帳** | **詞彙倉庫** |
-| **圈选查词** | Circle a word with Apple Pencil to look it up | **Circle to Explain** | **囲んで解説** | **圈選查詞** |
+| **圈选查词** | Circle a word with Apple Pencil to look it up | **Circle to Gloss** | **囲んで読み解く** | **圈選查詞** |
 | **初学者 / 双语者 / 语言学人** | Plans | Beginner / Bilingual / Polyglot (already in `PLAN_LABELS`) | ビギナー / バイリンガル / ポリグロット | 初學者 / 雙語者 / 語言學人 |
 | Story line | Review lore, prompts | **In Leximory, language is what connects hearts.** | **Leximoryでは、ことばが心をつなぐ。** | 「在貓憶的世界裡，語言是心靈的紐帶」 |
 
 ## Reasoning and alternatives
 
-### 猫忆查: Explain / 解説 / 貓憶查
+### 猫忆查: Gloss / 読み解く / 貓憶查 (revised)
 
-- **English.** The system menu already has **Look Up**, so "Leximory Lookup" or "Lookup" would sit beside a near-twin. **Explain** says what the feature does differently, which is explaining the word *in this sentence*. The sage paw glyph and the display-font accent that `DESIGN.md` reserves for this action carry the brand. In sentences it reads naturally: "Explain 20 selections free", "Explain with Leximory" (App Intent).
-  - **Alternative: "Leximory".** The menu item would be just the app name, like Translate or Share. It is the most ownable option, but vague as a verb: "Try Leximory 20 times" doesn't say what happens.
-  - **Rejected: "Paw", "Meow", "Lexi".** Cute, and the kind of wit the copy plan rules out.
-- **Japanese.** **解説** is plain, sits clearly apart from the system's 調べる, and describes contextual explanation better than 辞書.
-  - **Alternative: 「ねこ解説」.** It keeps the cat but reads like a mascot gimmick.
-  - **Rejected: 「猫憶査」.** It isn't a Japanese word, and 猫憶 means nothing to a Japanese reader without the zh-Hans backstory.
-- **Traditional Chinese.** **貓憶查** works exactly as it does in zh-Hans. Readers there understand 貓憶 as the brand. No reason to change it.
+A first draft proposed Explain / 解説. Those are accurate but generic: they could name any chatbot button. They lose what makes 猫忆查 Leximory's own:
 
-### 随时随地猫忆查: Explain Anywhere / ほかのアプリで解説
+- **It reads the word in its sentence.** It gives the sense *here*, not a dictionary's list.
+- **It returns a small editorial entry:** headword, contextual meaning, pronunciation, an example, the word's origin and its root family.
+- **The entry is kept for review,** which is the 忆 (memory) of 猫忆.
 
-- **English.** It mirrors the Chinese and names the benefit.
-- **Japanese.** 「ほかのアプリで解説」 is plain and says where the feature works.
-  - **Alternative: 「どこでも解説」.** Shorter, but the どこでも〜 pattern carries a strong Doraemon echo.
+The name should come from the same paper-and-ink world as the rest of Leximory: Garamond, covers, annotations in the margin.
+
+**English: Gloss** (recommended)
+
+- **Why it fits:** a gloss is the scholar's note written beside a word in a text to explain it *there*. It is the oldest name for exactly what this feature produces, and the trade Leximory's reading surfaces imitate. It is one short word and sits clearly apart from the system's Look Up. In the display-font accent that `DESIGN.md` reserves for this action it reads as a mark of the house, not a utility.
+- **In sentences:** "Gloss a word", "Gloss with Leximory" (App Intent), "Gloss Anywhere", "Circle to Gloss", "20 free glosses".
+- **Risks:**
+  - Some intermediate learners won't know the word.
+  - "Gloss over" means to skip lightly.
+
+  Both are handled by the one-line description on the first-use consent sheet: "Gloss explains a word in its sentence: what it means here, how it sounds, where it comes from." A vocabulary app teaching one good word through its own button is in character.
+- **Alternatives:**
+  - **Close Read.** From *close reading*, the critic's term for attending to words in context. It is sophisticated, but two words, and it names an activity rather than the result.
+  - **Leximory.** Just the app name, as Translate or Share are just verbs. It is the most ownable, but vague in sentences.
+  - **Marginalia.** Evocative, but too long for a menu and plural by nature.
+
+**日本語: 読み解く** (recommended)
+
+- **Why it fits:** 読み解く means to read something and work out what it means *in its setting*: context, nuance and background. That is the feature's whole point. It is an everyday verb with literary weight, used for texts, poems and history. It stands apart from 調べる (fetch a definition), and it is a verb, like the other menu items.
+- **In use:** 「Leximoryで読み解く」, 「ほかのアプリで読み解く」, 「囲んで読み解く」, and 「読み解きを20回まで無料で試せます」.
+- **Alternatives:**
+  - **語釈.** The precise scholarly term for glossing words in a text, the exact counterpart of *gloss*. But it is academic, and many readers would hesitate over its reading (ごしゃく).
+  - **注釈を見る.** Plain and accurate, but it collides with the existing name for annotations in general.
+  - **Rejected: ねこ解説 and 猫憶査,** because ねこ解説 reads like a mascot gimmick and 猫憶 means nothing to a Japanese reader.
+
+**繁體中文: 貓憶查,** unchanged. The brand-plus-verb construction works there as it does in zh-Hans.
+
+### 随时随地猫忆查: Gloss Anywhere / ほかのアプリで読み解く
+
+- **Rationale:** these follow the 猫忆查 names.
+- **Alternative: 「どこでも読み解く」.** Shorter, but the どこでも〜 pattern carries a strong Doraemon echo.
 
 ### 小黑猫 and 小白猫: the black cat and the white cat / 黒ねこ and 白ねこ
 
@@ -73,9 +97,9 @@ Proposals for decision D8 of the [i18n plan](i18n-plan.md), written to the [copy
 - **English.** "Word bank" is clear.
   - **Alternative: "Word list".** Plainer, but it suggests a fixed list rather than a store that grows.
 
-### 圈选查词: Circle to Explain / 囲んで解説
+### 圈选查词: Circle to Gloss / 囲んで読み解く
 
-- It pairs with 猫忆查's new names, so the two Pencil and selection paths read as one feature.
+- These pair with 猫忆查's names, so the Pencil and selection paths read as one feature.
 - **Avoid "Circle to Search".** That is Google's feature name.
 
 ### Plan names
@@ -86,9 +110,9 @@ Proposals for decision D8 of the [i18n plan](i18n-plan.md), written to the [copy
 
 ## Checks before adopting
 
-1. **Trademarks.** Run a search for the final English and Japanese feature names in classes 9 and 41, at least for Explain Anywhere, 単語の足あと and Circle to Explain. Generic descriptors such as Explain, Highlight and 解説 aren't registrable, so the brand stays "Leximory".
+1. **Trademarks.** Run a search for the final English and Japanese feature names in classes 9 and 41, at least for Gloss Anywhere, Circle to Gloss and 単語の足あと. Generic words such as Gloss, Highlight and 読み解く aren't registrable, so the brand stays "Leximory".
 2. **On-device menu check.** On a device in each language, confirm the selection menu reads as distinct items:
-   - English: Look Up · **Explain** · Highlight.
-   - Japanese: 調べる · **解説** · ハイライト.
+   - English: Look Up · **Gloss** · Highlight.
+   - Japanese: 調べる · **読み解く** · ハイライト.
    - Traditional Chinese: 查詢 · **貓憶查** · 螢光筆.
-3. **App Intents phrases.** They must include the app name (Apple's requirement), for example "Explain with Leximory" and 「Leximoryで解説」.
+3. **App Intents phrases.** They must include the app name (Apple's requirement), for example "Gloss with Leximory" and 「Leximoryで読み解く」.
