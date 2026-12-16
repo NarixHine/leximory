@@ -216,6 +216,7 @@ I've made these decisions; the rationale for each is included.
   - iOS maps `MobileErrorCode` and the import-gate reason codes to catalog strings.
   - The server's `message` becomes a fallback, localized by `Accept-Language`, so old builds and the web are unchanged.
   - Language names come from the catalog.
+- **Copy:** see the [copy plan](i18n-copy-plan.md) for voice, banned patterns, glossary and samples.
 - **Translation workflow:**
   - Export with `xcodebuild -exportLocalizations` to XLIFF.
   - The AI draft uses the glossary (D8), register (D9) and a screenshot per screen as context.
