@@ -28,7 +28,6 @@ struct BrowserFoldersView: View {
             let spacious = proxy.size.width >= 700 && proxy.size.height >= 480
             shelfView(spacious: spacious, width: proxy.size.width)
         }
-        .padding(.bottom, chromeHeight)
         .background(Color(uiColor: .systemBackground).ignoresSafeArea())
     }
 
@@ -93,6 +92,8 @@ struct BrowserFoldersView: View {
                 .frame(maxWidth: spacious ? 960 : LeximoryLayout.libraryMeasure)
                 .frame(maxWidth: .infinity)
             }
+            // The shelf scrolls under the bar to the screen's edge, and its last row can rise clear of it.
+            .safeAreaPadding(.bottom, chromeHeight)
             .accessibilityIdentifier("browser-bookmark-shelf")
             .opacity(selected == nil ? 1 : 0)
             .allowsHitTesting(selected == nil)
@@ -101,12 +102,14 @@ struct BrowserFoldersView: View {
             if let selected {
                 BookmarkDesk(workspace: workspace, library: selected, motion: motion, editText: editText,
                              close: { select(nil) }, refreshNotice: refreshNotice)
+                    // The desk lays its dock out above the bar.
+                    .padding(.bottom, chromeHeight)
                     .id(selected.id)
                     .transition(.opacity)
             }
         }
         .interfaceFont(.body)
-        .overlay { if workspace.loading && folders.isEmpty { ReadingLoadingIndicator("正在加载书签") } }
+        .overlay { if workspace.loading && folders.isEmpty { ReadingLoadingIndicator("正在加载书签").padding(.bottom, chromeHeight) } }
         .refreshable { await refreshBookmarks() }
         .sheet(item: $editor) { request in
             FolderEditorSheet(client: workspace.client, library: request.library) { workspace.upsertFolder($0) }
