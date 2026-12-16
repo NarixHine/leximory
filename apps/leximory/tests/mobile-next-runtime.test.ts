@@ -113,10 +113,12 @@ test(
                     await readFile(new URL('../app/api/mobile/v1/' + path + '/route.ts', import.meta.url), 'utf8'),
                 )
             }
+            // A deployment platform's adapter would package this throwaway app; it is only built to be served locally.
+            const { NEXT_ADAPTER_PATH: _platformAdapter, ...hostEnv } = process.env
             const runNext = (args: string[]) => {
                 const child = spawn(process.execPath, [require.resolve('next/dist/bin/next'), ...args], {
                     cwd: root,
-                    env: { ...process.env, ...backend.env, NEXT_TELEMETRY_DISABLED: '1' },
+                    env: { ...hostEnv, ...backend.env, NEXT_TELEMETRY_DISABLED: '1' },
                     stdio: ['ignore', 'pipe', 'pipe'],
                 })
                 child.stdout?.on('data', (data) => {
