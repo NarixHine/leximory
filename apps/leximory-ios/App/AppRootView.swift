@@ -150,7 +150,7 @@ private struct AccountRoot: View {
     var body: some View {
         ZStack {
             switch session.state {
-            case .restoring: ReadingLoadingIndicator(String(localized: "正在打开文库")).frame(maxWidth: .infinity, maxHeight: .infinity)
+            case .restoring: ReadingLoadingIndicator(String(localized: "正在打开猫忆浏览器")).frame(maxWidth: .infinity, maxHeight: .infinity)
             case .signedOut, .expired:
                 BrowserWorkspaceView(client: session.client, namespace: "local-guest", playback: playback,
                     session: session, guest: session.guest, pendingText: $pendingText, pendingHome: $pendingHome, pendingWebPage: $pendingWebPage, incomingEbooks: incomingEbooks)

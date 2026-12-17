@@ -254,15 +254,20 @@ import LeximoryCore
         #expect(ReadingMenuTypography.learningFont(interface: "en").fontName == "Urbanist-SemiBold")
     }
 
-    @Test func japaneseLearningActionsUseTheJapaneseDisplayFace() {
-        let font = ReadingMenuTypography.learningFont(interface: "ja")
-        let line = CTLineCreateWithAttributedString(NSAttributedString(string: "読み解く", attributes: [.font: font]))
-        let runs = CTLineGetGlyphRuns(line) as! [CTRun]
-        let names = runs.map { run in
+    private func faces(_ text: String, _ font: UIFont) -> Set<String> {
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: font]))
+        return Set((CTLineGetGlyphRuns(line) as! [CTRun]).map { run in
             let attributes = CTRunGetAttributes(run) as NSDictionary
             return CTFontCopyPostScriptName(attributes[kCTFontAttributeName] as! CTFont) as String
-        }
-        #expect(names.allSatisfy { $0 == "LeximoryDisplayJP-Regular" })
+        })
+    }
+
+    @Test func japaneseLearningActionsUseTheJapaneseDisplayFace() {
+        let font = ReadingMenuTypography.learningFont(interface: "ja")
+        #expect(faces("読み解く", font) == ["LeximoryDisplayJP-Regular"])
+        // The menu scales its faces for Dynamic Type; the cascade must survive that.
+        #expect(faces("読み解く", ReadingMenuTypography.scaled(font)) == ["LeximoryDisplayJP-Regular"])
+        #expect(faces("コピー", ReadingMenuTypography.scaled(LeximoryTypography.interfaceUI(15, japanese: true))) == ["LeximoryRoundedJP-Regular"])
     }
 
     @Test(arguments: ["猫忆查", "荧光笔", "辞典", "拷贝", "Bing"])

@@ -1519,7 +1519,7 @@ private extension UIFont {
             label.text = element.title
             let learningAction = primary || element.title == ReadingSelectionMenu.highlightTitle
             let face = learningAction ? ReadingMenuTypography.learningFont() : LeximoryTypography.interfaceUI(15)
-            label.font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: face)
+            label.font = ReadingMenuTypography.scaled(face)
             label.numberOfLines = 1
             if primary { label.adjustsFontSizeToFitWidth = true; label.minimumScaleFactor = 0.8 }
             label.textColor = ink
@@ -1667,6 +1667,11 @@ private extension UIFont {
         let ratio = inkBounds(text: utilitySample, font: reference).height
             / inkBounds(text: learningSample, font: face).height
         return face.withSize(15 * ratio)
+    }
+
+    /// The face at the subheadline's Dynamic Type size.
+    static func scaled(_ font: UIFont) -> UIFont {
+        UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: font)
     }
 
     static func inkBounds(text: String, font: UIFont) -> CGRect {

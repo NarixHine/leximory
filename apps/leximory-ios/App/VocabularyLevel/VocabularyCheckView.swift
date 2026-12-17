@@ -7,6 +7,8 @@ import LeximoryCore
 struct VocabularyCheckView: View {
     let model: VocabularyLevelModel
     let bank: VocabularyBank.Language
+    /// The language the meaning options are written in.
+    private let glossLanguage: String
     @State private var check: VocabularyCheck
     @State private var stage: Stage = .intro
     /// The meaning option just chosen, shown against the right one before moving on.
@@ -20,7 +22,9 @@ struct VocabularyCheckView: View {
 
     init(model: VocabularyLevelModel, bank: VocabularyBank.Language, check: VocabularyCheck) {
         self.model = model
-        self.bank = bank
+        let explanation = ReaderLocale.glossLanguage
+        self.bank = bank.explained(in: explanation)
+        glossLanguage = bank.words.first?.glosses?[explanation] == nil ? "zh-Hans" : explanation
         _check = State(initialValue: check)
     }
 
@@ -176,7 +180,8 @@ struct VocabularyCheckView: View {
                 Button { choose(index, answer: answer) } label: {
                     HStack(spacing: 8) {
                         Text(option)
-                            .font(LeximoryTypography.annotation(17, language: "Chinese"))
+                            .font(LeximoryTypography.annotation(17, language: ["ja": "Japanese", "en": "English"][glossLanguage] ?? "Chinese"))
+                            .typesettingLanguage(Locale.Language(identifier: glossLanguage))
                             .multilineTextAlignment(.leading)
                         Spacer(minLength: 0)
                         if chosen != nil, index == answer {

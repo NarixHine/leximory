@@ -366,7 +366,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@、Webページ"
+            "value" : "%@、ウェブページ"
           }
         },
         "zh-Hans" : {
@@ -887,7 +887,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Leximoryは記事、Webページ、電子書籍に前もって注釈を付けるとき、あなたの語彙数と設定したレベルに合わせて単語を選びます。例文の下線は、注釈が付くおおよそのレベルです。"
+            "value" : "Leximoryは記事、ウェブページ、電子書籍に前もって注釈を付けるとき、あなたの語彙数と設定したレベルに合わせて単語を選びます。例文の下線は、注釈が付くおおよそのレベルです。"
           }
         },
         "zh-Hans" : {
@@ -1129,7 +1129,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "有効なWebリンクではありません"
+            "value" : "有効なウェブリンクではありません"
           }
         },
         "zh-Hans" : {
@@ -1934,7 +1934,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Webページを保存するか、電子書籍を開いてください。"
+            "value" : "ウェブページを保存するか、電子書籍を開いてください。"
           }
         },
         "zh-Hans" : {
@@ -3670,7 +3670,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "ほかのAppで開きますか？"
+            "value" : "ほかのアプリで開きますか？"
           }
         },
         "zh-Hans" : {
@@ -3693,7 +3693,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "このWebサイトでブロック"
+            "value" : "このウェブサイトでブロック"
           }
         },
         "zh-Hans" : {
@@ -3762,7 +3762,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Web版で開く"
+            "value" : "ウェブ版で開く"
           }
         },
         "zh-Hans" : {
@@ -4314,7 +4314,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "履歴、Cookie、Webサイトのデータを消去し、Webサイトからサインアウトします。ブックマークと単語は残ります。"
+            "value" : "履歴、Cookie、ウェブサイトのデータを消去し、ウェブサイトからサインアウトします。ブックマークと単語は残ります。"
           }
         },
         "zh-Hans" : {
@@ -6465,7 +6465,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "このWebサイトに安全に接続できません。"
+            "value" : "このウェブサイトに安全に接続できません。"
           }
         },
         "zh-Hans" : {
@@ -7235,29 +7235,6 @@
         }
       }
     },
-    "暂时无法连接文库，请稍后重试。" : {
-      "comment" : "Used in App/AccountSession.swift",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Can't reach your library right now. Try again later."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "ライブラリに接続できません。しばらくしてからもう一度お試しください。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "暂时无法连接文库，请稍后重试。"
-          }
-        }
-      }
-    },
     "暂时无法连接，请检查网络后重试。" : {
       "comment" : "Used in App/AccountSession.swift, App/MembershipStore.swift, App/OptionalAccountView.swift",
       "localizations" : {
@@ -8006,7 +7983,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "このWebサイトが見つかりませんでした。アドレスを確認してください。"
+            "value" : "このウェブサイトが見つかりませんでした。アドレスを確認してください。"
           }
         },
         "zh-Hans" : {
@@ -8396,7 +8373,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "このWebサイトは常にこのフォルダに保存"
+            "value" : "このウェブサイトは常にこのフォルダに保存"
           }
         },
         "zh-Hans" : {
@@ -9051,29 +9028,6 @@
         }
       }
     },
-    "正在打开文库" : {
-      "comment" : "Used in App/AppRootView.swift",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Opening library"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "ライブラリを開いています"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在打开文库"
-          }
-        }
-      }
-    },
     "正在打开文章" : {
       "comment" : "Used in App/Reader/ReaderScreen.swift",
       "localizations" : {
@@ -9093,6 +9047,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在打开文章"
+          }
+        }
+      }
+    },
+    "正在打开猫忆浏览器" : {
+      "comment" : "Launch and restore loading label. The app is a browser: never call it a library.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Opening browser"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ブラウザを開いています"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在打开猫忆浏览器"
           }
         }
       }
@@ -10167,7 +10144,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Webを見る"
+            "value" : "ウェブを見る"
           }
         },
         "zh-Hans" : {
@@ -10190,7 +10167,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "見たWebページや読んだ内容がここに表示されます"
+            "value" : "見たウェブページや読んだ内容がここに表示されます"
           }
         },
         "zh-Hans" : {
@@ -10489,7 +10466,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Apple Pencilで記事、電子書籍、Webページの語句を囲むと読み解けます。"
+            "value" : "Apple Pencilで記事、電子書籍、ウェブページの語句を囲むと読み解けます。"
           }
         },
         "zh-Hans" : {
@@ -12236,7 +12213,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Webサイトの応答に時間がかかりすぎています。しばらくしてからもう一度お試しください。"
+            "value" : "ウェブサイトの応答に時間がかかりすぎています。しばらくしてからもう一度お試しください。"
           }
         },
         "zh-Hans" : {
@@ -12259,7 +12236,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Webサイトのフォルダ設定を保存できませんでした。もう一度お試しください。"
+            "value" : "ウェブサイトのフォルダ設定を保存できませんでした。もう一度お試しください。"
           }
         },
         "zh-Hans" : {
@@ -12282,7 +12259,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Webページ"
+            "value" : "ウェブページ"
           }
         },
         "zh-Hans" : {
@@ -12305,7 +12282,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Webページの広告ブロック"
+            "value" : "ウェブページの広告ブロック"
           }
         },
         "zh-Hans" : {
@@ -12351,7 +12328,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Webページのダークモード"
+            "value" : "ウェブページのダークモード"
           }
         },
         "zh-Hans" : {

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Build the word bank for 注解词汇难度, the vocabulary check behind personalised pre-annotation.
 
-Each language lists hand-picked headwords with a short Chinese gloss for the meaning check, made-up
+Each language lists hand-picked headwords with a short Chinese gloss for the meaning check (and
+Japanese or English glosses in TRANSLATED), made-up
 words that look plausible, and a sample sentence. Ranks come from wordfreq (Apache-2.0 code,
 CC BY-SA 4.0 data): English and French forms are folded into lemmas with simplemma, so a rank is the
 headword's position among lemmas; Japanese ranks are wordfreq's own word ranks, which is why the
@@ -76,6 +77,285 @@ retors 狡猾的|ahuri 目瞪口呆的|enduire 涂抹|poitrail 胸脯|embourbé 
 弱音 泄气话|そわそわ 坐立不安|押し入れ 壁橱|湯たんぽ 暖水袋|爪楊枝 牙签|くよくよ 闷闷不乐|ちやほや 娇宠
 """,
 }
+
+# Meaning-check glosses for readers who read explanations in Japanese or English, keyed by headword:
+# `headword ja|en` for English and French, `headword en` for Japanese. The pairs follow the server's
+# supported explanation languages (ja for en and fr content; en for en, fr and ja content); other
+# pairs use the Chinese gloss. Like the Chinese ones, they avoid echoing the headword: no katakana
+# transliterations, no English cognates spelled like the headword.
+TRANSLATED = {
+    'en': """
+allow 許す|permit
+require 必要とする|need; call for
+pressure 圧力|force pressing on something
+huge 巨大な|enormous
+ahead 前方に|in front
+weight 重さ|heaviness
+limit 限度|boundary; maximum
+freedom 自由|liberty
+separate 別々の|apart; distinct
+waste 無駄にする|squander
+treat 扱う|deal with; handle
+slightly わずかに|a little
+tough 困難な|hard; difficult
+demand 要求|insistent request
+familiar よく知っている|well known
+recommend 勧める|advise; suggest
+accurate 正確な|exact; correct
+permanent 永久の|lasting forever
+victim 被害者|one who is harmed
+attitude 態度|outlook; manner
+defeat 打ち負かす|beat; conquer
+priority 優先事項|what comes first
+decent まともな|respectable; adequate
+vital 極めて重要な|essential
+occupy 占める|take up; fill
+awkward 気まずい|uncomfortable; clumsy
+sacrifice 犠牲|giving up something valued
+overcome 克服する|get the better of
+dismiss 退ける|reject; send away
+bias 偏見|prejudice
+proceed 進める|go on; continue
+justify 正当化する|defend as right
+subtle 微妙な|delicate; hard to notice
+eliminate 取り除く|get rid of
+scholar 学者|learned person
+caution 用心|care; wariness
+forbid 禁じる|prohibit
+superb 見事な|excellent
+rhetoric 修辞；空論|persuasive speech; empty talk
+haunt 付きまとう|linger in; frequent
+notorious 悪名高い|infamous
+reinforce 強化する|strengthen
+arrogant 傲慢な|haughty; conceited
+thrive 栄える|flourish
+choke 息が詰まる|be unable to breathe
+tangible 具体的な|concrete; real
+furnish 家具を備え付ける|equip a room
+sarcasm 皮肉|mocking irony
+allegiance 忠誠|loyalty
+articulate はっきり述べる|express clearly
+quirky 風変わりな|oddly charming
+roam 歩き回る|wander
+myriad 無数の|countless
+discreet 控えめで慎重な|tactful; low-key
+culprit 犯人|wrongdoer
+ratify 批准する|formally approve (a treaty)
+mellow まろやかな|soft and smooth
+contentious 議論を呼ぶ|disputed
+burrow 巣穴|animal's tunnel
+aptitude 適性|natural ability
+entice 誘い込む|lure; tempt
+impede 妨げる|hinder
+epiphany ひらめき|sudden realization
+tumultuous 騒然とした|turbulent; chaotic
+cusp 境目|brink; turning point
+decadent 退廃的な|self-indulgent; in decline
+deceitful 人を欺く|dishonest; lying
+quench （渇きを）癒やす|satisfy (thirst); put out
+implausible 信じがたい|hard to believe
+disinterested 公平な|impartial
+heuristic 経験則による|rule-of-thumb
+retrace たどり直す|go back over
+abdicate 退位する|give up the throne
+deadpan 無表情な|expressionless
+corporeal 肉体の|bodily
+homily 説教|moralizing talk
+wilful 強情な；意図的な|headstrong; deliberate
+muggy 蒸し暑い|humid and close
+persimmon 柿|orange autumn fruit
+demagogue 扇動政治家|rabble-rouser
+slanderous 中傷的な|defamatory
+pudgy ずんぐりした|chubby
+perfunctory おざなりな|done without care
+wallflower 壁の花|shy person left out
+""",
+    'fr': """
+chercher 探す|look for
+chemin 道|path; way
+bientôt まもなく|soon
+arrêter 止める|stop
+pied 足|foot
+mauvais 悪い|bad
+acheter 買う|buy
+pauvre 貧しい|poor
+rêve 夢|dream
+habitude 習慣|custom; habit
+froid 冷たい|cold
+peau 肌|skin
+vendre 売る|sell
+bouche 口|mouth
+durer 続く|last
+interdire 禁止する|forbid
+repas 食事|meal
+douleur 痛み|pain
+avouer 白状する|confess
+neige 雪|snow
+honte 恥|shame
+jurer 誓う|swear
+tromper だます|deceive
+sable 砂|sand
+loup 狼|wolf
+déchet ごみ|rubbish
+doigt 指|finger
+saisir つかむ|seize; grab
+patte 動物の足|paw
+nuage 雲|cloud
+vache 雌牛|cow
+pantalon ズボン|trousers
+moche 醜い|ugly
+canapé ソファー|sofa
+goûter 味わう|taste
+croyance 信仰|belief
+proie 獲物|prey
+creux 空洞の|hollow
+énerver いらだたせる|annoy
+pénible つらい；うんざりする|tiresome; painful
+vaisselle 食器|dishes
+coude ひじ|elbow
+échéance 期限|deadline
+timbre 切手|postage stamp
+enfermer 閉じ込める|shut in
+cerf 鹿|deer
+baleine 鯨|whale
+fouiller 探る|rummage
+tardif 遅れた|belated
+plaider 弁護する|argue a case
+taule 刑務所（俗語）|prison (slang)
+pépin 種|pip; seed
+refroidir 冷ます|cool down
+rasoir かみそり|razor
+ultérieur 後の|subsequent
+serrure 錠|lock
+mouchoir ハンカチ|handkerchief
+parterre 花壇|flower bed
+autruche ダチョウ|ostrich
+gravir 登る|climb
+rebord 縁|ledge; rim
+effroi 恐怖|terror
+biberon 哺乳瓶|baby's bottle
+extirper 根絶する|root out
+convoiter 欲しがる|covet
+gouttière 雨どい|rain gutter
+ortie イラクサ|nettle
+tresse 三つ編み|braid
+perceuse 電気ドリル|power drill
+navrant 残念な|regrettable
+étourdi 軽率な|scatterbrained
+tréfonds 奥底|innermost depths
+chuchoter ささやく|whisper
+ronfler いびきをかく|snore
+verrue いぼ|wart
+peigner 髪をとかす|comb
+éclaboussure はね|splash stain
+retors ずる賢い|wily
+ahuri あっけにとられた|dumbfounded
+enduire 塗る|coat; smear
+poitrail 動物の胸|animal's breast
+embourbé ぬかるみにはまった|stuck in mud
+scorie 鉱滓|slag
+tenancier 店主|proprietor
+""",
+    'ja': """
+ちょっと a little
+いつも always
+大丈夫 all right
+相手 the other party
+すごい amazing
+無理 impossible
+気持ち feeling
+大変 terrible; tough
+ちゃんと properly
+かわいい cute
+やっぱり as expected
+ほとんど almost
+大事 important
+楽しみ something to look forward to
+怖い scary
+面白い interesting
+全然 (not) at all
+勉強 study
+なかなか quite; considerably
+しっかり firmly
+嬉しい happy
+結局 in the end
+綺麗 pretty; clean
+正直 honestly
+素敵 lovely
+さすが just what you'd expect
+ゆっくり slowly
+とにかく anyway
+しばらく for a while
+我慢 endurance
+まさか surely not
+迷惑 nuisance
+むしろ rather
+苦手 poor at
+思い出 memory
+都合 convenience
+適当 careless; random
+一応 just in case
+せっかく taking the trouble
+恥ずかしい embarrassed
+素直 frank; docile
+相変わらず as usual
+丁寧 polite
+布団 bedding
+どうやら apparently
+怪しい suspicious
+こっそり secretly
+言い訳 excuse
+夢中 absorbed
+もったいない wasteful
+本音 true feelings
+わざと on purpose
+うっかり carelessly
+気配 sign; presence
+油断 negligence
+悔しい frustrated
+すっきり refreshed
+心当たり clue
+甲斐 worth
+玉ねぎ onion
+ずるい unfair; sly
+ぼんやり absent-minded
+目安 rough guide
+生意気 cheeky
+見当 guess
+ぐっすり soundly (asleep)
+埃 dust
+腕前 skill
+手本 model; example
+あいにく unfortunately
+蛇口 faucet
+建前 official stance
+うろうろ wander about
+落ち度 fault
+億劫 a bother
+几帳面 meticulous
+健気 plucky
+弱音 whining
+そわそわ restless
+押し入れ closet
+湯たんぽ hot-water bottle
+爪楊枝 toothpick
+くよくよ brood
+ちやほや pamper
+""",
+}
+EXPLANATIONS = {'en': ('ja', 'en'), 'fr': ('ja', 'en'), 'ja': ('en',)}
+
+
+def translated(lang):
+    result = {}
+    for line in TRANSLATED[lang].strip().split('\n'):
+        word, rest = line.split(' ', 1)
+        values = rest.split('|')
+        if len(values) != len(EXPLANATIONS[lang]):
+            sys.exit(f'{lang}: {word} needs {len(EXPLANATIONS[lang])} glosses')
+        result[word] = dict(zip(EXPLANATIONS[lang], values))
+    return result
+
 
 # Checked against wordfreq: none of these occur in its lists.
 PSEUDO = {
@@ -162,6 +442,7 @@ def build():
     bank = {'version': VERSION, 'languages': {}}
     for lang, block in WORDS.items():
         ranks = lemma_ranks(lang)
+        explained = translated(lang)
         words = []
         for entry in block.replace('\n', '|').split('|'):
             if not entry.strip():
@@ -170,7 +451,11 @@ def build():
             rank = ranks.get(word)
             if rank is None:
                 sys.exit(f'{lang}: {word} has no rank')
-            words.append({'word': word, 'gloss': gloss, 'rank': rank})
+            if word not in explained:
+                sys.exit(f'{lang}: {word} has no translated glosses')
+            words.append({'word': word, 'gloss': gloss, 'glosses': explained.pop(word), 'rank': rank})
+        if explained:
+            sys.exit(f'{lang}: glosses for unknown headwords {sorted(explained)}')
         known = set(wordfreq.top_n_list(lang, 500000))
         pseudo = PSEUDO[lang].split()
         if clash := [word for word in pseudo if word in known]:
