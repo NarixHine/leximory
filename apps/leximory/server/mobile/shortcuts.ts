@@ -6,7 +6,7 @@ import type { MobileSubject } from '@repo/schema/mobile'
 import type { BrowserStore } from './browser'
 import type { DefinitionServices } from './definitions'
 import { prepareDefinition } from './definition-generation'
-import { jsonBody, query, checkedResponse, type MobileOperation } from './http'
+import { jsonBody, query, checkedResponse, requestGlossLanguage, type MobileOperation } from './http'
 import { MobileError } from './errors'
 
 export type ShortcutWordResult = z.infer<typeof shortcutWordResultSchema>
@@ -64,6 +64,7 @@ export function createShortcutOperations(dependencies: {
                     language,
                     context,
                     cacheVersion: 'browser-definition-v1',
+                    gloss: requestGlossLanguage(request),
                     requestId,
                     signal,
                 })

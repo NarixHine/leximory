@@ -474,7 +474,16 @@ Updated 17 December 2026. Nothing is committed yet.
 
   The snapshot was taken before any prompt change. Prompts written inline in endpoints aren't covered yet: elaboration, screen annotation, the review workflow and the review evaluators. They should move into pure builders and join the snapshot before they take a `gloss`.
 
+- **Phase 3c and 3d for tap-to-define.** `lib/prompt/gloss-word.prompt.ts` holds five guides: ja for English and French content; en for English, French and Japanese content. Instructions are in English; examples and field labels are native. `mobileDefinitionInstructions(lang, gloss, accent)` picks the guide. Pairs without an evaluated guide (文言文, nl, ja content for ja readers) keep the zh-Hans guide. The definitions, browser, screen-annotation, shortcut and guest paths pass `requestGlossLanguage(request)`. Cache keys gain the gloss only when it isn't zh-Hans, so existing zh-Hans entries stay valid.
+  - Gate: `scripts/benchmark-gloss.ts` runs 34 cases. The generator is the production word model; the judge is Claude Haiku 5.5. Three rounds cost $0.18. In the final round every pair matched or beat zh-Hans on language and usefulness. Accuracy was equal for English content and within noise for French and Japanese content (n = 10–14 per pair; repeated runs of an unchanged prompt moved about 0.15).
+  - A/B result: English instructions scored slightly above Japanese instructions for ja/English (4.64/4.36/4.21 vs 4.57/4.21/4.07), so the guides keep English instructions.
+  - `parseGeneratedDefinition` now accepts a missing final brace. Guides with English instructions dropped it in about 5% of outputs.
+  - Known weakness, shared with zh-Hans: grammar notes on French participles (agreement, pronominal verbs) are sometimes wrong.
+
 ### Not done yet
+
+- **Remaining AI paths in ja and en:** passage annotation and ebook pre-annotation, elaboration, review generation and evaluation, and the review cat's feedback. Each needs its prompt moved into a pure builder, covered by the zh-Hans snapshot, then its own benchmark.
+- **Full-size evaluation:** the plan's gate (150 word cases and 20 passages per pair, multilingual rubric) before release. This round is a 34-case screen.
 
 - **Gloss consumers.** No prompt reads `requestGlossLanguage` yet. The ja and en profiles (3c) need the evaluation gate (3d), which means paid model runs. Wiring the header into prompts before that would put unevaluated prompts in front of ja and en readers. The Inngest and QStash payloads don't carry `gloss` yet, and the Redis cache keys don't include it.
 - **Time zones.** The header is sent and parsed, but review days are still bucketed by `stdMoment()`. Moving them changes which flashback `date` a review is stored under, so it needs its own change with tests around day boundaries.

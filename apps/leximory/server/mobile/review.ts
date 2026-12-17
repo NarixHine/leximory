@@ -98,33 +98,40 @@ export function createReviewOperations(dependencies: ReviewDependencies) {
             const cancel = new AbortController()
             const streamSignal = AbortSignal.any([signal, cancel.signal])
             let previous = frame(first)
-            return new Response(new ReadableStream<Uint8Array>({
-                start(controller) {
-                    controller.enqueue(encoder.encode(previous))
-                    if (!first.inProgress) controller.close()
-                },
-                async pull(controller) {
-                    try {
-                        while (performance.now() - started < 20_000) {
-                            await delay(performance.now() - started < 10_000 ? 300 : 900, undefined, { signal: streamSignal })
-                            const snapshot = await read(streamSignal)
-                            const next = frame(snapshot)
-                            if (next !== previous) {
-                                previous = next
-                                controller.enqueue(encoder.encode(next))
-                                if (!snapshot.inProgress) controller.close()
-                                return
+            return new Response(
+                new ReadableStream<Uint8Array>({
+                    start(controller) {
+                        controller.enqueue(encoder.encode(previous))
+                        if (!first.inProgress) controller.close()
+                    },
+                    async pull(controller) {
+                        try {
+                            while (performance.now() - started < 20_000) {
+                                await delay(performance.now() - started < 10_000 ? 300 : 900, undefined, {
+                                    signal: streamSignal,
+                                })
+                                const snapshot = await read(streamSignal)
+                                const next = frame(snapshot)
+                                if (next !== previous) {
+                                    previous = next
+                                    controller.enqueue(encoder.encode(next))
+                                    if (!snapshot.inProgress) controller.close()
+                                    return
+                                }
                             }
+                            controller.close()
+                        } catch (error) {
+                            if (!cancel.signal.aborted) controller.error(error)
                         }
-                        controller.close()
-                    } catch (error) {
-                        if (!cancel.signal.aborted) controller.error(error)
-                    }
+                    },
+                    cancel() {
+                        cancel.abort()
+                    },
+                }),
+                {
+                    headers: { 'Content-Type': reviewStreamType, 'X-Accel-Buffering': 'no' },
                 },
-                cancel() { cancel.abort() },
-            }), {
-                headers: { 'Content-Type': reviewStreamType, 'X-Accel-Buffering': 'no' },
-            })
+            )
         },
         reviewStart: async (context) => forwardSubmission(context, dependencies.start, reviewStartSchema),
         reviewTranslation: async (context) =>

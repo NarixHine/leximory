@@ -2,6 +2,7 @@ import 'server-only'
 import { EN_ANNOTATION_PROMPT } from '@repo/service/prompts'
 import { commentSyntaxRegex, parseWord } from '@repo/utils/comment'
 import { Lang } from '@repo/env/config'
+import type { GlossLanguage } from '@repo/schema/mobile'
 import { NOT_LISTED_PROMPT } from './nl.prompt'
 import { NOT_LISTED_MOBILE_WORD_PROMPT } from './nl-word.prompt'
 import { FRENCH_MOBILE_WORD_PROMPT } from './fr-word.prompt'
@@ -10,6 +11,14 @@ import { CLASSICAL_CHINESE_MOBILE_WORD_PROMPT } from './zh-word.prompt'
 import { JAPANESE_PROMPT } from './ja.prompt'
 import { CHINESE_PROMPT } from './zh.prompt'
 import { FRENCH_PROMPT } from './fr.prompt'
+import {
+    ENGLISH_MOBILE_WORD_PROMPT_EN,
+    ENGLISH_MOBILE_WORD_PROMPT_JA,
+    FRENCH_MOBILE_WORD_PROMPT_EN,
+    FRENCH_MOBILE_WORD_PROMPT_JA,
+    JAPANESE_MOBILE_WORD_PROMPT_EN,
+    englishAccentPromptInEnglish,
+} from './gloss-word.prompt'
 
 export const instruction: {
     [lang: string]: string
@@ -187,8 +196,32 @@ const MOBILE_WORD_GUIDES = {
     nl: NOT_LISTED_MOBILE_WORD_PROMPT,
 } satisfies Record<Lang, string>
 
+/**
+ * Tap-to-define guides for other explanation languages. Only pairs that passed the evaluation gate
+ * (scripts/benchmark-gloss.ts: at least as good as zh-Hans on the same content) are listed.
+ */
+const GLOSS_MOBILE_WORD_GUIDES: Record<Exclude<GlossLanguage, 'zh-Hans'>, Partial<Record<Lang, string>>> = {
+    ja: { en: ENGLISH_MOBILE_WORD_PROMPT_JA, fr: FRENCH_MOBILE_WORD_PROMPT_JA },
+    en: { en: ENGLISH_MOBILE_WORD_PROMPT_EN, fr: FRENCH_MOBILE_WORD_PROMPT_EN, ja: JAPANESE_MOBILE_WORD_PROMPT_EN },
+}
+
+/** The explanation language a definition is written in; pairs without an evaluated guide keep Simplified Chinese. */
+export const supportedGloss = (lang: Lang, gloss: GlossLanguage): GlossLanguage =>
+    gloss !== 'zh-Hans' && GLOSS_MOBILE_WORD_GUIDES[gloss][lang] ? gloss : 'zh-Hans'
+
 /** Mobile guides define one selected chunk and each language's braced field contract. */
-export const mobileWordGuide = (lang: Lang) => MOBILE_WORD_GUIDES[lang]
+export const mobileWordGuide = (lang: Lang, gloss: GlossLanguage = 'zh-Hans') => {
+    const resolved = supportedGloss(lang, gloss)
+    return resolved === 'zh-Hans' ? MOBILE_WORD_GUIDES[lang] : GLOSS_MOBILE_WORD_GUIDES[resolved][lang]!
+}
+
+/** System prompt for one tap-to-define request, including the reader's English dialect. */
+export const mobileDefinitionInstructions = (lang: Lang, gloss: GlossLanguage, accent: string) => {
+    const resolved = supportedGloss(lang, gloss)
+    const guide = mobileWordGuide(lang, resolved)
+    if (lang !== 'en') return guide
+    return `${guide}\n${resolved === 'zh-Hans' ? englishAccentPrompt(accent) : englishAccentPromptInEnglish(accent)}`
+}
 
 /** The reader's dialect sets how annotations are written; it is not a label for the annotated word. */
 export const englishAccentPrompt = (accent: string) => {

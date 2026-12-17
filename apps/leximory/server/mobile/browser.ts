@@ -16,7 +16,7 @@ import { createCatalog, type CatalogStore, type LibraryRow } from './catalog'
 import { getLanguageName } from '@repo/languages'
 import { canWriteLibrary } from '@repo/service/access'
 import type { DefinitionServices } from './definitions'
-import { jsonBody, checkedResponse, type MobileOperation } from './http'
+import { jsonBody, checkedResponse, requestGlossLanguage, type MobileOperation } from './http'
 import { prepareDefinition, definitionResponse } from './definition-generation'
 import { MobileError } from './errors'
 
@@ -247,6 +247,7 @@ export function createBrowserOperations(dependencies: {
                 language: receipt.language,
                 context: receipt.context,
                 cacheVersion: 'browser-definition-v1',
+                gloss: requestGlossLanguage(request),
                 signal,
             })
             const requestId = randomUUID()
