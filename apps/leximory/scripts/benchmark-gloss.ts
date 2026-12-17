@@ -82,7 +82,7 @@ function validate(text: string, gloss: Gloss, content: Content): string[] {
         !fields ||
         fields.length < 3 ||
         fields.length > (content === 'ja' ? 4 : 5) ||
-        fields.some((f) => !f)
+        fields.slice(0, 3).some((f) => !f)
     )
         return ['field contract']
     const definition = fields[2]!
@@ -123,7 +123,10 @@ function design(content: Content, gloss: Gloss): string {
         : `The definition field is: a bold head ［part of speech］（reading／${reader} sense）, then an explanation in ${reader}.`
 }
 
-const JUDGE = (content: Content, gloss: Gloss) => `You review dictionary annotations produced for language learners. Score one annotation.
+const JUDGE = (
+    content: Content,
+    gloss: Gloss,
+) => `You review dictionary annotations produced for language learners. Score one annotation.
 
 The annotation has fields separated by ||: form in text || lemma || definition || optional etymology || optional cognates. ${design(content, gloss)} Etymology is written as ***morpheme*** (gloss) + ***morpheme*** (gloss) and cognates as ***root*** (gloss) → **shared part**rest (gloss); that markup is the house style. Glosses inside the etymology and cognates are in ${LANGUAGE_NAMES[gloss]}.
 

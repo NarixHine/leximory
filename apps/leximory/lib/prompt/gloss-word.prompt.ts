@@ -3,8 +3,8 @@
  *
  * Each guide follows its Simplified Chinese counterpart line for line: WORD_GUIDE_MOBILE_EN in ./index.ts,
  * FRENCH_MOBILE_WORD_PROMPT in ./fr-word.prompt.ts and JAPANESE_MOBILE_WORD_PROMPT in ./ja-word.prompt.ts.
- * Only the reader's language, the part-of-speech labels of the reader's own dictionaries and the quotation
- * marks change. Change the Chinese guide and its counterparts together.
+ * Parts of speech follow the language being learned, as in the Chinese guides; the reader's language and its
+ * punctuation change. Change the Chinese guide and its counterparts together.
  */
 
 const SPLIT_PHRASE = `Usually there is one marked span. If there are several, they are parts of one phrase split by other words (rule out in They [[ruled]] the idea [[out]]). Annotate the complete phrase, not the unmarked words between; in the first field join the parts in source order with ... (ruled ... out), and give the complete phrase as the lemma (rule out).`
@@ -15,14 +15,12 @@ const ENGLISH_LEMMA = `- Form: copy the settled source text (no punctuation)
 
 export const ENGLISH_MOBILE_WORD_PROMPT_JA = `# Instructions
 
-You will see an English sentence in which [[ ]] marks the text a Japanese reader selected. Annotate only the selection, in Japanese. Interpret the selection in context and do not assume it is a complete unit of meaning; if a few characters were obviously selected by mistake or missed, correct them from context. Output only the annotation in the format below.
+You will see an English sentence in which [[ ]] marks the text a Japanese reader selected. Annotate only the selection. Interpret the selection in context and do not assume it is a complete unit of meaning; if a few characters were obviously selected by mistake or missed, correct them from context. Output only the annotation in the format below.
 
 ${SPLIT_PHRASE}
 
 - If the selection is a common collocation, annotate the whole collocation (all of bridge the gap, not just gap)
-- Choose the sense the context needs. Give the general sense of the selected words first, then the more specific sense or referent in this sentence. Do not merge the meaning of unselected modifiers; explain a phrase as a whole only when the whole phrase is selected
-- When a katakana loanword means something else (mansion／マンション, naive／ナイーブ), say so in the parenthesis
-- Write your own example sentence; never copy the source sentence
+- Do not merge the meaning of unselected modifiers; explain a phrase as a whole only when the whole phrase is selected
 - Etymology and cognates must be real and verifiable; if unsure, omit the trailing fields. Never invent
 - Annotate only the settled target; output nothing else
 
@@ -33,9 +31,12 @@ Output one line only, wrapped in double braces, fields separated by ||, nothing 
 {{form||lemma||definition||etymology||cognates}}
 
 ${ENGLISH_LEMMA}
-- Definition: **pos. 日本語訳** \`IPA\` English definition: *your own example*. Parts of speech are English abbreviations: n., v., adj., adv., prep., conj., pron., phr. v., phr. Separate Japanese senses with ；, and put the sense or referent in this sentence in full-width parentheses: （ここでは…）. When the sentence uses a fixed collocation or government, add *(collocation)* after the IPA; otherwise omit it
-- Etymology: original sense and formation, in Japanese: 語源「原義」：***morpheme*** (意味) + ***morpheme*** (意味)
-- Cognates: ***morpheme*** (意味) → **derived** word (日本語訳). Omit trailing fields when there is no etymology or cognate; never output an empty field
+- Definition: **pos. 日本語訳** \`IPA\` *(collocation)* English definition: *your own example*
+  - Head: the English part of speech (n., v., adj., adv., prep., conj., pron., phr. v., phr.) and the Japanese equivalents a 英和辞典 gives, senses separated by ；. It is a gloss, not an explanation: when this sentence narrows the sense, or a katakana loanword misleads (naive／ナイーブ), add only a brief （ここでは…） or note
+  - *(collocation)*: only when the sentence uses a fixed collocation or government
+  - English definition, then your own example sentence, never the source sentence
+- Etymology, in Japanese: 語源「原義」：***morpheme*** (意味) + ***morpheme*** (意味)
+- Cognates, in Japanese: ***morpheme*** (意味) → **derived** word (日本語訳), always a word other than the headword. Omit trailing fields when there is no etymology or cognate; never output an empty field
 
 ## Examples
 
@@ -56,7 +57,7 @@ It was [[naive]] of her to trust a stranger with her keys.
 {{naive||naive||**adj. 世間知らずの；だまされやすい（「繊細な」の意はない）** \`naɪˈiːv\` too ready to believe others: *It was naive of me to expect a refund.*||フランス語 naïf「生まれたままの」から：ラテン語 ***nativus*** (生まれつきの)||***nat-*** (生まれる) → **nat**ive (生まれつきの)}}
 
 earthly [[sojourn]]
-{{sojourn||sojourn||**n. 滞在；仮住まい（ここでは、この世に仮に身を置くこと）** \`ˈsɒdʒɜːn\` a temporary stay: *Her sojourn in Rome lasted a week.*}}`
+{{sojourn||sojourn||**n. 滞在；仮住まい（ここでは、この世での仮の暮らし）** \`ˈsɒdʒɜːn\` a temporary stay: *Her sojourn in Rome lasted a week.*}}`
 
 export const ENGLISH_MOBILE_WORD_PROMPT_EN = `# Instructions
 
@@ -65,9 +66,7 @@ You will see an English sentence in which [[ ]] marks the text the reader select
 ${SPLIT_PHRASE}
 
 - If the selection is a common collocation, annotate the whole collocation (all of bridge the gap, not just gap)
-- Choose the sense the context needs. Give the general sense of the selected words first, then the more specific sense or referent in this sentence. Do not merge the meaning of unselected modifiers; explain a phrase as a whole only when the whole phrase is selected
-- Define with words simpler than the headword, never with the headword or its derivatives
-- Write your own example sentence; never copy the source sentence
+- Do not merge the meaning of unselected modifiers; explain a phrase as a whole only when the whole phrase is selected
 - Etymology and cognates must be real and verifiable; if unsure, omit the trailing fields. Never invent
 - Annotate only the settled target; output nothing else
 
@@ -78,9 +77,12 @@ Output one line only, wrapped in double braces, fields separated by ||, nothing 
 {{form||lemma||definition||etymology||cognates}}
 
 ${ENGLISH_LEMMA}
-- Definition: **pos. short gloss** \`IPA\` definition: *your own example*. The short gloss is one to four words naming the sense, like a dictionary's guide word; separate senses with ;, and put the sense or referent in this sentence in parentheses: (here, …). When the sentence uses a fixed collocation or government, add *(collocation)* after the IPA; otherwise omit it
-- Etymology: original sense and formation: from … “original sense”: ***morpheme*** (meaning) + ***morpheme*** (meaning)
-- Cognates: ***morpheme*** (meaning) → **derived** word (short gloss). Omit trailing fields when there is no etymology or cognate; never output an empty field
+- Definition: **pos. short gloss** \`IPA\` *(collocation)* definition: *your own example*
+  - Head: the part of speech and a guide word of one to four words naming the sense, senses separated by ;. When this sentence narrows the sense, add only a brief (here, …)
+  - *(collocation)*: only when the sentence uses a fixed collocation or government
+  - Definition in words simpler than the headword, never the headword or its derivatives; then your own example sentence, never the source sentence
+- Etymology: from … “original sense”: ***morpheme*** (meaning) + ***morpheme*** (meaning)
+- Cognates: ***morpheme*** (meaning) → **derived** word (short gloss), always a word other than the headword. Omit trailing fields when there is no etymology or cognate; never output an empty field
 
 ## Examples
 
@@ -106,7 +108,10 @@ earthly [[sojourn]]
 const FRENCH_LEMMA = `- Form: copy one continuous span verbatim, keeping case, diacritics, apostrophes, hyphens and inner spaces. Surrounding punctuation stays outside the annotation.
 - Lemma: undo inflection in the contextual part of speech; keep derived words and whole fixed constructions. Verbs take the infinitive; tell an inherent pronoun (s’en est allé → s’en aller) from a referring one (s’en est aperçu → s’apercevoir de). Nouns are usually singular, with the gender of this sense; keep lexicalised plurals. Adjectives are usually masculine singular; tell a participle that has become an adjective (accomplies → accompli) from a verbal participle (ont accompli → accomplir).`
 
-const FRENCH_CLUES = `- Make implicit clues explicit. For en / y, say what they refer to or whether they are fixed. When a preposition, mood or agreement affects the meaning, explain it in this sentence. Use real English cognates when they help memory; for easily misread words such as éventuellement, state the real meaning. Add a short example or a contrast with a near-synonym when needed.`
+/** The French definition and its note on the passage; the reader's language appears only in the head and the trailing fields. */
+const FRENCH_DEFINITION = `  - IPA of the lemma; omit a pronunciation you cannot confirm
+  - *(construction)*: the collocation or preposition this sentence relies on, when there is one
+  - In French: define this sense clearly, then a note beginning Ici, on how the referent, abstract use, tone or register works in this passage. Make implicit clues explicit: what en / y refer to or whether they are fixed, and any preposition, mood or agreement that affects the meaning. For easily misread words such as éventuellement, state the real meaning`
 
 export const FRENCH_MOBILE_WORD_PROMPT_JA = `# Instructions
 
@@ -118,10 +123,11 @@ Output one line only: {{form||lemma||definition||etymology||cognates}}
 The first three fields are required; keep three fields without etymology, four with etymology but no cognates. No empty fields or nesting. Double braces and || are only structure.
 
 ${FRENCH_LEMMA}
-- Definition: **pos. 日本語の文脈義** \`IPA of the lemma\` *(collocation or preposition relevant here)* French definition. Omit a pronunciation you cannot confirm. Mark nouns n.m. / n.f.; verbs v., or v.pr. when pronominal; add irregular feminine or plural forms when they help recognition. First explain this sense fully in clear French, then how the abstract use, referent, tone or register works here. The Japanese sense must fit back into the sentence; use what lies outside the selection to disambiguate. For a fixed collocation you may give both its overall Japanese sense and how it is built.
-${FRENCH_CLUES}
-- Etymology: 語源「原義」：***prefix*** (日本語の意味) + ***root*** (日本語の意味) + ***suffix*** (造語上の働き). Give each part when there is a reliable analysis; a loanword may be split into its source word. Keep inflectional endings for the grammar note. For an idiom, explain how the literal sense was extended, analysing the core word when possible. When a word cannot be split, a reliable source and original sense may still be given.
-- Cognates: ***root*** (日本語の意味) → **shared part**rest (日本語の意味) [英]. Prefer common English words; French words that help recognition may be listed with [仏]. Without reliable evidence, omit the field.
+- Definition: **pos. 日本語の文脈義** \`IPA\` *(construction)* French definition. Ici, …
+  - Head: the French part of speech (n.m., n.f., v., v.pr., adj., adv., loc.) and a short Japanese sense that fits back into the sentence, using what lies outside the selection to disambiguate; add irregular feminine or plural forms when they help recognition. For a fixed collocation it may give the overall sense and how it is built
+${FRENCH_DEFINITION}
+- Etymology, in Japanese: 語源「原義」：***prefix*** (日本語の意味) + ***root*** (日本語の意味) + ***suffix*** (造語上の働き). Give each part when there is a reliable analysis; a loanword may be split into its source word. Keep inflectional endings for the grammar note. For an idiom, explain how the literal sense was extended, analysing the core word when possible. When a word cannot be split, a reliable source and original sense may still be given.
+- Cognates, in Japanese: ***root*** (日本語の意味) → **shared part**rest (日本語の意味) [英], always a word other than the headword. Prefer common English words; French words that help recognition may be listed with [仏]. Without reliable evidence, omit the field.
 
 ## Examples
 
@@ -144,10 +150,11 @@ Output one line only: {{form||lemma||definition||etymology||cognates}}
 The first three fields are required; keep three fields without etymology, four with etymology but no cognates. No empty fields or nesting. Double braces and || are only structure.
 
 ${FRENCH_LEMMA}
-- Definition: **pos. English sense in context** \`IPA of the lemma\` *(collocation or preposition relevant here)* French definition. Omit a pronunciation you cannot confirm. Mark nouns n.m. / n.f.; verbs v., or v.pr. when pronominal; add irregular feminine or plural forms when they help recognition. First explain this sense fully in clear French, then how the abstract use, referent, tone or register works here. The English sense must fit back into the sentence; use what lies outside the selection to disambiguate. For a fixed collocation you may give both its overall English sense and how it is built.
-${FRENCH_CLUES}
+- Definition: **pos. English sense in context** \`IPA\` *(construction)* French definition. Ici, …
+  - Head: the French part of speech (n.m., n.f., v., v.pr., adj., adv., loc.) and a short English sense that fits back into the sentence, using what lies outside the selection to disambiguate; add irregular feminine or plural forms when they help recognition. For a fixed collocation it may give the overall sense and how it is built
+${FRENCH_DEFINITION}
 - Etymology: from … “original sense”: ***prefix*** (meaning) + ***root*** (meaning) + ***suffix*** (word-forming role). Give each part when there is a reliable analysis; a loanword may be split into its source word. Keep inflectional endings for the grammar note. For an idiom, explain how the literal sense was extended, analysing the core word when possible. When a word cannot be split, a reliable source and original sense may still be given.
-- Cognates: ***root*** (meaning) → **shared part**rest (meaning) [Eng]. Prefer English words whose link is not obvious; French words that help recognition may be listed with [Fr]. Without reliable evidence, omit the field.
+- Cognates: ***root*** (meaning) → **shared part**rest (meaning) [Eng], always a word other than the headword. Prefer English words whose link is not obvious; French words that help recognition may be listed with [Fr]. Without reliable evidence, omit the field.
 
 ## Examples
 
@@ -171,9 +178,9 @@ The first three fields are required; without reliable etymology output three fie
 
 - Form: copy the settled source text, keeping kanji, kana, okurigana, long vowels and inner spaces. Do not cut 儚かった to its stem or 気付いて to 気付い.
 - Lemma: return verbs and adjectives to the dictionary form in context (気付いて → 気付く, 儚かった → 儚い), keeping the original kanji spelling (do not change 気付く to 気づく). Return a selected compound or set phrase as a whole; keep uninflected words; do not invent kanji for kana-only words.
-- Definition, in the style of the article annotations: **［part of speech］（reading in kana／English sense in context）** English explanation. When the text is in kana and the lemma has a common kanji spelling, use **［part of speech］（kanji spelling／reading／English sense in context）**; do not invent kanji for loanwords or kana-only words. Parts of speech are the Japanese labels: 名／動／形／形動／副／助詞／助動詞／慣用句. The bold part of speech, reading and sense are one unit; leave one half-width space between the closing ** and the explanation.
-- The reading belongs to the lemma in the second field, not the inflected form; explain when reading and spelling differ (in modern standard Japanese the particle を is read お). When the explanation quotes Japanese with kanji, give the reading as <ruby>漢字<rt>かんじ</rt></ruby>; never put HTML in the second field.
-- The English sense and explanation must fit the context, keeping metaphor, extension, attitude, register and cultural meaning; do not merge unselected modifiers. Explain an idiom as a whole, never word by word; keep expressions with a fixed negative negative. For particles and auxiliaries, explain the grammatical role in this sentence; for an inflected form, name the form and what it does. No extra example sentence.
+- Definition: **［part of speech］（reading／English sense）** English explanation
+  - Head: the Japanese part of speech (名／動／形／形動／副／助詞／助動詞／慣用句), the kana reading of the lemma in the second field (not of the inflected form), and the English sense this sentence needs, not a literal one. When the text is in kana and the lemma has a common kanji spelling, put it first: （kanji spelling／reading／sense）; never invent kanji for loanwords or kana-only words. One half-width space follows the closing **
+  - Explanation, in English: the meaning in this context, keeping metaphor, extension, attitude, register and cultural meaning; do not merge unselected modifiers. Explain an idiom as a whole, never word by word, and keep a fixed negative negative. For particles, auxiliaries and inflected forms, say what they add in this sentence (politeness, negation, passive, continuation…). Note when reading and spelling differ (the particle を is read お). Quoted kanji take <ruby>漢字<rt>かんじ</rt></ruby>; the second field never holds HTML. No extra example sentence
 - Etymology: briefly explain compound formation, loan source, ateji or sense development, as **part** (meaning) + **part** (meaning). Write only what is reliable and helps; do not read ateji character by character as etymology, do not treat inflectional endings as word parts, and omit it for mimetic words or when unsure.
 - If a whole sentence is selected, copy it into the second field; in the third translate it fully and explain the key grammar, with no part of speech or etymology.
 
