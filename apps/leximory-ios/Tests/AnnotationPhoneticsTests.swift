@@ -28,6 +28,16 @@ import UIKit
         }
     }
 
+    @Test func japaneseGlossesOnEnglishTextUseTheJapaneseFace() throws {
+        func hanFace(_ content: String, _ han: String) throws -> String {
+            let layout = AnnotationMarkdownLayout(content: content, size: 17, language: "English")
+            let index = (layout.attributed.string as NSString).range(of: han).location
+            return try #require(layout.attributed.attribute(.font, at: index, effectiveRange: nil) as? UIFont).fontName
+        }
+        #expect(try hanFace("**adj.** 能力がある `ˈkeɪpəbl` having the ability", "能力") == "LeximorySongJP-Regular")
+        #expect(try hanFace("**adj.** 有能力的 `ˈkeɪpəbl` having the ability", "能力").hasPrefix("ChillDuanHeiSong"))
+    }
+
     @Test func rubyRangesStillAddressBaselineTextAfterPhonetics() throws {
         let layout = AnnotationMarkdownLayout(content: "`neɪm` <ruby>名前<rt>なまえ</rt></ruby>", size: 17, language: "Japanese")
         #expect(layout.attributed.string == "[neɪm] 名前")

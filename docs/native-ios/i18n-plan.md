@@ -474,21 +474,21 @@ Updated 17 December 2026. Nothing is committed yet.
 
   The snapshot was taken before any prompt change. Prompts written inline in endpoints aren't covered yet: elaboration, screen annotation, the review workflow and the review evaluators. They should move into pure builders and join the snapshot before they take a `gloss`.
 
-- **Phase 3c and 3d for tap-to-define.** `lib/prompt/gloss-word.prompt.ts` holds five guides: ja for English and French content; en for English, French and Japanese content. Instructions are in English; examples and field labels are native. `mobileDefinitionInstructions(lang, gloss, accent)` picks the guide. Pairs without an evaluated guide (文言文, nl, ja content for ja readers) keep the zh-Hans guide. The definitions, browser, screen-annotation, shortcut and guest paths pass `requestGlossLanguage(request)`. Cache keys gain the gloss only when it isn't zh-Hans, so existing zh-Hans entries stay valid.
-  - Gate: `scripts/benchmark-gloss.ts` runs 34 cases. The generator is the production word model; the judge is Claude Haiku 5.5. Three rounds cost $0.18. In the final round every pair matched or beat zh-Hans on language and usefulness. Accuracy was equal for English content and within noise for French and Japanese content (n = 10–14 per pair; repeated runs of an unchanged prompt moved about 0.15).
-  - A/B result: English instructions scored slightly above Japanese instructions for ja/English (4.64/4.36/4.21 vs 4.57/4.21/4.07), so the guides keep English instructions.
-  - `parseGeneratedDefinition` now accepts a missing final brace. Guides with English instructions dropped it in about 5% of outputs.
-  - Known weakness, shared with zh-Hans: grammar notes on French participles (agreement, pronominal verbs) are sometimes wrong.
+- **Phase 3c and 3d for tap-to-define.** `lib/prompt/gloss-word.prompt.ts` holds five guides: ja for English and French content; en for English, French and Japanese content. Each follows its zh-Hans guide line for line. Parts of speech follow the language being learned (`n.`, `v.pr.`, ［名］), every head has a dot or bracket separator, and the definition field is one block that walks its slots in reading order. Instructions are in English; examples and punctuation follow the reader's language. `mobileDefinitionInstructions(lang, gloss, accent)` picks the guide. Pairs without a guide (文言文, nl, ja content for ja readers) keep the zh-Hans guide. The definitions, browser, screen-annotation, shortcut and guest paths pass `requestGlossLanguage(request)`. Cache keys gain the gloss only when it isn't zh-Hans, so existing zh-Hans entries stay valid.
+  - Evaluation: `scripts/benchmark-gloss.ts <cases.json> <out-dir>` runs selections from real passages: news (baseball, Anchorage), *Heart of Darkness*, *Le Horla*, a French Wikipedia article on pensions and 羅生門. That is 49 selections, each with its full paragraph as context. The cases file stays outside the repository. Outputs were reviewed side by side with zh-Hans. The LLM judge is kept for reference only: it scored the deliberate source-language definitions as language errors.
+  - Remaining weaknesses, mostly the model's rather than the guide's: rare senses (nautical *come to*), cognates that repeat the headword in en/en, and Japanese grammar labels for en readers (ぶれません described as the ない form).
+  - `parseGeneratedDefinition` now accepts a missing final brace.
+- **Elaboration follows the gloss.** `elaborationInstructionsFor(language, gloss)` in `server/mobile/elaboration.ts` uses the same pairs as the definition guides. zh-Hans is the unchanged constant.
+- **Japanese annotations use the Japanese face.** `AnnotationMarkdownLayout` sets Han in the Japanese face when the annotation contains kana, not only when the text being read is Japanese. Japanese glosses on English or French text used to render in the Chinese Song faces.
 
 ### Not done yet
 
-- **Remaining AI paths in ja and en:** passage annotation and ebook pre-annotation, elaboration, review generation and evaluation, and the review cat's feedback. Each needs its prompt moved into a pure builder, covered by the zh-Hans snapshot, then its own benchmark.
-- **Full-size evaluation:** the plan's gate (150 word cases and 20 passages per pair, multilingual rubric) before release. This round is a 34-case screen.
-
-- **Gloss consumers.** No prompt reads `requestGlossLanguage` yet. The ja and en profiles (3c) need the evaluation gate (3d), which means paid model runs. Wiring the header into prompts before that would put unevaluated prompts in front of ja and en readers. The Inngest and QStash payloads don't carry `gloss` yet, and the Redis cache keys don't include it.
+- **Remaining AI paths in ja and en:** passage annotation and ebook pre-annotation, review generation and evaluation, and the review cat's feedback. Each needs its prompt moved into a pure builder, covered by the zh-Hans snapshot, then its own benchmark.
+- **Full-size evaluation:** the plan's gate (150 word cases and 20 passages per pair) before release. The current set is 49 selections.
+- **Background payloads.** The Inngest and QStash payloads don't carry `gloss`. They only feed passage annotation, which has no ja or en guide yet.
 - **Time zones.** The header is sent and parsed, but review days are still bucketed by `stdMoment()`. Moving them changes which flashback `date` a review is stored under, so it needs its own change with tests around day boundaries.
 - **Release check** that the deployed API recognizes the gloss header.
-- **Phases 3–7:** prompts, typography (Japanese still renders in the Chinese faces), localized screenshots and shortcuts, native review, and verification.
+- **Phases 3–7:** remaining prompts, the rest of the typography plan (display faces), localized screenshots and shortcuts, native review, and verification.
 - **Widget face.** It stays a designed English piece.
 - **zh-Hant devices** now fall back to English unless zh-Hans is in their language list.
 

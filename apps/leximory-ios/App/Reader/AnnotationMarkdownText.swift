@@ -48,13 +48,16 @@ struct AnnotationTrailingRun: Equatable {
         let parsed = (try? AttributedString(markdown: masked, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(masked)
         let output = NSMutableAttributedString()
         let baseFont = LeximoryTypography.annotationUI(size, language: language)
+        // Han in a Japanese annotation takes the Japanese face even when the text being read is English or
+        // French. Japanese annotations always contain kana; Chinese ones never do.
+        let japanese = language == "Japanese" || content.unicodeScalars.contains { (0x3040...0x30FF).contains($0.value) }
         for run in parsed.runs {
             let intent = run.inlinePresentationIntent ?? []
             let text = String(parsed[run.range].characters)
             let displayed = intent.contains(.code) ? "[\(text)]" : text
             for segment in Self.scriptSegments(displayed) {
-                let chineseBold = segment.cjk && language != "Japanese" && intent.contains(.stronglyEmphasized)
-                var font = segment.cjk ? LeximoryTypography.annotationUI(size, language: language == "Japanese" ? "Japanese" : "Chinese", bold: chineseBold) : baseFont
+                let chineseBold = segment.cjk && !japanese && intent.contains(.stronglyEmphasized)
+                var font = segment.cjk ? LeximoryTypography.annotationUI(size, language: japanese ? "Japanese" : "Chinese", bold: chineseBold) : baseFont
                 var traits: UIFontDescriptor.SymbolicTraits = []
                 if intent.contains(.stronglyEmphasized) { traits.insert(.traitBold) }
                 if intent.contains(.emphasized) { traits.insert(.traitItalic) }

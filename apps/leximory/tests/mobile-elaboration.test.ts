@@ -1,7 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mobileSubjectSchema } from '@repo/schema/mobile'
-import { createElaborationOperations } from '../server/mobile/elaboration'
+import {
+    createElaborationOperations,
+    elaborationInstructions,
+    elaborationInstructionsFor,
+} from '../server/mobile/elaboration'
 import { testMobileHandler } from './helpers/mobile'
 import type { BrowserReceipt } from '../server/mobile/browser'
 import type { CatalogStore } from '../server/mobile/catalog'
@@ -19,6 +23,7 @@ const catalog: CatalogStore = {
 function harness(options: { owner?: string; quota?: boolean; fail?: boolean; sourceLibrary?: boolean } = {}) {
     const charges = new Set<string>()
     let generations = 0
+    let gloss: string | undefined
     const receipt: BrowserReceipt = {
         subject: options.owner ?? 'reader',
         language: 'en',
@@ -46,6 +51,7 @@ function harness(options: { owner?: string; quota?: boolean; fail?: boolean; sou
             assert.equal(input.context, receipt.context)
             assert.deepEqual(input.definition, original)
             assert.equal(input.language, 'en')
+            gloss = input.gloss
             yield '**河岸**也可指'
             if (options.fail) throw new Error('provider disconnected')
             yield '河流转弯处的岸边。\n\n- *riverbank* 更明确。'
@@ -54,14 +60,15 @@ function harness(options: { owner?: string; quota?: boolean; fail?: boolean; sou
     return {
         charges,
         generations: () => generations,
+        gloss: () => gloss,
         receipt,
         handler: testMobileHandler(operations, async () => ({ kind: 'authenticated', subject })),
     }
 }
-function request(bearer = true) {
+function request(bearer = true, headers: Record<string, string> = {}) {
     return new Request('https://leximory.test/api/mobile/v1/definitions/elaborate', {
         method: 'POST',
-        headers: bearer ? { authorization: 'Bearer verified' } : {},
+        headers: bearer ? { authorization: 'Bearer verified', ...headers } : headers,
         body: JSON.stringify({ completionId: 'completion', source: 'browser', requestId: 'elaboration' }),
     })
 }
@@ -103,4 +110,19 @@ test('provider failure terminates the stream with a typed failure after visible 
     assert.equal(frames[1].kind, 'delta')
     assert.equal(frames.at(-1).kind, 'failed')
     assert.equal(frames.at(-1).error.code, 'service_unavailable')
+})
+
+test('elaboration is written in the explanation language of the definition it extends', async () => {
+    const h = harness()
+    await (await h.handler(request())).text()
+    assert.equal(h.gloss(), 'zh-Hans')
+    await (await h.handler(request(true, { 'Leximory-Gloss-Language': 'ja' }))).text()
+    assert.equal(h.gloss(), 'ja')
+
+    assert.equal(elaborationInstructionsFor('en', 'zh-Hans'), elaborationInstructions)
+    assert.match(elaborationInstructionsFor('en', 'ja'), /in Japanese/)
+    assert.match(elaborationInstructionsFor('ja', 'en'), /plain English[\s\S]*<ruby>/)
+    // Pairs without a Japanese or English definition guide keep Chinese, like the definition.
+    assert.equal(elaborationInstructionsFor('ja', 'ja'), elaborationInstructions)
+    assert.equal(elaborationInstructionsFor('nl', 'en'), elaborationInstructions)
 })
