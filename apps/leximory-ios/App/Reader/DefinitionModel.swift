@@ -99,7 +99,7 @@ enum DefinitionSource {
                 let cause = MobileClient.cause(of: error)
                 elaborationQuotaExhausted = (cause as? MobileFailure)?.error.code == "quota_exceeded"
                 elaboration = .failed((cause as? MobileFailure)?.error.message ?? (error as? DefinitionFailure)?.message
-                    ?? "暂时未能获取更多信息。", preview: elaboration.text)
+                    ?? String(localized: "暂时未能获取更多信息。"), preview: elaboration.text)
             }
         }
         elaborationTask = task
@@ -143,7 +143,7 @@ enum DefinitionSource {
         state = embedded.map { .ready($0, completionID: nil) } ?? .generating(Definition(lemma: "", definition: ""))
         self.saveRecoveryDelays = saveRecoveryDelays
     }
-    func offline() { state = .failed("离线时可以查看已保存的释义。语境查词需要联网。", preview: visibleDefinition) }
+    func offline() { state = .failed(String(localized: "离线时可以查看已保存的释义。语境查词需要联网。"), preview: visibleDefinition) }
     @discardableResult func startGeneration(client: MobileClient, source: DefinitionSource) -> Task<Void, Never>? {
         startGeneration { try await source.stream(client: client) }
     }
@@ -203,11 +203,11 @@ enum DefinitionSource {
             guard !Task.isCancelled else { return }
             quotaExhausted = (MobileClient.cause(of: error) as? MobileFailure)?.error.code == "quota_exceeded"
             buffer.flush()
-            state = .failed((MobileClient.cause(of: error) as? MobileFailure)?.error.message ?? (error as? DefinitionFailure)?.message ?? "释义未能完成，请关闭后重试。", preview: visibleDefinition)
+            state = .failed((MobileClient.cause(of: error) as? MobileFailure)?.error.message ?? (error as? DefinitionFailure)?.message ?? String(localized: "释义未能完成，请关闭后重试。"), preview: visibleDefinition)
             if saveState == .queued {
                 queuedSave = nil
                 saveState = .idle
-                saveError = "词汇尚未收藏，请在释义完成后重试。"
+                saveError = String(localized: "词汇尚未收藏，请在释义完成后重试。")
             }
         }
     }
@@ -261,7 +261,7 @@ enum DefinitionSource {
                 if let failure = MobileClient.cause(of: error) as? MobileFailure, !failure.error.retryable {
                     saveError = failure.error.message
                 } else {
-                    saveError = "收藏未能完成，请重试。"
+                    saveError = String(localized: "收藏未能完成，请重试。")
                 }
             }
         }

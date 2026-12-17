@@ -22,8 +22,8 @@ final class ShareViewController: UIViewController {
         guard let page = await sharedPage(), let link = BrowserShareLink.url(opening: page) else { return finish() }
         if await open(link) { return finish() }
         BrowserShareInbox.store(page)
-        let alert = UIAlertController(title: "请打开 Leximory", message: "这个网页会在 Leximory 的浏览器中打开。", preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: "好", style: .default) { [weak self] _ in self?.finish() })
+        let alert = UIAlertController(title: String(localized: "请打开 Leximory"), message: String(localized: "这个网页会在 Leximory 的浏览器中打开。"), preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: String(localized: "好"), style: .default) { [weak self] _ in self?.finish() })
         present(alert, animated: true)
     }
 

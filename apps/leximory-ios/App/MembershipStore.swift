@@ -6,7 +6,7 @@ import LeximoryCore
 enum MembershipPlan: String, CaseIterable, Identifiable {
     case bilingual, polyglot
     var id: String { rawValue }
-    var title: String { self == .bilingual ? "双语者" : "语言学人" }
+    var title: String { self == .bilingual ? String(localized: "双语者") : String(localized: "语言学人") }
 }
 
 @MainActor @Observable final class MembershipStore {
@@ -138,7 +138,7 @@ enum MembershipPlan: String, CaseIterable, Identifiable {
             let arguments = ProcessInfo.processInfo.arguments
             if arguments.contains("--purchase-pending") { action = .pending }
             else if arguments.contains("--purchase-cancelled") { action = .idle }
-            else if arguments.contains("--purchase-failure") { action = .purchaseFailed("购买未完成，请重试。你也可以继续使用免费计划。") }
+            else if arguments.contains("--purchase-failure") { action = .purchaseFailed(String(localized: "购买未完成，请重试。你也可以继续使用免费计划。")) }
             else { confirmedPlan = plan; action = .success }
             return
         }
@@ -151,7 +151,7 @@ enum MembershipPlan: String, CaseIterable, Identifiable {
                 let current = try await session.client.accountSettings()
                 guard session.generation == generation else { return }
                 guard current.appleBilling?.enabled == true, current.appleBilling?.purchaseEligible == true else {
-                    action = .purchaseFailed("你的账号已有会员或订阅，无需再次购买。")
+                    action = .purchaseFailed(String(localized: "你的账号已有会员或订阅，无需再次购买。"))
                     return
                 }
             }
@@ -160,7 +160,7 @@ enum MembershipPlan: String, CaseIterable, Identifiable {
             switch await existingSubscription(for: token) {
             case .otherAccount:
                 guard session.generation == generation else { return }
-                action = .purchaseFailed("此 App Store 账号的订阅属于另一个 Leximory 账号，请登录该账号后续订，或更换 App Store 账号。")
+                action = .purchaseFailed(String(localized: "此 App Store 账号的订阅属于另一个 Leximory 账号，请登录该账号后续订，或更换 App Store 账号。"))
                 return
             case .active(let existing):
                 // Already paid for this account: confirm it instead of asking the App Store again.
@@ -183,12 +183,12 @@ enum MembershipPlan: String, CaseIterable, Identifiable {
                 action = .success
             case .pending: action = .pending
             case .userCancelled: action = .idle
-            @unknown default: action = .purchaseFailed("购买未完成，请重试。")
+            @unknown default: action = .purchaseFailed(String(localized: "购买未完成，请重试。"))
             }
         } catch {
             guard session.generation == generation, !Task.isCancelled else { return }
             if action != .confirming, Self.cancelled(error) { action = .idle; return }
-            action = action == .confirming ? .deliveryFailed(Self.purchaseMessage(error)) : .purchaseFailed(Self.checkoutMessage(error, otherwise: "购买未完成，请重试。"))
+            action = action == .confirming ? .deliveryFailed(Self.purchaseMessage(error)) : .purchaseFailed(Self.checkoutMessage(error, otherwise: String(localized: "购买未完成，请重试。")))
         }
     }
 
@@ -198,12 +198,12 @@ enum MembershipPlan: String, CaseIterable, Identifiable {
         if preview {
             action = .restoring
             try? await Task.sleep(for: .milliseconds(350))
-            action = .restoreFailed("没有找到可恢复的订阅。请确认当前 App Store 账号与你购买时一致。")
+            action = .restoreFailed(String(localized: "没有找到可恢复的订阅。请确认当前 App Store 账号与你购买时一致。"))
             return
         }
         #endif
         guard let session else {
-            action = .restoreFailed("暂时无法恢复购买，请稍后重试。如有已付款但未生效的订阅，请联系我们。")
+            action = .restoreFailed(String(localized: "暂时无法恢复购买，请稍后重试。如有已付款但未生效的订阅，请联系我们。"))
             return
         }
         let generation = session.generation
@@ -219,10 +219,10 @@ enum MembershipPlan: String, CaseIterable, Identifiable {
                 found = true
             }
             guard session.generation == generation else { return }
-            action = found ? .success : .restoreFailed("没有找到可恢复的订阅。请确认当前 App Store 账号与你购买时一致。")
+            action = found ? .success : .restoreFailed(String(localized: "没有找到可恢复的订阅。请确认当前 App Store 账号与你购买时一致。"))
         } catch {
             guard session.generation == generation, !Task.isCancelled else { return }
-            action = action == .confirming ? .deliveryFailed(Self.purchaseMessage(error)) : .restoreFailed(Self.checkoutMessage(error, otherwise: "暂时无法恢复购买，请稍后重试。"))
+            action = action == .confirming ? .deliveryFailed(Self.purchaseMessage(error)) : .restoreFailed(Self.checkoutMessage(error, otherwise: String(localized: "暂时无法恢复购买，请稍后重试。")))
         }
     }
 
@@ -290,27 +290,27 @@ enum MembershipPlan: String, CaseIterable, Identifiable {
     }
     /// Failures before the App Store charged anything: say what to do next, never imply a payment.
     private static func checkoutMessage(_ error: any Error, otherwise fallback: String) -> String {
-        if case .purchaseNotAllowed? = error as? Product.PurchaseError { return "此设备不允许 App 内购买，可在「屏幕使用时间」中调整。" }
-        if case .notAvailableInStorefront? = error as? StoreKitError { return "当前 App Store 地区暂不提供此订阅。" }
-        if case .networkError? = error as? StoreKitError { return "暂时无法连接，请检查网络后重试。" }
-        if MobileClient.isConnectionFailure(error) { return "暂时无法连接，请检查网络后重试。" }
+        if case .purchaseNotAllowed? = error as? Product.PurchaseError { return String(localized: "此设备不允许 App 内购买，可在「屏幕使用时间」中调整。") }
+        if case .notAvailableInStorefront? = error as? StoreKitError { return String(localized: "当前 App Store 地区暂不提供此订阅。") }
+        if case .networkError? = error as? StoreKitError { return String(localized: "暂时无法连接，请检查网络后重试。") }
+        if MobileClient.isConnectionFailure(error) { return String(localized: "暂时无法连接，请检查网络后重试。") }
         if case PurchaseFailure.owner = error { return purchaseMessage(error) }
         if let failure = MobileClient.cause(of: error) as? MobileFailure, failure.error.code == "purchase_account_mismatch" { return failure.error.message }
         return fallback
     }
     private static func purchaseMessage(_ error: any Error) -> String {
-        if case PurchaseFailure.owner = error { return "此订阅属于另一个 Leximory 账号，请登录购买时使用的账号后恢复。" }
+        if case PurchaseFailure.owner = error { return String(localized: "此订阅属于另一个 Leximory 账号，请登录购买时使用的账号后恢复。") }
         if let failure = MobileClient.cause(of: error) as? MobileFailure, failure.error.code == "purchase_account_mismatch" { return failure.error.message }
-        return "暂时无法确认订阅。如已付款，请勿重复购买；稍后会自动恢复，也可点按恢复购买。"
+        return String(localized: "暂时无法确认订阅。如已付款，请勿重复购买；稍后会自动恢复，也可点按恢复购买。")
     }
 }
 
 extension AccountSettings {
     var membershipTitle: String {
         switch plan {
-        case "beginner": "初学者"
-        case "bilingual": "双语者"
-        case "polyglot": "语言学人"
+        case "beginner": String(localized: "初学者")
+        case "bilingual": String(localized: "双语者")
+        case "polyglot": String(localized: "语言学人")
         default: planLabel
         }
     }
@@ -318,11 +318,11 @@ extension AccountSettings {
     var membershipNotice: String? {
         guard let membership else { return nil }
         switch membership.status {
-        case .active: return membership.autoRenews == false ? "已取消续订，到期前仍可使用" : nil
-        case .gracePeriod: return "请更新付款方式，宽限期内权益仍可使用"
-        case .billingRetry: return "续订未完成，请检查付款方式"
-        case .expired: return "订阅已到期，可继续使用免费计划"
-        case .revoked: return "订阅已结束，可继续使用免费计划"
+        case .active: return membership.autoRenews == false ? String(localized: "已取消续订，到期前仍可使用") : nil
+        case .gracePeriod: return String(localized: "请更新付款方式，宽限期内权益仍可使用")
+        case .billingRetry: return String(localized: "续订未完成，请检查付款方式")
+        case .expired: return String(localized: "订阅已到期，可继续使用免费计划")
+        case .revoked: return String(localized: "订阅已结束，可继续使用免费计划")
         }
     }
     var membershipDate: Date? {

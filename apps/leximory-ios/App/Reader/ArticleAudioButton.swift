@@ -64,7 +64,7 @@ import LeximoryCore
             else if let failure = MobileClient.cause(of: error) as? MobileFailure {
                 state = failure.error.code == "quota_exceeded" ? .quotaExhausted : .failed(failure.error.message)
             } else {
-                state = .failed("全文录音暂未生成，请重试。")
+                state = .failed(String(localized: "全文录音暂未生成，请重试。"))
             }
         }
         return true
@@ -99,7 +99,7 @@ struct ArticleAudioButton: View {
                                 .foregroundStyle(online ? LeximoryPalette.sage : Color.secondary)
                                 .accessibilityHidden(true)
                         }
-                        Text(generating ? "正在准备朗读" : "朗读全文")
+                        Text(generating ? String(localized: "正在准备朗读") : String(localized: "朗读全文"))
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .interfaceFont(.subheadline)

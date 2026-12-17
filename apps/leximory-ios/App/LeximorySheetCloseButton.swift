@@ -26,7 +26,7 @@ struct LeximorySheetConfirmButton: View {
     private let busyLabel: String
     let action: () -> Void
 
-    init(_ title: String, busy: Bool = false, busyLabel: String = "正在保存", action: @escaping () -> Void) {
+    init(_ title: String, busy: Bool = false, busyLabel: String = String(localized: "正在保存"), action: @escaping () -> Void) {
         self.title = title
         self.busy = busy
         self.busyLabel = busyLabel

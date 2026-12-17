@@ -22,22 +22,22 @@ struct AccountEntryContext: Identifiable, Sendable {
     }
     var heading: String {
         switch purpose {
-        case .words: "登录解锁词汇本"
-        case .cloudLibrary: "把喜欢的内容留下来"
-        case .review: "温故而知新"
-        case .account, .service: "继续语言学习之旅"
+        case .words: String(localized: "登录解锁词汇本")
+        case .cloudLibrary: String(localized: "把喜欢的内容留下来")
+        case .review: String(localized: "温故而知新")
+        case .account, .service: String(localized: "继续语言学习之旅")
         }
     }
     var benefit: String {
         switch purpose {
-        case .words: "登录后即可在云端同步生词并定期复盘噢！"
-        case .cloudLibrary: "登录后查看你的文件夹和已保存内容。"
-        case .review: "登录后，复习你保存的生词。"
-        case .service: "登录后继续使用猫忆查。"
-        case .account: "保存生词，记录学习进度。"
+        case .words: String(localized: "登录后即可在云端同步生词并定期复盘噢！")
+        case .cloudLibrary: String(localized: "登录后查看你的文件夹和已保存内容。")
+        case .review: String(localized: "登录后，复习你保存的生词。")
+        case .service: String(localized: "登录后继续使用猫忆查。")
+        case .account: String(localized: "保存生词，记录学习进度。")
         }
     }
-    var action: String { purpose == .words ? "登录并保存" : "登录并继续" }
+    var action: String { purpose == .words ? String(localized: "登录并保存") : String(localized: "登录并继续") }
 }
 
 struct SignInView: View {
@@ -148,29 +148,29 @@ struct SignInView: View {
     }
     private var heading: String {
         switch mode {
-        case .signIn: context?.heading ?? "继续语言学习之旅"
-        case .register: "开始语言学习之旅"
-        case .confirmation: "检查你的邮箱"
-        case .recovery: "重设密码"
-        case .recoverySent: "检查你的邮箱"
-        case .newPassword: "设置新密码"
+        case .signIn: context?.heading ?? String(localized: "继续语言学习之旅")
+        case .register: String(localized: "开始语言学习之旅")
+        case .confirmation: String(localized: "检查你的邮箱")
+        case .recovery: String(localized: "重设密码")
+        case .recoverySent: String(localized: "检查你的邮箱")
+        case .newPassword: String(localized: "设置新密码")
         }
     }
     private var benefit: String {
         switch mode {
-        case .signIn: context?.benefit ?? "收藏生词，记录学习进度。"
-        case .register: "创建账号，收藏生词并记录你的学习。"
-        case .confirmation: "打开确认邮件、验证邮箱后继续。"
-        case .recovery: "输入账号邮箱，以接收重设密码的链接。"
-        case .recoverySent: "请按邮件中的提示重设密码。"
-        case .newPassword: "设置新的登录密码。"
+        case .signIn: context?.benefit ?? String(localized: "收藏生词，记录学习进度。")
+        case .register: String(localized: "创建账号，收藏生词并记录你的学习。")
+        case .confirmation: String(localized: "打开确认邮件、验证邮箱后继续。")
+        case .recovery: String(localized: "输入账号邮箱，以接收重设密码的链接。")
+        case .recoverySent: String(localized: "请按邮件中的提示重设密码。")
+        case .newPassword: String(localized: "设置新的登录密码。")
         }
     }
 
     private var fields: some View {
         VStack(alignment: .leading, spacing: 0) {
             if mode != .newPassword {
-                fieldRow("邮箱") {
+                fieldRow(String(localized: "邮箱")) {
                     TextField("", text: $email)
                         .textContentType(.username).keyboardType(.emailAddress)
                         .textInputAutocapitalization(.never).autocorrectionDisabled().tint(.blue)
@@ -181,11 +181,11 @@ struct SignInView: View {
                 Divider()
             }
             if mode != .recovery {
-                fieldRow(mode == .newPassword ? "新密码" : "密码") {
+                fieldRow(mode == .newPassword ? String(localized: "新密码") : String(localized: "密码")) {
                     SecureField("", text: $password)
                         .textContentType(mode == .signIn ? .password : .newPassword).tint(.blue)
                         .focused($focus, equals: .password).submitLabel(.go).onSubmit(submit)
-                        .accessibilityLabel(mode == .newPassword ? "新密码" : "密码")
+                        .accessibilityLabel(mode == .newPassword ? String(localized: "新密码") : String(localized: "密码"))
                         .accessibilityIdentifier("sign-in-password")
                 }
                 Divider()
@@ -233,12 +233,12 @@ struct SignInView: View {
             case .confirmation, .recoverySent:
                 TimelineView(.periodic(from: .now, by: 1)) { timeline in
                     let remaining = max(0, Int(ceil(nextEmailAt.timeIntervalSince(timeline.date))))
-                    Button(remaining > 0 ? "重新发送（\(remaining) 秒）" : "重新发送") {
+                    Button(remaining > 0 ? String(localized: "重新发送（\(remaining) 秒）") : String(localized: "重新发送")) {
                         perform {
                             if mode == .confirmation { try await session.resendConfirmation(email: normalizedEmail) }
                             else { try await session.sendPasswordRecovery(email: normalizedEmail) }
                             nextEmailAt = Date().addingTimeInterval(60)
-                            message = "邮件已发送，请查看收件箱。"
+                            message = String(localized: "邮件已发送，请查看收件箱。")
                         }
                     }.interfaceFont(.subheadline).frame(minHeight: 44)
                         .disabled(submitting || remaining > 0)
@@ -255,7 +255,7 @@ struct SignInView: View {
         Button(action: submit) {
             HStack(spacing: 10) {
                 if submitting { ProgressView().tint(LeximoryPalette.paper) }
-                Text(submitting ? "请稍候" : primaryTitle).interfaceFont(.body)
+                Text(submitting ? String(localized: "请稍候") : primaryTitle).interfaceFont(.body)
             }
             .padding(.horizontal, 20).padding(.vertical, 14)
             .frame(maxWidth: .infinity, minHeight: 52)
@@ -265,12 +265,12 @@ struct SignInView: View {
     }
     private var primaryTitle: String {
         switch mode {
-        case .signIn: session.state.isSignedIn ? "继续" : context?.action ?? "登录"
-        case .register: "创建账号"
-        case .confirmation: "我已验证"
-        case .recovery: "发送重设密码邮件"
-        case .recoverySent: "返回登录"
-        case .newPassword: "保存新密码"
+        case .signIn: session.state.isSignedIn ? String(localized: "继续") : context?.action ?? String(localized: "登录")
+        case .register: String(localized: "创建账号")
+        case .confirmation: String(localized: "我已验证")
+        case .recovery: String(localized: "发送重设密码邮件")
+        case .recoverySent: String(localized: "返回登录")
+        case .newPassword: String(localized: "保存新密码")
         }
     }
     private var valid: Bool {
@@ -286,7 +286,7 @@ struct SignInView: View {
 
     private func submit() {
         guard valid else {
-            failure = mode == .recovery ? "请输入账号邮箱。" : "请输入邮箱与密码。"
+            failure = mode == .recovery ? String(localized: "请输入账号邮箱。") : String(localized: "请输入邮箱与密码。")
             focus = normalizedEmail.isEmpty && mode != .newPassword ? .email : .password
             return
         }
@@ -302,7 +302,7 @@ struct SignInView: View {
             case .confirmation:
                 await session.restore()
                 if session.state.isSignedIn { try await finish() }
-                else { mode = .signIn; message = "验证邮箱后，请登录继续。" }
+                else { mode = .signIn; message = String(localized: "验证邮箱后，请登录继续。") }
             case .recovery:
                 try await session.sendPasswordRecovery(email: normalizedEmail)
                 mode = .recoverySent; nextEmailAt = Date().addingTimeInterval(60)
@@ -323,7 +323,7 @@ struct SignInView: View {
             catch is CancellationError { }
             catch {
                 guard !Task.isCancelled else { return }
-                failure = session.state.isSignedIn && context?.word != nil ? "词汇尚未收藏，请重试。" : Self.message(for: error, mode: mode)
+                failure = session.state.isSignedIn && context?.word != nil ? String(localized: "词汇尚未收藏，请重试。") : Self.message(for: error, mode: mode)
             }
         }
     }
@@ -331,18 +331,18 @@ struct SignInView: View {
         mode = value; failure = nil; message = nil; password = ""; focus = nil
     }
     private static func message(for error: any Error, mode: Mode) -> String {
-        if let failure = error as? SignInFailure { return failure.errorDescription ?? "暂时无法登录，请稍后重试。" }
+        if let failure = error as? SignInFailure { return failure.errorDescription ?? String(localized: "暂时无法登录，请稍后重试。") }
         if let auth = error as? AuthError {
             switch auth.errorCode {
-            case .weakPassword: return "密码强度不足，请使用更长、更难猜测的密码。"
-            case .userAlreadyExists: return "此邮箱已有关联账号，请返回登录或重设密码。"
-            case .overEmailSendRateLimit: return "邮件发送过于频繁，请稍后重试。"
-            case .overRequestRateLimit: return "操作过于频繁，请稍后重试。"
+            case .weakPassword: return String(localized: "密码强度不足，请使用更长、更难猜测的密码。")
+            case .userAlreadyExists: return String(localized: "此邮箱已有关联账号，请返回登录或重设密码。")
+            case .overEmailSendRateLimit: return String(localized: "邮件发送过于频繁，请稍后重试。")
+            case .overRequestRateLimit: return String(localized: "操作过于频繁，请稍后重试。")
             default: break
             }
         }
-        if MobileClient.isConnectionFailure(error) { return "暂时无法连接，请检查网络后重试。" }
-        return mode == .signIn ? "暂时无法登录，请稍后重试。" : "操作未完成，请稍后重试。"
+        if MobileClient.isConnectionFailure(error) { return String(localized: "暂时无法连接，请检查网络后重试。") }
+        return mode == .signIn ? String(localized: "暂时无法登录，请稍后重试。") : String(localized: "操作未完成，请稍后重试。")
     }
 
     private func readingContext(_ word: AccountWordContext) -> some View {

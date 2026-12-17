@@ -174,20 +174,20 @@ struct SignInFailure: LocalizedError {
         let cause = MobileClient.cause(of: underlying)
         if let auth = cause as? AuthError {
             switch auth.errorCode {
-            case .invalidCredentials: return "邮箱或密码不正确，请重试或重设密码。"
-            case .emailNotConfirmed: return "请先通过确认邮件验证邮箱，再登录。"
-            case .userBanned: return "此账号暂时无法登录，请联系支持。"
-            case .overRequestRateLimit: return "登录尝试过于频繁，请稍后重试。"
+            case .invalidCredentials: return String(localized: "邮箱或密码不正确，请重试或重设密码。")
+            case .emailNotConfirmed: return String(localized: "请先通过确认邮件验证邮箱，再登录。")
+            case .userBanned: return String(localized: "此账号暂时无法登录，请联系支持。")
+            case .overRequestRateLimit: return String(localized: "登录尝试过于频繁，请稍后重试。")
             default: break
             }
         }
         if MobileClient.isConnectionFailure(underlying) {
-            return "暂时无法连接，请检查网络后重试。"
+            return String(localized: "暂时无法连接，请检查网络后重试。")
         }
         switch stage {
-        case .authentication: return "暂时无法登录，请稍后重试。"
-        case .account: return "暂时无法登录，请稍后重试。"
-        case .storage: return "暂时无法登录，请稍后重试。"
+        case .authentication: return String(localized: "暂时无法登录，请稍后重试。")
+        case .account: return String(localized: "暂时无法登录，请稍后重试。")
+        case .storage: return String(localized: "暂时无法登录，请稍后重试。")
         }
     }
 
@@ -296,7 +296,7 @@ struct SignInFailure: LocalizedError {
             let cause = MobileClient.cause(of: error)
             if Self.requiresSignIn(cause) || (cause as? MobileFailure)?.error.code == "unauthenticated" {
                 await clearStore(); state = .signedOut
-            } else if !state.isSignedIn && !MobileClient.isConnectionFailure(error) { state = .unavailable("暂时无法连接文库，请稍后重试。") }
+            } else if !state.isSignedIn && !MobileClient.isConnectionFailure(error) { state = .unavailable(String(localized: "暂时无法连接文库，请稍后重试。")) }
         }
     }
     func signIn(email: String, password: String) async throws {

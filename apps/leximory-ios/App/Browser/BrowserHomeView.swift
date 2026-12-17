@@ -103,11 +103,17 @@ struct BrowserHomeView: View {
         .tint(.primary)
     }
 
-    private enum HomeAction: String, CaseIterable {
-        case browse = "浏览网页"
-        case bookmarks = "我的书签"
-        case ebook = "打开电子书"
-        case review = "每日复习"
+    private enum HomeAction: CaseIterable {
+        case browse, bookmarks, ebook, review
+
+        var title: String {
+            switch self {
+            case .browse: String(localized: "浏览网页")
+            case .bookmarks: String(localized: "我的书签")
+            case .ebook: String(localized: "打开电子书")
+            case .review: String(localized: "每日复习")
+            }
+        }
 
         var symbol: String {
             switch self {
@@ -190,7 +196,7 @@ struct BrowserHomeView: View {
     }
 
     private func homeActionTile(_ action: HomeAction) -> some View {
-        actionCard(action, title: action.rawValue, radius: 15) { iconColor in
+        actionCard(action, title: action.title, radius: 15) { iconColor in
             VStack(alignment: .leading, spacing: BrowserHomePanelMetrics.labelSpacing) {
                 HStack {
                     Image(systemName: action.symbol)
@@ -204,7 +210,7 @@ struct BrowserHomeView: View {
                 .foregroundStyle(iconColor)
                 .accessibilityHidden(true)
 
-                Text(action.rawValue)
+                Text(action.title)
                     .displayFont(.headline)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -217,7 +223,7 @@ struct BrowserHomeView: View {
         let layout = horizontal ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(spacing: 8))
         return layout {
             ForEach(HomeAction.allCases, id: \.self) { action in
-                let title = action == .browse ? "跳转到剪贴板" : action.rawValue
+                let title = action == .browse ? String(localized: "跳转到剪贴板") : action.title
                 actionCard(action, title: title, radius: 22) { iconColor in
                     compactActionLabel(title, symbol: action.symbol, iconColor: iconColor, horizontal: horizontal)
                 }
@@ -268,7 +274,7 @@ struct BrowserHomeView: View {
     }
 
     private var pinsPanel: some View {
-        BrowserHomePanel(title: "固定", symbol: "pin", identifier: "browser-home-pins") {
+        BrowserHomePanel(title: String(localized: "固定"), symbol: "pin", identifier: "browser-home-pins") {
             if pins.isEmpty {
                 Text("打开内容后即可固定")
                     .interfaceFont(.footnote)
@@ -327,7 +333,7 @@ struct BrowserHomeView: View {
     private var recentsPanel: some View {
         let resources = readingResources
         let page = recentWebpage
-        return BrowserHomePanel(title: "继续浏览", symbol: "clock", identifier: "browser-home-recents") {
+        return BrowserHomePanel(title: String(localized: "继续浏览"), symbol: "clock", identifier: "browser-home-recents") {
             if resources.isEmpty && page == nil {
                 Text("浏览过的网页和读过的内容会显示在这里")
                     .interfaceFont(.footnote)
@@ -359,7 +365,7 @@ struct BrowserHomeView: View {
                             }
                         }
                         .buttonStyle(BrowserHomeButtonStyle())
-                        .accessibilityLabel("\(text.title)，\(text.format == "ebook" ? "电子书" : "文章")")
+                        .accessibilityLabel("\(text.title)，\(text.format == "ebook" ? String(localized: "电子书") : String(localized: "文章"))")
                         .accessibilityValue(libraryName(text))
                         .accessibilityIdentifier("browser-resume-" + text.id)
                         .contextMenu {
@@ -517,14 +523,14 @@ struct BrowserPinEditor: View {
                 Section {
                     TextField("名称", text: $title).tint(.blue)
                 } header: {
-                    LeximorySectionHeader("名称")
+                    LeximorySectionHeader(String(localized: "名称"))
                 }
                 if isWebpage {
                     Section {
                         TextField("网址", text: $address).tint(.blue).keyboardType(.URL)
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
                     } header: {
-                        LeximorySectionHeader("网址")
+                        LeximorySectionHeader(String(localized: "网址"))
                     }
                 }
             }
@@ -534,7 +540,7 @@ struct BrowserPinEditor: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { LeximorySheetCloseButton("取消") { dismiss() } }
                 ToolbarItem(placement: .topBarTrailing) {
-                    LeximorySheetConfirmButton("保存") {
+                    LeximorySheetConfirmButton(String(localized: "保存")) {
                         var updated = pin
                         updated.title = title.trimmingCharacters(in: .whitespacesAndNewlines)
                         if case .webpage(let originalURL, let bookmarkID) = pin.destination,

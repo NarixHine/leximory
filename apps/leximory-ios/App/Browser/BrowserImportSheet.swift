@@ -7,10 +7,10 @@ struct BrowserImportRequest: Identifiable {
     let id = UUID()
     let source: Source
     var title: String {
-        switch source { case .article: "保存网页"; case .ebook: "打开电子书"; case .pdf: "保存 PDF" }
+        switch source { case .article: String(localized: "保存网页"); case .ebook: String(localized: "打开电子书"); case .pdf: String(localized: "保存 PDF") }
     }
     var confirmation: String {
-        switch source { case .article, .pdf: "保存"; case .ebook: "打开" }
+        switch source { case .article, .pdf: String(localized: "保存"); case .ebook: String(localized: "打开") }
     }
 }
 
@@ -18,11 +18,11 @@ private enum ImportStep: Hashable { case folder }
 
 private enum ImportFailure {
     case save(message: String, retryable: Bool), editor
-    var dismissal: String { if case .save(_, false) = self { "好" } else { "取消" } }
+    var dismissal: String { if case .save(_, false) = self { String(localized: "好") } else { String(localized: "取消") } }
     var message: String {
         switch self {
         case .save(let message, _): message
-        case .editor: "正文暂时无法读取。请重新打开正文后重试，已输入的内容会保留。"
+        case .editor: String(localized: "正文暂时无法读取。请重新打开正文后重试，已输入的内容会保留。")
         }
     }
 }
@@ -60,8 +60,8 @@ struct BrowserImportSheet: View {
     private var selectedFolderID: String? { file == nil ? folderID : ebookDraft.folderID }
     private var importTitle: String { file == nil ? title : ebookDraft.title }
     private var failureTitle: String {
-        if case .editor = failure { return "未能读取正文" }
-        switch request.source { case .article: return "未能保存网页"; case .ebook: return "未能导入电子书"; case .pdf: return "未能保存 PDF" }
+        if case .editor = failure { return String(localized: "未能读取正文") }
+        switch request.source { case .article: return String(localized: "未能保存网页"); case .ebook: return String(localized: "未能导入电子书"); case .pdf: return String(localized: "未能保存 PDF") }
     }
     private var folder: CatalogLibrary? { workspace.writableFolders.first { $0.id == selectedFolderID } }
     private var folderSelection: Binding<String?> {
@@ -103,7 +103,7 @@ struct BrowserImportSheet: View {
                             Text("存为链接书签").tag(false)
                         }.pickerStyle(.inline).labelsHidden()
                     } header: {
-                        sectionHeading("保存方式")
+                        sectionHeading(String(localized: "保存方式"))
                     }
                 }
                 Section {
@@ -146,7 +146,7 @@ struct BrowserImportSheet: View {
                             Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
                         }
                     }.foregroundStyle(.primary)
-                        .accessibilityHint(file != nil && ebookDraft.folderAutofill != nil ? "可随时选择其他文件夹" : "选择文件夹")
+                        .accessibilityHint(file != nil && ebookDraft.folderAutofill != nil ? String(localized: "可随时选择其他文件夹") : String(localized: "选择文件夹"))
                     if draft != nil { Toggle("本网站总是存于此文件夹", isOn: $remember).disabled(folder == nil) }
                 } footer: {
                     if let upgradeMessage {
@@ -180,7 +180,7 @@ struct BrowserImportSheet: View {
                                 .accessibilityIdentifier("browser-import-editor")
                         }
                     } header: {
-                        sectionHeading("编辑全文")
+                        sectionHeading(String(localized: "编辑全文"))
                     } footer: {
                         if contentTooLong, let limit { Text("全文共 \(content.utf16.count) 字符，超过此文件夹的 \(limit) 字符上限。请缩短正文。") }
                         else if !extractionFailed && content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { Text("请输入正文，或选择存为链接书签。") }
@@ -195,7 +195,7 @@ struct BrowserImportSheet: View {
                 }
                 if path.isEmpty {
                     ToolbarItem(placement: .topBarTrailing) {
-                        LeximorySheetConfirmButton(file == nil && fullText ? "导入" : request.confirmation, busy: busy, action: confirmImport)
+                        LeximorySheetConfirmButton(file == nil && fullText ? String(localized: "导入") : request.confirmation, busy: busy, action: confirmImport)
                             .disabled(!valid || busy || extracting || (file == nil && fullText && !editor.ready) || sync?.online == false)
                             .accessibilityIdentifier("browser-import-submit")
                     }.sharedBackgroundVisibility(.hidden)
@@ -325,7 +325,7 @@ struct BrowserImportSheet: View {
                 }
                 self.failure = .save(message: failure.error.message, retryable: failure.error.retryable)
             } else {
-                failure = .save(message: !importStarted ? "网站文件夹设置未能保存，请重试。" : "请稍后重试。", retryable: true)
+                failure = .save(message: !importStarted ? String(localized: "网站文件夹设置未能保存，请重试。") : String(localized: "请稍后重试。"), retryable: true)
             }
         }
     }

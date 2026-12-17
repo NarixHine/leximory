@@ -183,7 +183,7 @@ private struct BrowserHomeActivityPanel: View {
         let idealHeight = BrowserHomeActivityGrid(width: contentWidth, height: .infinity, weekday: weekday, rows: rows).height
         let monthFooterHeight = monthLabelGap + (monthLabelSize * 1.3).rounded(.up)
 
-        BrowserHomePanel(title: "词汇足迹", symbol: "calendar", identifier: "browser-home-activity") {
+        BrowserHomePanel(title: String(localized: "词汇足迹"), symbol: "calendar", identifier: "browser-home-activity") {
             GeometryReader { geometry in
                 let grid = BrowserHomeActivityGrid(width: geometry.size.width,
                     height: geometry.size.height - monthFooterHeight, weekday: weekday, rows: rows)
@@ -209,7 +209,7 @@ private struct BrowserHomeActivityPanel: View {
         let cellShape = RoundedRectangle(cornerRadius: 4.5)
         let todayIndex = grid.dayCount - 1
         let todayStart = calendar.startOfDay(for: today)
-        let formatter = Date.FormatStyle(date: .abbreviated, time: .omitted, locale: Locale(identifier: "zh_CN"),
+        let formatter = Date.FormatStyle(date: .abbreviated, time: .omitted, locale: .autoupdatingCurrent,
             calendar: calendar, timeZone: calendar.timeZone)
         let monthFormat = Date.FormatStyle(locale: Locale(identifier: "en_US"), calendar: calendar,
                                            timeZone: calendar.timeZone).month(.abbreviated)
@@ -261,8 +261,8 @@ private struct BrowserHomeActivityPanel: View {
         .accessibilityChildren {
             ForEach(Array(zip(dates, values)), id: \.0) { date, value in
                 let label = date.formatted(formatter)
-                Text(date == todayStart ? "今天，\(label)" : label)
-                    .accessibilityValue(value.map { "\($0) 个词汇" } ?? "暂无记录")
+                Text(date == todayStart ? String(localized: "今天，\(label)") : label)
+                    .accessibilityValue(value.map { String(localized: "\($0) 个词汇") } ?? String(localized: "暂无记录"))
             }
         }
     }

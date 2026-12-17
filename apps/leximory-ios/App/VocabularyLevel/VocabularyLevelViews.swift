@@ -16,7 +16,7 @@ struct VocabularySample: View {
         SampleParagraph(language: learningLanguageName(language), fragments: fragments, threshold: threshold)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(fragments.map(\.text).joined())
-            .accessibilityValue(annotated.isEmpty ? "没有画线的词" : "画线的词：\(annotated.joined(separator: "、"))")
+            .accessibilityValue(annotated.isEmpty ? String(localized: "没有画线的词") : String(localized: "画线的词：\(annotated.joined(separator: String(localized: "、")))"))
     }
 }
 

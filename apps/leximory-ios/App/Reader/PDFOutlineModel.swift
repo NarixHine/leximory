@@ -51,11 +51,11 @@ import LeximoryCore
                   }, usage: { try await client.accountSettings().definitions })
     }
     var unavailableReason: String? {
-        if !writable { return "这份 PDF 暂不可修改。" }
-        if !online { return "连接网络后可生成目录。" }
-        if document?.isLocked != false || document?.allowsDocumentChanges != true { return "这份 PDF 不允许修改目录。" }
-        if document?.isEncrypted == true { return "加密 PDF 暂不支持生成目录。" }
-        if (document?.pageCount ?? 0) > 40 { return "暂不支持为超过 40 页的 PDF 生成目录" }
+        if !writable { return String(localized: "这份 PDF 暂不可修改。") }
+        if !online { return String(localized: "连接网络后可生成目录。") }
+        if document?.isLocked != false || document?.allowsDocumentChanges != true { return String(localized: "这份 PDF 不允许修改目录。") }
+        if document?.isEncrypted == true { return String(localized: "加密 PDF 暂不支持生成目录。") }
+        if (document?.pageCount ?? 0) > 40 { return String(localized: "暂不支持为超过 40 页的 PDF 生成目录") }
         return nil
     }
     var exhausted: Bool { quotaBlocked || (allowance.map { $0.limit - $0.used < 1 } ?? false) }
@@ -141,10 +141,10 @@ import LeximoryCore
                     pending = nil
                     await refreshAllowance()
                 case "inaccessible", "unauthenticated", "stale_revision":
-                    writable = false; self.error = "这份 PDF 已更新或暂不可修改，请重新打开。"
-                default: self.error = pending == nil ? "目录未能生成，请再试一次。" : "目录未能保存，请再试一次。"
+                    writable = false; self.error = String(localized: "这份 PDF 已更新或暂不可修改，请重新打开。")
+                default: self.error = pending == nil ? String(localized: "目录未能生成，请再试一次。") : String(localized: "目录未能保存，请再试一次。")
                 }
-            } else { self.error = pending == nil ? "目录未能生成，请再试一次。" : "目录未能保存，请再试一次。" }
+            } else { self.error = pending == nil ? String(localized: "目录未能生成，请再试一次。") : String(localized: "目录未能保存，请再试一次。") }
         }
     }
     static func validate(entries: [PDFOutlineEntry], pageCount: Int) throws {

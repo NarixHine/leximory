@@ -142,8 +142,8 @@ struct PDFNotesProblems: View {
                         case .conflict(let other):
                             Text("这页在另一台设备上也有修改。请选择要继续使用的版本。")
                             HStack(alignment: .top) {
-                                preview(record.note, title: "本机")
-                                preview(other, title: "另一台设备")
+                                preview(record.note, title: String(localized: "本机"))
+                                preview(other, title: String(localized: "另一台设备"))
                             }
                             Button("使用本机版本") { Task { await model.resolve(record.key, keepingLocal: true) } }
                             Button("使用另一设备版本") { Task { await model.resolve(record.key, keepingLocal: false) } }
@@ -159,7 +159,7 @@ struct PDFNotesProblems: View {
                             } else { Button("重试备份") { Task { await model.retry(record.key) } } }
                         default: EmptyView()
                         }
-                    } header: { LeximorySectionHeader("第\(record.key.pageIndex + 1)页") }
+                    } header: { LeximorySectionHeader(String(localized: "第\(record.key.pageIndex + 1)页")) }
                 }
             }
             .navigationTitle("手写笔记").navigationBarTitleDisplayMode(.inline)

@@ -23,7 +23,7 @@ enum EbookAppearance: String, CaseIterable, Identifiable {
     case paper, gray, sepia, cream
     var id: String { rawValue }
     var title: String {
-        switch self { case .paper: "白纸"; case .gray: "灰纸"; case .sepia: "暖纸"; case .cream: "米纸" }
+        switch self { case .paper: String(localized: "白纸"); case .gray: String(localized: "灰纸"); case .sepia: String(localized: "暖纸"); case .cream: String(localized: "米纸") }
     }
     func colors(dark: Bool, softerInk: Bool = false) -> (paper: String, ink: String) {
         switch self {
@@ -113,7 +113,7 @@ struct EbookThemePicker: View {
         let define = UIAction(title: ReadingSelectionMenu.lookupTitle, image: ReadingSelectionMenu.lookupImage, attributes: reader.readOnly ? .disabled : []) { _ in
             if let selection = selection ?? reader.menuSelection { reader.selectionAction = EbookSelectionAction(kind: .define, selection: selection) }
         }
-        let bookmark = UIAction(title: "荧光笔", image: UIImage(systemName: "highlighter"), attributes: reader.canEditHighlights ? [] : .disabled) { _ in
+        let bookmark = UIAction(title: String(localized: "荧光笔"), image: UIImage(systemName: "highlighter"), attributes: reader.canEditHighlights ? [] : .disabled) { _ in
             if let selection = selection ?? reader.menuSelection {
                 reader.selectionAction = EbookSelectionAction(kind: .bookmark(reader.lastHighlightColor), selection: selection)
                 reader.dismissSelection?()
@@ -141,9 +141,9 @@ struct EbookThemePicker: View {
             action.accessibilityLabel = color.title
             return action
         }
-        let palette = UIMenu(title: "颜色", options: [.displayInline, .displayAsPalette], children: colors)
+        let palette = UIMenu(title: String(localized: "颜色"), options: [.displayInline, .displayAsPalette], children: colors)
         palette.preferredElementSize = .small
-        let remove = UIAction(title: "移除", image: UIImage(systemName: "trash"),
+        let remove = UIAction(title: String(localized: "移除"), image: UIImage(systemName: "trash"),
                               attributes: canEdit ? [.destructive] : [.destructive, .disabled]) { _ in
             guard let current = self.bookmark(reader: reader, selection: selection), current.id != 0,
                   reader.canEditHighlights else { return }
@@ -154,7 +154,7 @@ struct EbookThemePicker: View {
     }
     /// The glass menu for a range Leximory selected itself, where no system menu supplies 辞典 or 复制.
     static func composedActions(reader: EbookReaderState, selection: EbookSelection, source: UIView) -> [UIMenuElement] {
-        let copy = UIAction(title: "复制") { _ in UIPasteboard.general.string = selection.quote }
+        let copy = UIAction(title: String(localized: "复制")) { _ in UIPasteboard.general.string = selection.quote }
         return actions(reader: reader, includeBookmark: true, includeSearch: false)
             + [dictionaryAction(for: selection, source: source), copy, searchAction(reader: reader)]
     }
@@ -252,12 +252,12 @@ extension EbookHighlightColor {
     static func opacity(dark: Bool) -> CGFloat { dark ? 0.65 : 0.45 }
     var title: String {
         switch self {
-        case .sage: "鼠尾草绿"
-        case .yellow: "黄色"
-        case .green: "绿色"
-        case .blue: "蓝色"
-        case .pink: "粉色"
-        case .purple: "紫色"
+        case .sage: String(localized: "鼠尾草绿")
+        case .yellow: String(localized: "黄色")
+        case .green: String(localized: "绿色")
+        case .blue: String(localized: "蓝色")
+        case .pink: String(localized: "粉色")
+        case .purple: String(localized: "紫色")
         }
     }
     var ink: UIColor {

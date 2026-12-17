@@ -1,0 +1,75 @@
+{
+  "sourceLanguage" : "zh-Hans",
+  "strings" : {
+    "好" : {
+      "comment" : "Used in App/AccountView.swift, App/AppRootView.swift, App/Browser/ArticleEditor.swift, App/Browser/BrowserImportSheet.swift, App/Browser/BrowserWorkspaceModel.swift, App/SettingsView.swift, ShareExtension/ShareViewController.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "OK"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "OK"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "好"
+          }
+        }
+      }
+    },
+    "请打开 Leximory" : {
+      "comment" : "Used in ShareExtension/ShareViewController.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Open Leximory"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Leximoryを開いてください"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请打开 Leximory"
+          }
+        }
+      }
+    },
+    "这个网页会在 Leximory 的浏览器中打开。" : {
+      "comment" : "Used in ShareExtension/ShareViewController.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "This page will open in Leximory's browser."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このページはLeximoryのブラウザで開きます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个网页会在 Leximory 的浏览器中打开。"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

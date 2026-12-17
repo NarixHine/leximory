@@ -36,7 +36,7 @@ struct ReviewTimelineView: View {
                             ReviewInvitation(session: next) { open(next.selection) }
                         }
                         if days.isEmpty {
-                            LeximoryUnavailableView("还没有可复习的词汇", systemImage: ReviewStyle.symbol, message: "阅读时保存词汇，明天在这里回忆旧知。")
+                            LeximoryUnavailableView(String(localized: "还没有可复习的词汇"), systemImage: ReviewStyle.symbol, message: String(localized: "阅读时保存词汇，明天在这里回忆旧知。"))
                         }
                     }
                     LazyVStack(alignment: .leading, spacing: 0) {
@@ -55,7 +55,7 @@ struct ReviewTimelineView: View {
                 .frame(maxWidth: .infinity)
             }
                 .safeAreaPadding(.bottom, chromeHeight)
-                .overlay { if !hasLoaded { ReadingLoadingIndicator("正在加载每日复习").padding(.bottom, chromeHeight) } }
+                .overlay { if !hasLoaded { ReadingLoadingIndicator(String(localized: "正在加载每日复习")).padding(.bottom, chromeHeight) } }
                 .background {
                     (scheme == .dark ? Color(uiColor: .systemBackground) : ReviewStyle.paper).ignoresSafeArea()
                 }
@@ -107,7 +107,7 @@ struct ReviewTimelineView: View {
         return firstNew
     }
 
-    private static let weekday = Date.FormatStyle(locale: Locale(identifier: "zh_CN"), timeZone: .gmt)
+    private static let weekday = Date.FormatStyle(locale: .autoupdatingCurrent, timeZone: .gmt)
         .weekday(.abbreviated)
 
     private func dayRow(_ day: ReviewDay, stage: ReviewBloom) -> some View {
@@ -116,7 +116,7 @@ struct ReviewTimelineView: View {
             stage.illustration
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 0) {
-                    Text(day.isToday ? "今天" : day.displayDate)
+                    Text(day.isToday ? String(localized: "今天") : day.localizedDate)
                     if !day.isToday, let date = try? Date(day.date, strategy: .iso8601.year().month().day()) {
                         Text(date.formatted(Self.weekday)).foregroundStyle(.secondary)
                     }
@@ -299,20 +299,20 @@ private struct ReviewInvitation: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("\(language)词汇").displayFont(.title)
                 HStack(spacing: 10) {
-                    Text(session.day.displayDate)
+                    Text(session.day.localizedDate)
                     Text("\(count) 个词")
                 }
                 .interfaceFont(.footnote)
                 .foregroundStyle(.primary.opacity(0.72))
                 Button(action: open) {
                     HStack(spacing: 8) {
-                        Text(session.progress > 0 ? "继续复习" : "开始复习")
+                        Text(session.progress > 0 ? String(localized: "继续复习") : String(localized: "开始复习"))
                             .interfaceFont(.subheadline, semibold: true)
                         Image(systemName: "arrow.right").font(.footnote.weight(.semibold))
                     }
                 }
                 .buttonStyle(.leximoryProminentText(tint: ReviewStyle.button))
-                .accessibilityHint("\(session.day.displayDate)，\(language)")
+                .accessibilityHint("\(session.day.localizedDate)，\(language)")
                 .padding(.top, 10)
             }
             .fixedSize(horizontal: false, vertical: true)

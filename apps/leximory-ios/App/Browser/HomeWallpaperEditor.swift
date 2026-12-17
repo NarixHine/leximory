@@ -36,7 +36,7 @@ struct HomeWallpaperEditor: View {
                     photoPicker
                     Button("恢复默认") {
                         do { try store.restoreDefault(appearance); error = nil }
-                        catch { self.error = "暂时无法恢复默认，请重试。" }
+                        catch { self.error = String(localized: "暂时无法恢复默认，请重试。") }
                     }.disabled(store.choice(for: appearance) == .bundled || importing || !store.loaded)
                         .buttonStyle(.borderless)
                         .frame(maxWidth: .infinity, minHeight: 44)
@@ -68,7 +68,7 @@ struct HomeWallpaperEditor: View {
                 try await store.set(data, for: target)
             } catch is CancellationError {
             } catch {
-                self.error = "这张照片暂时无法使用，请重试或选择其他照片。"
+                self.error = String(localized: "这张照片暂时无法使用，请重试或选择其他照片。")
             }
             self.selection = nil
         }
@@ -76,7 +76,7 @@ struct HomeWallpaperEditor: View {
     }
 
     private var photoPicker: some View {
-        let title = store.choice(for: appearance) == .photo ? "更换照片" : "选择照片"
+        let title = store.choice(for: appearance) == .photo ? String(localized: "更换照片") : String(localized: "选择照片")
         let busy = importing
         return PhotosPicker(selection: $selection, matching: .images, preferredItemEncoding: .current) {
             HStack(spacing: 6) {

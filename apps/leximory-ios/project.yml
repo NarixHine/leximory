@@ -4,8 +4,13 @@ options:
     deploymentTarget:
         iOS: '26.0'
     bundleIdPrefix: com.leximory
+    # String Catalog keys are the Simplified Chinese source copy; en and ja are localizations of it.
+    # Runtime fallback is CFBundleDevelopmentRegion (en), so unsupported device languages get English.
+    developmentLanguage: zh-Hans
 settings:
     base:
+        SWIFT_EMIT_LOC_STRINGS: YES
+        LOCALIZATION_PREFERS_STRING_CATALOGS: YES
         SWIFT_VERSION: '6.0'
         SWIFT_STRICT_CONCURRENCY: complete
         TARGETED_DEVICE_FAMILY: '1,2'
@@ -68,8 +73,8 @@ targets:
                 CFBundleURLTypes:
                     - CFBundleURLName: com.leximory.reader
                       CFBundleURLSchemes: [leximory]
-                CFBundleDevelopmentRegion: zh_CN
-                CFBundleLocalizations: [zh-Hans]
+                CFBundleDevelopmentRegion: en
+                CFBundleLocalizations: [en, zh-Hans, ja]
                 NSAppTransportSecurity:
                     NSAllowsLocalNetworking: true
                     NSAllowsArbitraryLoadsInWebContent: true
@@ -141,7 +146,7 @@ targets:
             properties:
                 CFBundleDisplayName: Leximory
                 CFBundleDevelopmentRegion: en
-                CFBundleLocalizations: [en]
+                CFBundleLocalizations: [en, zh-Hans, ja]
                 UIAppFonts: [EBGaramond.ttf, Urbanist-Regular.ttf, ChillDuanHeiSongRegular.otf]
                 NSExtension:
                     NSExtensionPointIdentifier: com.apple.widgetkit-extension
@@ -162,8 +167,8 @@ targets:
             path: ShareExtension/Info.plist
             properties:
                 CFBundleDisplayName: Leximory
-                CFBundleDevelopmentRegion: zh_CN
-                CFBundleLocalizations: [zh-Hans]
+                CFBundleDevelopmentRegion: en
+                CFBundleLocalizations: [en, zh-Hans, ja]
                 NSExtension:
                     NSExtensionPointIdentifier: com.apple.share-services
                     NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
@@ -198,6 +203,9 @@ schemes:
                 Leximory: all
         test:
             targets: [LeximoryTests, LeximoryUITests]
+            # UI tests find controls by their Simplified Chinese labels; pin the app's language for them.
+            language: zh-Hans
+            region: CN
     Leximory-StoreKit-Local:
         build:
             targets:
@@ -209,3 +217,6 @@ schemes:
                 LEXIMORY_STOREKIT_LOCAL: '1'
         test:
             targets: [LeximoryTests, LeximoryUITests]
+            # UI tests find controls by their Simplified Chinese labels; pin the app's language for them.
+            language: zh-Hans
+            region: CN

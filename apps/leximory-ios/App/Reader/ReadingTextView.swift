@@ -7,7 +7,10 @@ import LeximoryCore
 import os
 
 @MainActor enum ReadingSelectionMenu {
-    static let lookupTitle = "猫忆查"
+    static let lookupTitle = String(localized: "猫忆查")
+    static let highlightTitle = String(localized: "荧光笔")
+    static let copyTitle = String(localized: "复制")
+    static let dictionaryTitle = String(localized: "辞典")
     static let searchIdentifier = UIAction.Identifier("com.leximory.selection.web-search")
     static var lookupImage: UIImage? { UIImage(systemName: "pawprint.fill") }
     static var dictionaryImage: UIImage? { UIImage(systemName: "character.book.closed") }
@@ -34,14 +37,32 @@ import os
         builder.replaceChildren(ofMenu: .root) { elements in
             let native = copyAndLookupActions(elements)
             let ordered = nativeLookupBeforeCopy
-                ? native.filter { defineTitles.contains(nativeTitle($0)) } + native.filter { !defineTitles.contains(nativeTitle($0)) }
+                ? native.filter(isDictionary) + native.filter { !isDictionary($0) }
                 : native
             return [menu(children: actions + ordered + trailingActions, options: .displayInline)]
         }
     }
 
-    private static let defineTitles: Set<String> = ["辞典", "查询", "查詢", "定义", "定義", "Look Up", "Define"]
-    private static let copyTitles: Set<String> = ["拷贝", "拷貝", "复制", "複製", "Copy"]
+    // UIKit gives Look Up, Translate, Search Web and Find Selection no public identifier, so they are
+    // recognized by selector and, as a fallback, by the titles the system shows in each interface language.
+    // Copy and Dictionary are also the titles Leximory gives these items once it has relabeled them.
+    private static let systemDefineTitles: Set<String> = ["辞典", "查询", "查詢", "定义", "定義", "Look Up", "Define", "調べる", "辞書"]
+    private static let systemCopyTitles: Set<String> = ["拷贝", "拷貝", "复制", "複製", "Copy", "コピー"]
+    private static let systemSearchTitles: Set<String> = [
+        "查找所选内容", "尋找所選內容", "翻译", "翻譯", "搜索网页", "搜尋網頁",
+        "Search Web", "Translate", "Find Selection", "翻訳", "Webを検索", "Web検索",
+    ]
+    private static let defineSelectors: Set<String> = ["_define:", "_lookup:"]
+    private static let searchSelectors: Set<String> = ["_translate:", "_searchWeb:", "_findSelected:"]
+    private static var defineTitles: Set<String> { systemDefineTitles.union([dictionaryTitle]) }
+    private static var copyTitles: Set<String> { systemCopyTitles.union([copyTitle]) }
+
+    private static func selectorName(_ element: UIMenuElement) -> String? {
+        (element as? UICommand).map { NSStringFromSelector($0.action) }
+    }
+    static func isDictionary(_ element: UIMenuElement) -> Bool {
+        selectorName(element).map(defineSelectors.contains) == true || defineTitles.contains(nativeTitle(element))
+    }
 
     static func removingSystemSearchActions(_ elements: [UIMenuElement]) -> [UIMenuElement] {
         elements.flatMap { element -> [UIMenuElement] in
@@ -50,10 +71,10 @@ import os
                 let children = removingSystemSearchActions(menu.children)
                 return children.isEmpty ? [] : [menu.replacingChildren(children)]
             }
-            switch nativeTitle(element) {
-            case "查找所选内容", "尋找所選內容", "翻译", "翻譯", "搜索网页", "搜尋網頁", "Search Web", "Translate", "Find Selection": return []
-            default: return [element]
+            if selectorName(element).map(searchSelectors.contains) == true || systemSearchTitles.contains(nativeTitle(element)) {
+                return []
             }
+            return [element]
         }
     }
 
@@ -66,20 +87,20 @@ import os
         elements.flatMap { element -> [UIMenuElement] in
             if let menu = element as? UIMenu { return copyAndLookupActions(menu.children) }
             if (element as? UICommand)?.action == #selector(UIResponderStandardEditActions.copy(_:)) || copyTitles.contains(nativeTitle(element)) {
-                if let action = element as? UIAction { action.title = "复制" }
-                else if let command = element as? UICommand { command.title = "复制" }
-                element.accessibilityLabel = "复制"
+                if let action = element as? UIAction { action.title = copyTitle }
+                else if let command = element as? UICommand { command.title = copyTitle }
+                element.accessibilityLabel = copyTitle
                 return [element]
             }
-            if defineTitles.contains(nativeTitle(element)) {
+            if isDictionary(element) {
                 if let action = element as? UIAction {
-                    action.title = "辞典"
+                    action.title = dictionaryTitle
                     action.image = action.image ?? dictionaryImage
                 } else if let command = element as? UICommand {
-                    command.title = "辞典"
+                    command.title = dictionaryTitle
                     command.image = command.image ?? dictionaryImage
                 }
-                element.accessibilityLabel = "辞典"
+                element.accessibilityLabel = dictionaryTitle
                 return [element]
             }
             return []
@@ -87,7 +108,7 @@ import os
     }
 
     static func nativeLookupActions(in elements: [UIMenuElement]) -> [UIMenuElement] {
-        copyAndLookupActions(elements).filter { defineTitles.contains(nativeTitle($0)) }
+        copyAndLookupActions(elements).filter(isDictionary)
     }
 
     static func searchAction(query: String?, engine: BrowserSearchEngine = .selected(), perform: ((String) -> Void)?) -> UIAction {
@@ -362,7 +383,7 @@ struct ReadingTextView: UIViewRepresentable {
         func textView(_ textView: UITextView, primaryActionFor textItem: UITextItem, defaultAction: UIAction) -> UIAction? {
             guard case .link(let url) = textItem.content, parent.workspace != nil,
                   TextBrowserModel.address(url.absoluteString) != nil else { return defaultAction }
-            return UIAction(title: "打开") { [weak self] _ in self?.parent.workspace?.openURL(url) }
+            return UIAction(title: String(localized: "打开")) { [weak self] _ in self?.parent.workspace?.openURL(url) }
         }
         func textView(_ textView: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? {
             let native = ReadingSelectionMenu.copyAndLookupActions(suggestedActions)
@@ -678,7 +699,7 @@ struct ReadingTextView: UIViewRepresentable {
                 element.accessibilityFrameInContainerSpace = self.boundingRect(for: entry.documentRange)
                 element.accessibilityCustomActions = annotationsByBlock[entry.block.id]?.map { occurrence in
                     let selection = occurrence.selection
-                    return UIAccessibilityCustomAction(name: "查看释义 \(selection.text)") { [weak self] _ in
+                    return UIAccessibilityCustomAction(name: String(localized: "查看释义 \(selection.text)")) { [weak self] _ in
                         self?.accessibleDefine?(selection, occurrence.definition, occurrence.range)
                         return true
                     }
@@ -1335,8 +1356,8 @@ private extension UIFont {
         }
         let all = flattened(elements)
         actions = all.filter { $0.title == ReadingSelectionMenu.lookupTitle }
-            + all.filter { $0.title == "荧光笔" }
-            + all.filter { $0.title != ReadingSelectionMenu.lookupTitle && $0.title != "荧光笔" }
+            + all.filter { $0.title == ReadingSelectionMenu.highlightTitle }
+            + all.filter { $0.title != ReadingSelectionMenu.lookupTitle && $0.title != ReadingSelectionMenu.highlightTitle }
         self.anchor = anchor
         safeBounds = window.bounds.inset(by: window.safeAreaInsets).insetBy(dx: 16, dy: 10)
         renderRail()
@@ -1414,7 +1435,7 @@ private extension UIFont {
             ])
         }
         if overflow {
-            let more = makeButton(UIAction(title: "更多", image: UIImage(systemName: "chevron.right")) { [weak self] _ in self?.advanceRail() }, dismisses: false, iconOnly: true)
+            let more = makeButton(UIAction(title: String(localized: "更多"), image: UIImage(systemName: "chevron.right")) { [weak self] _ in self?.advanceRail() }, dismisses: false, iconOnly: true)
             more.widthAnchor.constraint(equalToConstant: 36).isActive = true
             more.heightAnchor.constraint(equalToConstant: 36).isActive = true
             row.addArrangedSubview(more); overflowButton = more
@@ -1452,7 +1473,7 @@ private extension UIFont {
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         guard let button = overflowButton else { return }
         let atEnd = scrollView.contentOffset.x >= scrollView.contentSize.width - scrollView.bounds.width - 1
-        button.accessibilityLabel = atEnd ? "返回" : "更多"
+        button.accessibilityLabel = atEnd ? String(localized: "返回") : String(localized: "更多")
         button.accessibilityIdentifier = atEnd ? "reading-selection-返回" : "reading-selection-更多"
         let icon = button.subviews.compactMap { $0 as? UIStackView }.first?.arrangedSubviews.compactMap { $0 as? UIImageView }.first
         icon?.image = UIImage(systemName: atEnd ? "chevron.left" : "chevron.right")
@@ -1483,20 +1504,20 @@ private extension UIFont {
         content.axis = .horizontal; content.alignment = .center; content.spacing = 6
         content.isUserInteractionEnabled = false
         content.translatesAutoresizingMaskIntoConstraints = false
-        let utilitySymbol = ["辞典", "查询", "查詢", "定义", "定義", "Look Up", "Define"].contains(element.title) ? "character.book.closed" : "doc.on.doc"
-        let image = element.image ?? UIImage(systemName: element.title == "搜索" ? "magnifyingglass" : utilitySymbol)
+        let utilitySymbol = ReadingSelectionMenu.isDictionary(element) ? "character.book.closed" : "doc.on.doc"
+        let image = element.image ?? UIImage(systemName: (element as? UIAction)?.identifier == ReadingSelectionMenu.searchIdentifier ? "magnifyingglass" : utilitySymbol)
         let icon = UIImageView(image: image)
         icon.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: 15, weight: .regular)
         icon.contentMode = .scaleAspectFit; icon.tintColor = ink
         icon.widthAnchor.constraint(equalToConstant: element.title.isEmpty ? 24 : 17).isActive = true
         icon.heightAnchor.constraint(equalToConstant: element.title.isEmpty ? 24 : 17).isActive = true
-        if primary || element.title == "荧光笔" || iconOnly || element.title.isEmpty {
+        if primary || element.title == ReadingSelectionMenu.highlightTitle || iconOnly || element.title.isEmpty {
             content.addArrangedSubview(icon)
         }
         if !iconOnly && !element.title.isEmpty {
             let label = ReadingMenuLabel()
             label.text = element.title
-            let learningAction = primary || element.title == "荧光笔"
+            let learningAction = primary || element.title == ReadingSelectionMenu.highlightTitle
             let face = learningAction ? ReadingMenuTypography.learningFont() : LeximoryTypography.interfaceUI(15)
             label.font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: face)
             label.numberOfLines = 1
@@ -1523,7 +1544,7 @@ private extension UIFont {
                 wash.bottomAnchor.constraint(equalTo: button.bottomAnchor, constant: -4)
             ])
         }
-        if element.title == "荧光笔" {
+        if element.title == ReadingSelectionMenu.highlightTitle {
             content.removeArrangedSubview(icon); icon.removeFromSuperview()
             let well = UIView()
             well.backgroundColor = UIColor { traits in

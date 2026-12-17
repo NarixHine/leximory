@@ -55,7 +55,7 @@ struct VocabularyLevelPage: View {
             VocabularySample(language: code, fragments: language.sample, threshold: Double(shown.center))
                 .padding(.vertical, 6)
             LabeledContent("词汇量") {
-                Text(level.map { language.label(for: $0.threshold) } ?? "未测试")
+                Text(level.map { language.label(for: $0.threshold) } ?? String(localized: "未测试"))
             }
             .accessibilityIdentifier("vocabulary-level-\(code)")
             if let level {
@@ -64,7 +64,7 @@ struct VocabularyLevelPage: View {
             Button {
                 model.begin(code)
             } label: {
-                Text(model.hasDraft(code) ? "继续测试" : level == nil ? "测试词汇量" : "重新测试")
+                Text(model.hasDraft(code) ? String(localized: "继续测试") : level == nil ? String(localized: "测试词汇量") : String(localized: "重新测试"))
                     .foregroundStyle(Color.blue)
             }
             .accessibilityIdentifier("vocabulary-check-\(code)")

@@ -584,8 +584,8 @@ struct BrowserTabOverview: View {
     }
 
     private func kind(_ tab: BrowserTab) -> String {
-        guard case .document(let document) = tab.resource else { return "网页" }
-        return document.text.format == "ebook" ? "电子书" : "文章"
+        guard case .document(let document) = tab.resource else { return String(localized: "网页") }
+        return document.text.format == "ebook" ? String(localized: "电子书") : String(localized: "文章")
     }
 
     private func byline(_ tab: BrowserTab) -> String {

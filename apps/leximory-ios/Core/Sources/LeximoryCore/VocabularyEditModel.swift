@@ -108,7 +108,7 @@ import Observation
             }
             record = confirmed
             if failed {
-                error = "修改未能确认，请重新编辑后重试。草稿已保留。"
+                error = String(localized: "修改未能确认，请重新编辑后重试。草稿已保留。", bundle: .module)
             } else if draft == submitted {
                 draft = confirmed.fields
             }

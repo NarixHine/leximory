@@ -110,7 +110,7 @@ export function createAccountDeletionReceiptEndpoint(store: AccountDeletionStore
             }
             return Response.json(status(record), { headers: { 'Cache-Control': 'private, no-store' } })
         } catch (error) {
-            return mobileErrorResponse(error)
+            return mobileErrorResponse(error, request)
         }
     }
 }

@@ -51,7 +51,7 @@ struct BrowserFoldersView: View {
                     let active = folders.filter { !$0.archived }
                     if !active.isEmpty {
                         section {
-                            ShelfHeading("书签文件夹")
+                            ShelfHeading(String(localized: "书签文件夹"))
                         } content: {
                             grid(active, tier: .active(spacious: spacious), width: content)
                         }
@@ -62,7 +62,7 @@ struct BrowserFoldersView: View {
                             Button {
                                 withAnimation(reduceMotion ? nil : .snappy(duration: 0.28)) { archiveExpanded.toggle() }
                             } label: {
-                                ShelfHeading("已归档", muted: true) {
+                                ShelfHeading(String(localized: "已归档"), muted: true) {
                                     Image(systemName: "chevron.right")
                                         .font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
                                         .rotationEffect(.degrees(archiveExpanded ? 90 : 0))
@@ -71,7 +71,7 @@ struct BrowserFoldersView: View {
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel("已归档")
-                            .accessibilityValue(archiveExpanded ? "已展开" : "已收起")
+                            .accessibilityValue(archiveExpanded ? String(localized: "已展开") : String(localized: "已收起"))
                         } content: {
                             if archiveExpanded {
                                 grid(archived, tier: .archive(spacious: spacious), width: content)
@@ -81,10 +81,10 @@ struct BrowserFoldersView: View {
                     }
                     if folders.isEmpty && !workspace.loading {
                         if sync?.catalogFailed == true {
-                            LeximoryUnavailableView("暂时无法加载书签", systemImage: "wifi.exclamationmark", message: "请检查网络后重试。") {
+                            LeximoryUnavailableView(String(localized: "暂时无法加载书签"), systemImage: "wifi.exclamationmark", message: String(localized: "请检查网络后重试。")) {
                                 Button("重试") { Task { await refreshBookmarks() } }
                             }
-                        } else { LeximoryUnavailableView("还没有书签", systemImage: "bookmark", message: "保存网页，或打开一本电子书。") }
+                        } else { LeximoryUnavailableView(String(localized: "还没有书签"), systemImage: "bookmark", message: String(localized: "保存网页，或打开一本电子书。")) }
                     }
                     refreshNotice.frame(maxWidth: .infinity)
                 }
@@ -109,7 +109,7 @@ struct BrowserFoldersView: View {
             }
         }
         .interfaceFont(.body)
-        .overlay { if workspace.loading && folders.isEmpty { ReadingLoadingIndicator("正在加载书签").padding(.bottom, chromeHeight) } }
+        .overlay { if workspace.loading && folders.isEmpty { ReadingLoadingIndicator(String(localized: "正在加载书签")).padding(.bottom, chromeHeight) } }
         .refreshable { await refreshBookmarks() }
         .sheet(item: $editor) { request in
             FolderEditorSheet(client: workspace.client, library: request.library) { workspace.upsertFolder($0) }
@@ -152,7 +152,7 @@ struct BrowserFoldersView: View {
         if !items.isEmpty {
             let width: CGFloat = typeSize.isAccessibilitySize ? 240 : (spacious ? 176 : 148)
             section {
-                ShelfHeading("最近访问")
+                ShelfHeading(String(localized: "最近访问"))
             } content: {
                 ScrollView(.horizontal) {
                     HStack(alignment: .top, spacing: spacious ? 22 : 16) {
@@ -230,7 +230,7 @@ struct BrowserFoldersView: View {
             if library.owned {
                 Button("重新命名", systemImage: "pencil") { editor = FolderEditorRequest(library: library) }.disabled(sync?.online == false)
             }
-            Button(library.archived ? "取消归档" : "归档", systemImage: library.archived ? "tray.and.arrow.up" : "archivebox") {
+            Button(library.archived ? String(localized: "取消归档") : String(localized: "归档"), systemImage: library.archived ? "tray.and.arrow.up" : "archivebox") {
                 Task { await workspace.setArchived(library) }
             }.disabled(sync?.online == false || workspace.archivingLibraries.contains(library.id))
         }
@@ -333,7 +333,7 @@ struct BrowserFolderPicker: View {
                     }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(.rect)
                 }
                 .buttonStyle(.borderless).foregroundStyle(.primary)
-                .accessibilityValue(selection == library.id ? "已选择" : "未选择")
+                .accessibilityValue(selection == library.id ? String(localized: "已选择") : String(localized: "未选择"))
                 .accessibilityAddTraits(selection == library.id ? .isSelected : [])
                 .accessibilityIdentifier("browser-select-folder-\(library.id)")
                 Button {
@@ -345,7 +345,7 @@ struct BrowserFolderPicker: View {
                         .frame(width: 44, height: 44).contentShape(.rect)
                 }
                 .buttonStyle(.borderless).foregroundStyle(.primary)
-                .accessibilityLabel("\(expanded.contains(library.id) ? "收起" : "展开")\(library.name)的内容")
+                .accessibilityLabel(expanded.contains(library.id) ? String(localized: "收起\(library.name)的内容") : String(localized: "展开\(library.name)的内容"))
                 .accessibilityIdentifier("browser-expand-folder-\(library.id)")
             }
             .task(id: expanded.contains(library.id)) {
@@ -382,13 +382,13 @@ struct FolderEditorSheet: View {
                     }
                 }
             }
-            .navigationTitle(library == nil ? "新建文件夹" : "重新命名").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(library == nil ? String(localized: "新建文件夹") : String(localized: "重新命名")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     LeximorySheetCloseButton("取消") { dismiss() }.disabled(busy)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    LeximorySheetConfirmButton(library == nil ? "创建" : "保存", busy: busy) { Task { await save() } }
+                    LeximorySheetConfirmButton(library == nil ? String(localized: "创建") : String(localized: "保存"), busy: busy) { Task { await save() } }
                         .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || name.count > 128 || busy)
                 }.sharedBackgroundVisibility(.hidden)
             }
@@ -410,7 +410,7 @@ struct FolderEditorSheet: View {
             if let library { result = try await client.renameFolder(libraryID: library.id, name: name) }
             else { result = try await client.createFolder(name: name, language: language, requestID: requestID) }
             saved(result); dismiss()
-        } catch { self.error = "文件夹未能保存，请重试。" }
+        } catch { self.error = String(localized: "文件夹未能保存，请重试。") }
     }
 }
 

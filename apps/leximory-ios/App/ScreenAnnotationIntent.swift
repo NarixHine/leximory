@@ -39,7 +39,7 @@ struct ScreenAnnotationIntent: AppIntent, ProgressReportingIntent {
         }
 
         progress.totalUnitCount = -1
-        progress.localizedDescription = "正在查词"
+        progress.localizedDescription = String(localized: "正在查词")
         defer {
             progress.totalUnitCount = 1
             progress.completedUnitCount = 1
@@ -105,15 +105,16 @@ struct ScreenAnnotationIntent: AppIntent, ProgressReportingIntent {
 
         var errorDescription: String? {
             switch self {
-            case .signIn: "请登录 Leximory 后重试。"
-            case .invalidScreenshot: "未能获取截图。请回到要查询的页面，再运行一次。"
-            case .noSelection: "请选中要查询的词句，再运行一次。"
-            case .language: "未能识别所选文字的语言。"
+            case .signIn: String(localized: "请登录 Leximory 后重试。")
+            case .invalidScreenshot: String(localized: "未能获取截图。请回到要查询的页面，再运行一次。")
+            case .noSelection: String(localized: "请选中要查询的词句，再运行一次。")
+            case .language: String(localized: "未能识别所选文字的语言。")
             case .quota(let account):
-                AIAllowanceKind.definitions.exhaustedMessage(account?.definitions)
-                    + (account?.plan == "beginner" ? "你可以在 Leximory 的「设定」中升级。" : "")
-            case .connection: "连接中断，请检查网络后再试。"
-            case .unavailable: "猫忆查暂时无法使用，请稍后再试。"
+                account?.plan == "beginner"
+                    ? String(localized: "\(AIAllowanceKind.definitions.exhaustedMessage(account?.definitions))你可以在 Leximory 的「设定」中升级。")
+                    : AIAllowanceKind.definitions.exhaustedMessage(account?.definitions)
+            case .connection: String(localized: "连接中断，请检查网络后再试。")
+            case .unavailable: String(localized: "猫忆查暂时无法使用，请稍后再试。")
             }
         }
     }
@@ -135,9 +136,9 @@ private struct ScreenAnnotationSnippet: View {
                 .font(LeximoryTypography.annotation(titleSize, language: language, bold: true))
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-            section("释义", content: result.annotation.definition)
-            if let etymology = result.annotation.etymology, !etymology.isEmpty { section("语源", content: etymology) }
-            if let cognates = result.annotation.cognates, !cognates.isEmpty { section("同源词", content: cognates) }
+            section(String(localized: "释义"), content: result.annotation.definition)
+            if let etymology = result.annotation.etymology, !etymology.isEmpty { section(String(localized: "语源"), content: etymology) }
+            if let cognates = result.annotation.cognates, !cognates.isEmpty { section(String(localized: "同源词"), content: cognates) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 16)

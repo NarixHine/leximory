@@ -75,7 +75,7 @@ struct VocabularyCheckView: View {
 
     private var intro: some View {
         VStack(spacing: 0) {
-            Text(resuming ? "接着测\(languageName)词汇量" : "测一测你的\(languageName)词汇量")
+            Text(resuming ? String(localized: "接着测\(languageName)词汇量") : String(localized: "测一测你的\(languageName)词汇量"))
                 .displayFont(.title2)
                 .multilineTextAlignment(.center)
                 .accessibilityAddTraits(.isHeader)
@@ -87,7 +87,7 @@ struct VocabularyCheckView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 12)
             Spacer(minLength: 32)
-            Text(resuming ? "已答 \(check.realAnswers) 个词，恢复上次进度" : "大约两分钟，进度自动保存")
+            Text(resuming ? String(localized: "已答 \(check.realAnswers) 个词，恢复上次进度") : String(localized: "大约两分钟，进度自动保存"))
                 .interfaceFont(.footnote)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -95,7 +95,7 @@ struct VocabularyCheckView: View {
             Button {
                 withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) { stage = .asking }
             } label: {
-                Text(resuming ? "继续" : "开始")
+                Text(resuming ? String(localized: "继续") : String(localized: "开始"))
                     .interfaceFont(.body, semibold: true)
                     .frame(maxWidth: .infinity, minHeight: 26)
             }
@@ -115,12 +115,12 @@ struct VocabularyCheckView: View {
                 switch prompt {
                 case .word(let word):
                     headword(word)
-                    caption(check.progress(in: bank) >= 0.5 && check.progress(in: bank) < 0.65 ? "已经过半" : "认识这个词吗？")
+                    caption(check.progress(in: bank) >= 0.5 && check.progress(in: bank) < 0.65 ? String(localized: "已经过半") : String(localized: "认识这个词吗？"))
                     Spacer(minLength: 40)
                     wordAnswers
                 case .meaning(let word, let options, let answer):
                     headword(word)
-                    caption("它的意思是")
+                    caption(String(localized: "它的意思是"))
                     Spacer(minLength: 32)
                     meaningAnswers(options, answer: answer)
                 }
@@ -192,7 +192,7 @@ struct VocabularyCheckView: View {
                 .glassEffect(.regular.interactive(), in: .capsule)
                 .foregroundStyle(Color(uiColor: LeximoryPalette.readingInkUI))
                 .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: [])
-                .accessibilityValue(chosen == nil ? "" : index == answer ? "正确答案" : index == chosen ? "你的选择" : "")
+                .accessibilityValue(chosen == nil ? "" : index == answer ? String(localized: "正确答案") : index == chosen ? String(localized: "你的选择") : "")
             }
             Button("不确定") { unsure() }
                 .interfaceFont(.body)

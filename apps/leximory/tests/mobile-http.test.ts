@@ -1,8 +1,16 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { z } from 'zod'
-import { mobileSubjectSchema } from '@repo/schema/mobile'
-import { mobileEndpoint, jsonBody, query, checkedResponse } from '../server/mobile/http'
+import { mobileErrorSchema, mobileSubjectSchema } from '@repo/schema/mobile'
+import {
+    mobileEndpoint,
+    jsonBody,
+    query,
+    checkedResponse,
+    requestGlossLanguage,
+    requestTimeZone,
+} from '../server/mobile/http'
+import { MobileError, messageLanguage, mobileErrorResponse } from '../server/mobile/errors'
 
 const subject = mobileSubjectSchema.parse({ userId: 'reader' })
 const verify = async () => ({ kind: 'authenticated' as const, subject })
@@ -127,4 +135,33 @@ test('client errors and abandoned requests do not produce server failure diagnos
         { params: Promise.resolve({}) },
     )
     assert.deepEqual(logs, [])
+})
+
+test('error messages follow Accept-Language and keep Chinese for builds before ja and en', async () => {
+    const request = (language?: string) =>
+        new Request('https://leximory.test', language ? { headers: { 'Accept-Language': language } } : {})
+    assert.equal(messageLanguage(), 'zh-Hans')
+    assert.equal(messageLanguage(request()), 'zh-Hans')
+    assert.equal(messageLanguage(request('zh-Hans-CN, zh-Hans;q=0.9')), 'zh-Hans')
+    assert.equal(messageLanguage(request('ja-JP')), 'ja')
+    assert.equal(messageLanguage(request('en-GB;q=0.8, ja;q=0.9')), 'ja')
+    assert.equal(messageLanguage(request('fr-FR, en;q=0.5')), 'en')
+    assert.equal(messageLanguage(request('ko-KR')), 'zh-Hans')
+    const chinese = mobileErrorSchema.parse(await mobileErrorResponse(new MobileError('unauthenticated')).json())
+    assert.equal(chinese.error.message, '请登录后继续。')
+    const english = mobileErrorSchema.parse(
+        await mobileErrorResponse(new MobileError('unauthenticated'), request('en')).json(),
+    )
+    assert.equal(english.error.message, 'Sign in to continue.')
+    assert.equal(english.error.code, 'unauthenticated')
+})
+
+test('gloss language and time zone headers fall back to current behaviour', () => {
+    const request = (headers: Record<string, string>) => new Request('https://leximory.test', { headers })
+    assert.equal(requestGlossLanguage(request({})), 'zh-Hans')
+    assert.equal(requestGlossLanguage(request({ 'Leximory-Gloss-Language': 'ja' })), 'ja')
+    assert.equal(requestGlossLanguage(request({ 'Leximory-Gloss-Language': 'fr' })), 'zh-Hans')
+    assert.equal(requestTimeZone(request({})), undefined)
+    assert.equal(requestTimeZone(request({ 'Leximory-Time-Zone': 'Asia/Tokyo' })), 'Asia/Tokyo')
+    assert.equal(requestTimeZone(request({ 'Leximory-Time-Zone': 'Mars/Olympus' })), undefined)
 })

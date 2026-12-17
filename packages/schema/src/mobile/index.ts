@@ -87,6 +87,13 @@ export const mobileSubjectSchema = z
     .strict()
 export type MobileSubject = z.infer<typeof mobileSubjectSchema>
 
+/** The language AI explanations are written in. Requests without the header keep Simplified Chinese. */
+export const glossLanguageSchema = z.enum(['zh-Hans', 'ja', 'en'])
+export type GlossLanguage = z.infer<typeof glossLanguageSchema>
+export const GLOSS_LANGUAGE_HEADER = 'Leximory-Gloss-Language'
+/** The reader's IANA time zone, used to bucket review days. */
+export const TIME_ZONE_HEADER = 'Leximory-Time-Zone'
+
 export const mobileErrorCodeSchema = z.enum([
     'unauthenticated',
     'inaccessible',

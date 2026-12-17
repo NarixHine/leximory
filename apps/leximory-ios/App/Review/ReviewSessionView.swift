@@ -64,7 +64,7 @@ struct ReviewSessionView: View {
     @ViewBuilder private var loadStatus: some View {
         switch model.loadState {
         case .loading, .preparing:
-            ReviewLoadingPill(title: model.loadState == .loading ? "正在打开复习" : "正在准备练习")
+            ReviewLoadingPill(title: model.loadState == .loading ? String(localized: "正在打开复习") : String(localized: "正在准备练习"))
         case .unavailable(let message):
             VStack(spacing: 12) {
                 Text(message).interfaceFont(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
@@ -104,7 +104,7 @@ struct ReviewSessionView: View {
                             ReviewCatSprite(frame: frame, lift: 0, height: 80).contentShape(.rect)
                         }
                     }.buttonStyle(.plain).modifier(LeximoryFadeIn()).reviewTaskID("conversation", onPosition: { taskPoints["conversation"] = $0 })
-                        .accessibilityLabel(model.snapshot?.conversationUnlocked == true ? "每日练笔" : "每日练笔，完成六成翻译后解锁")
+                        .accessibilityLabel(model.snapshot?.conversationUnlocked == true ? String(localized: "每日练笔") : String(localized: "每日练笔，完成六成翻译后解锁"))
                         .accessibilityIdentifier("review-task-conversation")
                 }
             }.frame(width: max(0, width - 24), height: max(0, height - 116))
@@ -127,7 +127,7 @@ struct ReviewSessionView: View {
                 .padding(.horizontal, 16).padding(.vertical, 4).frame(minHeight: 44)
                 .background(LeximoryPalette.shell.opacity(0.96), in: .capsule)
                 .overlay { Capsule().strokeBorder(ReviewStyle.segment, lineWidth: 1) }
-        }.buttonStyle(.plain).opacity(completed ? 0.6 : 1).accessibilityIdentifier("review-task-" + title).accessibilityLabel("\(title)\(completed ? "，已完成" : "")")
+        }.buttonStyle(.plain).opacity(completed ? 0.6 : 1).accessibilityIdentifier("review-task-" + title).accessibilityLabel(completed ? String(localized: "\(title)，已完成") : title)
     }
     private func open(_ item: ReviewExercise, target: String) {
         model.exercise = item

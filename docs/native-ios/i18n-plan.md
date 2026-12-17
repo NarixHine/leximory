@@ -1,6 +1,6 @@
 # Internationalization plan for Leximory on Apple platforms
 
-Revised 16 December 2026 from the code on `main`. This is a plan only. No code, prompt or hosted setting has been changed, and no database operation was run.
+Revised 16 December 2026 from the code on `main`. Implementation started on 17 December 2026; [section 7](#7-implementation-status) records what has landed. No prompt or hosted setting has been changed, and no database operation was run.
 
 **Goal:** a reader in Tokyo or London gets a Leximory as considered as the one a reader in Shanghai gets. Translated copy is not enough. Every place where the app assumes a Chinese reader has to be found and redesigned for the new reader. Section 1 is the inventory of those assumptions. Section 2 lists the decisions only you can make. Section 3 lists the technical decisions I have made and why.
 
@@ -184,14 +184,11 @@ I've made these decisions; the rationale for each is included.
 
 ### 3.1 iOS interface localization
 
-- **Development language becomes English, with zh-Hans as a full localization.** With Chinese as the development region, every unsupported locale falls back to Chinese.
-
-  The migration is done by a script, `scripts/extract-strings.py`:
-  - It finds Chinese literals in UI positions.
-  - It assigns an English key.
-  - It writes the zh-Hans value **byte for byte** from the literal.
-
-  A test compares every zh-Hans catalog value with the literal at the pre-migration commit. Simplified Chinese users see identical copy.
+- **Catalog keys are the Simplified Chinese source copy; English is the runtime fallback.** *Revised 17 December 2026.* The draft gave every string an English key. Instead:
+  - `developmentLanguage` is `zh-Hans` and each `.xcstrings` key is the existing literal, so zh-Hans equals its key byte for byte.
+  - `CFBundleDevelopmentRegion` is `en`, so a device in any unsupported language gets English.
+  - Why: a missed literal then shows Chinese only to new ja and en readers, never English to existing Chinese readers. The diff against other open branches stays small, because call sites keep their text.
+  - Enforced by `apps/leximory-ios/scripts/check-localizations.py`. It fails on a CJK literal the compiler did not extract (outside an allowlist of fixtures, system-menu titles and typography samples), a key missing a language, mismatched placeholders, stale keys, or a zh-Hans value that differs from its key.
 - **String Catalogs per bundle:**
   - App.
   - `LeximoryCore`, through `Bundle.module`.
@@ -448,6 +445,43 @@ The baseline definition is about 1,180 tokens, which is **$0.21 per 1,000**.
 
 - **Validator retries** should add 1–3%.
 - **Article pre-annotation** scales by the same ratios. Quotas can stay language-neutral.
+
+## 7. Implementation status
+
+Updated 17 December 2026. Nothing is committed yet.
+
+### Done
+
+- **Phase 1, iOS interface.**
+  - String Catalogs for the app, `LeximoryCore` (`Bundle.module`, `defaultLocalization: "zh-Hans"`), Widgets, ShareExtension and `AppShortcuts.xcstrings`.
+  - About 500 call sites moved to `String(localized:)`; about 700 keys.
+  - Fragment-built sentences rebuilt as single strings with arguments: quota resets with plurals, review titles, review keyword instructions, folder expand and collapse labels, and the membership renewal line.
+  - Forced `zh_CN` formatters removed. Review dates are formatted on the device from the ISO `date` the server already sends, and zh-Hans output is unchanged (`10月2日`).
+  - The reading selection menu matches system items by selector first, and also knows the Japanese titles 調べる, 辞書, コピー, 翻訳 and Web検索.
+  - UI tests pin `zh-Hans` and region `CN`, because they find controls by their Chinese labels.
+  - en and ja values are AI drafts, marked `needs_review` in the catalogs.
+- **Phase 2, partly.**
+  - `@repo/schema/mobile` exports `glossLanguageSchema`, `GLOSS_LANGUAGE_HEADER` (`Leximory-Gloss-Language`) and `TIME_ZONE_HEADER` (`Leximory-Time-Zone`).
+  - `server/mobile/http.ts` exports `requestGlossLanguage` (defaults to `zh-Hans`) and `requestTimeZone` (undefined when missing or invalid).
+  - Error `message`s exist in all three languages. The server picks one from `Accept-Language`, defaulting to Chinese. Earlier builds bundled only zh-Hans, so they keep Chinese.
+  - iOS sends `Accept-Language`, `Leximory-Gloss-Language` and `Leximory-Time-Zone` on every API request. The gloss language follows the interface language until 设定 offers a choice (D4).
+  - Because the server localizes `message`, iOS keeps showing it rather than mapping codes itself. That keeps one copy of each error string.
+- **Phase 3a groundwork: zh-Hans prompts are frozen.** `apps/leximory/tests/prompt-snapshots.test.ts` (in `test:mobile`) composes 256 prompts and checks each against a SHA-256 in `tests/fixtures/prompts.zh-Hans.json`:
+  - every language and option of `annotationPrompt`;
+  - the word, mobile-word, passage and tap-to-define guides;
+  - accent lines;
+  - every reader level with adjustments of -1, 0 and +1.
+
+  The snapshot was taken before any prompt change. Prompts written inline in endpoints aren't covered yet: elaboration, screen annotation, the review workflow and the review evaluators. They should move into pure builders and join the snapshot before they take a `gloss`.
+
+### Not done yet
+
+- **Gloss consumers.** No prompt reads `requestGlossLanguage` yet. The ja and en profiles (3c) need the evaluation gate (3d), which means paid model runs. Wiring the header into prompts before that would put unevaluated prompts in front of ja and en readers. The Inngest and QStash payloads don't carry `gloss` yet, and the Redis cache keys don't include it.
+- **Time zones.** The header is sent and parsed, but review days are still bucketed by `stdMoment()`. Moving them changes which flashback `date` a review is stored under, so it needs its own change with tests around day boundaries.
+- **Release check** that the deployed API recognizes the gloss header.
+- **Phases 3–7:** prompts, typography (Japanese still renders in the Chinese faces), localized screenshots and shortcuts, native review, and verification.
+- **Widget face.** It stays a designed English piece.
+- **zh-Hant devices** now fall back to English unless zh-Hans is in their language list.
 
 ## Sources
 

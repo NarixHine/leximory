@@ -79,10 +79,10 @@ struct ReaderScreen: View {
         let audioRequest = audio.request
         ZStack {
             switch state {
-            case .loading: ReadingLoadingIndicator("正在打开文章")
+            case .loading: ReadingLoadingIndicator(String(localized: "正在打开文章"))
             case .failed(let message):
-                LeximoryLoadFailureView(title: "暂时无法打开文章", message: message,
-                    retry: .init(title: "重试", systemImage: "arrow.clockwise", identifier: "reader-load-retry") { loadAttempt += 1 })
+                LeximoryLoadFailureView(title: String(localized: "暂时无法打开文章"), message: message,
+                    retry: .init(title: String(localized: "重试"), systemImage: "arrow.clockwise", identifier: "reader-load-retry") { loadAttempt += 1 })
             case .loaded(let snapshot):
                 ReadingTextView(document: snapshot.document, article: snapshot.header,
                     language: language, textID: article.id, jumpToEnd: jumpToEnd,
@@ -221,7 +221,7 @@ struct ReaderScreen: View {
 
     private func load() async {
         #if DEBUG
-        if Self.forcesLoadFailure { state = .failed("请检查网络后重试。"); return }
+        if Self.forcesLoadFailure { state = .failed(String(localized: "请检查网络后重试。")); return }
         #endif
         if workspace == nil, let cached = await client?.cachedDocument(textID: article.id.rawValue), !Task.isCancelled {
             apply(cached)
@@ -230,7 +230,7 @@ struct ReaderScreen: View {
         if !online {
             if workspaceDocument?.document != nil { return }
             if case .loaded = state { return }
-            state = .failed("请连接网络后重试。")
+            state = .failed(String(localized: "请连接网络后重试。"))
             return
         }
         do {
@@ -255,12 +255,12 @@ struct ReaderScreen: View {
             if MobileClient.isAccessFailure(error) {
                 if playback.textID == article.id { playback.stop() }
                 audio.update(document: nil, audioID: nil, canGenerate: false)
-                state = .failed("暂时无法访问这篇文章。")
+                state = .failed(String(localized: "暂时无法访问这篇文章。"))
                 return
             }
             if workspaceDocument?.document != nil { return }
             if case .loaded = state { return }
-            state = .failed("请检查网络后重试。")
+            state = .failed(String(localized: "请检查网络后重试。"))
         }
     }
 }
@@ -370,9 +370,9 @@ struct DefinitionView: View {
                     }
                 }
                 if let definition = model.visibleDefinition {
-                    section("释义", content: definition.definition)
-                    if let etymology = definition.etymology, !etymology.isEmpty { section("语源", content: etymology) }
-                    if let cognates = definition.cognates, !cognates.isEmpty { section("同源词", content: cognates) }
+                    section(String(localized: "释义"), content: definition.definition)
+                    if let etymology = definition.etymology, !etymology.isEmpty { section(String(localized: "语源"), content: etymology) }
+                    if let cognates = definition.cognates, !cognates.isEmpty { section(String(localized: "同源词"), content: cognates) }
                 }
                 if item.isDynamic { elaborationSection }
                 switch model.state {
@@ -386,7 +386,7 @@ struct DefinitionView: View {
                         Button("允许并查词") { guestAIConsent = true }
                             .interfaceFont(.body).buttonStyle(.leximoryProminentText)
                     } else if waiting {
-                        LeximoryLoadingLabel(title: "正在理解语境", tint: LeximoryPalette.muted, typography: .inline)
+                        LeximoryLoadingLabel(title: String(localized: "正在理解语境"), tint: LeximoryPalette.muted, typography: .inline)
                             .frame(maxWidth: .infinity, minHeight: topTrayHeight != nil ? 32 : 24)
                     } else if client == nil && guest == nil { Text("示例模式暂不支持生成语境释义。").foregroundStyle(LeximoryPalette.muted) }
                 case .failed(let message, _):
@@ -475,7 +475,7 @@ struct DefinitionView: View {
     }
     private func announceDefinition(ready: Bool) {
         guard ready, allowsFeedback, scenePhase == .active, UIAccessibility.isVoiceOverRunning else { return }
-        UIAccessibility.post(notification: .announcement, argument: "释义已显示")
+        UIAccessibility.post(notification: .announcement, argument: String(localized: "释义已显示"))
     }
     private func loadDefinition() async {
         if sync?.online == false, item.definition == nil { model.offline() }
@@ -506,7 +506,7 @@ struct DefinitionView: View {
         saveAcknowledged = false
         guard case .saved = model.saveState else { return }
         if allowsFeedback, scenePhase == .active, UIAccessibility.isVoiceOverRunning {
-            UIAccessibility.post(notification: .announcement, argument: "词汇已收藏")
+            UIAccessibility.post(notification: .announcement, argument: String(localized: "词汇已收藏"))
         }
         do { try await Task.sleep(for: .milliseconds(650)) } catch { return }
         withAnimation(actionMotion) { saveAcknowledged = true }
@@ -631,9 +631,9 @@ struct DefinitionView: View {
     }
     private var saveLabel: String {
         switch model.saveState {
-        case .idle: "收藏词汇"
-        case .queued, .saving: "正在收藏"
-        case .saved: saveAcknowledged ? "编辑词汇" : "已收藏"
+        case .idle: String(localized: "收藏词汇")
+        case .queued, .saving: String(localized: "正在收藏")
+        case .saved: saveAcknowledged ? String(localized: "编辑词汇") : String(localized: "已收藏")
         }
     }
     /// Only states the user cannot act on dim the button. In-flight and just-saved taps are ignored

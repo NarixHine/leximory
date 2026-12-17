@@ -18,7 +18,7 @@ struct MembershipView: View {
             Group {
                 if store.action == .success {
                     ContentUnavailableView {
-                        Label(store.confirmedPlan.map { "欢迎成为\($0.title)" } ?? "会员权益已生效", systemImage: "checkmark.seal")
+                        Label(store.confirmedPlan.map { String(localized: "欢迎成为\($0.title)") } ?? String(localized: "会员权益已生效"), systemImage: "checkmark.seal")
                             .accessibilityIdentifier("membership-success")
                     } description: {
                         Text("会员权益已生效。")
@@ -115,7 +115,7 @@ struct MembershipView: View {
                         .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(selection == plan ? LeximoryPalette.sage : LeximoryPalette.secondaryBorder, lineWidth: selection == plan ? 1.5 : 0.5) }
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("\(plan.title)，每月\(store.prices[plan] ?? "价格暂不可用")")
+                .accessibilityLabel("\(plan.title)，每月\(store.prices[plan] ?? String(localized: "价格暂不可用"))")
                 .accessibilityAddTraits(selection == plan ? .isSelected : [])
                 .accessibilityIdentifier("membership-plan-\(plan.id)")
                 .disabled(store.action.isBusy || store.action == .pending || store.action == .confirming)
@@ -133,8 +133,8 @@ struct MembershipView: View {
                     .interfaceFont(.footnote).foregroundStyle(LeximoryPalette.muted)
                     .accessibilityAddTraits(.isHeader)
                 layout {
-                    allowance(plan.definitions / free.definitions, label: "AI 注解每月额度")
-                    allowance(plan.audio / free.audio, label: "AI 朗读每月额度")
+                    allowance(plan.definitions / free.definitions, label: String(localized: "AI 注解每月额度"))
+                    allowance(plan.audio / free.audio, label: String(localized: "AI 朗读每月额度"))
                 }
             }
             .padding(.top, 2)
@@ -145,7 +145,7 @@ struct MembershipView: View {
         let rounded = (ratio * 10).rounded() / 10
         let value = rounded.formatted(.number.precision(.fractionLength(0...1)))
         return VStack(spacing: 4) {
-            Text(rounded == ratio ? "\(value) 倍" : "约 \(value) 倍")
+            Text(rounded == ratio ? String(localized: "\(value) 倍") : String(localized: "约 \(value) 倍"))
                 .displayFont(.title).monospacedDigit()
             Text(label).interfaceFont(.caption2).foregroundStyle(LeximoryPalette.muted)
         }.multilineTextAlignment(.center).frame(maxWidth: .infinity).accessibilityElement(children: .combine)
@@ -168,7 +168,7 @@ struct MembershipView: View {
                     if store.action == .purchasing { ProgressView().tint(LeximoryPalette.paper) }
                     Text("订阅\(selection.title)")
                     if let price = store.prices[selection] {
-                        Text(price + " / 月").accessibilityIdentifier("membership-price")
+                        Text("\(price) / 月").accessibilityIdentifier("membership-price")
                     }
                 }.interfaceFont(.body).frame(maxWidth: .infinity, minHeight: 36)
                     .foregroundStyle(LeximoryPalette.paper)
@@ -196,7 +196,7 @@ struct MembershipView: View {
             }
             if case .restoreFailed(let message) = store.action {
                 Text(message).accessibilityIdentifier("membership-error")
-                Link(destination: URL(string: "mailto:billing@leximory.com")!) { AccountSheetLinkLabel("联系支持") }
+                Link(destination: URL(string: "mailto:billing@leximory.com")!) { AccountSheetLinkLabel(String(localized: "联系支持")) }
             }
         }
         .interfaceFont(.footnote)
@@ -205,9 +205,9 @@ struct MembershipView: View {
 
     private var availabilityNotice: String? {
         switch store.availability {
-        case .unavailable: "App Store 订阅暂未开放，你可以继续免费使用。"
-        case .unreachable: "暂时无法连接 App Store，连接网络后可订阅。"
-        case .restricted: "此设备不允许 App 内购买，可在「屏幕使用时间」中调整。"
+        case .unavailable: String(localized: "App Store 订阅暂未开放，你可以继续免费使用。")
+        case .unreachable: String(localized: "暂时无法连接 App Store，连接网络后可订阅。")
+        case .restricted: String(localized: "此设备不允许 App 内购买，可在「屏幕使用时间」中调整。")
         case .loading, .available: nil
         }
     }
@@ -217,18 +217,19 @@ struct MembershipView: View {
             Text(details.membership?.plan.flatMap(MembershipPlan.init(rawValue:))?.title ?? details.membershipTitle).displayFont(.title)
             if let notice = details.membershipNotice { Text(notice).foregroundStyle(.secondary) }
             if let date = details.membershipDate {
-                Text("\(details.membership?.status == .active && details.membership?.autoRenews == true ? "下次续订" : "订阅到期")：\(date.formatted(.dateTime.year().month().day().locale(Locale(identifier: "zh_CN"))))")
+                let day = date.formatted(.dateTime.year().month().day())
+                Text(details.membership?.status == .active && details.membership?.autoRenews == true ? String(localized: "下次续订：\(day)") : String(localized: "订阅到期：\(day)"))
                     .interfaceFont(.subheadline).foregroundStyle(.secondary)
             }
             if details.memberships?.contains(where: { $0.provider == .appStore }) == true || details.membership?.provider == .appStore {
                 Button { showsManagement = true } label: {
-                    AccountSheetLinkLabel("管理 App Store 订阅")
+                    AccountSheetLinkLabel(String(localized: "管理 App Store 订阅"))
                 }
             }
             if details.membership?.provider == .legacy || (details.membership == nil && details.hasPaidMembership) {
                 Text("已有会员权益可在此继续使用。如需确认原订阅或取消续订，请联系支持，避免重复订阅。")
                     .interfaceFont(.footnote).foregroundStyle(.secondary)
-                Link(destination: URL(string: "mailto:billing@leximory.com")!) { AccountSheetLinkLabel("联系支持") }
+                Link(destination: URL(string: "mailto:billing@leximory.com")!) { AccountSheetLinkLabel(String(localized: "联系支持")) }
             }
 
         }.padding(22).frame(maxWidth: .infinity, alignment: .leading)
@@ -257,7 +258,7 @@ private struct MembershipPrivacyView: View {
                     Text("订阅与付款").interfaceFont(.body, semibold: true)
                     Text("App Store 购买由 Apple 处理。Leximory 需要购买记录来确认会员权益，不会收到你的银行卡信息。")
                     Text("如需了解或处理个人数据，请联系隐私支持。")
-                    Link(destination: URL(string: "mailto:privacy@leximory.com")!) { AccountSheetLinkLabel("联系隐私支持") }
+                    Link(destination: URL(string: "mailto:privacy@leximory.com")!) { AccountSheetLinkLabel(String(localized: "联系隐私支持")) }
                 }.padding(24).frame(maxWidth: 600).frame(maxWidth: .infinity)
             }
                 .navigationTitle("隐私说明").navigationBarTitleDisplayMode(.inline)
@@ -291,8 +292,8 @@ enum AIAllowanceKind {
 
     var title: String {
         switch self {
-        case .definitions: "AI 注解"
-        case .audio: "AI 朗读"
+        case .definitions: String(localized: "AI 注解")
+        case .audio: String(localized: "AI 朗读")
         }
     }
     func allowance(in settings: AccountSettings) -> Account.Allowance {
@@ -303,7 +304,10 @@ enum AIAllowanceKind {
     }
     /// What ran out and when it renews, as one sentence.
     func exhaustedMessage(_ allowance: Account.Allowance?) -> String {
-        "本期 \(title)额度已用完" + (allowance?.resetDescription.map { "，\($0)" } ?? "") + "。"
+        guard let allowance, allowance.resetsIn > 0 else { return String(localized: "本期 \(title)额度已用完。") }
+        return allowance.resetsIn >= 86_400
+            ? String(localized: "本期 \(title)额度已用完，\(allowance.resetDays)天后重置。")
+            : String(localized: "本期 \(title)额度已用完，1天内重置。")
     }
     /// The current allowance with a fresh reset time; nil when it cannot be read.
     @MainActor func currentAllowance(session: AccountSession?) async -> Account.Allowance? {
@@ -317,8 +321,10 @@ extension Account.Allowance {
     /// When the allowance renews, in whole days as 设定 shows it.
     var resetDescription: String? {
         guard resetsIn > 0 else { return nil }
-        return resetsIn >= 86_400 ? "\((resetsIn - 1) / 86_400 + 1)天后重置" : "1天内重置"
+        return resetsIn >= 86_400 ? String(localized: "\(resetDays)天后重置") : String(localized: "1天内重置")
     }
+    /// Whole days until the allowance renews, counting a part day as one.
+    var resetDays: Int { Int((resetsIn - 1) / 86_400 + 1) }
 }
 
 /// An AI allowance that stopped a request: what ran out, when it renews, and on the free plan
@@ -391,11 +397,11 @@ private struct MembershipSheet: View {
             NavigationStack {
                 Group {
                     if failed {
-                        LeximoryUnavailableView("暂时无法查看", systemImage: "person.crop.circle.badge.exclamationmark") {
+                        LeximoryUnavailableView(String(localized: "暂时无法查看"), systemImage: "person.crop.circle.badge.exclamationmark") {
                             Button("重试") { Task { await load() } }
                         }
                     } else {
-                        ReadingLoadingIndicator("正在打开会员方案")
+                        ReadingLoadingIndicator(String(localized: "正在打开会员方案"))
                     }
                 }
                 .toolbar {

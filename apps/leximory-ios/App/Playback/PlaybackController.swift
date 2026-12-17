@@ -87,7 +87,7 @@ enum PlaybackState: Equatable {
             } catch {
                 guard let self, !Task.isCancelled, self.generation == request else { return }
                 self.wantsPlayback = false
-                self.state = .failed("无法播放录音，请重新打开。")
+                self.state = .failed(String(localized: "无法播放录音，请重新打开。"))
             }
         }
     }
@@ -118,7 +118,7 @@ enum PlaybackState: Equatable {
                 self.player?.play(); self.publishProgress()
             } catch {
                 guard self.generation == request else { return }
-                self.wantsPlayback = false; self.state = .failed("音频输出暂不可用。")
+                self.wantsPlayback = false; self.state = .failed(String(localized: "音频输出暂不可用。"))
             }
         }
     }
@@ -169,7 +169,7 @@ enum PlaybackState: Equatable {
                     self.publishProgress()
                 case .failed:
                     self.wantsPlayback = false
-                    self.state = .failed("录音不存在或播放链接已过期。")
+                    self.state = .failed(String(localized: "录音不存在或播放链接已过期。"))
                     self.clearNowPlaying()
                 default: break
                 }

@@ -74,7 +74,7 @@ import LeximoryCore
                 }
             }
         } catch {
-            if !accepted { failure = "删除未能完成，请重试。" }
+            if !accepted { failure = String(localized: "删除未能完成，请重试。") }
         }
     }
     func resume() async {
@@ -101,7 +101,7 @@ import LeximoryCore
         busy = true; failure = nil
         defer { busy = false }
         do { try record(try await receiptClient(intent).retryAccountDeletion(requestID: intent.requestID), queued: true) }
-        catch { failure = "删除尚未完成，请稍后重试或联系支持。" }
+        catch { failure = String(localized: "删除尚未完成，请稍后重试或联系支持。") }
     }
     func markLocalCleaned() throws {
         guard var intent else { return }

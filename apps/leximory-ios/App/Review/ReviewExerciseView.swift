@@ -35,6 +35,21 @@ struct ReviewExerciseView: View {
         let text = draft.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines)
         return model.snapshot?.exists == true && sync?.online != false && !locked && !model.submitting && !model.awaitingConfirmation && status != .pending && !text.isEmpty && text.utf16.count <= limit
     }
+    /// The instruction after a translation prompt, with the keyword set in the learning language.
+    /// One catalog sentence, split at the keyword, so each language can place it.
+    static func keywordInstruction(_ keyword: String, language: String) -> [AnnotationTrailingRun] {
+        let marker = "\u{FFFC}"
+        let parts = String(localized: "（使用 \(marker) 翻译）").components(separatedBy: marker)
+        guard parts.count == 2 else {
+            return [AnnotationTrailingRun(text: keyword, language: language)]
+        }
+        return [
+            AnnotationTrailingRun(text: parts[0], language: "Chinese", secondary: true),
+            AnnotationTrailingRun(text: keyword, language: language),
+            AnnotationTrailingRun(text: parts[1], language: "Chinese", secondary: true),
+        ]
+    }
+
     var body: some View {
         VStack(spacing: 12) {
             ScrollView {
@@ -54,7 +69,7 @@ struct ReviewExerciseView: View {
                                 .frame(maxWidth: .infinity, alignment: .leading).background(LeximoryPalette.cover, in: .rect(cornerRadius: 20))
                         }
                         if let submission = savedSubmission {
-                            section("你的回答", busy: evaluating ? "正在检查" : nil) {
+                            section(String(localized: "你的回答"), busy: evaluating ? String(localized: "正在检查") : nil) {
                                 ReviewAnnotatedAnswer(content: submission, feedback: evaluating ? nil : feedback, language: learningLanguage)
                                 if !evaluating, status == .complete, let feedback, feedback.badPairs.isEmpty {
                                     HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -71,12 +86,12 @@ struct ReviewExerciseView: View {
                             }.transition(.opacity.combined(with: .offset(y: 8)))
                         }
                         if let reply = conversation?.reply, status == .complete {
-                            section("小黑猫的回应") {
+                            section(String(localized: "小黑猫的回应")) {
                                 AnnotationMarkdownText(content: reply, size: ReviewStyle.answerSize, language: learningLanguage)
                             }
                         }
                         if let translation, status == .complete {
-                            section("参考译文") {
+                            section(String(localized: "参考译文")) {
                                 AnnotationMarkdownText(content: translation.answer, size: ReviewStyle.answerSize, language: learningLanguage)
                             }.accessibilityIdentifier("review-reference-answer")
                         }
@@ -109,7 +124,7 @@ struct ReviewExerciseView: View {
     private var task: some View {
         VStack(alignment: .leading, spacing: 12) {
             Label {
-                Text(index == nil ? "每日练笔" : "翻译练习").displayFont(.headline)
+                Text(index == nil ? String(localized: "每日练笔") : String(localized: "翻译练习")).displayFont(.headline)
             } icon: {
                 Image(systemName: index == nil ? "square.and.pencil" : "character.bubble")
                     .font(.body.weight(.regular)).accessibilityHidden(true)
@@ -117,11 +132,8 @@ struct ReviewExerciseView: View {
                 .accessibilityAddTraits(.isHeader)
             if let translation {
                 // The word to use follows the sentence; only the instruction around it recedes.
-                AnnotationMarkdownText(content: translation.prompt, size: ReviewStyle.promptSize, language: "Chinese", trailing: [
-                    AnnotationTrailingRun(text: "（使用 ", language: "Chinese", secondary: true),
-                    AnnotationTrailingRun(text: translation.keyword, language: learningLanguage),
-                    AnnotationTrailingRun(text: " 翻译）", language: "Chinese", secondary: true)
-                ])
+                AnnotationMarkdownText(content: translation.prompt, size: ReviewStyle.promptSize, language: "Chinese",
+                                       trailing: Self.keywordInstruction(translation.keyword, language: learningLanguage))
             } else {
                 AnnotationMarkdownText(content: conversation?.prompt ?? "", size: ReviewStyle.promptSize, language: learningLanguage)
                 if let keywords = conversation?.keywords, !keywords.isEmpty {
@@ -149,12 +161,12 @@ struct ReviewExerciseView: View {
     private var composer: some View {
         HStack(alignment: .bottom, spacing: 8) {
             ReviewComposerInput(text: draft, focused: $focused, font: answerFont,
-                placeholder: index == nil ? "写给小黑猫的话……" : model.selection.language == "zh" ? "译成文言文……" : "Your translation here ...",
+                placeholder: index == nil ? String(localized: "写给小黑猫的话……") : model.selection.language == "zh" ? String(localized: "译成文言文……") : "Your translation here ...",
                 minHeight: ReviewStyle.composerButton,
                 // A translation is a sentence, so return sends it; a letter keeps its paragraphs.
                 maxLines: index == nil ? 8 : 5, returnSubmits: index != nil,
                 enabled: sync?.online != false && !locked && !model.submitting && !model.awaitingConfirmation && status != .pending,
-                accessibilityLabel: index == nil ? "写给小黑猫的话" : "你的翻译", submit: submit)
+                accessibilityLabel: index == nil ? String(localized: "写给小黑猫的话") : String(localized: "你的翻译"), submit: submit)
             Button(action: submit) {
                 Group {
                     if model.submitting || model.awaitingConfirmation { ProgressView().tint(LeximoryPalette.paper) }

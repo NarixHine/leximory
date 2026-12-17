@@ -68,10 +68,10 @@ struct AppRootView: View {
                 } else if ProcessInfo.processInfo.arguments.contains("--fixtures") {
                     fixtureBrowser
                 } else {
-                    LeximoryUnavailableView("暂时无法连接", systemImage: "wifi.exclamationmark", message: "请稍后重试。")
+                    LeximoryUnavailableView(String(localized: "暂时无法连接"), systemImage: "wifi.exclamationmark", message: String(localized: "请稍后重试。"))
                 }
                 #else
-                LeximoryUnavailableView("暂时无法连接", systemImage: "wifi.exclamationmark", message: "请稍后重试。")
+                LeximoryUnavailableView(String(localized: "暂时无法连接"), systemImage: "wifi.exclamationmark", message: String(localized: "请稍后重试。"))
                 #endif
             }
         }
@@ -81,7 +81,7 @@ struct AppRootView: View {
             if url.scheme == "leximory", url.host == "auth", url.path == "/callback" {
                 Task {
                     do { try await session.handleAuthCallback(url) }
-                    catch { session.callbackFailure = "链接可能已失效，请重新发送确认邮件或重设密码邮件。" }
+                    catch { session.callbackFailure = String(localized: "链接可能已失效，请重新发送确认邮件或重设密码邮件。") }
                 }
             } else if let page = BrowserShareLink.page(from: url) { pendingWebPage = page }
             else if SavedWordsWidgetLink.opensHome(url) { pendingHome = true }
@@ -150,7 +150,7 @@ private struct AccountRoot: View {
     var body: some View {
         ZStack {
             switch session.state {
-            case .restoring: ReadingLoadingIndicator("正在打开文库").frame(maxWidth: .infinity, maxHeight: .infinity)
+            case .restoring: ReadingLoadingIndicator(String(localized: "正在打开文库")).frame(maxWidth: .infinity, maxHeight: .infinity)
             case .signedOut, .expired:
                 BrowserWorkspaceView(client: session.client, namespace: "local-guest", playback: playback,
                     session: session, guest: session.guest, pendingText: $pendingText, pendingHome: $pendingHome, pendingWebPage: $pendingWebPage, incomingEbooks: incomingEbooks)
@@ -158,7 +158,7 @@ private struct AccountRoot: View {
                     .id("local-guest/\(session.generation)")
             case .signedIn: BrowserWorkspaceView(client: session.client, namespace: session.state.accountID ?? "", playback: playback, session: session, pendingText: $pendingText, pendingHome: $pendingHome, pendingWebPage: $pendingWebPage, incomingEbooks: incomingEbooks).id(session.generation)
             case .unavailable(let message):
-                LeximoryUnavailableView("暂时无法连接", systemImage: "wifi.exclamationmark", message: message) {
+                LeximoryUnavailableView(String(localized: "暂时无法连接"), systemImage: "wifi.exclamationmark", message: message) {
                     Button("重试") { Task { await session.restore() } }
                     Button("返回登录") { session.entry = AccountEntryContext() }
                 }
@@ -212,7 +212,7 @@ private struct AccountRoot: View {
         .onChange(of: session.generation) { _, _ in playback.stop(); pendingText = nil }
     }
     private var signInNotice: String? {
-        if case .expired = session.state { return "登录已过期，请重新登录。" }
+        if case .expired = session.state { return String(localized: "登录已过期，请重新登录。") }
         return nil
     }
 }

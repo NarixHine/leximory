@@ -108,10 +108,10 @@ struct FixtureLibrary: Hashable, Identifiable {
 extension FixtureLibrary {
     var localizedLanguage: String {
         switch language {
-        case "English": "英文"
-        case "Japanese": "日文"
-        case "French": "法文"
-        case "Chinese": "文言文"
+        case "English": String(localized: "英文")
+        case "Japanese": String(localized: "日文")
+        case "French": String(localized: "法文")
+        case "Chinese": String(localized: "文言文")
         default: language
         }
     }

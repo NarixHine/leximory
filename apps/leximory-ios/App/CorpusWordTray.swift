@@ -34,9 +34,9 @@ struct CorpusWordTray: View {
                 }, cancel: { editing = false })
             } else {
                 AnnotationHeadword(text: word.fields.lemma, language: library.language)
-                section("释义", word.fields.definition)
-                if let content = word.fields.etymology, !content.isEmpty { section("语源", content) }
-                if let content = word.fields.cognates, !content.isEmpty { section("同源词", content) }
+                section(String(localized: "释义"), word.fields.definition)
+                if let content = word.fields.etymology, !content.isEmpty { section(String(localized: "语源"), content) }
+                if let content = word.fields.cognates, !content.isEmpty { section(String(localized: "同源词"), content) }
                 actions
                 if let error = editor.error {
                     Text(error).interfaceFont(.footnote).foregroundStyle(LeximoryPalette.muted)
@@ -114,7 +114,7 @@ struct CorpusWordTray: View {
                             SavedWordsWidgetSync.schedule(client: client)
                             deleted?(target.id); dismiss()
                         }
-                        catch { deletionError = "删除未能完成，请重试。" }
+                        catch { deletionError = String(localized: "删除未能完成，请重试。") }
                     }
                 }
                 Button("取消", role: .cancel) {}

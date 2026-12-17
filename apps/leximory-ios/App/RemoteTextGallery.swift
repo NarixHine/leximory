@@ -13,11 +13,11 @@ struct RemoteTextGallery: View {
     @State private var requestID = UUID()
     var body: some View {
         ZStack {
-            if loading { ReadingLoadingIndicator("正在加载文章") }
+            if loading { ReadingLoadingIndicator(String(localized: "正在加载文章")) }
             else if let error {
-                LeximoryUnavailableView("暂时无法加载文章", systemImage: "wifi.exclamationmark", message: error) { Button("重试") { Task { await load() } } }
+                LeximoryUnavailableView(String(localized: "暂时无法加载文章"), systemImage: "wifi.exclamationmark", message: error) { Button(String(localized: "重试")) { Task { await load() } } }
             } else if texts.isEmpty {
-                LeximoryUnavailableView("还没有文章", systemImage: "doc.text")
+                LeximoryUnavailableView(String(localized: "还没有文章"), systemImage: "doc.text")
             } else {
                 TextGallery(library: FixtureLibrary(id: library.id, name: library.name, language: library.language,
                     articles: texts.map(\.preview), isRemote: true), showsNavigationBar: sizeClass != .regular) { article in
@@ -46,7 +46,7 @@ struct RemoteTextGallery: View {
         guard !Task.isCancelled, requestID == request else { return }
         guard sync?.online != false else {
             loading = false
-            if texts.isEmpty { error = "暂时无法打开文章，请联网后重试。" }
+            if texts.isEmpty { error = String(localized: "暂时无法打开文章，请联网后重试。") }
             return
         }
         loading = texts.isEmpty; error = nil
@@ -57,8 +57,8 @@ struct RemoteTextGallery: View {
             texts = result
         } catch {
             guard !Task.isCancelled, requestID == request else { return }
-            if MobileClient.isAccessFailure(error) { texts = []; self.error = "暂时无法访问这个文库。" }
-            else if texts.isEmpty { self.error = "暂时无法打开文章，请联网后重试。" }
+            if MobileClient.isAccessFailure(error) { texts = []; self.error = String(localized: "暂时无法访问这个文库。") }
+            else if texts.isEmpty { self.error = String(localized: "暂时无法打开文章，请联网后重试。") }
         }
     }
 }

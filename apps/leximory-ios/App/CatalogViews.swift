@@ -101,7 +101,7 @@ struct LibraryGallery: View {
             Task {
                 defer { archiving.remove(library.id) }
                 do { try await archive?(library, archived) }
-                catch { archiveError = "请检查网络后重试。" }
+                catch { archiveError = String(localized: "请检查网络后重试。") }
             }
         } label: {
             Group {
@@ -109,7 +109,7 @@ struct LibraryGallery: View {
                 else { Image(systemName: archived ? "archivebox" : "tray.and.arrow.up").font(.system(size: 15, weight: archived ? .regular : .light)) }
             }.frame(width: 44, height: 44)
         }.buttonStyle(.plain).foregroundStyle(.primary).disabled(archiving.contains(library.id) || sync?.online == false)
-            .accessibilityLabel(archived ? "归档 \(library.name)" : "取消归档 \(library.name)")
+            .accessibilityLabel(archived ? String(localized: "归档 \(library.name)") : String(localized: "取消归档 \(library.name)"))
             .accessibilityIdentifier("archive-\(library.id.rawValue)")
     }
 

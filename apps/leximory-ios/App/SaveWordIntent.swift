@@ -23,7 +23,7 @@ struct SaveWordIntent: AppIntent, ProgressReportingIntent {
         guard let configuration = AppConfiguration.bundled,
               let tokens = AccountTokens.bundled else { throw SaveWordError.unavailable }
         progress.totalUnitCount = -1
-        progress.localizedDescription = "正在理解「\(value)」"
+        progress.localizedDescription = String(localized: "正在理解「\(value)」")
         do {
             _ = try await tokens.token(rejected: nil)
         } catch {
@@ -74,10 +74,10 @@ struct ShortcutAnnotationView: View {
                 .accessibilityAddTraits(.isHeader)
             ShortcutMarkdownText(content: result.annotation.definition)
             if let etymology = result.annotation.etymology, !etymology.isEmpty {
-                section("语源", content: etymology)
+                section(String(localized: "语源"), content: etymology)
             }
             if let cognates = result.annotation.cognates, !cognates.isEmpty {
-                section("同源词", content: cognates)
+                section(String(localized: "同源词"), content: cognates)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -154,9 +154,9 @@ private enum SaveWordError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .signIn: "请先登录 Leximory 登录。"
-        case .unavailable: "暂时无法保存词汇。"
-        case .tooLong: "词语太长了，请输入较短的词语。"
+        case .signIn: String(localized: "请先登录 Leximory 登录。")
+        case .unavailable: String(localized: "暂时无法保存词汇。")
+        case .tooLong: String(localized: "词语太长了，请输入较短的词语。")
         case .service(let message): message
         }
     }

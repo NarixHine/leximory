@@ -47,7 +47,7 @@ struct PDFOutlineControls: View {
         } label: {
             HStack(spacing: 8) {
                 if model?.busy == true { ProgressView().controlSize(.small).accessibilityHidden(true) }
-                Text(model?.busy == true ? (model?.generating == true ? "正在生成目录" : "正在保存目录") : "AI 生成目录")
+                Text(model?.busy == true ? (model?.generating == true ? String(localized: "正在生成目录") : String(localized: "正在保存目录")) : String(localized: "AI 生成目录"))
             }
             .frame(minHeight: 28)
         }

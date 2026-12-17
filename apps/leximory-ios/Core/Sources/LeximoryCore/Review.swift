@@ -89,6 +89,11 @@ public struct ReviewDay: Codable, Identifiable, Sendable {
     public var progressByLang: [String: Progress]
     public let isToday: Bool
     public var id: String { date }
+    /// The day in the reader's locale ("10月2日", "Oct 2"), formatted from the ISO `date`; the server's Chinese `displayDate` is the fallback.
+    public var localizedDate: String {
+        guard let day = try? Date(date, strategy: .iso8601.year().month().day()) else { return displayDate }
+        return day.formatted(Date.FormatStyle(locale: .autoupdatingCurrent, timeZone: .gmt).month(.abbreviated).day())
+    }
 }
 public struct ReviewTimeline: Codable, Sendable {
     public let days: [ReviewDay]

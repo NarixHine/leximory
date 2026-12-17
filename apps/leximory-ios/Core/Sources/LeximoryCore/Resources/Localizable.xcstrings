@@ -1,0 +1,213 @@
+{
+  "sourceLanguage" : "zh-Hans",
+  "strings" : {
+    "修改未能确认，请重新编辑后重试。草稿已保留。" : {
+      "comment" : "Used in Core/Sources/LeximoryCore/VocabularyEditModel.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Couldn't confirm your changes. Edit again and retry. Your draft is kept."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "変更を確認できませんでした。もう一度編集してから再試行してください。下書きは残ります。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "修改未能确认，请重新编辑后重试。草稿已保留。"
+          }
+        }
+      }
+    },
+    "其他" : {
+      "comment" : "Used in Core/Sources/LeximoryCore/Language.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Other"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "その他"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他"
+          }
+        }
+      }
+    },
+    "古汉语" : {
+      "comment" : "Used in Core/Sources/LeximoryCore/Language.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Classical Chinese"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "漢文"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "古汉语"
+          }
+        }
+      }
+    },
+    "同源词" : {
+      "comment" : "Used in App/CorpusWordTray.swift, App/Reader/ReaderScreen.swift, App/Reader/VocabularyEditor.swift, App/SaveWordIntent.swift, App/ScreenAnnotationIntent.swift, Core/Sources/LeximoryCore/MobileClient.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Same root"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "同語源"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同源词"
+          }
+        }
+      }
+    },
+    "日语" : {
+      "comment" : "Used in Core/Sources/LeximoryCore/Language.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Japanese"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "日本語"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日语"
+          }
+        }
+      }
+    },
+    "法语" : {
+      "comment" : "Used in Core/Sources/LeximoryCore/Language.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "French"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "フランス語"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "法语"
+          }
+        }
+      }
+    },
+    "电子书" : {
+      "comment" : "Used in App/Browser/BrowserHomeView.swift, App/Browser/BrowserTabOverview.swift, App/Reader/EbookExport.swift, Core/Sources/LeximoryCore/LocalEbookInput.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ebook"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "電子書籍"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电子书"
+          }
+        }
+      }
+    },
+    "英语" : {
+      "comment" : "Used in Core/Sources/LeximoryCore/Language.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "English"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "英語"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "英语"
+          }
+        }
+      }
+    },
+    "语源" : {
+      "comment" : "Used in App/CorpusWordTray.swift, App/Reader/ReaderScreen.swift, App/Reader/VocabularyEditor.swift, App/SaveWordIntent.swift, App/ScreenAnnotationIntent.swift, Core/Sources/LeximoryCore/MobileClient.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Origin"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "語源"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "语源"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

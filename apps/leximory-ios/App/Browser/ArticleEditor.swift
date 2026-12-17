@@ -9,13 +9,13 @@ import ObjectiveC
         var id: String { rawValue }
         var title: String {
             switch self {
-            case .heading1: "标题"
-            case .heading2: "小标题"
-            case .heading3: "副标题"
-            case .paragraph: "正文"
-            case .quote: "引用"
-            case .bulletList: "列表"
-            case .orderedList: "编号列表"
+            case .heading1: String(localized: "标题")
+            case .heading2: String(localized: "小标题")
+            case .heading3: String(localized: "副标题")
+            case .paragraph: String(localized: "正文")
+            case .quote: String(localized: "引用")
+            case .bulletList: String(localized: "列表")
+            case .orderedList: String(localized: "编号列表")
             }
         }
         var symbol: String {
@@ -77,7 +77,7 @@ struct ArticleEditorPage: View {
     var body: some View {
         Group {
             if controller.failed {
-                LeximoryUnavailableView("未能打开正文", systemImage: "doc.text") {
+                LeximoryUnavailableView(String(localized: "未能打开正文"), systemImage: "doc.text") {
                     Button("重新打开正文") { controller = ArticleEditorController() }
                 }
             } else {
@@ -99,7 +99,7 @@ struct ArticleEditorPage: View {
                         }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    LeximorySheetConfirmButton("应用", busy: committing, action: apply)
+                    LeximorySheetConfirmButton(String(localized: "应用"), busy: committing, action: apply)
                         .disabled(!controller.ready || committing)
                         .accessibilityIdentifier("article-editor-done")
                 }.sharedBackgroundVisibility(.hidden)
@@ -133,7 +133,7 @@ struct ArticleEditorSurface: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     var body: some View {
         ArticleEditorWebView(source: content, style: style, controller: controller, contentChanged: contentChanged)
-            .overlay { if !controller.ready && !controller.failed { ReadingLoadingIndicator("正在打开全文", background: LeximoryPalette.paper) } }
+            .overlay { if !controller.ready && !controller.failed { ReadingLoadingIndicator(String(localized: "正在打开全文"), background: LeximoryPalette.paper) } }
             .background(LeximoryPalette.paper)
             .tint(.primary).allowsHitTesting(!disabled)
     }
@@ -148,7 +148,7 @@ struct ArticleEditorStyle: Equatable {
     let language: String
     let wide: Bool
     var size: CGFloat
-    var placeholder = "在此输入或粘贴正文"
+    var placeholder = String(localized: "在此输入或粘贴正文")
 
     init(language: String, wide: Bool = false) {
         self.language = language
@@ -198,11 +198,11 @@ struct ArticleFormatBar: View {
                     .accessibilityLabel("段落样式")
                     .accessibilityValue(format.block.title)
                     .accessibilityIdentifier("article-format-block")
-                    toggle("粗体", symbol: "bold", command: "bold", on: format.bold)
-                    toggle("斜体", symbol: "italic", command: "italic", on: format.italic)
+                    toggle(String(localized: "粗体"), symbol: "bold", command: "bold", on: format.bold)
+                    toggle(String(localized: "斜体"), symbol: "italic", command: "italic", on: format.italic)
                     Rectangle().fill(.separator).frame(width: 1, height: 20).padding(.horizontal, 4).accessibilityHidden(true)
-                    action("撤销", symbol: "arrow.uturn.backward", command: "undo").disabled(!format.canUndo)
-                    action("重做", symbol: "arrow.uturn.forward", command: "redo").disabled(!format.canRedo)
+                    action(String(localized: "撤销"), symbol: "arrow.uturn.backward", command: "undo").disabled(!format.canUndo)
+                    action(String(localized: "重做"), symbol: "arrow.uturn.forward", command: "redo").disabled(!format.canRedo)
                 }
                 .padding(.horizontal, 4).padding(.vertical, 2)
                 .glassEffect(.regular.interactive(), in: .capsule)
