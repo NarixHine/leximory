@@ -202,8 +202,15 @@ public enum ReaderLocale {
     public static var interfaceLanguage: String {
         Bundle.main.preferredLocalizations.first.flatMap { ["zh-Hans", "ja", "en"].contains($0) ? $0 : nil } ?? "en"
     }
-    /// Follows the interface language until 设定 offers its own choice.
-    public static var glossLanguage: String { interfaceLanguage }
+    /// 设定 › 注解语言, shared with the extensions through the app group. Empty follows the interface language.
+    public static let glossPreferenceKey = "reader.glossLanguage"
+    public static let glossLanguages = ["zh-Hans", "ja", "en"]
+    public static var preferences: UserDefaults { UserDefaults(suiteName: "group.com.leximory.reader") ?? .standard }
+    /// The language definitions and feedback are written in.
+    public static var glossLanguage: String {
+        let chosen = preferences.string(forKey: glossPreferenceKey) ?? ""
+        return glossLanguages.contains(chosen) ? chosen : interfaceLanguage
+    }
 }
 private struct BearerMiddleware: ClientMiddleware {
     let token: @Sendable (String?) async throws -> String

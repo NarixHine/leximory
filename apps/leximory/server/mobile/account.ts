@@ -3,7 +3,7 @@ import { accountSettingsSchema, avatarInputSchema, vocabularyLevelInputSchema } 
 import { MAX_AVATAR_SIZE } from '@repo/env/content'
 import type { MobileSubject } from '@repo/schema/mobile'
 import { MobileError } from './errors'
-import { checkedResponse, jsonBody, query, type MobileContext, type MobileOperation } from './http'
+import { checkedResponse, jsonBody, query, requestTimeZone, type MobileContext, type MobileOperation } from './http'
 
 const accentInput = z.object({ accent: z.enum(['BrE', 'AmE']) }).strict()
 const checkoutInput = z.object({ plan: z.enum(['bilingual', 'polyglot']) }).strict()
@@ -14,6 +14,8 @@ const claimResponse = z.object({ message: z.string().min(1) })
 export interface AccountScope {
     subject: MobileSubject
     signal: AbortSignal
+    /** The reader's time zone, when the client sends one; it sets the activity days. */
+    timeZone?: string
 }
 
 export interface AccountStore {
@@ -32,8 +34,9 @@ export interface AccountStore {
     billing(scope: AccountScope): Promise<string>
 }
 
-function scope({ subject, signal }: MobileContext): AccountScope {
-    return { subject, signal }
+function scope({ subject, signal, request }: MobileContext): AccountScope {
+    const timeZone = requestTimeZone(request)
+    return { subject, signal, ...(timeZone && { timeZone }) }
 }
 
 function noBody(request: Request) {

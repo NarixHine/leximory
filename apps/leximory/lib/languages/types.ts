@@ -1,3 +1,4 @@
+import type { GlossLanguage } from '@repo/schema/mobile'
 import type { ReactNode } from 'react'
 import { Lang } from '@repo/env/config'
 
@@ -41,5 +42,6 @@ export interface LanguageStrategy {
 export interface LanguageServerStrategy {
     type: Lang
     // for annotation
-    getAccentPrompt: (userId: string) => string | Promise<string>
+    /** Written in the reader's explanation language; zh-Hans when omitted. */
+    getAccentPrompt: (userId: string, gloss?: GlossLanguage) => string | Promise<string>
 }

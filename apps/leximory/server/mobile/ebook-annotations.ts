@@ -4,11 +4,13 @@ import { z } from 'zod'
 import { ebookAnnotationInputSchema, ebookAnnotationSchema, resourceID } from '@repo/api'
 import { EBOOK_ANNOTATION_COST_PER_THOUSAND } from '@repo/env/content'
 import type { Lang } from '@repo/schema/library'
+import type { GlossLanguage } from '@repo/schema/mobile'
+import { supportedGloss } from '@/lib/prompt'
 import { createCatalog, type CatalogStore } from './catalog'
 import type { EbookStore } from './ebooks'
 import type { DefinitionServices } from './definitions'
 import { MobileError } from './errors'
-import { checkedResponse, jsonBody, type MobileContext, type MobileOperation } from './http'
+import { checkedResponse, jsonBody, requestGlossLanguage, type MobileContext, type MobileOperation } from './http'
 
 export type EbookAnnotation = z.infer<typeof ebookAnnotationSchema>
 export type AnnotationInput = z.infer<typeof ebookAnnotationInputSchema>
@@ -42,6 +44,7 @@ export interface EbookAnnotationGenerator {
         signal: AbortSignal,
         unitId?: string,
         readerLevel?: string,
+        gloss?: GlossLanguage,
     ): AsyncIterable<GeneratedEbookAnnotation>
 }
 const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
@@ -78,7 +81,7 @@ export function createEbookAnnotationOperations(dependencies: {
     definitions: DefinitionServices
     generator: EbookAnnotationGenerator
     /** The reader's measured level for a language; passages already annotated keep theirs. */
-    readerLevel?: (userId: string, language: Lang, signal: AbortSignal) => Promise<string>
+    readerLevel?: (userId: string, language: Lang, signal: AbortSignal, gloss: GlossLanguage) => Promise<string>
 }) {
     const catalog = createCatalog(dependencies.catalog)
     const { store, definitions, generator } = dependencies
@@ -95,7 +98,16 @@ export function createEbookAnnotationOperations(dependencies: {
         const asset = await dependencies.ebooks.asset(textId, context.signal)
         if (!asset || asset.sourceVersion !== input.sourceVersion) throw new MobileError('stale_revision')
         const { accent, limit } = await definitions.preferences(context.subject)
-        const identity = [context.subject.userId, textId, input, library.lang, accent]
+        const gloss = supportedGloss(library.lang, requestGlossLanguage(context.request))
+        // Chinese passages keep the identity they were saved under; other explanation languages get their own.
+        const identity = [
+            context.subject.userId,
+            textId,
+            input,
+            library.lang,
+            accent,
+            ...(gloss === 'zh-Hans' ? [] : [gloss]),
+        ]
         const id = hash(['ebook-annotations-v2', ...identity])
         // Refresh the old prompt's results without charging the same passage again.
         const quotaReceipt = hash(['ebook-annotations-v1', ...identity])
@@ -138,7 +150,7 @@ export function createEbookAnnotationOperations(dependencies: {
                             if (!(await generator.charge(unit.userId, limit, quotaReceipt, cost)))
                                 throw new MobileError('quota_exceeded')
                             const readerLevel =
-                                (await dependencies.readerLevel?.(unit.userId, library.lang, signal)) ?? ''
+                                (await dependencies.readerLevel?.(unit.userId, library.lang, signal, gloss)) ?? ''
                             let count = 0
                             for await (const output of generator.generate(
                                 input.text,
@@ -147,6 +159,7 @@ export function createEbookAnnotationOperations(dependencies: {
                                 signal,
                                 id,
                                 readerLevel,
+                                gloss,
                             )) {
                                 signal.throwIfAborted()
                                 if (++count > 48) throw new MobileError('service_unavailable')

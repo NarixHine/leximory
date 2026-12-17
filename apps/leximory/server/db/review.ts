@@ -1,6 +1,7 @@
 import 'server-only'
 import { Lang } from '@repo/env/config'
 import { stdMoment } from '@repo/utils'
+import { isReviewToday, reviewDayKey } from '@/lib/review-day'
 import { getReviewCompletion, type ReviewConversation, type ReviewTranslation } from '@/lib/review'
 import { getTimelineWords } from '@/server/db/word'
 import { listFlashbacksWithin, type FlashbackReviewProgress } from '@/server/db/flashback'
@@ -55,13 +56,17 @@ export interface ReviewStreakData {
 export async function getTimelineData(
     userId: string,
     cursor?: string,
-    { limit = DEFAULT_TIMELINE_LIMIT, includeStreaks = false }: { limit?: number; includeStreaks?: boolean } = {},
+    {
+        limit = DEFAULT_TIMELINE_LIMIT,
+        includeStreaks = false,
+        timeZone,
+    }: { limit?: number; includeStreaks?: boolean; timeZone?: string } = {},
 ): Promise<TimelineData> {
     const wordRows = await getTimelineWords({ userId, limit, cursor })
 
     const wordsByDate = new Map<string, DayData['words']>()
     for (const row of wordRows) {
-        const date = stdMoment(row.createdAt).format('YYYY-MM-DD')
+        const date = reviewDayKey(row.createdAt, timeZone)
         const words = wordsByDate.get(date) ?? []
         words.push({
             id: row.id,
@@ -83,7 +88,9 @@ export async function getTimelineData(
         userId,
         // A page can split a date or a streak. Include the preceding days for the oldest flower.
         startDate: includeStreaks
-            ? stdMoment(startDate).subtract(TIMELINE_FULL_BLOOM_DAYS - 1, 'day').format('YYYY-MM-DD')
+            ? stdMoment(startDate)
+                  .subtract(TIMELINE_FULL_BLOOM_DAYS - 1, 'day')
+                  .format('YYYY-MM-DD')
             : startDate,
         endDate,
     })
@@ -102,10 +109,10 @@ export async function getTimelineData(
         })
     }
 
-    const days = dates.map(date => {
+    const days = dates.map((date) => {
         const momentDate = stdMoment(date)
         const words = wordsByDate.get(date) ?? []
-        const langs = [...new Set(words.map(w => w.lang))]
+        const langs = [...new Set(words.map((w) => w.lang))]
         const progressByLang: DayData['progressByLang'] = {}
         for (const lang of langs) {
             const flashback = flashbackByDateAndLang.get(`${date}:${lang}`)
@@ -126,7 +133,7 @@ export async function getTimelineData(
             words,
             count: words.length,
             progressByLang,
-            isToday: stdMoment().isSame(momentDate, 'day'),
+            isToday: isReviewToday(date, timeZone),
         }
     })
 
@@ -202,9 +209,7 @@ async function countCurrentReviewStreak({
     while (true) {
         if (cursor.isBefore(earliestKnownDate, 'day')) {
             const nextRangeEnd = earliestKnownDate.clone().subtract(1, 'day')
-            const nextRangeStart = nextRangeEnd
-                .clone()
-                .subtract(REVIEW_STREAK_LOOKBACK_DAYS - 1, 'day')
+            const nextRangeStart = nextRangeEnd.clone().subtract(REVIEW_STREAK_LOOKBACK_DAYS - 1, 'day')
             const olderReviewedDates = await getReviewedDatesWithin({
                 userId,
                 startDate: nextRangeStart.format('YYYY-MM-DD'),

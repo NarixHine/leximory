@@ -1033,6 +1033,9 @@ private struct AnnotationPopoverProbeView: View {
         #expect(LeximoryTypography.displayUI(38).fontName == "EBGaramond-Regular")
         #expect(UIFont(name: "EBGaramondItalic-Italic", size: 20) != nil)
         #expect(UIFont(name: "LeximorySongJP-Regular", size: 29) != nil)
+        for name in ["LeximoryRoundedJP-Regular", "LeximoryRoundedJP-Medium", "LeximoryDisplayJP-Regular", "LeximorySerifJP-Bold"] {
+            #expect(UIFont(name: name, size: 17) != nil, "\(name) is bundled")
+        }
         #expect(UIFont(name: "ChillDuanHeiSongRegular", size: 18) != nil)
         #expect(UIFont(name: "ChillDuanHeiSongBold", size: 18) != nil)
         #expect(LeximoryTypography.proseUI(18, language: "Chinese", bold: true).fontName == "ChillDuanHeiSongBold")
@@ -1315,6 +1318,25 @@ private struct AnnotationLayoutProbeView: View {
         #expect(!names.contains { $0.contains("ChillDuanHeiSong") || $0.contains("XinYiJiXiangSong") })
     }
 
+    @Test(arguments: [false, true])
+    func japaneseInterfaceSetsHanAndKanaInJapaneseFaces(semibold: Bool) {
+        // Leximory Hei draws mainland forms (骨, 直, 角), so a Japanese interface never reaches it.
+        let names = fonts("骨直角 ひらがな Urbanist", LeximoryTypography.interfaceUI(17, semibold: semibold, japanese: true), language: "ja")
+        #expect(names.contains(semibold ? "LeximoryRoundedJP-Medium" : "LeximoryRoundedJP-Regular"))
+        #expect(!names.contains { $0.contains("LeximoryHei") })
+        let display = fonts("今日の単語 Garamond", LeximoryTypography.displayUI(28, japaneseInterface: true), language: "ja")
+        #expect(display.contains("LeximoryDisplayJP-Regular"))
+        #expect(!display.contains { $0.contains("XinYiJiXiangSong") })
+        // Chinese interface display is unchanged.
+        #expect(fonts("我的文库", LeximoryTypography.displayUI(28, japaneseInterface: false)).contains("Fontquan-XinYiJiXiangSong-Regular"))
+    }
+
+    @Test func japaneseBoldUsesARealBoldFace() {
+        #expect(LeximoryTypography.proseUI(19, language: "Japanese", bold: true).fontName == "LeximorySerifJP-Bold")
+        #expect(LeximoryTypography.annotationUI(19, language: "Japanese", bold: true).fontName == "LeximorySerifJP-Bold")
+        #expect(LeximoryTypography.proseUI(19, language: "Japanese").fontName == "LeximorySongJP-Regular")
+    }
+
     @Test(arguments: [CGFloat(19), 28, 34])
     func displayPairsGaramondWithJixiangSong(size: CGFloat) {
         let names = fonts("我的文库 Libraries", LeximoryTypography.displayUI(size))
@@ -1333,7 +1355,7 @@ private struct AnnotationLayoutProbeView: View {
 
     @Test func japaneseDisplayNeverUsesJixiangSong() {
         let names = fonts("東京カフェの本 Garamond", LeximoryTypography.displayUI(28, language: "Japanese"), language: "ja")
-        #expect(names.contains("LeximorySongJP-Regular"))
+        #expect(names.contains("LeximoryDisplayJP-Regular"))
         #expect(names.contains("EBGaramond-Regular"))
         #expect(!names.contains { $0.contains("XinYiJiXiangSong") })
     }

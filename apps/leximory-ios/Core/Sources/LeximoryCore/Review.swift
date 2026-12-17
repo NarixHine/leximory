@@ -23,6 +23,9 @@ public struct ReviewTranslation: Codable, Sendable {
     public let submission: String?
     public let status: ReviewStatus?
     public let feedback: ReviewFeedback?
+    /// `rewrite` when an English reader rewrites a plain English sentence with the keyword; nil for translations.
+    public var kind: String? = nil
+    public var isRewrite: Bool { kind == "rewrite" }
 }
 public struct ReviewConversation: Codable, Sendable {
     public let prompt: String
@@ -50,7 +53,7 @@ public struct ReviewSnapshot: Codable, Sendable {
                 answer: new.answer.isEmpty ? old.answer : new.answer,
                 keyword: new.keyword.isEmpty ? old.keyword : new.keyword,
                 submission: new.submission ?? old.submission,
-                status: new.status ?? old.status, feedback: new.feedback ?? old.feedback)
+                status: new.status ?? old.status, feedback: new.feedback ?? old.feedback, kind: new.kind ?? old.kind)
         }
         return ReviewSnapshot(exists: exists, inProgress: inProgress,
                               translations: items, conversation: conversation ?? previous.conversation)

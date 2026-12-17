@@ -10,15 +10,15 @@ import {
     reviewConversationSchema,
 } from '@repo/api'
 import { parseCommentParams } from '@/lib/comment'
-import type { getTimelineData } from '@/server/db/review'
+import type { TimelineData } from '@/server/db/review'
 import { mobileErrorFromStatus } from './errors'
-import { checkedResponse, jsonBody, query, type MobileContext, type MobileOperation } from './http'
+import { checkedResponse, jsonBody, query, requestTimeZone, type MobileContext, type MobileOperation } from './http'
 
 const reviewStreamType = 'application/x-ndjson'
 
 type ReviewBackendOperation = (request: Request, userId: string) => Promise<Response>
 type ReviewDependencies = {
-    timeline: typeof getTimelineData
+    timeline(userId: string, cursor: string | undefined, timeZone: string | undefined): Promise<TimelineData>
     check: ReviewBackendOperation
     start: ReviewBackendOperation
     translation: ReviewBackendOperation
@@ -55,7 +55,7 @@ export function createReviewOperations(dependencies: ReviewDependencies) {
         reviewTimeline: async ({ request, subject }) => {
             const parameters = query(request, ['cursor'])
             const cursor = z.string().max(100).optional().parse(parameters.cursor)
-            const timeline = await dependencies.timeline(subject.userId, cursor)
+            const timeline = await dependencies.timeline(subject.userId, cursor, requestTimeZone(request))
             const days = timeline.days.map((day) => ({
                 ...day,
                 words: day.words.map((word) => {

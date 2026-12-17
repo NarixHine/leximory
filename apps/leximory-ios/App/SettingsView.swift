@@ -26,8 +26,9 @@ struct SettingsView: View {
     @State private var showsPlans = false
     @State private var confirmsClearing = false
     @State private var clearing = false
-    @AppStorage("browser.searchEngine") private var searchEngine = BrowserSearchEngine.bing
+    @AppStorage("browser.searchEngine") private var searchEngine = BrowserSearchEngine.regionalDefault
     @AppStorage(ScribbleLookupPreference.key) private var scribbleLookup = true
+    @AppStorage(ReaderLocale.glossPreferenceKey, store: ReaderLocale.preferences) private var glossLanguage = ""
     /// Kept with the account's reading data, so it loads with the account.
     @State private var ebookPreannotation = true
     /// A 网页广告拦截 choice still compiling its rules; the switches show it meanwhile.
@@ -187,10 +188,21 @@ struct SettingsView: View {
 
     // MARK: Learning and browsing
 
-    /// 英语偏好, 注解词汇难度 and 随时随地猫忆查 need an account.
+    /// 注解语言, 英语偏好, 注解词汇难度 and 随时随地猫忆查 need an account.
     @ViewBuilder private var learning: some View {
         if signedIn {
             Section {
+                // Language names stay in their own language, as in the system's language list.
+                Picker(selection: $glossLanguage) {
+                    Text("跟随系统").tag("")
+                    Text(verbatim: "简体中文").tag("zh-Hans")
+                    Text(verbatim: "日本語").tag("ja")
+                    Text(verbatim: "English").tag("en")
+                } label: {
+                    SettingsLabel(String(localized: "注解语言"), symbol: "character.bubble.fill", color: .purple)
+                }
+                .pickerStyle(.menu).tint(.secondary)
+                .accessibilityIdentifier("settings-gloss-language")
                 if account.details != nil {
                     Picker(selection: account.accentSelection) {
                         Text("美式英语").tag("AmE")
@@ -257,7 +269,7 @@ struct SettingsView: View {
     private var browser: some View {
         Section {
             Picker(selection: $searchEngine) {
-                ForEach(BrowserSearchEngine.allCases) { engine in Text(engine.name).tag(engine) }
+                ForEach(BrowserSearchEngine.offered(keeping: searchEngine)) { engine in Text(engine.name).tag(engine) }
             } label: {
                 SettingsLabel(String(localized: "搜索引擎"), symbol: "magnifyingglass", color: .gray)
             }

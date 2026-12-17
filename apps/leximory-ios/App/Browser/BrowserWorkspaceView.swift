@@ -18,7 +18,7 @@ struct BrowserWorkspaceView: View {
     @State private var wallpapers: HomeWallpaperStore
     @State private var address = ""
     @State private var addressQuery = ""
-    @AppStorage("browser.searchEngine") private var searchEngine = BrowserSearchEngine.bing
+    @AppStorage("browser.searchEngine") private var searchEngine = BrowserSearchEngine.regionalDefault
     @State private var editingAddress = false
     @State private var addressEditor = BrowserAddressEditor()
     @State private var choosingFile = false

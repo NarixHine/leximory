@@ -4,7 +4,8 @@ import { streamText, type LanguageModel, type LanguageModelUsage } from 'ai'
 import type { Lang } from '@repo/schema/library'
 import { commentSyntaxRegex, parseWord } from '@repo/utils/comment'
 import { annotationPrompt } from '../ai/annotation-prompt'
-import { englishAccentPrompt } from '@/lib/prompt'
+import type { GlossLanguage } from '@repo/schema/mobile'
+import { englishAccentPromptFor } from '@/lib/prompt'
 import { parseGeneratedDefinition } from './definitions'
 import { MobileError } from './errors'
 import type { GeneratedEbookAnnotation } from './ebook-annotations'
@@ -30,6 +31,8 @@ export async function* streamEbookAnnotations(input: {
     accent: string
     /** The reader's measured level; empty keeps the language's default. */
     readerLevel?: string
+    /** The reader's explanation language; pairs without an evaluated guide keep Simplified Chinese. */
+    gloss?: GlossLanguage
     signal: AbortSignal
     requestId?: string
     debug?: (event: EbookAnnotationDebugEvent) => void
@@ -50,8 +53,9 @@ export async function* streamEbookAnnotations(input: {
         input: input.text,
         autoTrim: false,
         compact: true,
-        accentPrompt: input.language === 'en' ? englishAccentPrompt(input.accent) : '',
+        accentPrompt: input.language === 'en' ? englishAccentPromptFor(input.accent, input.gloss) : '',
         readerLevel: input.readerLevel,
+        gloss: input.gloss,
     })
     const abort = new AbortController()
     log({

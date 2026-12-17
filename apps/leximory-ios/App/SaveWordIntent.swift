@@ -100,8 +100,8 @@ struct ShortcutAnnotationView: View {
 }
 
 struct ShortcutMarkdownText: View {
-    // The explanation uses Chinese punctuation and wrapping even when the headword is in another language.
-    private static let explanationLanguage = Locale.Language(identifier: "zh-Hans")
+    // The explanation is set in its own language's punctuation and wrapping, whatever the headword's language.
+    private static var explanationLanguage: Locale.Language { Locale.Language(identifier: ReaderLocale.glossLanguage) }
 
     let content: String
     var language: String? = nil

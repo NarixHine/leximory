@@ -1,12 +1,12 @@
 import 'server-only'
 import { getAccentPreference } from '@/server/db/preference'
-import { englishAccentPrompt } from '@/lib/prompt'
+import { englishAccentPromptFor } from '@/lib/prompt'
 import { createLanguageServerStrategy } from './utils'
 
 export const englishStrategy = createLanguageServerStrategy({
     type: 'en',
-    async getAccentPrompt(userId) {
-        return englishAccentPrompt(await getAccentPreference({ userId }))
+    async getAccentPrompt(userId, gloss) {
+        return englishAccentPromptFor(await getAccentPreference({ userId }), gloss)
     },
 })
 
@@ -35,5 +35,5 @@ export const languageServerStrategies = [
 ]
 
 export default function getLanguageServerStrategy(lang: string) {
-    return languageServerStrategies.find(strategy => strategy.type === lang) ?? notListedStrategy
+    return languageServerStrategies.find((strategy) => strategy.type === lang) ?? notListedStrategy
 }

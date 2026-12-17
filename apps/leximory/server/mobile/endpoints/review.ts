@@ -11,7 +11,7 @@ import { submitReviewTranslation } from '@/server/review/translation'
 import { submitReviewConversation } from '@/server/review/conversation'
 
 const operations = createReviewOperations({
-    timeline: (userId, cursor) => getTimelineData(userId, cursor, { includeStreaks: true }),
+    timeline: (userId, cursor, timeZone) => getTimelineData(userId, cursor, { includeStreaks: true, timeZone }),
     check: (request, userId) => checkReview(request, userId, true),
     start: (request, userId) => startReview(request, userId, true),
     translation: submitReviewTranslation,

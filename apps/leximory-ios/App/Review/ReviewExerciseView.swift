@@ -37,9 +37,10 @@ struct ReviewExerciseView: View {
     }
     /// The instruction after a translation prompt, with the keyword set in the learning language.
     /// One catalog sentence, split at the keyword, so each language can place it.
-    static func keywordInstruction(_ keyword: String, language: String) -> [AnnotationTrailingRun] {
+    static func keywordInstruction(_ keyword: String, language: String, rewrite: Bool = false) -> [AnnotationTrailingRun] {
         let marker = "\u{FFFC}"
-        let parts = String(localized: "（使用 \(marker) 翻译）").components(separatedBy: marker)
+        let parts = (rewrite ? String(localized: "（使用 \(marker) 改写）") : String(localized: "（使用 \(marker) 翻译）"))
+            .components(separatedBy: marker)
         guard parts.count == 2 else {
             return [AnnotationTrailingRun(text: keyword, language: language)]
         }
@@ -91,7 +92,7 @@ struct ReviewExerciseView: View {
                             }
                         }
                         if let translation, status == .complete {
-                            section(String(localized: "参考译文")) {
+                            section(translation.isRewrite ? String(localized: "参考改写") : String(localized: "参考译文")) {
                                 AnnotationMarkdownText(content: translation.answer, size: ReviewStyle.answerSize, language: learningLanguage)
                             }.accessibilityIdentifier("review-reference-answer")
                         }
@@ -114,6 +115,9 @@ struct ReviewExerciseView: View {
     }
 
     private var learningLanguage: String { learningLanguageName(model.selection.language) }
+    private func promptLanguage(_ prompt: String) -> String {
+        prompt.unicodeScalars.contains { (0x3040...0x30FF).contains($0.value) || (0x4E00...0x9FFF).contains($0.value) } ? "Chinese" : "English"
+    }
     private var showsComposer: Bool { savedSubmission == nil || status == .failed }
     private var hasResponses: Bool {
         locked || savedSubmission != nil || model.error != nil
@@ -124,7 +128,7 @@ struct ReviewExerciseView: View {
     private var task: some View {
         VStack(alignment: .leading, spacing: 12) {
             Label {
-                Text(index == nil ? String(localized: "每日练笔") : String(localized: "翻译练习")).displayFont(.headline)
+                Text(index == nil ? String(localized: "每日练笔") : translation?.isRewrite == true ? String(localized: "改写练习") : String(localized: "翻译练习")).displayFont(.headline)
             } icon: {
                 Image(systemName: index == nil ? "square.and.pencil" : "character.bubble")
                     .font(.body.weight(.regular)).accessibilityHidden(true)
@@ -132,8 +136,10 @@ struct ReviewExerciseView: View {
                 .accessibilityAddTraits(.isHeader)
             if let translation {
                 // The word to use follows the sentence; only the instruction around it recedes.
-                AnnotationMarkdownText(content: translation.prompt, size: ReviewStyle.promptSize, language: "Chinese",
-                                       trailing: Self.keywordInstruction(translation.keyword, language: learningLanguage))
+                // The sentence is in the reader's explanation language: Chinese or Japanese, else English.
+                AnnotationMarkdownText(content: translation.prompt, size: ReviewStyle.promptSize,
+                                       language: translation.isRewrite ? learningLanguage : promptLanguage(translation.prompt),
+                                       trailing: Self.keywordInstruction(translation.keyword, language: learningLanguage, rewrite: translation.isRewrite))
             } else {
                 AnnotationMarkdownText(content: conversation?.prompt ?? "", size: ReviewStyle.promptSize, language: learningLanguage)
                 if let keywords = conversation?.keywords, !keywords.isEmpty {
@@ -161,12 +167,12 @@ struct ReviewExerciseView: View {
     private var composer: some View {
         HStack(alignment: .bottom, spacing: 8) {
             ReviewComposerInput(text: draft, focused: $focused, font: answerFont,
-                placeholder: index == nil ? String(localized: "写给小黑猫的话……") : model.selection.language == "zh" ? String(localized: "译成文言文……") : "Your translation here ...",
+                placeholder: index == nil ? String(localized: "写给小黑猫的话……") : translation?.isRewrite == true ? String(localized: "改写这句话……") : model.selection.language == "zh" ? String(localized: "译成文言文……") : "Your translation here ...",
                 minHeight: ReviewStyle.composerButton,
                 // A translation is a sentence, so return sends it; a letter keeps its paragraphs.
                 maxLines: index == nil ? 8 : 5, returnSubmits: index != nil,
                 enabled: sync?.online != false && !locked && !model.submitting && !model.awaitingConfirmation && status != .pending,
-                accessibilityLabel: index == nil ? String(localized: "写给小黑猫的话") : String(localized: "你的翻译"), submit: submit)
+                accessibilityLabel: index == nil ? String(localized: "写给小黑猫的话") : translation?.isRewrite == true ? String(localized: "你的改写") : String(localized: "你的翻译"), submit: submit)
             Button(action: submit) {
                 Group {
                     if model.submitting || model.awaitingConfirmation { ProgressView().tint(LeximoryPalette.paper) }

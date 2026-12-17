@@ -118,17 +118,32 @@ enum LeximoryTypography {
         UIFont(name: name, size: size)!
     }
 
+    /// A Japanese interface sets its Han and kana in Japanese faces: Leximory Hei's forms are mainland Chinese.
+    /// iOS relaunches the app when its language changes, so this is read once. Extensions that do not bundle
+    /// the Japanese faces (the widgets) keep the Chinese ones.
+    static let japaneseInterface = Bundle.main.preferredLocalizations.first == "ja"
+        && UIFont(name: "LeximoryRoundedJP-Regular", size: 12) != nil
+
+    /// Leximory Display JP (Corporate Mincho) where it is bundled; Leximory Song JP otherwise.
+    private static let japaneseDisplayFace = UIFont(name: "LeximoryDisplayJP-Regular", size: 12) != nil
+        ? "LeximoryDisplayJP-Regular" : "LeximorySongJP-Regular"
+    /// Bold Japanese serif; Leximory Song JP has only a Regular.
+    static let japaneseBoldFace = UIFont(name: "LeximorySerifJP-Bold", size: 12) != nil
+        ? "LeximorySerifJP-Bold" : "LeximorySongJP-Regular"
+
     private static func cascade(_ font: UIFont, _ names: [String], size: CGFloat) -> UIFont {
         UIFont(descriptor: font.fontDescriptor.addingAttributes([
             .cascadeList: [UIFontDescriptor(name: "AppleColorEmoji", size: size)] + names.map { UIFontDescriptor(name: $0, size: size) }
         ]), size: size)
     }
 
-    // MARK: Interface — Urbanist with Leximory Hei (方润黑体)
+    // MARK: Interface — Urbanist with Leximory Hei (方润黑体), or Leximory Rounded JP in Japanese
 
-    static func interfaceUI(_ size: CGFloat, semibold: Bool = false) -> UIFont {
-        cascade(face(semibold ? "Urbanist-SemiBold" : "Urbanist-Regular", size: size),
-                [semibold ? "LeximoryHei-Medium" : "LeximoryHei-Regular"], size: size)
+    static func interfaceUI(_ size: CGFloat, semibold: Bool = false, japanese: Bool = japaneseInterface) -> UIFont {
+        let cjk = japanese
+            ? [semibold ? "LeximoryRoundedJP-Medium" : "LeximoryRoundedJP-Regular", "HiraMaruProN-W4"]
+            : [semibold ? "LeximoryHei-Medium" : "LeximoryHei-Regular"]
+        return cascade(face(semibold ? "Urbanist-SemiBold" : "Urbanist-Regular", size: size), cjk, size: size)
     }
 
     static func interfaceUI(_ role: InterfaceRole, semibold: Bool = false, compatibleWith traits: UITraitCollection? = nil) -> UIFont {
@@ -137,14 +152,16 @@ enum LeximoryTypography {
 
     // MARK: Display — EB Garamond with 欣意吉祥宋
 
-    /// Japanese display copy uses 寒蝉端黑宋 JP: 吉祥宋 has no kana. Characters outside
-    /// 吉祥宋's GB 2312 set fall back to 寒蝉端黑宋, keeping serif with serif.
+    /// Japanese display copy, and interface display copy in a Japanese interface, uses Leximory Display JP
+    /// (Corporate Mincho): 吉祥宋 has no kana and draws mainland forms. Rare kanji fall back to Hiragino Mincho.
+    /// Characters outside 吉祥宋's GB 2312 set fall back to 寒蝉端黑宋, keeping serif with serif.
     /// `chill` sets all Chinese and Japanese in 寒蝉端黑宋 when a title would otherwise mix faces.
-    static func displayUI(_ size: CGFloat, language: String? = nil, italic: Bool = false, chill: Bool = false) -> UIFont {
+    static func displayUI(_ size: CGFloat, language: String? = nil, italic: Bool = false, chill: Bool = false,
+                          japaneseInterface: Bool = japaneseInterface) -> UIFont {
         let garamond = face(italic ? "EBGaramondItalic-Italic" : "EBGaramond-Regular", size: size)
         var cascade = [UIFontDescriptor(name: "AppleColorEmoji", size: size)]
-        if language == "Japanese" {
-            cascade += ["LeximorySongJP-Regular", "ChillDuanHeiSongRegular"].map { UIFontDescriptor(name: $0, size: size) }
+        if language == "Japanese" || (language == nil && japaneseInterface && !chill) {
+            cascade += [japaneseDisplayFace, "HiraMinProN-W3", "LeximorySongJP-Regular"].map { UIFontDescriptor(name: $0, size: size) }
         } else {
             if !chill {
                 cascade.append(UIFontDescriptor(name: "Fontquan-XinYiJiXiangSong-Regular", size: size)
@@ -174,7 +191,7 @@ enum LeximoryTypography {
             return cascade(face(bold ? "ChillDuanHeiSongBold" : "ChillDuanHeiSongRegular", size: size),
                            ["LeximorySongJP-Regular"], size: size)
         case "Japanese":
-            return cascade(face("LeximorySongJP-Regular", size: size), ["ChillDuanHeiSongRegular"], size: size)
+            return cascade(face(bold ? japaneseBoldFace : "LeximorySongJP-Regular", size: size), ["ChillDuanHeiSongRegular"], size: size)
         default:
             let cjk = [bold ? "ChillDuanHeiSongBold" : "ChillDuanHeiSongRegular", "LeximorySongJP-Regular"]
             if italic { return cascade(face("EBGaramondItalic-Italic", size: size), cjk, size: size) }
@@ -196,9 +213,9 @@ enum LeximoryTypography {
 
     /// Definitions and headwords keep Libre Baskerville with the Chill serifs.
     static func annotationUI(_ size: CGFloat, language: String? = nil, bold: Bool = false) -> UIFont {
-        let name = language == "Japanese" ? "LeximorySongJP-Regular" : language == "Chinese" ? (bold ? "ChillDuanHeiSongBold" : "ChillDuanHeiSongRegular") : "LibreBaskerville-Regular"
+        let name = language == "Japanese" ? (bold ? japaneseBoldFace : "LeximorySongJP-Regular") : language == "Chinese" ? (bold ? "ChillDuanHeiSongBold" : "ChillDuanHeiSongRegular") : "LibreBaskerville-Regular"
         var font = face(name, size: size)
-        if bold, language != "Chinese",
+        if bold, language != "Chinese", name != "LeximorySerifJP-Bold",
            let descriptor = font.fontDescriptor.withSymbolicTraits(.traitBold) {
             font = UIFont(descriptor: descriptor, size: size)
         }

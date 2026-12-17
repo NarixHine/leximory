@@ -19,6 +19,7 @@ type AnnotationEvent = {
         onlyComments: boolean
         generateTitle: boolean
         source: 'ios'
+        gloss?: 'ja' | 'en'
     }
 }
 
@@ -30,7 +31,7 @@ export function createArticleImporter(dependencies: {
     enqueue(event: AnnotationEvent): Promise<void>
     effects: MutationEffects
 }): ArticleImport {
-    return async (subject, library, input) => {
+    return async (subject, library, input, gloss) => {
         const { requestId } = input
         const id = requestId
             ? mobileMutationID(
@@ -97,6 +98,7 @@ export function createArticleImporter(dependencies: {
                         textId: id,
                         onlyComments: input.onlyComments,
                         generateTitle: input.generateTitle,
+                        ...(gloss !== 'zh-Hans' && { gloss }),
                     },
                 }),
             )

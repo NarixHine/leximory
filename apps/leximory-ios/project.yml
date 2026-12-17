@@ -94,6 +94,10 @@ targets:
                         Urbanist-SemiBold.ttf,
                         LeximoryHei-Regular.otf,
                         LeximoryHei-Medium.otf,
+                        LeximoryRoundedJP-Regular.ttf,
+                        LeximoryRoundedJP-Medium.ttf,
+                        LeximoryDisplayJP-Regular.otf,
+                        LeximorySerifJP-Bold.ttf,
                     ]
                 UILaunchScreen: {}
                 UIApplicationSceneManifest:

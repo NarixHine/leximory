@@ -15,6 +15,7 @@ import {
     prefixUrl,
 } from '@repo/env/config'
 import { invalidateMutationCaches } from './mutation-effects'
+import momentTz from 'moment-timezone'
 import { momentSH } from '@/lib/moment'
 import { listLibs } from '@/server/db/lib'
 import { aggrWordHistogram } from '@/server/db/word'
@@ -63,10 +64,13 @@ export const accountStore: AccountStore = {
         ])
         if (profile.error || !profile.data.user) throw new MobileError('service_unavailable')
         const metadata = checkedResponse(profileMetadata, profile.data.user.user_metadata)
+        // Activity days follow the reader's time zone; the daily claim keeps its Shanghai day.
+        const activityToday = context.timeZone ? momentTz().tz(context.timeZone) : today
         const activity = await aggrWordHistogram({
             libs,
             size: activityWindowDays,
-            today,
+            today: activityToday,
+            timeZone: context.timeZone,
             signal: context.signal,
         })
         return {
@@ -93,7 +97,7 @@ export const accountStore: AccountStore = {
             ),
             activity,
             activityWindowDays,
-            today: today.format('YYYY-MM-DD'),
+            today: activityToday.format('YYYY-MM-DD'),
             membership:
                 membership.legacyPlan !== 'beginner'
                     ? {

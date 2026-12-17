@@ -55,6 +55,8 @@ ALLOWED = {
     ('App/Reader/EbookScreen.swift', 'あ'): 'content-language type sample',
     ('App/Reader/EbookScreen.swift', '文'): 'content-language type sample',
     ('App/LeximoryApp.swift', '*'): 'fixture catalog for automated verification',
+    ('App/SettingsView.swift', '简体中文'): 'language name shown in its own language',
+    ('App/SettingsView.swift', '日本語'): 'language name shown in its own language',
 }
 SYSTEM_MENU_TITLES = {
     '辞典', '查询', '查詢', '定义', '定義', '調べる', '辞書', '拷贝', '拷貝', '复制', '複製', 'コピー',

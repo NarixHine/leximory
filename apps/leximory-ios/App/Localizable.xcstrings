@@ -1531,6 +1531,29 @@
         }
       }
     },
+    "你的改写" : {
+      "comment" : "Accessibility label of the answer field of a rewrite exercise.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Your rewrite"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "あなたの書き換え"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的改写"
+          }
+        }
+      }
+    },
     "你的用户名" : {
       "comment" : "Used in App/AccountView.swift",
       "localizations" : {
@@ -3010,6 +3033,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "参考"
+          }
+        }
+      }
+    },
+    "参考改写" : {
+      "comment" : "Section header above the model answer of a rewrite exercise.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sample rewrite"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "書き換え例"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "参考改写"
           }
         }
       }
@@ -5828,6 +5874,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "收起键盘"
+          }
+        }
+      }
+    },
+    "改写练习" : {
+      "comment" : "Review exercise title for English readers studying English: rewrite a plain sentence using a saved word.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Rewrite"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "書き換え練習"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改写练习"
+          }
+        }
+      }
+    },
+    "改写这句话……" : {
+      "comment" : "Placeholder in the answer field of a rewrite exercise.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Your rewrite…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "書き換えた文…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改写这句话……"
           }
         }
       }
@@ -9829,6 +9921,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "注解词汇难度"
+          }
+        }
+      }
+    },
+    "注解语言" : {
+      "comment" : "Used in App/SettingsView.swift. Settings row: the language definitions and feedback are written in.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Explanation language"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "解説の言語"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "注解语言"
           }
         }
       }
@@ -13857,6 +13972,29 @@
         }
       }
     },
+    "跟随系统" : {
+      "comment" : "Used in App/SettingsView.swift. Explanation-language option that follows the app's language.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Automatic"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "自動"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跟随系统"
+          }
+        }
+      }
+    },
     "跳转到剪贴板" : {
       "comment" : "Used in App/Browser/BrowserHomeView.swift",
       "localizations" : {
@@ -15854,6 +15992,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "鼠尾草绿"
+          }
+        }
+      }
+    },
+    "（使用 %@ 改写）" : {
+      "comment" : "After a rewrite exercise's sentence; %@ is the saved word, set in the learning language.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "(rewrite with %@)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "（%@を使って書き換える）"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "（使用 %@ 改写）"
           }
         }
       }

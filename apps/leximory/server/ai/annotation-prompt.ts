@@ -1,6 +1,7 @@
 import 'server-only'
 import type { Lang } from '@repo/env/config'
-import { instruction, passageAnnotationGuide } from '@/lib/prompt'
+import type { GlossLanguage } from '@repo/schema/mobile'
+import { instruction, passageAnnotationGuide, supportedGloss } from '@/lib/prompt'
 
 /**
  * Ebook pre-annotation selection rules. The bar is the reader's level, not a quota: the format
@@ -51,6 +52,120 @@ ${skip}
 数量由文本难度决定，不设目标：浅显段落只注少数几条，难段落相应增多，但不得遗漏上述应注解的内容。下方格式示例只示范格式，其中词语不代表选词难度。`
 }
 
+type Selection = { reader: string; include: string; skip: string }
+
+const SELECTION_INCLUDE_EN = `- Words beyond that level
+- Common words used here in a special, extended or literary sense
+- Phrasal verbs, idioms and fixed collocations whose meaning cannot be read from the parts (annotate the whole collocation)`
+const SELECTION_SKIP_EN = `- High-frequency words in their usual sense (house, decide, important, however, suddenly)
+- Transparent derivations of known words with common affixes (unhappy, quickly)
+- Names of people, places and organisations, unless the text cannot be followed without knowing what they are`
+const SELECTION_INCLUDE_FR = `- Words beyond that level
+- Common words used here in a special sense
+- Pronominal verbs, idioms and fixed collocations (annotate the whole collocation)
+- Cultural names needed to follow the text`
+
+/**
+ * Selection rules for readers who get Japanese or English explanations (docs/native-ios/i18n-plan.md,
+ * support matrix): what is transparent depends on the reader's first language, not only on the output.
+ */
+const GLOSS_SELECTION: Record<Exclude<GlossLanguage, 'zh-Hans'>, Partial<Record<Lang, Selection>>> = {
+    ja: {
+        en: {
+            reader: 'The reader is a Japanese speaker who knows English vocabulary at about 英検2級 (CEFR B1)',
+            include: `${SELECTION_INCLUDE_EN}
+- Words that look like a familiar katakana loanword but mean something else here (naive, smart, claim)
+- Cultural references a Japanese reader needs explained to follow the text`,
+            skip: SELECTION_SKIP_EN,
+        },
+        fr: {
+            reader: 'The reader is a Japanese speaker learning French at about A2–B1 who knows school English',
+            include: SELECTION_INCLUDE_FR,
+            skip: `- High-frequency words in their usual sense (maison, parler, toujours, mais)
+- Words spelled and used like a common English word, when the meaning is obvious
+- Names of people and places that need no explanation`,
+        },
+    },
+    en: {
+        en: {
+            reader: 'The reader is learning English and knows vocabulary at about CEFR B1–B2',
+            include: `${SELECTION_INCLUDE_EN}
+- Cultural references a learner needs explained to follow the text`,
+            skip: SELECTION_SKIP_EN,
+        },
+        fr: {
+            reader: 'The reader is an English speaker learning French at about A2–B1',
+            include: `${SELECTION_INCLUDE_FR}
+- False friends of English words, even common ones (éventuellement, actuellement, librairie)`,
+            skip: `- High-frequency words in their usual sense (maison, parler, toujours, mais)
+- Cognates that look and mean the same as an English word (important, situation, nation)
+- Names of people and places that need no explanation`,
+        },
+        ja: {
+            reader: 'The reader is an English speaker who knows Japanese vocabulary at about JLPT N3',
+            include: `- Words and expressions beyond that level
+- Kanji words beyond that level, however familiar their characters; the reader does not read kanji on sight
+- Idioms, compound verbs and key grammar patterns (annotate the whole pattern)`,
+            skip: `- High-frequency words in their usual sense (食べる, 学校, とても)
+- Katakana loanwords that mean what the English word means
+- Names of people and places that need no explanation`,
+        },
+    },
+}
+
+/** Passage selection rules for a Japanese or English explanation language; undefined keeps Chinese. */
+export function glossSelection(lang: Lang, gloss: GlossLanguage, readerLevel: string) {
+    const resolved = supportedGloss(lang, gloss)
+    if (resolved === 'zh-Hans') return
+    const { reader, include, skip } = GLOSS_SELECTION[resolved][lang]!
+    return `Annotate the words and whole collocations that block understanding or are worth learning. ${readerLevel || `${reader}; use this as the bar`}.
+
+Annotate:
+${include}
+
+Do not annotate:
+${skip}
+- Later occurrences of a word already annotated in this text; annotations must not overlap
+
+Let the difficulty of the text set the number; there is no target. An easy paragraph gets only a few, a hard one more, but do not miss anything listed above. The examples below show format only; their words do not indicate difficulty.`
+}
+
+function glossAnnotationPrompt({
+    lang,
+    gloss,
+    input,
+    onlyComments,
+    autoTrim,
+    accentPrompt,
+    readerLevel,
+    compact,
+}: {
+    lang: Lang
+    gloss: GlossLanguage
+    input: string
+    onlyComments: boolean
+    autoTrim: boolean
+    accentPrompt: string
+    readerLevel: string
+    compact: boolean
+}) {
+    const rules = `${glossSelection(lang, gloss, readerLevel)}\n\n${passageAnnotationGuide(lang, 'inline', gloss)}`
+    const output = onlyComments
+        ? 'Do not output the text. Output only the annotations, each in double braces with no context, separated by spaces: {{…}} {{…}}. Favour useful general chunks, such as idioms, phrases and verb collocations, over technical terms; give at least twenty when the text allows.'
+        : compact
+          ? 'Add annotations in source order; 48 is a ceiling, not a target. Keep the source text, whitespace and punctuation verbatim; output only the source with annotations embedded, with no preface, summary or code fence.'
+          : `Words marked [[ ]] or <must></must> must be annotated. ${
+                autoTrim
+                    ? 'First remove the title, author, date, navigation and ads around the body, and separate paragraphs with a blank line.'
+                    : 'Keep the source text and all of its Markdown exactly.'
+            } Output only the text with annotations embedded, with no preface, summary or code fence.`
+    return {
+        instructions: `${rules}\n${output}`,
+        prompt: accentPrompt ? `${accentPrompt}\n\n${input}` : input,
+        maxOutputTokens: 12000,
+    }
+}
+
 export function annotationPrompt({
     lang,
     input,
@@ -59,6 +174,7 @@ export function annotationPrompt({
     accentPrompt = '',
     readerLevel = '',
     compact = false,
+    gloss = 'zh-Hans',
 }: {
     lang: Lang
     input: string
@@ -68,7 +184,11 @@ export function annotationPrompt({
     /** The reader's measured level (see reader-level.ts); empty keeps the language's default. */
     readerLevel?: string
     compact?: boolean
+    /** The reader's explanation language; pairs without an evaluated guide keep Simplified Chinese. */
+    gloss?: GlossLanguage
 }) {
+    if (supportedGloss(lang, gloss) !== 'zh-Hans')
+        return glossAnnotationPrompt({ lang, gloss, input, onlyComments, autoTrim, accentPrompt, readerLevel, compact })
     if (compact)
         return {
             instructions: `${compactSelection(lang, readerLevel)}\n\n${passageAnnotationGuide(lang)}\n按原文顺序添加注释，48条为上限而非目标。逐字保留原文、空白与标点，只输出嵌入注释后的原文，不加前言、总结或代码围栏。`,

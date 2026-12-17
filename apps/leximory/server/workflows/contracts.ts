@@ -8,6 +8,8 @@ export const articleImportEventSchema = z
         userId: z.string().min(1).max(128),
         generateTitle: z.boolean().optional(),
         source: z.literal('ios').optional(),
+        /** The reader's explanation language; absent means Simplified Chinese. */
+        gloss: z.enum(['ja', 'en']).optional(),
     })
     .strict()
 

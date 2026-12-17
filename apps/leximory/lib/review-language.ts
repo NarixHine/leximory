@@ -25,3 +25,16 @@ export function getReviewLanguageCopy(lang: Lang): ReviewLanguageCopy {
         placeholder: `写出你的${targetLanguageName}翻译...`,
     }
 }
+
+export type ReviewExerciseKind = 'translation' | 'rewrite'
+
+/**
+ * How a native reader practises a saved word. An English reader studying English has no source language,
+ * so they rewrite a plain sentence with the keyword instead of translating (decision D15).
+ */
+export function reviewExerciseKind(lang: Lang, explanation: 'zh-Hans' | 'ja' | 'en'): ReviewExerciseKind {
+    return lang === 'en' && explanation === 'en' ? 'rewrite' : 'translation'
+}
+
+/** The language review feedback and translation prompts are written in, named in English. */
+export const REVIEW_EXPLANATION_NAMES = { 'zh-Hans': 'Chinese', ja: 'Japanese', en: 'English' } as const

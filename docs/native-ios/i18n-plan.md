@@ -448,7 +448,7 @@ The baseline definition is about 1,180 tokens, which is **$0.21 per 1,000**.
 
 ## 7. Implementation status
 
-Updated 17 December 2026. Nothing is committed yet.
+Updated 17 December 2026. The multilingual gloss work through fd15328c is committed; everything below it is uncommitted.
 
 ### Done
 
@@ -480,15 +480,22 @@ Updated 17 December 2026. Nothing is committed yet.
   - `parseGeneratedDefinition` now accepts a missing final brace.
 - **Elaboration follows the gloss.** `elaborationInstructionsFor(language, gloss)` in `server/mobile/elaboration.ts` uses the same pairs as the definition guides. zh-Hans is the unchanged constant.
 - **Japanese annotations use the Japanese face.** `AnnotationMarkdownLayout` sets Han in the Japanese face when the annotation contains kana, not only when the text being read is Japanese. Japanese glosses on English or French text used to render in the Chinese Song faces.
+- **Passage annotation, article import and ebook pre-annotation follow the gloss.** `passageAnnotationGuide(lang, format, gloss)` derives its rules and references from the same five evaluated guides. `annotationPrompt` takes `gloss`; for ja and en readers it uses English selection rules from the support matrix (`GLOSS_SELECTION` in `server/ai/annotation-prompt.ts`): katakana-loan look-alikes for Japanese readers of English, false friends and skipped cognates for English readers of French, and no kanji skipped for English readers of Japanese. `annotateWebpageBatch` has an English system prompt. `articleImportEventSchema` carries an optional `gloss` (absent for zh-Hans, so earlier payloads replay unchanged), set by the importer from the request. Ebook pre-annotation units hash the gloss into their identity only when it isn't zh-Hans. A 5-pair sample (≈ $0.01) showed ja and en readers' English passages over-annotating place names; the name rule was tightened and rechecked.
+- **Reader levels name exams the reader knows (D13).** `readerLevelPrompt(lang, size, adjustment, gloss)` writes English for ja and en readers: 英検 for Japanese readers of English, CEFR otherwise, JLPT for Japanese. The accent line follows the gloss too (`englishAccentPromptFor`).
+- **Review follows the gloss.** The native review workflow writes translation prompts in the reader's explanation language; the translation marker and the cat's notes and corrections answer in it. zh-Hans prompts are byte-identical (the language names are interpolated and resolve to the old words). English readers studying English get a rewrite exercise instead (D15): a plain English sentence without the keyword, rewritten with it. It is stored with `kind: "rewrite"` (optional in `@repo/api` and the OpenAPI document), marked by its own evaluator, and labelled 改写练习 / Rewrite / 書き換え練習 on iOS. The cat's reply stays in the language being learned.
+- **Review days in the reader's time zone.** `lib/review-day.ts`; the timeline, the review workflow's word range, the account histogram and `settings.today` use `Leximory-Time-Zone` when it is valid, and the server's day otherwise. The web and earlier builds are unchanged. The saved-words widget counts days in the device time zone.
+- **D4 and regional defaults.** 设定 has 注解语言 (Automatic, 简体中文, 日本語, English), stored in the app group so the share extension and shortcuts follow it. The default search engine is Bing for a Chinese interface or region CN and Google elsewhere; Baidu is offered only in a Chinese interface or when already chosen.
+- **Japanese typography (3.6).** `scripts/bundle-japanese-fonts.py` builds Leximory Rounded JP Regular and Medium (M PLUS Rounded 1c), Leximory Display JP (Corporate Mincho ver3) and Leximory Serif JP Bold (Noto Serif JP) from pinned upstream files, subset to JIS X 0208 with Windows-31J extensions (about 11 MB in all). A Japanese interface cascades to them and then to Hiragino, never to Leximory Hei or 吉祥宋; Japanese content titles use Leximory Display JP; bold Japanese prose and annotations use the real bold. The interface language is read once at launch (iOS relaunches on a language change) rather than through an environment value. The widgets keep the Chinese faces.
 
 ### Not done yet
 
-- **Remaining AI paths in ja and en:** passage annotation and ebook pre-annotation, review generation and evaluation, and the review cat's feedback. Each needs its prompt moved into a pure builder, covered by the zh-Hans snapshot, then its own benchmark.
-- **Full-size evaluation:** the plan's gate (150 word cases and 20 passages per pair) before release. The current set is 49 selections.
-- **Background payloads.** The Inngest and QStash payloads don't carry `gloss`. They only feed passage annotation, which has no ja or en guide yet.
-- **Time zones.** The header is sent and parsed, but review days are still bucketed by `stdMoment()`. Moving them changes which flashback `date` a review is stored under, so it needs its own change with tests around day boundaries.
+- **Full-size evaluation:** the plan's gate (150 word cases and 20 passages per pair) before release. The current set is 49 selections and a handful of passages. The review prompts for ja and en readers have not been sampled yet.
+- **Review prompts are not in the zh-Hans snapshot.** They are byte-identical by construction (interpolated names), but still built inline; move them into pure builders and add them to the snapshot.
+- **Map labels (D10).** `server/ai/location.ts` serves only the web reader, which stays Chinese. Omitting the country for disputed places would change zh-Hans output, so it waits for an explicit decision.
+- **Accent regional default** needs a "never chosen" marker set at sign-up.
 - **Release check** that the deployed API recognizes the gloss header.
-- **Phases 3–7:** remaining prompts, the rest of the typography plan (display faces), localized screenshots and shortcuts, native review, and verification.
+- **Typography checks before release:** the 3.6 list (Serif JP Bold beside Song JP on device, vertical Japanese EPUBs with ruby, title fitting in Corporate Mincho) and `scripts/check-font-coverage.py`, which does not exist yet.
+- **Phases 4–7:** localized screenshots and per-locale shortcuts (`LeximoryScreenAnnotationShortcutURL` through an InfoPlist catalog once the shortcuts are published), native review of every en and ja string, こぐろ / こじろ in context, App Store metadata, and end-to-end verification on staging.
 - **Widget face.** It stays a designed English piece.
 - **zh-Hant devices** now fall back to English unless zh-Hans is in their language list.
 

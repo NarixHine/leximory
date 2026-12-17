@@ -102,18 +102,21 @@ test('native review streams each available snapshot before generation completes'
     ]
     let published = 0
     let complete = false
-    const handler = testMobileHandler(createReviewOperations({
-        ...dependencies,
-        check: async (forwarded, owner) => {
-            assert.equal(owner, subject.userId)
-            assert.equal(forwarded.headers.get('accept'), 'application/x-ndjson')
-            return Response.json({
-                exists: complete,
-                inProgress: !complete,
-                translations: translations.slice(0, published),
-            })
-        },
-    }), verify)
+    const handler = testMobileHandler(
+        createReviewOperations({
+            ...dependencies,
+            check: async (forwarded, owner) => {
+                assert.equal(owner, subject.userId)
+                assert.equal(forwarded.headers.get('accept'), 'application/x-ndjson')
+                return Response.json({
+                    exists: complete,
+                    inProgress: !complete,
+                    translations: translations.slice(0, published),
+                })
+            },
+        }),
+        verify,
+    )
     const input = request('/check?date=2026-10-12&lang=en')
     input.headers.set('accept', 'application/x-ndjson')
     const response = await handler(input)
@@ -122,16 +125,22 @@ test('native review streams each available snapshot before generation completes'
     const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader()
     try {
         assert.deepEqual(JSON.parse((await reader.read()).value!), {
-            exists: false, inProgress: true, translations: [],
+            exists: false,
+            inProgress: true,
+            translations: [],
         })
         for (published = 1; published <= 2; published++) {
             assert.deepEqual(JSON.parse((await reader.read()).value!), {
-                exists: false, inProgress: true, translations: translations.slice(0, published),
+                exists: false,
+                inProgress: true,
+                translations: translations.slice(0, published),
             })
         }
         complete = true
         assert.deepEqual(JSON.parse((await reader.read()).value!), {
-            exists: true, inProgress: false, translations,
+            exists: true,
+            inProgress: false,
+            translations,
         })
         assert.equal((await reader.read()).done, true)
     } finally {
@@ -336,4 +345,26 @@ test('exhausted review feedback returns quota_exceeded before accepting a submis
         assert.equal(response.status, 429)
         assert.equal((await response.json()).error.code, 'quota_exceeded')
     }
+})
+
+test('the timeline groups days in the reader’s time zone when the client sends one', async () => {
+    const zones: (string | undefined)[] = []
+    const handler = testMobileHandler(
+        createReviewOperations({
+            ...dependencies,
+            timeline: async (_userId, _cursor, timeZone) => {
+                zones.push(timeZone)
+                return { nextCursor: undefined, days: [] }
+            },
+        }),
+        verify,
+    )
+    await handler(request(''))
+    const tokyo = request('')
+    tokyo.headers.set('Leximory-Time-Zone', 'Asia/Tokyo')
+    await handler(tokyo)
+    const invalid = request('')
+    invalid.headers.set('Leximory-Time-Zone', 'Mars/Olympus')
+    await handler(invalid)
+    assert.deepEqual(zones, [undefined, 'Asia/Tokyo', undefined])
 })

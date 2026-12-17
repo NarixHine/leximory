@@ -39,7 +39,12 @@ const PASSAGE_REFERENCE_WORDS = {
 } satisfies Record<Lang, string[]>
 
 /** Reuse the definition rules and references; the caller owns page selection and output. */
-export function passageAnnotationGuide(lang: Lang, format: 'inline' | 'jsonl' = 'inline'): string {
+export function passageAnnotationGuide(
+    lang: Lang,
+    format: 'inline' | 'jsonl' = 'inline',
+    gloss: GlossLanguage = 'zh-Hans',
+): string {
+    if (supportedGloss(lang, gloss) !== 'zh-Hans') return glossPassageGuide(lang, format, gloss)
     const guide = MOBILE_WORD_GUIDES[lang]
     const selection =
         lang === 'fr'
@@ -75,6 +80,41 @@ export function passageAnnotationGuide(lang: Lang, format: 'inline' | 'jsonl' = 
         return `输入：${text}\n输出：${context.replace(`[[${word}]]`, annotation)}`
     })
     return `${selection}${rules}\n\n# 格式与语境示例\n${references.join('\n\n')}`
+}
+
+/** The same derivation from an evaluated Japanese or English tap-to-define guide. */
+function glossPassageGuide(lang: Lang, format: 'inline' | 'jsonl', gloss: GlossLanguage): string {
+    const guide = mobileWordGuide(lang, gloss)
+    const examplesAt = guide.indexOf('## Examples')
+    const rules = guide
+        .slice(0, examplesAt)
+        .split(/\n\s*\n/u)
+        .slice(2)
+        .filter((paragraph) => !paragraph.startsWith('Usually there is one marked span'))
+        .join('\n\n')
+        .split('\n')
+        .filter((line) => !/^- (Annotate only the settled target|If a whole sentence is selected)/u.test(line))
+        .map((line) =>
+            /^Output one line only/u.test(line) ? (line.includes('{{') ? line.slice(line.indexOf('{{')) : '') : line,
+        )
+        .join('\n')
+        .replace(/, code fences or other text/gu, ' or code fences')
+        .replace(/\n{3,}/gu, '\n\n')
+        .trim()
+    const paired = Array.from(guide.slice(examplesAt).matchAll(/([^\n]*\[\[([^\]]+)\]\][^\n]*)\n(\{\{[^{}]+\}\})/gu))
+    const references = PASSAGE_REFERENCE_WORDS[lang].map((word, id) => {
+        const pair = paired.find((match) => match[2] === word)
+        const context = pair?.[1] ?? 'We need better schools to [[bridge the gap]].'
+        const annotation =
+            pair?.[3] ??
+            Array.from(guide.matchAll(commentSyntaxRegex)).find((match) => parseWord(match[0])[0] === word)?.[0]
+        if (!annotation) throw new Error(`Missing ${lang}/${gloss} annotation reference: ${word}`)
+        const text = context.replace('[[', '').replace(']]', '')
+        if (format === 'jsonl')
+            return `Input ${JSON.stringify([{ id, text }])}\nOutput ${JSON.stringify({ id, annotations: [{ marker: annotation }] })}`
+        return `Input: ${text}\nOutput: ${context.replace(`[[${word}]]`, annotation)}`
+    })
+    return `${rules}\n\n# Format and context examples\n${references.join('\n\n')}`
 }
 
 /** Example that teaches the model to annotate a whole chunk, not just its head. */
@@ -220,7 +260,7 @@ export const mobileDefinitionInstructions = (lang: Lang, gloss: GlossLanguage, a
     const resolved = supportedGloss(lang, gloss)
     const guide = mobileWordGuide(lang, resolved)
     if (lang !== 'en') return guide
-    return `${guide}\n${resolved === 'zh-Hans' ? englishAccentPrompt(accent) : englishAccentPromptInEnglish(accent)}`
+    return `${guide}\n${englishAccentPromptFor(accent, resolved)}`
 }
 
 /** The reader's dialect sets how annotations are written; it is not a label for the annotated word. */
@@ -228,6 +268,10 @@ export const englishAccentPrompt = (accent: string) => {
     const dialect = accent === 'BrE' || /british/iu.test(accent) ? '英式' : '美式'
     return `注解中的音标、拼写和例句用词采用${dialect}英语。AmE/BrE 标签仅用于拼写或词义因英美而异的词，不因此偏好而添加。`
 }
+
+/** The English accent instruction in the reader's explanation language. */
+export const englishAccentPromptFor = (accent: string, gloss: GlossLanguage = 'zh-Hans') =>
+    supportedGloss('en', gloss) === 'zh-Hans' ? englishAccentPrompt(accent) : englishAccentPromptInEnglish(accent)
 
 /** System prompt for the single-chunk (tap-to-define) annotation path. */
 export const wordAnnotationInstructions = (lang: Lang) => `

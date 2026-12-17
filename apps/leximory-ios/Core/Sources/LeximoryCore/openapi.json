@@ -2748,6 +2748,12 @@
                           "keyword": {
                             "type": "string"
                           },
+                          "kind": {
+                            "enum": [
+                              "rewrite"
+                            ],
+                            "type": "string"
+                          },
                           "submission": {
                             "type": [
                               "string",

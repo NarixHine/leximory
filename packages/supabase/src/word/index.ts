@@ -2,6 +2,7 @@ import 'server-only'
 import { Lang } from '@repo/env/config'
 import { supabase } from '@repo/supabase'
 import { cacheLife, cacheTag } from 'next/cache'
+import momentTz from 'moment-timezone'
 import { validateOrThrow, stdMoment } from '@repo/utils'
 import { getShadowLib } from '../library'
 import { getWelcomeWord } from '@repo/languages'
@@ -34,15 +35,7 @@ export async function saveWord({ lib, word }: { lib: string; word: string }) {
     return data
 }
 
-export async function shadowSaveWord({
-    word,
-    uid,
-    lang,
-}: {
-    word: string
-    uid: string
-    lang: Lang
-}) {
+export async function shadowSaveWord({ word, uid, lang }: { word: string; uid: string; lang: Lang }) {
     const sanitizedWord = sanitized(word)
     validateOrThrow(sanitizedWord)
     const shadowSaveLib = await getShadowLib({ owner: uid, lang })
@@ -50,24 +43,12 @@ export async function shadowSaveWord({
 }
 
 export async function updateWord({ id, word }: { id: string; word: string }) {
-    const { data } = await supabase
-        .from('lexicon')
-        .update({ word })
-        .eq('id', id)
-        .select()
-        .single()
-        .throwOnError()
+    const { data } = await supabase.from('lexicon').update({ word }).eq('id', id).select().single().throwOnError()
     return data
 }
 
 export async function deleteWord(id: string) {
-    const { data } = await supabase
-        .from('lexicon')
-        .delete()
-        .eq('id', id)
-        .select('lib')
-        .single()
-        .throwOnError()
+    const { data } = await supabase.from('lexicon').delete().eq('id', id).select('lib').single().throwOnError()
     return data
 }
 
@@ -150,11 +131,14 @@ export async function aggrWordHistogram({
     libs,
     size,
     today,
+    timeZone,
     signal,
 }: {
     libs: string[]
     size: number
     today?: ReturnType<typeof stdMoment>
+    /** IANA zone for the day buckets; otherwise `today`'s fixed offset. */
+    timeZone?: string
     signal?: AbortSignal
 }) {
     if (libs.length === 0) return []
@@ -185,8 +169,8 @@ export async function aggrWordHistogram({
         const { data } = await query.throwOnError()
         for (const { created_at } of data) {
             if (!created_at) continue
-            const date = stdMoment(created_at)
-            if (offset !== undefined) date.utcOffset(offset)
+            const date = timeZone ? momentTz(created_at).tz(timeZone) : stdMoment(created_at)
+            if (!timeZone && offset !== undefined) date.utcOffset(offset)
             const day = date.format('YYYY-MM-DD')
             counts.set(day, (counts.get(day) ?? 0) + 1)
         }

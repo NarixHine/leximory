@@ -41,7 +41,15 @@ import LeximorySemantics
 enum BrowserSearchEngine: String, CaseIterable, Identifiable {
     case bing, google, duckDuckGo, baidu
     static func selected(in defaults: UserDefaults = .standard) -> Self {
-        defaults.string(forKey: "browser.searchEngine").flatMap(Self.init(rawValue:)) ?? .bing
+        defaults.string(forKey: "browser.searchEngine").flatMap(Self.init(rawValue:)) ?? regionalDefault
+    }
+    /// Bing for the Simplified Chinese app and mainland China, as before; Google elsewhere, as Safari does.
+    static var regionalDefault: Self {
+        ReaderLocale.interfaceLanguage == "zh-Hans" || Locale.current.region?.identifier == "CN" ? .bing : .google
+    }
+    /// 百度 is offered in the Simplified Chinese app, or to anyone who already chose it.
+    static func offered(keeping selected: Self) -> [Self] {
+        allCases.filter { $0 != .baidu || selected == .baidu || ReaderLocale.interfaceLanguage == "zh-Hans" }
     }
     var id: String { rawValue }
     var name: String {

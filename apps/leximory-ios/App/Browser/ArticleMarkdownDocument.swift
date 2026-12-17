@@ -84,9 +84,10 @@ import LeximoryCore
                              inline: InlinePresentationIntent = [], baseFont: Font? = nil) -> AttributedString {
         let japanese = language == "Japanese"
         let bold = inline.contains(.stronglyEmphasized)
-        let name = japanese ? "LeximorySongJP-Regular" : bold ? "ChillDuanHeiSongBold" : "ChillDuanHeiSongRegular"
+        let name = japanese ? (bold ? LeximoryTypography.japaneseBoldFace : "LeximorySongJP-Regular")
+            : bold ? "ChillDuanHeiSongBold" : "ChillDuanHeiSongRegular"
         var cjkFont = Font.custom(name, fixedSize: size)
-        if japanese && bold { cjkFont = cjkFont.bold() }
+        if japanese && bold && name == "LeximorySongJP-Regular" { cjkFont = cjkFont.bold() }
         if inline.contains(.emphasized) { cjkFont = cjkFont.italic() }
         var result = AttributedString()
         for segment in AnnotationMarkdownLayout.scriptSegments(text) {

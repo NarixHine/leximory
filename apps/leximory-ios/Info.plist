@@ -93,6 +93,10 @@
 		<string>Urbanist-SemiBold.ttf</string>
 		<string>LeximoryHei-Regular.otf</string>
 		<string>LeximoryHei-Medium.otf</string>
+		<string>LeximoryRoundedJP-Regular.ttf</string>
+		<string>LeximoryRoundedJP-Medium.ttf</string>
+		<string>LeximoryDisplayJP-Regular.otf</string>
+		<string>LeximorySerifJP-Bold.ttf</string>
 	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
