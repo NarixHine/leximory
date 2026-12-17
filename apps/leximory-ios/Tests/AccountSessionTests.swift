@@ -19,6 +19,13 @@ struct AccountSessionTests {
         #expect(try reopened.retrieve(key: key) == value)
         try reopened.remove(key: key)
     }
+
+    @Test func connectionDecodesWithAndWithoutAPreviewBypass() throws {
+        let plain = #"{"apiURL":"https://leximory.com","supabaseURL":"https://auth.invalid","anonKey":"k"}"#
+        #expect(try JSONDecoder().decode(AppConfiguration.self, from: Data(plain.utf8)).previewBypass == nil)
+        let preview = #"{"apiURL":"https://preview.invalid","supabaseURL":"https://auth.invalid","anonKey":"k","previewBypass":"abc"}"#
+        #expect(try JSONDecoder().decode(AppConfiguration.self, from: Data(preview.utf8)).previewBypass == "abc")
+    }
 }
 
 @MainActor struct AccountIdentityTests {

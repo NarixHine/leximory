@@ -825,6 +825,29 @@
         }
       }
     },
+    "GRE" : {
+      "comment" : "English vocabulary level: GRE. About CEFR C2.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "C2"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "C2"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GRE"
+          }
+        }
+      }
+    },
     "Leximory" : {
       "comment" : "Used in App/MembershipView.swift",
       "shouldTranslate" : false
@@ -878,6 +901,29 @@
     "MY LIBRARIES" : {
       "comment" : "Used in App/CatalogViews.swift",
       "shouldTranslate" : false
+    },
+    "N1 以上" : {
+      "comment" : "Japanese vocabulary level: beyond JLPT N1.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Beyond N1"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "N1以上"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "N1 以上"
+          }
+        }
+      }
     },
     "Words" : {
       "comment" : "Used in Shared/SavedWordsWidgetView.swift",
@@ -2209,6 +2255,29 @@
         }
       }
     },
+    "六级" : {
+      "comment" : "English vocabulary level: CET-6. en: about CEFR B2; ja: 英検準1級.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "B2"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "英検準1級"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "六级"
+          }
+        }
+      }
+    },
     "关闭" : {
       "comment" : "Used in App/Browser/BrowserTabOverview.swift, App/LeximorySheetCloseButton.swift, App/OptionalAccountView.swift",
       "localizations" : {
@@ -2527,6 +2596,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "创建账号，收藏生词并记录你的学习。"
+          }
+        }
+      }
+    },
+    "初中" : {
+      "comment" : "English vocabulary level: Chinese junior high school. en: about CEFR A2; ja: 英検3級.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "A2"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "英検3級"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "初中"
           }
         }
       }
@@ -3355,6 +3447,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "后退"
+          }
+        }
+      }
+    },
+    "四级" : {
+      "comment" : "English vocabulary level: CET-4. en: about CEFR B1–B2; ja: 英検2級.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "B1–B2"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "英検2級"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "四级"
           }
         }
       }
@@ -5552,6 +5667,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "接着测%@词汇量"
+          }
+        }
+      }
+    },
+    "接近母语者" : {
+      "comment" : "Vocabulary level: close to a native speaker.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Near-native"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ネイティブ並み"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接近母语者"
           }
         }
       }
@@ -12455,18 +12593,18 @@
       }
     },
     "英语偏好" : {
-      "comment" : "Used in App/SettingsView.swift",
+      "comment" : "Settings row: picker for American or British English in annotations (IPA, spelling and example wording). Sits beside 注解语言 and 注解词汇难度; say where it applies.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "English variety"
+            "value" : "English in annotations"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "英語の種類"
+            "value" : "注釈の英語"
           }
         },
         "zh-Hans" : {
@@ -13236,7 +13374,7 @@
         }
       }
     },
-    "请先登录 Leximory 登录。" : {
+    "请先登录 Leximory。" : {
       "comment" : "Used in App/SaveWordIntent.swift",
       "localizations" : {
         "en" : {
@@ -13254,7 +13392,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请先登录 Leximory 登录。"
+            "value" : "请先登录 Leximory。"
           }
         }
       }
@@ -13951,6 +14089,7 @@
     },
     "购买未完成，请重试。你也可以继续使用免费计划。" : {
       "comment" : "Used in App/MembershipStore.swift",
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -15766,6 +15905,29 @@
         }
       }
     },
+    "雅思托福" : {
+      "comment" : "English vocabulary level: IELTS or TOEFL. en: about CEFR C1; ja: 英検1級.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "C1"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "英検1級"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "雅思托福"
+          }
+        }
+      }
+    },
     "音频输出暂不可用。" : {
       "comment" : "Used in App/Playback/PlaybackController.swift",
       "localizations" : {
@@ -15923,6 +16085,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "验证邮箱后，请登录继续。"
+          }
+        }
+      }
+    },
+    "高考" : {
+      "comment" : "English vocabulary level: Chinese college entrance exam. en: about CEFR B1; ja: 英検準2級.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "B1"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "英検準2級"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高考"
           }
         }
       }

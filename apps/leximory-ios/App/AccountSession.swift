@@ -9,6 +9,8 @@ struct AppConfiguration: Decodable, Sendable, Equatable {
     let apiURL: URL
     let supabaseURL: URL
     let anonKey: String
+    /// Debug builds only: the Vercel "Protection Bypass for Automation" secret of a protected preview deployment.
+    var previewBypass: String? = nil
     private var allowedAPIURL: Bool {
         if apiURL.scheme == "https" { return true }
         #if DEBUG
@@ -24,6 +26,22 @@ struct AppConfiguration: Decodable, Sendable, Equatable {
               config.allowedAPIURL, config.supabaseURL.scheme == "https",
               !config.anonKey.isEmpty else { return nil }
         return config
+    }
+
+    /// A protected Vercel preview answers every request with its sign-in page. One request carrying the bypass
+    /// secret makes Vercel set a cookie, which the shared cookie store then sends with every API request from
+    /// this process. Release builds never send it. The first requests of the very first launch may race it;
+    /// they recover through the usual background retries.
+    static func unlockPreview() {
+        #if DEBUG
+        guard let config = bundled, let secret = config.previewBypass, !secret.isEmpty,
+              var components = URLComponents(url: config.apiURL, resolvingAgainstBaseURL: false)
+        else { return }
+        components.queryItems = [URLQueryItem(name: "x-vercel-protection-bypass", value: secret),
+                                 URLQueryItem(name: "x-vercel-set-bypass-cookie", value: "true")]
+        guard let url = components.url else { return }
+        Task.detached { _ = try? await URLSession.shared.data(from: url) }
+        #endif
     }
 }
 actor AccountTokens {

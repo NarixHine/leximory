@@ -55,7 +55,7 @@ struct VocabularyLevelPage: View {
             VocabularySample(language: code, fragments: language.sample, threshold: Double(shown.center))
                 .padding(.vertical, 6)
             LabeledContent("词汇量") {
-                Text(level.map { language.label(for: $0.threshold) } ?? String(localized: "未测试"))
+                Text(level.map { language.displayLabel(for: $0.threshold) } ?? String(localized: "未测试"))
             }
             .accessibilityIdentifier("vocabulary-level-\(code)")
             if let level {

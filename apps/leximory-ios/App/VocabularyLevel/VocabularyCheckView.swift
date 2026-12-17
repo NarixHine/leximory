@@ -220,7 +220,7 @@ struct VocabularyCheckView: View {
                     .interfaceFont(.subheadline)
                     .foregroundStyle(.secondary)
                     .padding(.top, 12)
-                Text(bank.label(for: level.threshold))
+                Text(bank.displayLabel(for: level.threshold))
                     .displayFont(.hero)
                     .foregroundStyle(.primary)
                     .padding(.top, 2)
@@ -301,13 +301,13 @@ struct VocabularyLevelSlider: View {
                in: 0...Double(bank.levels.count - 1), step: 1) {
             Text("词汇量")
         } minimumValueLabel: {
-            Text(bank.levels.first?.label ?? "").interfaceFont(.footnote).foregroundStyle(.secondary)
+            Text(bank.levels.first.map { VocabularyBank.Language.displayLabel($0.label) } ?? "").interfaceFont(.footnote).foregroundStyle(.secondary)
         } maximumValueLabel: {
-            Text(bank.levels.last?.label ?? "").interfaceFont(.footnote).foregroundStyle(.secondary)
+            Text(bank.levels.last.map { VocabularyBank.Language.displayLabel($0.label) } ?? "").interfaceFont(.footnote).foregroundStyle(.secondary)
         }
         .tint(LeximoryPalette.sage)
         .sensoryFeedback(.selection, trigger: level)
-        .accessibilityValue(bank.levels[level].label)
+        .accessibilityValue(VocabularyBank.Language.displayLabel(bank.levels[level].label))
         .accessibilityIdentifier("vocabulary-level-slider")
     }
 }

@@ -250,6 +250,21 @@ import LeximoryCore
         #expect(abs(height - utility) < 0.1)
     }
 
+    @Test func latinInterfacesSetLearningActionsApartByWeight() {
+        #expect(ReadingMenuTypography.learningFont(interface: "en").fontName == "Urbanist-SemiBold")
+    }
+
+    @Test func japaneseLearningActionsUseTheJapaneseDisplayFace() {
+        let font = ReadingMenuTypography.learningFont(interface: "ja")
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: "読み解く", attributes: [.font: font]))
+        let runs = CTLineGetGlyphRuns(line) as! [CTRun]
+        let names = runs.map { run in
+            let attributes = CTRunGetAttributes(run) as NSDictionary
+            return CTFontCopyPostScriptName(attributes[kCTFontAttributeName] as! CTFont) as String
+        }
+        #expect(names.allSatisfy { $0 == "LeximoryDisplayJP-Regular" })
+    }
+
     @Test(arguments: ["猫忆查", "荧光笔", "辞典", "拷贝", "Bing"])
     func renderedGlyphsShareTheControlCenter(text: String) throws {
         let label = ReadingMenuLabel()

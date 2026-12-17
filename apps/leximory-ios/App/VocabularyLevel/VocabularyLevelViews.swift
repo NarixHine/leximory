@@ -150,3 +150,23 @@ struct VocabularyLawn: View {
         .accessibilityValue(Text(progress, format: .percent.precision(.fractionLength(0))))
     }
 }
+
+extension VocabularyBank.Language {
+    /// The level's name in the interface language. The bank names levels by the exams a Chinese reader
+    /// knows; other interfaces name English levels by CEFR (Eiken in Japanese) and keep the shared ones.
+    func displayLabel(for vocabulary: Double) -> String { Self.displayLabel(level(for: vocabulary).label) }
+
+    static func displayLabel(_ label: String) -> String {
+        switch label {
+        case "初中": String(localized: "初中")
+        case "高考": String(localized: "高考")
+        case "四级": String(localized: "四级")
+        case "六级": String(localized: "六级")
+        case "雅思托福": String(localized: "雅思托福")
+        case "GRE": String(localized: "GRE")
+        case "N1 以上": String(localized: "N1 以上")
+        case "接近母语者": String(localized: "接近母语者")
+        default: label
+        }
+    }
+}

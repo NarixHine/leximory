@@ -1645,14 +1645,25 @@ private extension UIFont {
 }
 
 @MainActor enum ReadingMenuTypography {
-    private static let learningSample = "猫忆查荧光笔"
-    private static let utilitySample = "辞典复制"
+    private static let learningSample = ReadingSelectionMenu.lookupTitle + ReadingSelectionMenu.highlightTitle
+    private static let utilitySample = ReadingSelectionMenu.dictionaryTitle + ReadingSelectionMenu.copyTitle
 
-    static func learningFont() -> UIFont {
-        // Cascade descriptors discard the display face's scale matrix. Use the fixed
-        // Chinese face directly and match its ink height to the utility face.
+    static func learningFont(interface: String? = Bundle.main.preferredLocalizations.first) -> UIFont {
         let reference = LeximoryTypography.interfaceUI(15)
-        let face = LeximoryTypography.face("Fontquan-XinYiJiXiangSong-Regular", size: 15)
+        let face: UIFont
+        switch interface {
+        // Chinese: the display voice. Cascade descriptors discard 吉祥宋's scale matrix,
+        // so use the face directly and match its ink height to the utility face.
+        case let code? where code.hasPrefix("zh"):
+            face = LeximoryTypography.face("Fontquan-XinYiJiXiangSong-Regular", size: 15)
+        // Japanese: Leximory Display JP; 吉祥宋 has no kana and draws mainland forms.
+        case "ja":
+            face = LeximoryTypography.displayUI(15, japaneseInterface: true)
+        // Latin interfaces: EB Garamond is too delicate at menu size, so set learning
+        // actions apart by weight instead.
+        default:
+            return LeximoryTypography.interfaceUI(15, semibold: true)
+        }
         let ratio = inkBounds(text: utilitySample, font: reference).height
             / inkBounds(text: learningSample, font: face).height
         return face.withSize(15 * ratio)

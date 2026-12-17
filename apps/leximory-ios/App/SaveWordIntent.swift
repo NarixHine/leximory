@@ -154,7 +154,7 @@ private enum SaveWordError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .signIn: String(localized: "请先登录 Leximory 登录。")
+        case .signIn: String(localized: "请先登录 Leximory。")
         case .unavailable: String(localized: "暂时无法保存词汇。")
         case .tooLong: String(localized: "词语太长了，请输入较短的词语。")
         case .service(let message): message
