@@ -607,25 +607,31 @@ struct BrowserWorkspaceView: View {
     private var more: some View {
         Menu {
             Section {
-                if case .document(let document) = workspace.current.resource, document.library.owned && !document.library.shadow {
-                    Button("编辑", systemImage: "pencil") { editingText = workspace.documents[document.text.id]?.text ?? document.text }
-                        .disabled(sync?.online == false).accessibilityIdentifier("browser-edit-text")
-                }
-                if let pin = workspace.currentPin, guest == nil || workspace.current.isWeb {
-                    if workspace.current.isWeb {
-                        Button("在网页中查找", systemImage: "magnifyingglass") {
-                            beginFind(workspace.browser.web.findInteraction)
-                        }
-                    } else if let reader = workspace.ebookReader, workspace.ebookTextID == workspace.current.textID,
-                              reader.format == "pdf", reader.canFind {
-                        Button("在 PDF 中查找", systemImage: "magnifyingglass") { beginFind(reader.findInteraction) }
+                if workspace.current.isWeb {
+                    Button("在网页中查找", systemImage: "magnifyingglass") {
+                        beginFind(workspace.browser.web.findInteraction)
                     }
-                    Button("固定到主页", systemImage: "pin") { editingPin = pin }
-                    if workspace.current.isWeb, workspace.browser.recoveryURL != nil {
+                    if workspace.browser.recoveryURL != nil {
                         Button(workspace.browser.loading ? String(localized: "停止") : String(localized: "重新加载"), systemImage: workspace.browser.loading ? "xmark" : "arrow.clockwise") {
                             if workspace.browser.loading { workspace.browser.web.stopLoading() } else { workspace.browser.reload() }
                         }
                     }
+                }
+                if case .document(let document) = workspace.current.resource, document.library.owned && !document.library.shadow {
+                    Button("编辑", systemImage: "pencil") { editingText = workspace.documents[document.text.id]?.text ?? document.text }
+                        .disabled(sync?.online == false).accessibilityIdentifier("browser-edit-text")
+                }
+                if !workspace.current.isWeb, guest == nil, let pin = workspace.currentPin {
+                    if let reader = workspace.ebookReader, workspace.ebookTextID == workspace.current.textID,
+                       reader.format == "pdf", reader.canFind {
+                        Button("在 PDF 中查找", systemImage: "magnifyingglass") { beginFind(reader.findInteraction) }
+                    }
+                    Button("固定到主页", systemImage: "pin") { editingPin = pin }
+                }
+            }
+            Section {
+                if workspace.current.isWeb, let pin = workspace.currentPin {
+                    Button("固定到主页", systemImage: "pin") { editingPin = pin }
                 }
                 if workspace.current.isWeb, let url = workspace.browser.recoveryURL {
                     ShareLink(item: url) { Label("分享", systemImage: "square.and.arrow.up") }
