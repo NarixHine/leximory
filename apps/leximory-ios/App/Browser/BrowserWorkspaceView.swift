@@ -606,14 +606,12 @@ struct BrowserWorkspaceView: View {
     }
     private var more: some View {
         Menu {
-            if case .document(let document) = workspace.current.resource, document.library.owned && !document.library.shadow {
-                Section {
+            Section {
+                if case .document(let document) = workspace.current.resource, document.library.owned && !document.library.shadow {
                     Button("编辑", systemImage: "pencil") { editingText = workspace.documents[document.text.id]?.text ?? document.text }
                         .disabled(sync?.online == false).accessibilityIdentifier("browser-edit-text")
                 }
-            }
-            if let pin = workspace.currentPin, guest == nil || workspace.current.isWeb {
-                Section {
+                if let pin = workspace.currentPin, guest == nil || workspace.current.isWeb {
                     if workspace.current.isWeb {
                         Button("在网页中查找", systemImage: "magnifyingglass") {
                             beginFind(workspace.browser.web.findInteraction)
@@ -629,15 +627,11 @@ struct BrowserWorkspaceView: View {
                         }
                     }
                 }
-            }
-            if workspace.current.isWeb, let url = workspace.browser.recoveryURL {
-                Section {
+                if workspace.current.isWeb, let url = workspace.browser.recoveryURL {
                     ShareLink(item: url) { Label("分享", systemImage: "square.and.arrow.up") }
                     Button("在 Safari 中打开", systemImage: "safari") { externalURL = url }
                 }
-            }
-            if case .document(let document) = workspace.current.resource, document.text.format == "ebook" {
-                Section {
+                if case .document(let document) = workspace.current.resource, document.text.format == "ebook" {
                     if let reader = workspace.ebookReader, workspace.ebookTextID == document.text.id,
                        let file = reader.export(title: workspace.documents[document.text.id]?.text.title ?? document.text.title) {
                         ShareLink(item: file, preview: SharePreview(file.filename)) {

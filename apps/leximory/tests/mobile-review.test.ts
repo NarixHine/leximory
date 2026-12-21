@@ -1,11 +1,23 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Request as FrameworkRequest } from 'next/dist/compiled/@edge-runtime/primitives/fetch'
+import { nativeReviewExercise } from '../lib/review-language'
 import { MobileError } from '../server/mobile/errors'
 import { createReviewOperations } from '../server/mobile/review'
 import { testMobileHandler } from './helpers/mobile'
 import type { BearerVerifier } from '../server/mobile/auth'
 import { mobileSubjectSchema } from '@repo/schema/mobile'
+
+test('native reviews follow the explanation language independently of dictionary coverage', () => {
+    assert.match(nativeReviewExercise('zh', 'en').instructions, /"prompt" sentence in English only/)
+    assert.match(nativeReviewExercise('nl', 'ja').instructions, /"prompt" sentence in Japanese only/)
+    assert.match(nativeReviewExercise('en', 'ja').instructions, /"prompt" sentence in Japanese only/)
+    assert.match(nativeReviewExercise('fr').instructions, /"prompt" sentence in Chinese only/)
+    assert.equal(nativeReviewExercise('zh', 'zh-Hans').kind, 'translation')
+    assert.equal(nativeReviewExercise('en', 'en').kind, 'rewrite')
+    assert.equal(nativeReviewExercise('ja', 'ja').kind, 'rewrite')
+    assert.match(nativeReviewExercise('ja', 'ja').instructions, /plain Japanese sentence/)
+})
 
 const subject = mobileSubjectSchema.parse({ userId: '00000000-0000-4000-8000-000000000001' })
 const verify: BearerVerifier = async () => ({ kind: 'authenticated', subject })

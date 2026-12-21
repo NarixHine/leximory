@@ -12,8 +12,7 @@ import incrCommentaryQuota from '@repo/user/quota'
 import { ACTION_QUOTA_COST } from '@repo/env/config'
 import { redis } from '@repo/kv/redis'
 import { createFlashback, getFlashback } from '@/server/db/flashback'
-import { getReviewLanguageCopy, REVIEW_EXPLANATION_NAMES, reviewExerciseKind } from '@/lib/review-language'
-import { supportedGloss } from '@/lib/prompt'
+import { getReviewLanguageCopy, nativeReviewExercise } from '@/lib/review-language'
 import { LEXIMORY_WORLD_VIEW, type ReviewConversation } from '@/lib/review'
 
 import { publishReviewTranslation, replaceNativeReviewProgress } from '@/server/review/native-progress'
@@ -109,10 +108,6 @@ export const { POST } = serve<ReviewWorkflowPayload>(
         const { date, lang, userId, progressKey, generationId, timeZone } = context.requestPayload
         const reviewLang = lang as Lang
         const reviewCopy = getReviewLanguageCopy(reviewLang)
-        // Payloads queued before explanation languages existed carry no gloss.
-        const explanation = supportedGloss(reviewLang, context.requestPayload.gloss ?? 'zh-Hans')
-        const exercise = reviewExerciseKind(reviewLang, explanation)
-
         const { words, translationQuotaExceeded, selectedNativeWords } = await context.run(
             'get-words-and-check-quotas',
             async () => {
@@ -148,6 +143,7 @@ export const { POST } = serve<ReviewWorkflowPayload>(
         )
 
         if (generationId) {
+            const exercise = nativeReviewExercise(reviewLang, context.requestPayload.gloss)
             const [writing] = await Promise.all([
                 context.run('generate-native-conversation', () => generateConversation(words, reviewCopy)),
                 ...selectedNativeWords.map((word) =>
@@ -164,16 +160,13 @@ export const { POST } = serve<ReviewWorkflowPayload>(
                             ...reviewAI,
                             schema: nativeTranslationSchema,
                             maxOutputTokens: 300,
-                            instructions:
-                                exercise === 'rewrite'
-                                    ? 'Create one rewrite exercise for a learner of English. In prompt, write a natural, plain English sentence that carries the meaning of the given word without using it or any form of it; phrase it so that using the word means restructuring the sentence, not swapping in one synonym. In answer, rewrite that sentence naturally so that it uses the word or an inflected form of it.'
-                                    : `Create one translation exercise. Write a natural ${REVIEW_EXPLANATION_NAMES[explanation]} sentence and its correct ${reviewCopy.targetLanguageName} translation. Include the given word or its inflected form in the translation.`,
+                            instructions: exercise.instructions,
                             prompt: JSON.stringify({ keyword, meaning: definition || lemma }),
                         })
                         await publishReviewTranslation(progressKey, generationId, word.id, {
                             ...object,
                             keyword,
-                            ...(exercise === 'rewrite' && { kind: 'rewrite' as const }),
+                            ...(exercise.kind === 'rewrite' && { kind: 'rewrite' as const }),
                         })
                     }),
                 ),

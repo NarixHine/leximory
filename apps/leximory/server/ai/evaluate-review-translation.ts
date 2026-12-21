@@ -23,7 +23,15 @@ export async function evaluateReviewTranslation({
     explanation?: GlossLanguage
     kind?: ReviewExerciseKind
 }): Promise<ReviewTranslationFeedback> {
-    if (kind === 'rewrite') return evaluateReviewRewrite({ prompt, answer, keyword, submission })
+    if (kind === 'rewrite') {
+        return evaluateReviewRewrite({
+            prompt,
+            answer,
+            keyword,
+            submission,
+            language: lang === 'ja' ? 'Japanese' : 'English',
+        })
+    }
     const reviewCopy = getReviewLanguageCopy(lang)
     const language = REVIEW_EXPLANATION_NAMES[explanation]
     const promptLabel = explanation === 'zh-Hans' ? reviewCopy.promptLabel : `${language} prompt`
@@ -67,25 +75,26 @@ Return a JSON object: {
     return object
 }
 
-/** Marks an English reader's rewrite of a plain English sentence with the keyword (decision D15). */
 async function evaluateReviewRewrite({
     prompt,
     answer,
     keyword,
     submission,
+    language,
 }: {
     prompt: string
     answer: string
     keyword: string
     submission: string
+    language: string
 }): Promise<ReviewTranslationFeedback> {
     const { object } = await generateObject({
         ...reviewAI,
         prompt: `<prompt>
-<role>You are a strict, objective marker for an English rewrite exercise.</role>
+<role>You are a strict, objective marker for a ${language} rewrite exercise.</role>
 
 <task>
-The student rewrote a plain English sentence so that it uses the keyword.
+The student rewrote a plain ${language} sentence so that it uses the keyword.
 
 Plain sentence: ${prompt}
 Required keyword: ${keyword}
@@ -101,8 +110,8 @@ Student's rewrite: ${submission}
 
 <annotation_guidelines>
 - badPairs must ALWAYS point to the exact substrings from the student's answer, narrowed to the most precise chunk.
-- improved should contain a corrected version plus a brief plain-English explanation (use symbols like \`→\`; say why and how, not just where).
-- rationale should be one short plain-English sentence about the overall quality.
+- improved should contain a corrected version plus a brief plain ${language} explanation (use symbols like \`→\`; say why and how, not just where).
+- rationale should be one short plain ${language} sentence about the overall quality.
 </annotation_guidelines>
 
 <output_format>

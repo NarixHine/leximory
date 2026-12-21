@@ -116,7 +116,8 @@ struct ReviewExerciseView: View {
 
     private var learningLanguage: String { learningLanguageName(model.selection.language) }
     private func promptLanguage(_ prompt: String) -> String {
-        prompt.unicodeScalars.contains { (0x3040...0x30FF).contains($0.value) || (0x4E00...0x9FFF).contains($0.value) } ? "Chinese" : "English"
+        if prompt.unicodeScalars.contains(where: { (0x3040...0x30FF).contains($0.value) }) { return "Japanese" }
+        return prompt.unicodeScalars.contains { (0x4E00...0x9FFF).contains($0.value) } ? "Chinese" : "English"
     }
     private var showsComposer: Bool { savedSubmission == nil || status == .failed }
     private var hasResponses: Bool {
@@ -167,7 +168,7 @@ struct ReviewExerciseView: View {
     private var composer: some View {
         HStack(alignment: .bottom, spacing: 8) {
             ReviewComposerInput(text: draft, focused: $focused, font: answerFont,
-                placeholder: index == nil ? String(localized: "写给小黑猫的话……") : translation?.isRewrite == true ? String(localized: "改写这句话……") : model.selection.language == "zh" ? String(localized: "译成文言文……") : "Your translation here ...",
+                placeholder: index == nil ? String(localized: "写给小黑猫的话……") : translation?.isRewrite == true ? String(localized: "改写这句话……") : model.selection.language == "zh" ? String(localized: "译成文言文……") : String(localized: "你的翻译"),
                 minHeight: ReviewStyle.composerButton,
                 // A translation is a sentence, so return sends it; a letter keeps its paragraphs.
                 maxLines: index == nil ? 8 : 5, returnSubmits: index != nil,

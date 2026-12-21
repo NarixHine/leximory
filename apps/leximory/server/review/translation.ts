@@ -6,7 +6,6 @@ import { publishReviewEvaluation } from './native-progress'
 import { getFlashback, updateFlashbackReview } from '@/server/db/flashback'
 import { evaluateReviewTranslation } from '@/server/ai/evaluate-review-translation'
 import { requestGlossLanguage } from '@/server/mobile/http'
-import { supportedGloss } from '@/lib/prompt'
 
 const submitTranslationSchema = z.object({
     date: z.string().min(1),
@@ -75,7 +74,7 @@ export async function submitReviewTranslation(request: Request, userId: string) 
                     submission,
                     lang: lang as Lang,
                     // Only the native client sends an explanation language; the web keeps Chinese.
-                    explanation: supportedGloss(lang as Lang, requestGlossLanguage(request)),
+                    explanation: requestGlossLanguage(request),
                     kind: translation.kind ?? 'translation',
                 })
 
