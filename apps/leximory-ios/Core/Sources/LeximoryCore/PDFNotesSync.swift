@@ -37,6 +37,7 @@ public actor PDFNotesSync {
                             let page = try await remote.pdfNotes(textID: key.document.textID, pdfVersion: key.document.pdfVersion, after: key.pageIndex - 1)
                             guard let note = page.notes.first, note.pageIndex == key.pageIndex else { throw URLError(.badServerResponse) }
                             try await store.conflict(upload, remote: note)
+                            continue
                         case "inaccessible", "unsupported_format":
                             try await store.block(upload, problem: .accessDenied)
                             try await store.revokeSources(textID: key.document.textID)

@@ -7,6 +7,34 @@ import SwiftUI
 @testable import Leximory
 
 @Suite(.serialized) @MainActor struct PDFDrawingTests {
+    @Test func unresolvedVersionsAllowContinuedDrawingWithoutPresentingReview() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (model, _, store) = try fixture(root: root)
+        let key = PDFNoteKey(document: model.document, pageIndex: 0)
+        let size = CGSize(width: 612, height: 792)
+        model.capture(page: 0, data: drawing().dataRepresentation(), size: size)
+        await model.flush()?.value
+        let upload = try #require(await store.prepareUpload(for: key))
+        let saved = PDFPageDrawing(pageIndex: 0, drawing: PKDrawing().dataRepresentation(), canvasWidth: 612, canvasHeight: 792)
+        try await store.conflict(upload, remote: saved)
+        let updates = Task { await model.run() }
+        defer { updates.cancel() }
+        let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+        while model.problems.isEmpty && ContinuousClock.now < deadline { await Task.yield() }
+        #expect(model.problems.count == 1)
+        await model.toggleDrawing()
+        #expect(model.drawing)
+        #expect(!model.showsProblems)
+        let latest = model.capture(page: 0, data: drawing().dataRepresentation(), size: size)
+        model.endDrawing()
+        await model.resolve(key, keepingLocal: true)
+        let next = try #require(await store.prepareUpload(for: key))
+        #expect(next.note.drawing == latest.drawing)
+        #expect(next.baseRevision == saved.revision)
+        #expect(model.problems.isEmpty)
+    }
+
     @Test(arguments: [false, true])
     func coloredMarkersKeepTheirHueWhenAppearanceChanges(initialDark: Bool) async throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)

@@ -52,6 +52,7 @@ import SwiftUI
     @Test(arguments: [false, true]) func replacementSurvivesReopeningAndExportWithContentAndAnnotations(outline: Bool) async throws {
         let original = Self.fixture(outline: outline), service = Service(), model = service.model(Self.fixture(outline: outline))
         let (reader, live) = try attach(model, data: original)
+        #expect(model.hasOutline == outline)
         reader.format = "pdf"
         reader.location = "2"
         await model.refreshAllowance(); await model.start()?.value
@@ -61,6 +62,7 @@ import SwiftUI
         #expect(file.data == model.savedData)
         try file.data.write(to: root)
         let exported = try #require(PDFDocument(url: root)), before = try #require(PDFDocument(data: original))
+        #expect(model.hasOutline)
         #expect(exported.pageCount == 2)
         #expect(exported.string == before.string)
         #expect(exported.page(at: 0)?.annotations.first?.contents == "Keep this annotation")
@@ -233,6 +235,21 @@ import SwiftUI
         #expect(otherDocument.outlineRoot?.child(at: 0)?.label == "Original")
         #expect(service.used == 1)
     }
+    @Test func allowanceCanBeRetriedWithoutStartingGeneration() async throws {
+        let data = Self.fixture(), service = Service(), model = service.model(data)
+        let (reader, _) = try attach(model, data: data)
+        service.usageFails = true
+        await model.refreshAllowance()
+        #expect(model.allowanceFailed)
+        #expect(!model.canGenerate)
+        service.usageFails = false
+        await model.refreshAllowance()
+        #expect(!model.allowanceFailed)
+        #expect(model.canGenerate)
+        #expect(service.generated == 0)
+        #expect(reader.chapters.first?.title == "Original")
+    }
+
     @Test func quotaRejectionStillExplainsExhaustionWhenUsageRefreshFails() async throws {
         let data = Self.fixture(), service = Service(), model = service.model(data)
         let (_, document) = try attach(model, data: data)

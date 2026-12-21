@@ -26,6 +26,10 @@ public struct PDFPageDrawing: Codable, Equatable, Sendable {
         self.pageIndex = pageIndex; self.drawing = drawing; self.canvasWidth = canvasWidth
         self.canvasHeight = canvasHeight; self.revision = revision; self.formatVersion = formatVersion
     }
+    func matchesContent(of other: Self) -> Bool {
+        pageIndex == other.pageIndex && formatVersion == other.formatVersion
+            && canvasWidth == other.canvasWidth && canvasHeight == other.canvasHeight && drawing == other.drawing
+    }
     public var isSupported: Bool {
         (0..<100000).contains(pageIndex) && !drawing.isEmpty && formatVersion == 1
         && canvasWidth.isFinite && canvasHeight.isFinite

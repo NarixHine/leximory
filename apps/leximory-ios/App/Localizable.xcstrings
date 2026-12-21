@@ -1692,29 +1692,6 @@
         }
       }
     },
-    "使用另一设备版本" : {
-      "comment" : "Used in App/Reader/PDFNotesModel.swift",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Use the other device's version"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "別のデバイスのバージョンを使う"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用另一设备版本"
-          }
-        }
-      }
-    },
     "使用方法" : {
       "comment" : "Used in App/ScreenAnnotationGuide.swift",
       "localizations" : {
@@ -1734,29 +1711,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "使用方法"
-          }
-        }
-      }
-    },
-    "使用本机版本" : {
-      "comment" : "Used in App/Reader/PDFNotesModel.swift",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Use this device's version"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "このデバイスのバージョンを使う"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用本机版本"
           }
         }
       }
@@ -1986,6 +1940,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "保存词汇 ${word}"
+          }
+        }
+      }
+    },
+    "保留备份笔记" : {
+      "comment" : "Used in App/Reader/PDFNotesModel.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep backed-up notes"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "バックアップのノートを残す"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保留备份笔记"
+          }
+        }
+      }
+    },
+    "保留本机笔记" : {
+      "comment" : "Used in App/Reader/PDFNotesModel.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep notes on this device"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この端末のノートを残す"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保留本机笔记"
           }
         }
       }
@@ -3290,25 +3290,25 @@
         }
       }
     },
-    "另一台设备" : {
-      "comment" : "Used in App/Reader/PDFNotesModel.swift",
+    "可以关闭目录继续阅读。" : {
+      "comment" : "Used in App/Reader/PDFOutlineControls.swift",
       "localizations" : {
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Other device"
+            "state" : "translated",
+            "value" : "You can close the contents and keep reading."
           }
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "別のデバイス"
+            "state" : "translated",
+            "value" : "目次を閉じて読み続けられます。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "另一台设备"
+            "value" : "可以关闭目录继续阅读。"
           }
         }
       }
@@ -4459,6 +4459,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已取消续订，到期前仍可使用"
+          }
+        }
+      }
+    },
+    "已备份" : {
+      "comment" : "Used in App/Reader/PDFNotesModel.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "バックアップ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已备份"
           }
         }
       }
@@ -7465,6 +7488,29 @@
         }
       }
     },
+    "替换当前目录？" : {
+      "comment" : "Used in App/Reader/PDFOutlineControls.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replace the current contents?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今の目次を置き換えますか？"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "替换当前目录？"
+          }
+        }
+      }
+    },
     "替换电子书" : {
       "comment" : "Used in App/Browser/TextManagementSheet.swift",
       "localizations" : {
@@ -8495,6 +8541,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "查看建议"
+          }
+        }
+      }
+    },
+    "查看笔记问题" : {
+      "comment" : "Used in App/Reader/EbookScreen.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review note issues"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ノートの問題を確認"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看笔记问题"
           }
         }
       }
@@ -9948,6 +10017,29 @@
         }
       }
     },
+    "没有笔迹" : {
+      "comment" : "Used in App/Reader/PDFNotesModel.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No handwriting"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手書きなし"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有笔迹"
+          }
+        }
+      }
+    },
     "没有账号？" : {
       "comment" : "Used in App/OptionalAccountView.swift",
       "localizations" : {
@@ -10450,6 +10542,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "猫忆查暂时无法使用，请稍后再试。"
+          }
+        }
+      }
+    },
+    "生成将消耗 1 额度。关闭这份 PDF 前可以撤销替换。" : {
+      "comment" : "Used in App/Reader/PDFOutlineControls.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This uses 1 credit. You can undo the change before closing this PDF."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "生成には1クレジットを使います。このPDFを閉じるまでは元に戻せます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "生成将消耗 1 额度。关闭这份 PDF 前可以撤销替换。"
+          }
+        }
+      }
+    },
+    "生成并替换" : {
+      "comment" : "Used in App/Reader/PDFOutlineControls.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generate and Replace"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "生成して置き換える"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "生成并替换"
           }
         }
       }
@@ -11438,6 +11576,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "笔记暂时无法打开，请重试。"
+          }
+        }
+      }
+    },
+    "笔记版本" : {
+      "comment" : "Used in App/Reader/PDFNotesModel.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Note version"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ノートのバージョン"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "笔记版本"
           }
         }
       }
@@ -14617,25 +14778,25 @@
         }
       }
     },
-    "这页在另一台设备上也有修改。请选择要继续使用的版本。" : {
+    "这页有两份不同的笔记。切换查看，或稍后再选。" : {
       "comment" : "Used in App/Reader/PDFNotesModel.swift",
       "localizations" : {
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "This page was also changed on another device. Choose the version to keep."
+            "state" : "translated",
+            "value" : "This page has two versions. Switch between them to compare, or decide later."
           }
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "このページは別のデバイスでも変更されています。使い続けるバージョンを選んでください。"
+            "state" : "translated",
+            "value" : "このページには異なるノートが2つあります。切り替えて比較するか、後で選べます。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这页在另一台设备上也有修改。请选择要继续使用的版本。"
+            "value" : "这页有两份不同的笔记。切换查看，或稍后再选。"
           }
         }
       }
@@ -15510,6 +15671,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重试保存"
+          }
+        }
+      }
+    },
+    "重试加载额度" : {
+      "comment" : "Used in App/Reader/PDFOutlineControls.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retry loading credits"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "利用枠を再読み込み"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重试加载额度"
           }
         }
       }

@@ -346,31 +346,31 @@ final class EbookPDFPreannotation: PDFAnnotation {
     @MainActor func updateUnderline(in view: PDFView, page: PDFPage) {
         guard let surface = view.documentView else { return }
         func convert(_ point: CGPoint) -> CGPoint { surface.convert(view.convert(point, from: page), from: view) }
-        let start: CGPoint, end: CGPoint, thickness: CGPoint
+        let surfacePath = CGMutablePath()
         if vertical {
-            start = convert(CGPoint(x: bounds.maxX + 1.5, y: bounds.minY + 1))
-            end = convert(CGPoint(x: bounds.maxX + 1.5, y: max(bounds.minY + 2, bounds.maxY - 1)))
-            thickness = convert(CGPoint(x: bounds.maxX + 3.3, y: bounds.minY + 1))
+            let x = bounds.maxX + 1.5
+            surfacePath.move(to: convert(CGPoint(x: x, y: bounds.minY + 1)))
+            surfacePath.addLine(to: convert(CGPoint(x: x, y: max(bounds.minY + 2, bounds.maxY - 1))))
         } else {
-            start = convert(CGPoint(x: bounds.minX + 1, y: bounds.minY + 3.5))
-            end = convert(CGPoint(x: max(bounds.minX + 2, bounds.maxX - 1), y: bounds.minY + 3.5))
-            thickness = convert(CGPoint(x: bounds.minX + 1, y: bounds.minY + 5.3))
-        }
-        let width = hypot(thickness.x - start.x, thickness.y - start.y)
-        let frame = CGRect(x: min(start.x, end.x), y: min(start.y, end.y), width: abs(end.x - start.x), height: abs(end.y - start.y)).insetBy(dx: -width, dy: -width)
-        let path = CGMutablePath()
-        func local(_ point: CGPoint) -> CGPoint { CGPoint(x: point.x - frame.minX, y: point.y - frame.minY) }
-        if vertical {
-            path.move(to: local(start)); path.addLine(to: local(end))
-        } else {
-            // Like native text decoration, the underline breaks where descenders cross it.
             let gaps = inkGaps ?? descenderGaps(on: page)
             inkGaps = gaps
-            for piece in Self.underlinePieces(bounds.minX + 1...max(bounds.minX + 2, bounds.maxX - 1), around: gaps) {
-                path.move(to: local(convert(CGPoint(x: piece.lowerBound, y: bounds.minY + 3.5))))
-                path.addLine(to: local(convert(CGPoint(x: piece.upperBound, y: bounds.minY + 3.5))))
+            let span = bounds.minX + 1...max(bounds.minX + 2, bounds.maxX - 1)
+            let pieces = Self.underlinePieces(span, around: gaps)
+            // Dense glyphs and scanned backgrounds can mask the entire band.
+            let visibleWidth = pieces.reduce(CGFloat.zero) { $0 + ($1.upperBound - $1.lowerBound) }
+            let obscured = visibleWidth < (span.upperBound - span.lowerBound) * 0.25
+            let y = bounds.minY + (obscured ? 0 : 3.5)
+            for piece in obscured ? [span] : pieces {
+                surfacePath.move(to: convert(CGPoint(x: piece.lowerBound, y: y)))
+                surfacePath.addLine(to: convert(CGPoint(x: piece.upperBound, y: y)))
             }
         }
+        let anchor = convert(bounds.origin)
+        let offset = convert(CGPoint(x: bounds.minX + 1.8, y: bounds.minY))
+        let width = hypot(offset.x - anchor.x, offset.y - anchor.y)
+        let frame = surfacePath.boundingBoxOfPath.insetBy(dx: -width, dy: -width)
+        var translation = CGAffineTransform(translationX: -frame.minX, y: -frame.minY)
+        let path = surfacePath.copy(using: &translation)
         let stroke = underline ?? CAShapeLayer()
         let traits = view.traitCollection
         color = LeximoryPalette.annotationUnderlineUI.resolvedColor(with: traits)
@@ -381,6 +381,8 @@ final class EbookPDFPreannotation: PDFAnnotation {
         stroke.frame = frame; stroke.path = path; stroke.strokeColor = color.cgColor
         stroke.fillColor = nil; stroke.lineCap = .round; stroke.lineJoin = .round; stroke.lineWidth = width
         stroke.contentsScale = view.traitCollection.displayScale * max(1, hypot(unit.x - origin.x, unit.y - origin.y))
+        // PDFKit may insert or recycle opaque page views after the stroke was attached.
+        stroke.zPosition = 1
         stroke.shouldRasterize = false
         if stroke.superlayer !== surface.layer { surface.layer.addSublayer(stroke) }
         underline = stroke

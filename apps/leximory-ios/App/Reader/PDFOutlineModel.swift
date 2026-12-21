@@ -15,9 +15,11 @@ import LeximoryCore
     private(set) var generating = false
     private(set) var error: String?
     private(set) var allowance: Account.Allowance?
+    private(set) var allowanceFailed = false
     private var quotaBlocked = false
     private(set) var revision: String?
     private(set) var savedData: Data
+    private(set) var hasOutline = false
     private(set) var canUndo = false
     private(set) var canRedo = false
     var writable: Bool
@@ -75,7 +77,14 @@ import LeximoryCore
         updateChapters()
     }
     func refreshAllowance() async {
-        if let result = try? await usage() { allowance = result; quotaBlocked = result.limit - result.used < 1 }
+        allowanceFailed = false
+        do {
+            let result = try await usage()
+            allowance = result
+            quotaBlocked = result.limit - result.used < 1
+        } catch {
+            if !Task.isCancelled && allowance == nil { allowanceFailed = true }
+        }
     }
     @discardableResult func start(_ change: Change = .generation) -> Task<Void, Never>? {
         guard !busy, writable, online else { return nil }
@@ -111,6 +120,7 @@ import LeximoryCore
                 }
             }
             guard let pending else { return }
+            generating = false
             let publication = try await save(pending.data, pending.requestID, pending.generationID, revision)
             guard let saved = PDFDocument(data: publication.data), saved.pageCount == document?.pageCount,
                   pending.change != .generation || (saved.outlineRoot?.numberOfChildren ?? 0) > 0 else { throw CocoaError(.fileReadCorruptFile) }
@@ -173,6 +183,7 @@ import LeximoryCore
     }
     private func updateChapters() {
         guard let document, let reader, reader.pdfOutline === self else { return }
+        hasOutline = (document.outlineRoot?.numberOfChildren ?? 0) > 0
         reader.chapters = Self.chapters(document)
     }
     static func chapters(_ document: PDFDocument) -> [EbookChapter] {

@@ -474,22 +474,21 @@ struct EbookScreen: View {
     }
     private var contentsTray: some View {
         NavigationStack {
-            VStack(spacing: 0) {
+            List {
                 if format == "pdf" {
                     PDFOutlineControls(model: reader.pdfOutline, readOnly: reader.readOnly)
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 8)
+                        .listRowBackground(LeximoryPalette.paper)
                 }
-                List(reader.chapters) { chapter in
+                ForEach(reader.chapters) { chapter in
                     Button { reader.navigate("display", value: chapter.location); tray = nil } label: {
                         Text(chapter.title).foregroundStyle(LeximoryPalette.ink)
                             .padding(.leading, CGFloat(chapter.depth) * 16)
                     }
                     .listRowBackground(LeximoryPalette.paper)
                 }
-                .listStyle(.plain)
-                .scrollContentBackground(.hidden)
             }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
             .background(LeximoryPalette.paper)
             .navigationTitle("目录").navigationBarTitleDisplayMode(.inline)
         }
@@ -573,18 +572,16 @@ struct EbookScreen: View {
     private var readerActions: some View {
         GlassEffectContainer(spacing: 0) { HStack(spacing: 0) {
             if format == "pdf" {
+                if let notes, !notes.drawing, !notes.problems.isEmpty {
+                    Button { notes.showsProblems = true } label: { readerActionIcon("exclamationmark.bubble") }
+                        .accessibilityLabel("查看笔记问题")
+                }
                 Button {
                     guard let notes else { return }
-                    if !notes.drawing && (notes.localError || notes.loadError || !notes.problems.isEmpty) { notes.showsProblems = true }
+                    if !notes.drawing && (notes.localError || notes.loadError) { notes.showsProblems = true }
                     else { Task { await notes.toggleDrawing() } }
                 } label: {
                     readerActionIcon(notes?.drawing == true ? "checkmark" : "pencil.tip")
-                        .overlay(alignment: .topTrailing) {
-                            if notes?.localError == true || notes?.loadError == true || notes?.problems.isEmpty == false {
-                                Image(systemName: "exclamationmark.circle.fill").font(.system(size: 12)).foregroundStyle(.orange)
-                                    .padding(.top, 7).padding(.trailing, 5)
-                            }
-                        }
                 }
                 .accessibilityLabel(notes?.drawing == true ? String(localized: "完成手写") : String(localized: "手写笔记"))
                 .accessibilityHint("手写时用双指滚动页面。")
