@@ -922,14 +922,6 @@ private struct AnnotationPopoverProbeView: View {
         #expect(!saved.id.isEmpty && !saved.libraryId.isEmpty)
         print("Live learning flow confirmed: \(generated.1.lemma), vocabulary \(saved.id), destination \(saved.libraryId)")
     }
-    @Test func libraryArchiveGroupingMatchesWeb() {
-        let active = FixtureLibrary.samples[0]
-        var archived = active; archived.archived = true
-        var shadow = active; shadow.shadow = true
-        #expect(!active.isCompact)
-        #expect(archived.isCompact)
-        #expect(shadow.isCompact)
-    }
     @Test func boldChineseDefinitionPreservesTheBundledSerifInEnglishLibraries() throws {
         let layout = AnnotationMarkdownLayout(content: "**河岸**，bank。", size: 17, language: "English")
         for index in [0, 1] {

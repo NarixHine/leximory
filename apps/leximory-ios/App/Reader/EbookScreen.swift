@@ -23,6 +23,7 @@ struct EbookBookmarkColorRequest: Equatable {
               let bytes = type == .pdf ? (pdfOutline?.savedData ?? book?.data) : book?.data else { return nil }
         return EbookExport(data: bytes, format: type, title: title)
     }
+    var readingLanguage = "English"
     var pdfOutline: PDFOutlineModel?
     var pdfTextRepair: PDFTextRepairModel?
     var preannotations: EbookPreannotationModel?
@@ -242,8 +243,8 @@ struct EbookScreen: View {
         if language == "Chinese" { return [1.4, 1.5, 1.6, 1.75, 1.9] }
         return usesCompactTypography ? [1.2, 1.25, 1.3, 1.4, 1.5] : [1.25, 1.35, 1.45, 1.55, 1.7]
     }
+    @Environment(\.makePDFOutline) private var makePDFOutline
     @Environment(\.nativeSync) private var sync
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -368,7 +369,7 @@ struct EbookScreen: View {
             else { retryPosition() }
             reader.preannotations?.resume(online: !reader.readOnly, active: resourceActive && phase == .active)
         }
-        .onChange(of: reader.backRequest) { _, _ in if let workspace { workspace.go(-1) } else { dismiss() } }
+        .onChange(of: reader.backRequest) { _, _ in workspace?.go(-1) }
         .onChange(of: resourceActive, initial: true) { _, active in updateResourceActivity(active) }
     }
     private var readerSelectionLifecycle: some View {
@@ -472,13 +473,20 @@ struct EbookScreen: View {
         guard reader.ready else { return String(localized: "正在打开") }
         return format == "epub" ? String(localized: "epub已打开，\(reader.chapter ?? "")，章节第\(reader.chapterPage)页") : String(localized: "pdf已打开")
     }
-    private var contentsTray: some View {
+    @ViewBuilder private var contentsTray: some View {
+        if format == "pdf" {
+            PDFContentsTray(reader: reader, data: data) { location in
+                reader.navigate("display", value: location)
+                tray = nil
+            }
+            .frame(minWidth: sizeClass == .regular ? 380 : nil)
+        } else {
+            epubContentsTray
+        }
+    }
+    private var epubContentsTray: some View {
         NavigationStack {
             List {
-                if format == "pdf" {
-                    PDFOutlineControls(model: reader.pdfOutline, readOnly: reader.readOnly)
-                        .listRowBackground(LeximoryPalette.paper)
-                }
                 ForEach(reader.chapters) { chapter in
                     Button { reader.navigate("display", value: chapter.location); tray = nil } label: {
                         Text(chapter.title).foregroundStyle(LeximoryPalette.ink)
@@ -492,7 +500,7 @@ struct EbookScreen: View {
             .background(LeximoryPalette.paper)
             .navigationTitle("目录").navigationBarTitleDisplayMode(.inline)
         }
-        .frame(minWidth: sizeClass == .regular ? 360 : nil, idealHeight: min(540, CGFloat(reader.chapters.count) * 48 + (format == "pdf" ? 164 : 100)))
+        .frame(minWidth: sizeClass == .regular ? 360 : nil, idealHeight: min(540, CGFloat(reader.chapters.count) * 48 + 100))
         .presentationCompactAdaptation(.sheet).presentationDetents([.medium, .large])
         .presentationBackground(LeximoryPalette.paper)
     }
@@ -527,36 +535,13 @@ struct EbookScreen: View {
     /// The tools sit at the top trailing edge; the page position lives in the workspace's address bar.
     private var topControls: some View {
         HStack(spacing: 8) {
-            readerNavigation
+            Spacer(minLength: 0)
             if reader.chromeVisible || reader.drawingEnabled {
                 readerActions.fixedSize(horizontal: true, vertical: false).transition(.opacity)
             }
         }.frame(height: 44)
             .buttonStyle(.plain).foregroundStyle(LeximoryPalette.ink)
             .padding(.horizontal, 16)
-    }
-    /// Only the debug fixture harness shows a reader outside the workspace; it stands in for the
-    /// workspace's back button and address bar there.
-    @ViewBuilder private var readerNavigation: some View {
-        if workspace == nil {
-            if reader.chromeVisible {
-                Button { dismiss() } label: {
-                    Image(systemName: "chevron.left").font(.system(size: 16))
-                        .frame(width: 36, height: 36)
-                        .glassEffect(.regular.interactive(), in: Circle())
-                        .frame(width: 44, height: 44).contentShape(Rectangle())
-                }.accessibilityLabel("返回")
-            }
-            EbookPagePosition(reader: reader, title: article.title, color: readerLabelColor)
-                .interfaceFont(.subheadline).opacity(reader.ready ? 1 : 0)
-        }
-        Spacer(minLength: 0)
-    }
-    private func trayBinding(_ item: EbookTray) -> Binding<Bool> {
-        Binding(get: { tray == item }, set: { presented in
-            if presented { tray = item }
-            else if tray == item { tray = nil }
-        })
     }
     /// One of the reader's tools. Their glass unites into a single capsule, as tall as the back
     /// button and page pill; each tool keeps a full 44-point target.
@@ -621,12 +606,6 @@ struct EbookScreen: View {
             .accessibilityValue("第\(Int(scrubPosition ?? Double(reader.location ?? "1") ?? 1))页，共\(reader.totalPages)页")
             .disabled(reader.totalPages < 2)
     }
-    private var readerLabelColor: Color {
-        format == "epub"
-            ? appearance.inkColor(dark: colorScheme == .dark, softerInk: language == "Chinese" || language == "Japanese")
-            : LeximoryPalette.muted
-    }
-
     private var readingSettings: some View {
         NavigationStack {
             ScrollView {
@@ -659,9 +638,10 @@ struct EbookScreen: View {
         positionSaver?.flush()
         reader.positionSaver = nil; reader.location = nil; reader.resumeLocation = nil
         reader.pdfOpeningSpot = nil; reader.pdfReadingSpot = nil
-        reader.canBookmark = client != nil || ProcessInfo.processInfo.arguments.contains("--ebook-bookmark-fixtures")
+        reader.canBookmark = client != nil
         reader.offline = sync?.online == false && !ProcessInfo.processInfo.arguments.contains("--ebook-read-only")
         reader.readOnly = sync?.online == false || ProcessInfo.processInfo.arguments.contains("--ebook-read-only")
+        reader.readingLanguage = language
         reader.rightToLeft = language == "Japanese"
         bookRequest = UUID(); reader.book = nil
         loading = true; refreshingContent = false; loadError = nil; reader.ready = false; reader.loadFailure = nil; data = nil
@@ -692,7 +672,7 @@ struct EbookScreen: View {
                 if book.descriptor.format == "pdf" {
                     reader.pdfOpeningSpot = await client.pdfReadingSpot(textID: article.id.rawValue, url: book.descriptor.url,
                                                                         page: Int(book.location ?? "") ?? 1)
-                    reader.pdfOutline = PDFOutlineModel(book: book, client: client)
+                    reader.pdfOutline = makePDFOutline(book, client)
                     reader.pdfOutline?.online = !reader.readOnly
                     reader.pdfTextRepair = makeTextRepair(book, client: client)
                 }
@@ -703,44 +683,7 @@ struct EbookScreen: View {
                 await configurePreannotations(book, client: client)
                 if cached != nil { await refreshBook(book, client: client) }
             } else {
-                reader.format = article.resource.hasSuffix("pdf") ? "pdf" : "epub"
-                #if DEBUG
-                if ProcessInfo.processInfo.arguments.contains("--ebook-bookmark-fixtures") {
-                    reader.bookmarks = format == "pdf" ? [
-                        EbookBookmark(id: 1, quote: "The final PDF page", chapter: "The final page", location: "2")
-                    ] : [
-                        EbookBookmark(id: 1, quote: "We walked along the bank. The river was calm.", chapter: "The river", location: "one.xhtml"),
-                        EbookBookmark(id: 2, quote: "The final chapter remains readable after rotation.", chapter: "The garden", location: "two.xhtml", color: .pink)
-                    ]
-                }
-                if language == "Japanese", let path = ProcessInfo.processInfo.environment["LEXIMORY_EXAMPLE_EPUB"] {
-                    data = try Data(contentsOf: URL(fileURLWithPath: path))
-                } else if format == "pdf", let path = UserDefaults.standard.string(forKey: "LEXIMORY_EXAMPLE_PDF") {
-                    data = try Data(contentsOf: URL(fileURLWithPath: path))
-                } else {
-                    guard let url = Bundle.main.url(forResource: article.resource, withExtension: nil) else { throw CocoaError(.fileNoSuchFile) }
-                    data = try Data(contentsOf: url)
-                }
-                if format == "pdf", ProcessInfo.processInfo.arguments.contains("--pdf-outline-failure-fixture"), let data {
-                    reader.pdfOutline = PDFOutlineModel(textID: article.id.rawValue, data: data, revision: nil, writable: true,
-                        generate: { _, _ in throw URLError(.cannotConnectToHost) },
-                        save: { _, _, _, _ in throw URLError(.cannotConnectToHost) },
-                        usage: { Account.Allowance(used: 0, limit: 10, resetsIn: 300) })
-                }
-                if format == "pdf", ProcessInfo.processInfo.arguments.contains("--pdf-text-repair-fixture") {
-                    // Repairs stay on the device: the repaired file replaces the open one in place.
-                    reader.pdfTextRepair = PDFTextRepairModel(textID: article.id.rawValue, version: UUID().uuidString, language: language,
-                        writable: true, source: { data }, replace: { repaired in
-                            reader.pdfTextRepair = nil
-                            reader.ready = false; loading = true; refreshingContent = true
-                            data = repaired; contentID = UUID(); textRepaired = UUID()
-                            return nil
-                        })
-                }
-                #else
-                guard let url = Bundle.main.url(forResource: article.resource, withExtension: nil) else { throw CocoaError(.fileNoSuchFile) }
-                data = try Data(contentsOf: url)
-                #endif
+                throw CocoaError(.fileNoSuchFile)
             }
         } catch {
             if !Task.isCancelled {
@@ -782,7 +725,7 @@ struct EbookScreen: View {
                 if refreshed.descriptor.format == "pdf", refreshed.descriptor.pdfSourceVersion != nil, let store = client.notesStore {
                     notes = PDFNotesModel(book: refreshed, store: store, sync: sync)
                 }
-                reader.pdfOutline = refreshed.descriptor.format == "pdf" ? PDFOutlineModel(book: refreshed, client: client) : nil
+                reader.pdfOutline = refreshed.descriptor.format == "pdf" ? makePDFOutline(refreshed, client) : nil
                 reader.pdfOutline?.online = !reader.readOnly
                 reader.pdfTextRepair?.stop()
                 reader.pdfTextRepair = refreshed.descriptor.format == "pdf" ? makeTextRepair(refreshed, client: client) : nil
@@ -864,7 +807,7 @@ struct EbookScreen: View {
         reader.location = book.location; reader.resumeLocation = nil
         reader.pdfOpeningSpot = spot; reader.pdfReadingSpot = nil
         if let store = client.notesStore { notes = PDFNotesModel(book: book, store: store, sync: sync) }
-        reader.pdfOutline = PDFOutlineModel(book: book, client: client)
+        reader.pdfOutline = makePDFOutline(book, client)
         reader.pdfOutline?.online = !reader.readOnly
         // The finishing repair runs this; it ends on its own once this returns.
         reader.pdfTextRepair = makeTextRepair(book, client: client)

@@ -6,6 +6,22 @@ import SwiftUI
 @testable import Leximory
 
 @MainActor struct PDFOutlineTests {
+    @Test func pageOpeningsSkipRunningHeadersAndPageNumbers() async {
+        let data = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 400, height: 600)).pdfData { context in
+            for (index, title) in ["The River", "The Garden", ""].enumerated() {
+                context.beginPage()
+                let lines = title.isEmpty ? ["3"] : [String(index + 1), "Field Notes", title]
+                for (line, value) in lines.enumerated() {
+                    (value as NSString).draw(at: CGPoint(x: 30, y: 40 + 32 * line), withAttributes: [.font: UIFont.systemFont(ofSize: 18)])
+                }
+            }
+        }
+        let openings = PDFPageOpenings()
+        #expect(await openings.opening(page: 1, data: data) == "The River")
+        #expect(await openings.opening(page: 2, data: data) == "The Garden")
+        #expect(await openings.opening(page: 3, data: data) == nil)
+    }
+
     @Test func highlightsShowTheirOutlineSection() {
         let reader = EbookReaderState(); reader.format = "pdf"
         reader.chapters = [EbookChapter(title: "Part one", location: "1"),

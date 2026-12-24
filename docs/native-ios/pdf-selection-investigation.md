@@ -4,7 +4,7 @@ Reported on iPhone 17 Pro Max, iOS 27.0.1. The reported iPad works. This investi
 
 ## What the previous checks missed
 
-The catalog's `--ebook-fixtures` path has no `MobileClient`, so it never creates `PDFNotesModel` or installs PencilKit page overlays. Its PDF selection checks cannot detect an overlay intercepting touches in an account-backed book.
+The retired catalog bypassed `MobileClient` and PencilKit page overlays. Its selection checks missed touches intercepted by overlays. Both `--fixtures` and `--browser-workspace-fixtures` now open the workspace with a local client and the saved-book notes provider.
 
 The workspace test does install the notes provider, but previously opened Contents and jumped to page two before pressing a short fixture sentence. It asserted that the learning menu appeared. It did not verify first-open selection, native handles, copied text, range adjustment, or a real finger stroke before returning to reading.
 

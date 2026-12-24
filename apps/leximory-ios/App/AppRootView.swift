@@ -1,9 +1,5 @@
 import SwiftUI
 import LeximoryCore
-#if DEBUG && targetEnvironment(simulator)
-import OpenAPIRuntime
-import HTTPTypes
-#endif
 
 struct AppRootView: View {
     let fixturePlayback: PlaybackController
@@ -14,11 +10,15 @@ struct AppRootView: View {
     @State private var pendingHome = false
     @State private var pendingWebPage: URL?
     @Environment(\.scenePhase) private var scenePhase
-    private var fixtureClient: MobileClient? = nil
+    #if DEBUG && targetEnvironment(simulator)
+    private static let usesWorkspaceFixtures = ProcessInfo.processInfo.arguments.contains {
+        $0 == "--fixtures" || $0 == "--browser-workspace-fixtures"
+    }
+    #endif
     init(fixturePlayback: PlaybackController) {
         self.fixturePlayback = fixturePlayback
         #if DEBUG && targetEnvironment(simulator)
-        if ProcessInfo.processInfo.arguments.contains("--browser-workspace-fixtures") { return }
+        if Self.usesWorkspaceFixtures { return }
         try? FileManager.default.removeItem(at: FileManager.default.temporaryDirectory.appending(path: "browser-workspace-fixture", directoryHint: .isDirectory))
         let fixtureWallpapers = HomeWallpaperStore(namespace: "workspace-fixture")
         try? fixtureWallpapers.removeAll()
@@ -27,12 +27,7 @@ struct AppRootView: View {
             where key.hasSuffix(".workspace-fixture") && (key.hasPrefix("browser.tabs.") || key.hasPrefix("browser.home-pins.") || key.hasPrefix("browser.pin-sync.") || key.hasPrefix("browser.guest-pins.")) {
             UserDefaults.standard.removeObject(forKey: key)
         }
-        if ProcessInfo.processInfo.arguments.contains("--account-fixtures") || ProcessInfo.processInfo.arguments.contains("--fixtures") {
-            if ProcessInfo.processInfo.arguments.contains("--remote-gallery-fixtures") {
-                fixtureClient = MobileClient(baseURL: URL(string: "https://catalog-fixture.invalid")!, transport: GalleryFixtureTransport(), token: { _ in "fixture" })
-            }
-            return
-        }
+        if ProcessInfo.processInfo.arguments.contains("--account-fixtures") { return }
         #endif
         var configuration = AppConfiguration.bundled
         #if DEBUG && targetEnvironment(simulator)
@@ -61,12 +56,10 @@ struct AppRootView: View {
                 AccountRoot(session: session, playback: livePlayback, incomingEbooks: incomingEbooks, pendingText: $pendingText, pendingHome: $pendingHome, pendingWebPage: $pendingWebPage)
             } else {
                 #if DEBUG && targetEnvironment(simulator)
-                if ProcessInfo.processInfo.arguments.contains("--browser-workspace-fixtures") {
+                if Self.usesWorkspaceFixtures {
                     BrowserWorkspacePreview(playback: fixturePlayback, incomingEbooks: incomingEbooks)
                 } else if ProcessInfo.processInfo.arguments.contains("--account-fixtures") {
                     AccountPreview(playback: fixturePlayback)
-                } else if ProcessInfo.processInfo.arguments.contains("--fixtures") {
-                    fixtureBrowser
                 } else {
                     LeximoryUnavailableView(String(localized: "暂时无法连接"), systemImage: "wifi.exclamationmark", message: String(localized: "请稍后重试。"))
                 }
@@ -109,9 +102,6 @@ struct AppRootView: View {
             }
         }
         return nil
-    }
-    private var fixtureBrowser: some View {
-        FixtureLibraryView(playback: fixturePlayback, libraries: ProcessInfo.processInfo.arguments.contains("--ebook-fixtures") ? FixtureLibrary.ebookSamples : ProcessInfo.processInfo.arguments.contains("--catalog-layout-fixtures") ? FixtureLibrary.layoutSamples : FixtureLibrary.samples, client: fixtureClient)
     }
     #endif
 }
@@ -216,30 +206,3 @@ private struct AccountRoot: View {
         return nil
     }
 }
-
-#if DEBUG && targetEnvironment(simulator)
-private struct GalleryFixtureTransport: ClientTransport {
-    func send(_ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String) async throws -> (HTTPResponse, HTTPBody?) {
-        try await Task.detached { try await Task.sleep(for: .milliseconds(800)) }.value
-        let data = try await MainActor.run {
-            let library = FixtureLibrary.samples.first { request.path?.contains($0.id.rawValue) == true } ?? FixtureLibrary.samples[0]
-            func text(_ article: FixtureArticle) -> [String: Any] {
-                ["id": article.id.rawValue, "libraryId": library.id.rawValue, "title": article.title,
-                 "topics": article.topics, "emoji": NSNull(), "createdAt": NSNull(), "format": "article"]
-            }
-            let payload: [String: Any]
-            if operationID == "document" {
-                let article = library.articles.first { request.path?.contains($0.id.rawValue) == true } ?? library.articles[0]
-                guard let documentURL = Bundle.main.url(forResource: article.resource, withExtension: "json") else { throw CocoaError(.fileNoSuchFile) }
-                payload = ["text": text(article),
-                    "library": ["id": library.id.rawValue, "name": library.name, "language": "en", "owned": true, "archived": false, "shadow": false],
-                    "document": try JSONSerialization.jsonObject(with: Data(contentsOf: documentURL)), "annotationProgress": NSNull()]
-            } else {
-                payload = ["items": library.articles.map(text), "nextCursor": NSNull()]
-            }
-            return try JSONSerialization.data(withJSONObject: payload)
-        }
-        return (HTTPResponse(status: .ok, headerFields: [.contentType: "application/json"]), HTTPBody(data))
-    }
-}
-#endif

@@ -114,6 +114,8 @@ Name the action or result in the user's terms. Keep implementation details out o
 
 ## Components
 
+- **PDF contents.** Keep the sheet title centered and actions in a separate row. Apply eligibility silently. Never mention quota, cost, resets or upgrades in this flow, including errors, confirmations and accessibility text.
+
 - **Buttons and forms.** Use native controls, SF Symbols, visible disabled states, and accessible names for icon-only actions. Primary actions are solid ink finished with Liquid Glass: use `LeximoryProminentButtonStyle`: `.leximoryProminentText` for text buttons, `.leximoryProminent` for custom-sized capsules and `.leximoryProminentCircle` for icon circles. It paints the fill itself, so it stays solid under every system glass appearance; do not rely on tinted glass alone for a solid fill.
 - **Sheets and popovers.** Use native presentation. Apply `leximorySheetStyle()` for ordinary sheets with grouped content and 17 pt interface text. A form sheet that loads first shows its loading scene or failure page in `LeximorySheetPlaceholder`, over the same grouped background as the form, never on a plain background or as a spinner row in the form.
 - **Loading pages.** Any page, sheet or editor that has nothing to show until it loads uses `ReadingLoadingIndicator`: the cat running on the watercolor lawn above a display-headline caption naming what is opening. Never leave an empty screen with a lone spinner or a centered Liquid Glass spinner. Only webpages in the browser keep their glass spinner. A load that covers another page passes `background:` so the scene replaces it; consecutive loading pages hand the cat's run over instead of restarting it.

@@ -52,7 +52,6 @@ struct ReaderScreen: View {
     let playback: PlaybackController
     var language = "English"
     var client: MobileClient? = nil
-    var loadDocument: (@Sendable (TextID) async throws -> ReadingDocument)? = nil
     @Environment(\.nativeSync) private var sync
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.browserWorkspace) private var workspace
@@ -60,7 +59,6 @@ struct ReaderScreen: View {
     @Environment(\.browserResourceActive) private var resourceActive
     @State private var state: DocumentState = .loading
     @State private var definition: DefinitionPresentation?
-    @State private var titlePastViewport = false
     @State private var playbackHeight: CGFloat = 76
     @State private var audio = ArticleAudioModel()
     @State private var loadAttempt = 0
@@ -88,7 +86,7 @@ struct ReaderScreen: View {
                     language: language, textID: article.id, jumpToEnd: jumpToEnd,
                     bottomObstruction: browserChromeHeight + (playback.textID == article.id ? playbackHeight + 24 : 0), localStore: client?.localStore, client: client, sync: sync, readOnly: !online, resourceActive: resourceActive, lookupOpen: definition != nil,
                     articleAudio: ArticleAudioButton(textID: article.id, title: currentArticle.title, online: online, model: audio, playback: playback),
-                    onTitleVisibilityChange: { titlePastViewport = !$0 }, onDefine: { selection, embedded, _ in
+                    onDefine: { selection, embedded, _ in
                         definition = DefinitionPresentation(source: .article(selection), definition: embedded, sourceTitle: article.title)
                     })
                 .background(LeximoryPalette.paper)
@@ -115,33 +113,7 @@ struct ReaderScreen: View {
             }
         }
         .toolbar(.hidden, for: .tabBar)
-        .toolbar(workspace == nil ? .visible : .hidden, for: .navigationBar)
-        .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                Text(currentArticle.title).displayFont(.title3, language: language)
-                    .lineLimit(1).truncationMode(.tail).foregroundStyle(LeximoryPalette.ink)
-                    .padding(.horizontal, 16).padding(.vertical, 7)
-                    .glassEffect(.regular, in: Capsule())
-                    .opacity(titlePastViewport ? 1 : 0)
-                    .offset(y: reduceMotion || titlePastViewport ? 0 : 5)
-                    .animation(reduceMotion ? nil : .timingCurve(0.25, 1, 0.5, 1,
-                        duration: titlePastViewport ? 0.24 : 0.18), value: titlePastViewport)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(!titlePastViewport)
-                    .accessibilityIdentifier("reader-scrolled-title")
-            }
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                if let client {
-                    Menu("阅读选项", systemImage: "ellipsis") {
-                        Link(destination: client.webURL.appending(path: "read/\(article.id.rawValue)")) {
-                            Label("在网页版打开", systemImage: "safari")
-                        }
-                    }
-                }
-            }
-        }
+        .toolbar(.hidden, for: .navigationBar)
         .onChange(of: workspaceDocument, initial: true) { _, details in
             #if DEBUG
             if Self.forcesLoadFailure { return }
@@ -191,7 +163,7 @@ struct ReaderScreen: View {
             }
             guard audio.finish(request, with: .success(id)) else { return }
             workspace?.recordArticleAudio(textID: textID.rawValue, original: recordedDocument, audioID: id)
-            if workspace == nil || workspace?.current.textID == textID.rawValue {
+            if workspace?.current.textID == textID.rawValue {
                 let title = workspace?.documents[textID.rawValue]?.text.title ?? currentArticle.title
                 playback.play(textID: textID, audioID: id, title: title)
             }
@@ -223,9 +195,6 @@ struct ReaderScreen: View {
         #if DEBUG
         if Self.forcesLoadFailure { state = .failed(String(localized: "请检查网络后重试。")); return }
         #endif
-        if workspace == nil, let cached = await client?.cachedDocument(textID: article.id.rawValue), !Task.isCancelled {
-            apply(cached)
-        }
         guard !Task.isCancelled else { return }
         if !online {
             if workspaceDocument?.document != nil { return }
@@ -234,22 +203,7 @@ struct ReaderScreen: View {
             return
         }
         do {
-            if let workspace, client != nil {
-                try await workspace.refreshArticle(article.id.rawValue)
-            } else if let client {
-                for _ in 0..<90 {
-                    let details = try await client.documentDetails(textID: article.id.rawValue)
-                    try Task.checkCancellation()
-                    guard details.document != nil else { throw URLError(.cannotParseResponse) }
-                    apply(details)
-                    guard ["annotating", "saving"].contains(details.annotationProgress ?? "") else { return }
-                    try await Task.sleep(for: .seconds(2))
-                }
-            } else if workspaceDocument == nil {
-                let document = try await loadDocument?(article.id) ?? article.document()
-                try Task.checkCancellation()
-                state = .loaded(OpenArticle(document: document, header: article))
-            }
+            try await workspace?.refreshArticle(article.id.rawValue)
         } catch {
             guard !Task.isCancelled else { return }
             if MobileClient.isAccessFailure(error) {

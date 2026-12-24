@@ -1,5 +1,6 @@
 import UIKit
 import PDFKit
+import LeximoryCore
 
 /// 圈选查词 on a PDF. The Pencil scrolls the pages as well as tracing on them; pages without a text
 /// layer leave it to scroll alone, and the handles of an existing selection stay PDFKit's.
@@ -88,14 +89,43 @@ import PDFKit
         guard let pdf, points.count >= 2, let page = dominantPage(points), let text = page.string else { return nil }
         let trace = points.map { pdf.convert($0, to: page) }
         let glyphs = glyphs(on: page, in: ScribbleGeometry.boundingBox(trace).insetBy(dx: -24, dy: -24))
-        guard let range = ScribbleGeometry.capture(text: text as NSString, glyphs: glyphs, trace: trace),
-              let selection = page.selection(for: range) else { return nil }
+        guard let hit = ScribbleGeometry.capture(text: text as NSString, glyphs: glyphs, trace: trace) else { return nil }
+        let wrap = Self.wrappedWord(at: hit, in: text as NSString, language: reader.readingLanguage)
+        let range = wrap?.range ?? hit
+        guard let selection = page.selection(for: range) else { return nil }
         let rects = selection.selectionsByLine().flatMap { line in line.pages.map { pdf.convert(line.bounds(for: $0), from: $0) } }
-        return Capture(range: range, rects: rects, payload: selection)
+        return Capture(range: range, rects: rects, payload: Hit(selection: selection, word: wrap?.word))
+    }
+
+    private struct Hit {
+        let selection: PDFSelection
+        let word: String?
+    }
+
+    /// Keep PDFKit's printed range for both marks. Only the lookup uses the joined spelling.
+    static func wrappedWord(at hit: NSRange, in text: NSString, language: String) -> (range: NSRange, word: String)? {
+        guard hit.length <= 128 else { return nil }
+        let start = max(0, hit.location - 128)
+        let end = min(text.length, NSMaxRange(hit) + 128)
+        let nearby = text.substring(with: NSRange(location: start, length: end - start))
+        for match in nearby.matches(of: #/(\p{L}[\p{L}\p{M}]*)[-\u{2010}\u{00AD}][ \t]*\R[ \t]*(\p{L}[\p{L}\p{M}]*)/#) {
+            let local = NSRange(match.range, in: nearby)
+            let range = NSRange(location: start + local.location, length: local.length)
+            guard NSIntersectionRange(range, hit) == hit,
+                  range.location == hit.location || NSMaxRange(range) == NSMaxRange(hit) else { continue }
+            let word = PDFHighlightExcerpt.reflow(String(match.0), language: language, isWord: PDFWrapSpelling.isWord(language: language))
+            if word == match.1 + match.2 { return (range, word) }
+        }
+        return nil
     }
 
     override func lookUp(_ capture: Capture, at point: CGPoint) -> Bool {
-        guard let pdf, let found = capture.payload as? PDFSelection, let selection = EbookSelection.pdf(found, in: pdf) else { return false }
+        guard let pdf, let hit = capture.payload as? Hit, var selection = EbookSelection.pdf(hit.selection, in: pdf) else { return false }
+        if let word = hit.word {
+            let range = NSRange(location: selection.offset, length: selection.quote.utf16.count)
+            let context = (selection.context as NSString).replacingCharacters(in: range, with: word)
+            selection = EbookSelection(quote: word, context: context, offset: selection.offset, location: selection.location, rect: selection.rect)
+        }
         reader.lookUp(selection, from: pdf) { [weak self] in self?.endLookup() }
         return true
     }

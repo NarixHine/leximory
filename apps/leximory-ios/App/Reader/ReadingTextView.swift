@@ -139,7 +139,6 @@ struct ReadingTextView: UIViewRepresentable {
     var articleAudio: ArticleAudioButton? = nil
     @Environment(\.browserWorkspace) private var workspace
     @Environment(\.scenePhase) private var scenePhase
-    var onTitleVisibilityChange: ((Bool) -> Void)? = nil
     let onDefine: (ReadingSelection, Definition?, CGRect) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -154,10 +153,7 @@ struct ReadingTextView: UIViewRepresentable {
         view.textContainer.lineFragmentPadding = 0
         view.adjustsFontForContentSizeCategory = true
         if let article {
-            let header = UIHostingController(rootView: ArticleReadingHeader(article: article, language: language, audio: articleAudio, onTitleFrame: { [weak view, weak coordinator = context.coordinator] rect in
-                view?.headerTitleFrame = rect
-                if let view { coordinator?.updateTitleVisibility(view) }
-            }, onHeightChange: { [weak view] in view?.invalidateHeaderSize() }))
+            let header = UIHostingController(rootView: ArticleReadingHeader(article: article, language: language, audio: articleAudio, onHeightChange: { [weak view] in view?.invalidateHeaderSize() }))
             header.sizingOptions = .intrinsicContentSize
             header.view.backgroundColor = .clear
             header.safeAreaRegions = []
@@ -200,7 +196,7 @@ struct ReadingTextView: UIViewRepresentable {
         if let article, let header = coordinator.header,
            header.rootView.article != article || header.rootView.language != language || header.rootView.audio?.online != articleAudio?.online {
             header.rootView = ArticleReadingHeader(article: article, language: language, audio: articleAudio,
-                                                  onTitleFrame: header.rootView.onTitleFrame, onHeightChange: header.rootView.onHeightChange)
+                                                  onHeightChange: header.rootView.onHeightChange)
             header.view.invalidateIntrinsicContentSize()
             view.invalidateHeaderSize()
         }
@@ -368,16 +364,7 @@ struct ReadingTextView: UIViewRepresentable {
             }
             for removed in Set(imageTasks.keys).subtracting(current) { imageTasks.removeValue(forKey: removed)?.cancel() }
         }
-        var lastTitleVisible: Bool?
-        func updateTitleVisibility(_ view: RubyTextView) {
-            guard view.headerTitleFrame.height > 0 else { return }
-            let visible = view.headerTitleFrame.maxY - view.contentOffset.y > view.adjustedContentInset.top + 4
-            guard visible != lastTitleVisible else { return }
-            lastTitleVisible = visible
-            Task { @MainActor [parent] in parent.onTitleVisibilityChange?(visible) }
-        }
         func scrollViewDidScroll(_ scrollView: UIScrollView) {
-            if let view = scrollView as? RubyTextView { updateTitleVisibility(view) }
             if let popoverOffset, scrollView.contentOffset != popoverOffset { dismissAnnotation() }
         }
         func textView(_ textView: UITextView, primaryActionFor textItem: UITextItem, defaultAction: UIAction) -> UIAction? {
@@ -621,7 +608,6 @@ struct ReadingTextView: UIViewRepresentable {
 
     var pendingFinalScroll = false
     var fixtureScrollsToEnd = false
-    var headerTitleFrame = CGRect.zero
     struct Ruby { let range: NSRange; let pronunciation: String }
     var headerView: UIView?
     var rubySpans: [Ruby] = [] { didSet { setNeedsLayout() } }

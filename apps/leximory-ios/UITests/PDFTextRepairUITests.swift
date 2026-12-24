@@ -16,12 +16,8 @@ final class PDFTextRepairUITests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: fixture) }
         let app = XCUIApplication()
         defer { app.terminate(); app.launchArguments = []; app.launch() }
-        app.launchArguments = ["--fixtures", "--ebook-fixtures", "--pdf-text-repair-fixture", "-LEXIMORY_EXAMPLE_PDF", fixture.path]
+        app.launchArguments = ["--fixtures", "--workspace-open", "workspace-pdf", "-LEXIMORY_EXAMPLE_PDF", fixture.path]
         app.launch()
-        app.buttons["library-fixture-ebooks"].tap()
-        let pdf = app.buttons["text-fixture-pdf"]
-        for _ in 0..<4 where !pdf.isHittable { app.swipeUp() }
-        pdf.tap()
 
         let reader = app.descendants(matching: .any).matching(identifier: "ebook-reader").firstMatch
         XCTAssertTrue(reader.waitForExistence(timeout: 60))

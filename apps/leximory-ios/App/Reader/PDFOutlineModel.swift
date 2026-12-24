@@ -2,6 +2,12 @@ import SwiftUI
 import PDFKit
 import LeximoryCore
 
+extension EnvironmentValues {
+    @Entry var makePDFOutline: @MainActor @Sendable (LocalEbook, MobileClient) -> PDFOutlineModel = {
+        PDFOutlineModel(book: $0, client: $1)
+    }
+}
+
 @MainActor @Observable final class PDFOutlineModel {
     enum Change { case generation, undo, redo }
     private struct Pending {

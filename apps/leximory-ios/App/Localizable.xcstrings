@@ -710,25 +710,25 @@
         }
       }
     },
-    "AI 生成目录" : {
+    "生成目录" : {
       "comment" : "Used in App/Reader/PDFOutlineControls.swift",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Create contents with AI"
+            "value" : "Generate"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "AIで目次を作成"
+            "value" : "目次を作成"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AI 生成目录"
+            "value" : "生成目录"
           }
         }
       }
@@ -3290,29 +3290,6 @@
         }
       }
     },
-    "可以关闭目录继续阅读。" : {
-      "comment" : "Used in App/Reader/PDFOutlineControls.swift",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You can close the contents and keep reading."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "目次を閉じて読み続けられます。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "可以关闭目录继续阅读。"
-          }
-        }
-      }
-    },
     "可随时修改名称" : {
       "comment" : "Used in App/Browser/BrowserImportSheet.swift",
       "localizations" : {
@@ -5115,29 +5092,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "忘记密码？"
-          }
-        }
-      }
-    },
-    "恢复上一次目录，不消耗额度" : {
-      "comment" : "Used in App/Reader/PDFOutlineControls.swift",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Restores the previous contents without using your allowance"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "前の目次に戻します。枠は使いません"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "恢复上一次目录，不消耗额度"
           }
         }
       }
@@ -7001,29 +6955,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "暂时无法查看"
-          }
-        }
-      }
-    },
-    "暂时无法生成目录。" : {
-      "comment" : "Used in App/Reader/PDFOutlineControls.swift",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Can't create contents right now."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "目次を作成できません。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "暂时无法生成目录。"
           }
         }
       }
@@ -9902,29 +9833,6 @@
         }
       }
     },
-    "每次生成消耗 1 额度。生成时可关闭目录继续阅读。" : {
-      "comment" : "Used in App/Reader/PDFOutlineControls.swift",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Each run uses 1 from your AI allowance. You can close the contents and keep reading."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "1回の作成でAIの枠を1使います。作成中も目次を閉じて読み続けられます。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "每次生成消耗 1 额度。生成时可关闭目录继续阅读。"
-          }
-        }
-      }
-    },
     "永久删除" : {
       "comment" : "Used in App/AccountDeletionView.swift",
       "localizations" : {
@@ -10546,25 +10454,25 @@
         }
       }
     },
-    "生成将消耗 1 额度。关闭这份 PDF 前可以撤销替换。" : {
+    "关闭这份 PDF 前可以撤销替换。" : {
       "comment" : "Used in App/Reader/PDFOutlineControls.swift",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This uses 1 credit. You can undo the change before closing this PDF."
+            "value" : "You can undo this change until you close this PDF."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "生成には1クレジットを使います。このPDFを閉じるまでは元に戻せます。"
+            "value" : "このPDFを閉じるまでは、変更を取り消せます。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "生成将消耗 1 额度。关闭这份 PDF 前可以撤销替换。"
+            "value" : "关闭这份 PDF 前可以撤销替换。"
           }
         }
       }
@@ -15399,29 +15307,6 @@
         }
       }
     },
-    "重新应用生成的目录，不消耗额度" : {
-      "comment" : "Used in App/Reader/PDFOutlineControls.swift",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Reapplies the created contents without using your allowance"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "作成した目次をもう一度適用します。枠は使いません"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "重新应用生成的目录，不消耗额度"
-          }
-        }
-      }
-    },
     "重新打开正文" : {
       "comment" : "Used in App/Browser/ArticleEditor.swift, App/Browser/BrowserImportSheet.swift",
       "localizations" : {
@@ -15671,29 +15556,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重试保存"
-          }
-        }
-      }
-    },
-    "重试加载额度" : {
-      "comment" : "Used in App/Reader/PDFOutlineControls.swift",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Retry loading credits"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "利用枠を再読み込み"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "重试加载额度"
           }
         }
       }

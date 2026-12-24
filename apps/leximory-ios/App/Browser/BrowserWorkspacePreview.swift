@@ -16,8 +16,9 @@ struct BrowserWorkspacePreview: View {
             if let client, let workspace {
                 BrowserWorkspaceView(client: client, namespace: "workspace-fixture", playback: playback,
                     pendingText: $pendingText, incomingEbooks: incomingEbooks, initialWorkspace: workspace)
+                    .environment(\.makePDFOutline, Self.outlineModel)
                     .environment(\.browserHomeActivityFixture, ProcessInfo.processInfo.arguments.contains("--workspace-recent-card-fixtures") ? .sample(dayCount: 100) : nil)
-            } else { ProgressView() }
+            } else { ReadingLoadingIndicator(String(localized: "正在打开")) }
         }.onChange(of: workspace?.ebookReader?.ready) { _, ready in
             guard ready == true, ProcessInfo.processInfo.environment["LEXIMORY_FIXTURE_PDF_ACTIVE_CANVAS"] == "1" else { return }
             for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
@@ -34,7 +35,6 @@ struct BrowserWorkspacePreview: View {
                 let notes = try PDFNotesStore(root: root.appending(path: "notes"), origin: origin, accountID: "fixture")
                 let transport = BrowserWorkspaceFixtureTransport(payloads: payloads, store: store)
                 let client = MobileClient(baseURL: origin, transport: transport, token: { _ in "fixture" }, localStore: store, notesStore: notes)
-                _ = try await client.allLibraries()
                 for library in try await client.allLibraries() {
                     for text in try await client.allTexts(libraryID: library.id) {
                         _ = try await client.documentDetails(textID: text.id)
@@ -47,7 +47,13 @@ struct BrowserWorkspacePreview: View {
                             if let url = Bundle.main.url(forResource: filename, withExtension: nil) {
                                 let suppliedPDF = text.id == "workspace-pdf"
                                     ? ProcessInfo.processInfo.environment["LEXIMORY_FIXTURE_PDF"].flatMap { Data(base64Encoded: $0) } : nil
-                                try await store.saveData(suppliedPDF ?? Data(contentsOf: url), for: "book/" + text.id)
+                                let example: String? = switch text.id {
+                                case "workspace-pdf": UserDefaults.standard.string(forKey: "LEXIMORY_EXAMPLE_PDF")
+                                case "workspace-japanese": ProcessInfo.processInfo.environment["LEXIMORY_EXAMPLE_EPUB"]
+                                default: nil
+                                }
+                                let source = example.map { URL(fileURLWithPath: $0) } ?? url
+                                try await store.saveData(suppliedPDF ?? Data(contentsOf: source), for: "book/" + text.id)
                                 await store.save(descriptor.url.absoluteString, for: "book-source/" + text.id)
                             }
                         }
@@ -101,6 +107,12 @@ struct BrowserWorkspacePreview: View {
                     }
                     workspace.visit(.home)
                 }
+                if let index = arguments.firstIndex(of: "--workspace-open"), arguments.indices.contains(index + 1) {
+                    let id = arguments[index + 1]
+                    let details = try await client.documentDetails(textID: id)
+                    workspace.visit(.bookmarks)
+                    await workspace.open(details.text)
+                }
                 if let index = arguments.firstIndex(of: "--workspace-webpage-url"), arguments.indices.contains(index + 1),
                    let url = TextBrowserModel.address(arguments[index + 1]) { workspace.openURL(url) }
                 if ProcessInfo.processInfo.arguments.contains("--workspace-hold-annotations") {
@@ -111,6 +123,37 @@ struct BrowserWorkspacePreview: View {
             } catch { assertionFailure("Browser workspace fixture could not be prepared: \(error)") }
         }
     }
+    /// Simulate publication for the bundled book only. Supplied books keep their original bytes.
+    private static func outlineModel(_ book: LocalEbook, client: MobileClient) -> PDFOutlineModel {
+        let id = book.descriptor.text.id
+        guard id == "workspace-pdf", !ProcessInfo.processInfo.arguments.contains("--pdf-outline-failure-fixture"),
+              let url = Bundle.main.url(forResource: "reader-fixture", withExtension: "pdf"),
+              book.data == (try? Data(contentsOf: url)) else { return PDFOutlineModel(book: book, client: client) }
+        let sections = [PDFOutlineEntry(title: "The river", page: 1), PDFOutlineEntry(title: "The final page", page: 2)]
+        return PDFOutlineModel(textID: id, data: book.data, revision: nil, writable: true,
+            generate: { _, _ in sections },
+            save: { bytes, request, generation, _ in
+                guard generation != nil else { return SavedPDFOutline(data: bytes, revision: request.uuidString) }
+                guard let source = CGPDFDocument(url as CFURL) else { throw CocoaError(.fileReadCorruptFile) }
+                let result = NSMutableData()
+                var box = CGRect(x: 0, y: 0, width: 600, height: 800)
+                guard let consumer = CGDataConsumer(data: result),
+                      let context = CGContext(consumer: consumer, mediaBox: &box, nil) else { throw CocoaError(.fileWriteUnknown) }
+                let children: [[String: Any]] = sections.map {
+                    [kCGPDFOutlineTitle as String: $0.title, kCGPDFOutlineDestination as String: $0.page]
+                }
+                for section in sections {
+                    guard let page = source.page(at: section.page) else { throw CocoaError(.fileReadCorruptFile) }
+                    context.beginPDFPage(nil)
+                    context.drawPDFPage(page)
+                    context.endPDFPage()
+                }
+                CGPDFContextSetOutline(context, [kCGPDFOutlineChildren as String: children] as CFDictionary)
+                context.closePDF()
+                return SavedPDFOutline(data: result as Data, revision: request.uuidString)
+            }, usage: { try await client.accountSettings().definitions })
+    }
+
     private func exposeDrawingCanvas(in view: UIView) {
         if let pdf = view as? PDFView, let provider = pdf.pageOverlayViewProvider as? PDFDrawingOverlays {
             for overlay in provider.overlays.values {
@@ -143,6 +186,31 @@ struct BrowserWorkspacePreview: View {
             "texts/workspace-japanese-folder": try encode(["items": [ja], "nextCursor": NSNull()]),
             "texts/workspace-archive": try encode(["items": [], "nextCursor": NSNull()]),
             "browserRules": try encode(["items": []]), "vocabularyList": try encode(["items": [], "nextCursor": NSNull()])]
+        if let url = Bundle.main.url(forResource: "account-preview", withExtension: "json") {
+            payloads["accountSettings"] = try Data(contentsOf: url)
+        }
+        if ProcessInfo.processInfo.arguments.contains("--fixtures") {
+            var folders = [folder, japanese]
+            for library in FixtureLibrary.samples.dropFirst() {
+                let isJapanese = library.language == "Japanese"
+                let id = isJapanese ? "workspace-japanese-folder" : library.id.rawValue
+                let metadata: [String: Any] = isJapanese ? japanese : [
+                    "id": id, "name": library.name, "language": library.language == "French" ? "fr" : "zh",
+                    "owned": true, "archived": false, "shadow": false
+                ]
+                if !isJapanese { folders.append(metadata) }
+                var texts = isJapanese ? [ja] : []
+                for article in library.articles {
+                    let row: [String: Any] = ["id": article.id.rawValue, "libraryId": id, "title": article.title,
+                        "topics": article.topics, "format": "article"]
+                    texts.append(row)
+                    payloads["document/" + article.id.rawValue] = try encode(["text": row, "library": metadata,
+                        "document": try JSONSerialization.jsonObject(with: JSONEncoder().encode(article.document()))])
+                }
+                payloads["texts/" + id] = try encode(["items": texts, "nextCursor": NSNull()])
+            }
+            payloads["libraries"] = try encode(["items": folders + [archive], "nextCursor": NSNull()])
+        }
         if ProcessInfo.processInfo.arguments.contains("--workspace-shelf-fixtures") {
             // A full shelf beside a larger archive, for checking how the two tiers pack.
             let extra: [(String, String, Bool)] = [("Essays", "en", false), ("Notes de lecture", "fr", false), ("读书笔记", "zh", false),
@@ -167,8 +235,19 @@ struct BrowserWorkspacePreview: View {
         for (text, library, format) in [(epub, folder, "epub"), (pdf, folder, "pdf"), (ja, japanese, "epub")] {
             guard let id = text["id"] as? String else { continue }
             payloads["document/" + id] = try encode(["text": text, "library": library, "document": NSNull(), "annotationProgress": NSNull()])
+            var bookmarks: [EbookBookmark] = []
+            if ProcessInfo.processInfo.arguments.contains("--ebook-bookmark-fixtures") {
+                if id == "workspace-pdf" {
+                    bookmarks = [EbookBookmark(id: 1, quote: "The final PDF page", chapter: "The final page", location: "2")]
+                } else if id == "workspace-epub" {
+                    bookmarks = [
+                        EbookBookmark(id: 1, quote: "We walked along the bank. The river was calm.", chapter: "The river", location: "one.xhtml"),
+                        EbookBookmark(id: 2, quote: "The final chapter remains readable after rotation.", chapter: "The garden", location: "two.xhtml", color: .pink)
+                    ]
+                }
+            }
             payloads["ebook/" + id] = try encode(["text": text, "library": library, "url": "https://workspace-fixture.invalid/books/\(id).\(format)", "format": format,
-                "expiresAt": "2099-01-01T00:00:00Z", "location": NSNull(), "bookmarks": [], "sourceVersion": "fixture-original"])
+                "expiresAt": "2099-01-01T00:00:00Z", "location": NSNull(), "bookmarks": try JSONSerialization.jsonObject(with: JSONEncoder().encode(bookmarks)), "sourceVersion": "fixture-original"])
         }
         return payloads
     }
@@ -221,6 +300,24 @@ private actor BrowserWorkspaceFixtureTransport: ClientTransport {
         if operationID == "texts", path.count >= 2 { key += "/" + path[path.count - 2] }
         if operationID == "document", let id = path.last { key += "/" + id }
         if operationID == "ebook", path.count >= 2 { key += "/" + path[path.count - 2] }
+        if operationID == "generatePDFOutline" {
+            throw URLError(.cannotConnectToHost)
+        }
+        if ["ebookBookmark", "removeEbookBookmark"].contains(operationID), let body,
+           let id = path.first(where: { payloads["ebook/" + $0] != nil }),
+           let original = payloads["ebook/" + id],
+           var descriptor = try JSONSerialization.jsonObject(with: original) as? [String: Any],
+           var bookmarks = descriptor["bookmarks"] as? [[String: Any]],
+           var input = try JSONSerialization.jsonObject(with: await Data(collecting: body, upTo: 120000)) as? [String: Any] {
+            let bookmarkID = input.removeValue(forKey: "bookmarkId") as? Int ?? (bookmarks.compactMap { $0["id"] as? Int }.max() ?? 0) + 1
+            bookmarks.removeAll { $0["id"] as? Int == bookmarkID }
+            input["id"] = bookmarkID
+            if operationID == "ebookBookmark" { bookmarks.append(input) }
+            descriptor["bookmarks"] = bookmarks
+            payloads["ebook/" + id] = try JSONSerialization.data(withJSONObject: descriptor)
+            let response: [String: Any] = operationID == "ebookBookmark" ? input : ["removed": true]
+            return (.init(status: .ok, headerFields: [.contentType: "application/json"]), HTTPBody(try JSONSerialization.data(withJSONObject: response)))
+        }
         if operationID == "uploadEbook" {
             guard let body else { throw URLError(.badServerResponse) }
             let data = try await Data(collecting: body, upTo: BrowserEbookFile.maximumSize)

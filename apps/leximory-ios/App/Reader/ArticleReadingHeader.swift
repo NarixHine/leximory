@@ -6,7 +6,6 @@ struct ArticleReadingHeader: View {
     var audio: ArticleAudioButton? = nil
     /// The tab overview shows many headers at once; their covers hold still there.
     var animatedCover = true
-    var onTitleFrame: ((CGRect) -> Void)? = nil
     var onHeightChange: (() -> Void)? = nil
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -26,7 +25,7 @@ struct ArticleReadingHeader: View {
                 artwork.frame(height: 196)
                 titleAndTopics.padding(.horizontal, 24)
             }
-        }.padding(.bottom, 8).coordinateSpace(name: "article-header")
+        }.padding(.bottom, 8)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { _ in onHeightChange?() }
     }
     private var artwork: some View {
@@ -39,7 +38,6 @@ struct ArticleReadingHeader: View {
                 .lineSpacing(0)
                 .fixedSize(horizontal: false, vertical: true)
                 .foregroundStyle(LeximoryPalette.ink).accessibilityAddTraits(.isHeader)
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("article-header")) } action: { onTitleFrame?($0) }
             CatalogFlowLayout(spacing: 10) {
                 ForEach(Array(article.topics.prefix(3)), id: \.self) { topic in
                     Text(topic).interfaceFont(.footnote)

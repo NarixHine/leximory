@@ -81,12 +81,7 @@ struct FixtureLibrary: Hashable, Identifiable {
     let name: String
     let language: String
     let articles: [FixtureArticle]
-    var isRemote = false
-    var archived = false
-    var shadow = false
     var owned = false
-
-    var isCompact: Bool { archived || shadow }
 
     static let samples = [
         FixtureLibrary(id: LibraryID(rawValue: "fixture-field-notes"), name: "Field notes", language: "English", articles: [
@@ -123,7 +118,7 @@ extension CatalogLibrary {
     var preview: FixtureLibrary {
         let language = learningLanguageName(language)
         return FixtureLibrary(id: LibraryID(rawValue: id), name: name, language: language,
-            articles: [], isRemote: true, archived: archived, shadow: shadow, owned: owned)
+            articles: [], owned: owned)
     }
 }
 extension CatalogText {
@@ -134,16 +129,4 @@ extension CatalogText {
             subtitle: bookmarkURL.flatMap { URL(string: $0)?.host } ?? "", resource: "", topics: topics,
             cover: motifs[Int(seed.magnitude % 4)], coverEmoji: emoji ?? (format == "ebook" ? "📖" : format == "bookmark" ? "🌐" : nil), format: format, bookmarkURL: bookmarkURL)
     }
-}
-
-extension FixtureLibrary {
-    static let layoutSamples = [FixtureLibrary(id: LibraryID(rawValue: "fixture-layout"), name: "Field notes", language: "English", articles: (0..<9).map { index in
-        FixtureArticle(id: TextID(rawValue: "fixture-layout-\(index)"), title: "Field notes \(index + 1)", subtitle: "", resource: "reader", topics: ["阅读"], cover: .bubbles)
-    })]
-    static let ebookSamples = [FixtureLibrary(id: LibraryID(rawValue: "fixture-ebooks"), name: "Ebooks", language: "English", articles: [
-        FixtureArticle(id: TextID(rawValue: "fixture-epub"), title: "Reading fixture", subtitle: "", resource: "reader-fixture.epub", topics: [], coverEmoji: "📖", format: "ebook"),
-        FixtureArticle(id: TextID(rawValue: "fixture-pdf"), title: "PDF fixture", subtitle: "", resource: "reader-fixture.pdf", topics: [], coverEmoji: "📖", format: "ebook"),
-    ]), FixtureLibrary(id: LibraryID(rawValue: "fixture-japanese-ebooks"), name: "雨の庭", language: "Japanese", articles: [
-        FixtureArticle(id: TextID(rawValue: "fixture-japanese-epub"), title: "雨の庭", subtitle: "", resource: "japanese-fixture.epub", topics: [], coverEmoji: "📖", format: "ebook")
-    ])]
 }

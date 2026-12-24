@@ -5,11 +5,9 @@ final class ReaderUITests: XCTestCase {
         let app = XCUIApplication()
         defer { app.terminate(); app.launchArguments = []; app.launch() }
         for dark in [false, true] {
-            app.launchArguments = ["--fixtures", "--ebook-fixtures"] + (dark ? ["--dark-appearance"] : [])
+            app.launchArguments = ["--fixtures"] + (dark ? ["--dark-appearance"] : [])
             app.launch()
-            let library = app.buttons["library-fixture-ebooks"]
-            XCTAssertTrue(library.waitForExistence(timeout: 10)); library.tap()
-            app.buttons["text-fixture-epub"].tap()
+            openArticle(app, id: "workspace-epub")
             revealEbookControls(app)
             app.buttons["ebook-settings"].tap()
             let cream = app.buttons["ebook-theme-cream"]
@@ -33,9 +31,7 @@ final class ReaderUITests: XCTestCase {
     @MainActor func testJapaneseDefinitionRubyPopover() throws {
         let app = XCUIApplication(); app.launchArguments = ["--fixtures"]
         app.launch()
-        let library = app.buttons["library-fixture-japanese"]
-        XCTAssertTrue(library.waitForExistence(timeout: 10)); library.tap()
-        app.buttons["text-fixture-garden"].tap()
+        openArticle(app, id: "fixture-garden")
         let paragraph = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "朝の光が庭に差し込む。")).firstMatch
         XCTAssertTrue(paragraph.waitForExistence(timeout: 10))
         paragraph.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.5)).tap()
@@ -48,12 +44,9 @@ final class ReaderUITests: XCTestCase {
 
     @MainActor func testJapaneseVerticalReaderTurnsRightAndKeepsContents() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["--fixtures", "--ebook-fixtures"]
+        app.launchArguments = ["--fixtures"]
         app.launch()
-        let library = app.buttons["library-fixture-japanese-ebooks"]
-        XCTAssertTrue(library.waitForExistence(timeout: 10)); library.tap()
-        let book = app.buttons["text-fixture-japanese-epub"]
-        XCTAssertTrue(book.waitForExistence(timeout: 10)); book.tap()
+        openArticle(app, id: "workspace-japanese")
         let reader = app.descendants(matching: .any).matching(identifier: "ebook-reader").firstMatch
         XCTAssertTrue(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value CONTAINS %@", "epub已打开"), object: reader)], timeout: 30) == .completed)
         capture(app, name: "Japanese vertical ruby reading")
@@ -74,13 +67,10 @@ final class ReaderUITests: XCTestCase {
     @MainActor func testSuppliedJapaneseBookTurnsAndOpensNestedContents() throws {
         let environment = ProcessInfo.processInfo.environment
         guard let path = environment["LEXIMORY_EXAMPLE_EPUB"] ?? environment["TEST_RUNNER_LEXIMORY_EXAMPLE_EPUB"] else { throw XCTSkip("Local example EPUB required") }
-        let app = XCUIApplication(); app.launchArguments = ["--fixtures", "--ebook-fixtures"]
+        let app = XCUIApplication(); app.launchArguments = ["--fixtures"]
         app.launchEnvironment["LEXIMORY_EXAMPLE_EPUB"] = path
         app.launch()
-        let library = app.buttons["library-fixture-japanese-ebooks"]
-        XCTAssertTrue(library.waitForExistence(timeout: 10)); library.tap()
-        let book = app.buttons["text-fixture-japanese-epub"]
-        XCTAssertTrue(book.waitForExistence(timeout: 10)); book.tap()
+        openArticle(app, id: "workspace-japanese")
         let reader = app.descendants(matching: .any).matching(identifier: "ebook-reader").firstMatch
         XCTAssertTrue(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value CONTAINS %@", "epub已打开"), object: reader)], timeout: 30) == .completed)
         revealEbookControls(app); app.buttons["ebook-contents"].tap()
@@ -234,10 +224,9 @@ final class ReaderUITests: XCTestCase {
     @MainActor func testEPUBDictionaryOpensForSelectedText() {
         let app = XCUIApplication()
         defer { app.terminate(); app.launchArguments = []; app.launch() }
-        app.launchArguments = ["--fixtures", "--ebook-fixtures"]
+        app.launchArguments = ["--fixtures"]
         app.launch()
-        app.buttons["library-fixture-ebooks"].tap()
-        app.buttons["text-fixture-epub"].tap()
+        openArticle(app, id: "workspace-epub")
         let passage = app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "We walked along the bank")).firstMatch
         XCTAssertTrue(passage.waitForExistence(timeout: 20))
         passage.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).press(forDuration: 1.2)
@@ -253,10 +242,9 @@ final class ReaderUITests: XCTestCase {
     @MainActor func testEPUBSelectionMenuAndQuietChrome() {
         let app = XCUIApplication()
         defer { app.terminate(); app.launchArguments = []; app.launch() }
-        app.launchArguments = ["--fixtures", "--ebook-fixtures"]
+        app.launchArguments = ["--fixtures"]
         app.launch()
-        app.buttons["library-fixture-ebooks"].tap()
-        app.buttons["text-fixture-epub"].tap()
+        openArticle(app, id: "workspace-epub")
         let passage = app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "We walked along the bank")).firstMatch
         XCTAssertTrue(passage.waitForExistence(timeout: 20))
         XCTAssertFalse(app.buttons["ebook-contents"].exists)
@@ -279,12 +267,9 @@ final class ReaderUITests: XCTestCase {
     @MainActor func testJapaneseEPUBSelectionSurvivesFingerLift() {
         let app = XCUIApplication()
         defer { app.terminate(); app.launchArguments = []; app.launch() }
-        app.launchArguments = ["--fixtures", "--ebook-fixtures"]
+        app.launchArguments = ["--fixtures"]
         app.launch()
-        let library = app.buttons["library-fixture-japanese-ebooks"]
-        XCTAssertTrue(library.waitForExistence(timeout: 10))
-        library.tap()
-        app.buttons["text-fixture-japanese-epub"].tap()
+        openArticle(app, id: "workspace-japanese")
         let passage = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "窓の向こうに、")).firstMatch
         XCTAssertTrue(passage.waitForExistence(timeout: 20))
         passage.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)).press(forDuration: 0.9)
@@ -297,10 +282,9 @@ final class ReaderUITests: XCTestCase {
     }
     @MainActor func testEPUBPageTurnsAndChromeToggle() {
         let app = XCUIApplication()
-        app.launchArguments = ["--fixtures", "--ebook-fixtures"]
+        app.launchArguments = ["--fixtures"]
         app.launch()
-        app.buttons["library-fixture-ebooks"].tap()
-        app.buttons["text-fixture-epub"].tap()
+        openArticle(app, id: "workspace-epub")
         let opening = app.webViews.staticTexts["The river"]
         XCTAssertTrue(opening.waitForExistence(timeout: 20))
         let pageLabel = app.staticTexts["ebook-page-position"]
@@ -324,10 +308,9 @@ final class ReaderUITests: XCTestCase {
     }
     @MainActor func testEPUBTapZonesTurnPagesInReadingDirection() {
         let app = XCUIApplication()
-        app.launchArguments = ["--fixtures", "--ebook-fixtures"]
+        app.launchArguments = ["--fixtures"]
         app.launch()
-        app.buttons["library-fixture-ebooks"].tap()
-        app.buttons["text-fixture-epub"].tap()
+        openArticle(app, id: "workspace-epub")
         XCTAssertTrue(app.webViews.staticTexts["The river"].waitForExistence(timeout: 20))
         let reader = app.descendants(matching: .any).matching(identifier: "ebook-reader").firstMatch
         XCTAssertTrue(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value CONTAINS %@", "The river"), object: reader)], timeout: 5) == .completed)
@@ -357,10 +340,9 @@ final class ReaderUITests: XCTestCase {
     @MainActor func testEbookBookmarksButtonAndEmptyList() {
         let app = XCUIApplication()
         defer { app.terminate(); app.launchArguments = []; app.launch() }
-        app.launchArguments = ["--fixtures", "--ebook-fixtures"]
+        app.launchArguments = ["--fixtures"]
         app.launch()
-        app.buttons["library-fixture-ebooks"].tap()
-        app.buttons["text-fixture-epub"].tap()
+        openArticle(app, id: "workspace-epub")
         XCTAssertTrue(app.webViews.staticTexts["The river"].waitForExistence(timeout: 20))
         revealEbookControls(app)
         app.buttons["ebook-bookmarks"].tap()
@@ -384,13 +366,12 @@ final class ReaderUITests: XCTestCase {
             app.launchArguments = []
             app.launch()
         }
-        app.launchArguments = ["--fixtures", "--ebook-fixtures", "--ebook-bookmark-fixtures"]
+        app.launchArguments = ["--fixtures", "--ebook-bookmark-fixtures"]
         if largeType {
             app.launchArguments += ["--dark-appearance", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"]
         }
         app.launch()
-        app.buttons["library-fixture-ebooks"].tap()
-        app.buttons["text-fixture-epub"].tap()
+        openArticle(app, id: "workspace-epub")
         revealEbookControls(app)
         if largeType { XCUIDevice.shared.orientation = .landscapeLeft }
         let contents = app.buttons["ebook-contents"], bookmarks = app.buttons["ebook-bookmarks"]
@@ -410,12 +391,9 @@ final class ReaderUITests: XCTestCase {
     @MainActor func testPDFHighlightMenuRemovesWholeBookmark() {
         let app = XCUIApplication()
         defer { app.terminate(); app.launchArguments = []; app.launch() }
-        app.launchArguments = ["--fixtures", "--ebook-fixtures", "--ebook-bookmark-fixtures"]
+        app.launchArguments = ["--fixtures", "--ebook-bookmark-fixtures"]
         app.launch()
-        app.buttons["library-fixture-ebooks"].tap()
-        let pdf = app.buttons["text-fixture-pdf"]
-        for _ in 0..<4 where !pdf.isHittable { app.swipeUp() }
-        pdf.tap()
+        openArticle(app, id: "workspace-pdf")
         revealEbookControls(app)
         app.buttons["ebook-contents"].tap()
         app.buttons["2"].tap()
@@ -438,10 +416,9 @@ final class ReaderUITests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         defer { app.terminate(); app.launchArguments = []; app.launch() }
-        app.launchArguments = ["--fixtures", "--ebook-fixtures", "--ebook-bookmark-fixtures"]
+        app.launchArguments = ["--fixtures", "--ebook-bookmark-fixtures"]
         app.launch()
-        app.buttons["library-fixture-ebooks"].tap()
-        app.buttons["text-fixture-epub"].tap()
+        openArticle(app, id: "workspace-epub")
         let passage = app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "We walked along the bank")).firstMatch
         XCTAssertTrue(passage.waitForExistence(timeout: 20))
         let word = passage.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.2))
@@ -466,12 +443,9 @@ final class ReaderUITests: XCTestCase {
     @MainActor func testPDFHighlightColorsAppearAfterTappingHighlight() {
         let app = XCUIApplication()
         defer { app.terminate(); app.launchArguments = []; app.launch() }
-        app.launchArguments = ["--fixtures", "--ebook-fixtures", "--ebook-bookmark-fixtures"]
+        app.launchArguments = ["--fixtures", "--ebook-bookmark-fixtures"]
         app.launch()
-        app.buttons["library-fixture-ebooks"].tap()
-        let pdf = app.buttons["text-fixture-pdf"]
-        for _ in 0..<4 where !pdf.isHittable { app.swipeUp() }
-        pdf.tap()
+        openArticle(app, id: "workspace-pdf")
         revealEbookControls(app)
         app.buttons["ebook-contents"].tap()
         app.buttons["2"].tap()
@@ -512,12 +486,9 @@ final class ReaderUITests: XCTestCase {
     @MainActor func testPDFHighlightShowsChapterAndPageAndNavigates() {
         let app = XCUIApplication()
         defer { app.terminate(); app.launchArguments = []; app.launch() }
-        app.launchArguments = ["--fixtures", "--ebook-fixtures", "--ebook-bookmark-fixtures"]
+        app.launchArguments = ["--fixtures", "--ebook-bookmark-fixtures"]
         app.launch()
-        app.buttons["library-fixture-ebooks"].tap()
-        let pdf = app.buttons["text-fixture-pdf"]
-        for _ in 0..<4 where !pdf.isHittable { app.swipeUp() }
-        pdf.tap()
+        openArticle(app, id: "workspace-pdf")
         revealEbookControls(app)
         app.buttons["ebook-bookmarks"].tap()
         let bookmark = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "The final page", "The final PDF page")).firstMatch
@@ -533,10 +504,9 @@ final class ReaderUITests: XCTestCase {
     @MainActor func testCancelledEPUBDragAndEdgeBack() {
         let app = XCUIApplication()
         defer { app.terminate(); app.launchArguments = []; app.launch() }
-        app.launchArguments = ["--fixtures", "--ebook-fixtures"]
+        app.launchArguments = ["--fixtures"]
         app.launch()
-        app.buttons["library-fixture-ebooks"].tap()
-        app.buttons["text-fixture-epub"].tap()
+        openArticle(app, id: "workspace-epub")
         XCTAssertTrue(app.webViews.staticTexts["The river"].waitForExistence(timeout: 20))
         let reader = app.descendants(matching: .any).matching(identifier: "ebook-reader").firstMatch
         XCTAssertTrue(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value CONTAINS %@", "The river"), object: reader)], timeout: 5) == .completed)
@@ -555,42 +525,27 @@ final class ReaderUITests: XCTestCase {
         }
         let edge = reader.coordinate(withNormalizedOffset: CGVector(dx: 0.005, dy: 0.5))
         edge.press(forDuration: 0.05, thenDragTo: start)
-        XCTAssertTrue(app.buttons["text-fixture-epub"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["browser-resource-workspace-epub"].waitForExistence(timeout: 5))
     }
-    @MainActor func testPhoneLibrariesUseOneColumn() throws {
-        guard UIDevice.current.userInterfaceIdiom == .phone else { throw XCTSkip("Phone library columns") }
+    @MainActor func testFixtureHomeOpensTheWorkspaceShelf() {
         let app = XCUIApplication()
+        defer { app.terminate(); app.launchArguments = []; app.launch() }
         app.launchArguments = ["--fixtures"]
         app.launch()
-        let first = app.buttons["library-fixture-field-notes"]
-        let second = app.buttons["library-fixture-japanese"]
-        XCTAssertTrue(first.waitForExistence(timeout: 10))
-        XCTAssertTrue(second.exists)
-        XCTAssertEqual(first.frame.minX, second.frame.minX, accuracy: 1)
-        XCTAssertEqual(first.frame.width, second.frame.width, accuracy: 1)
-        XCTAssertGreaterThan(second.frame.minY, first.frame.maxY)
-        capture(app, name: "Single column phone libraries")
+        openFolder(app, id: "workspace-folder")
+        XCTAssertTrue(app.buttons["browser-resource-fixture-reader"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["browser-resource-workspace-epub"].exists)
+        XCTAssertTrue(app.buttons["browser-resource-workspace-pdf"].exists)
+        capture(app, name: "Workspace reading shelf")
+        app.buttons["browser-open-folder"].tap()
+        let archive = app.buttons["browser-folder-toggle-workspace-archive"]
+        XCTAssertFalse(archive.exists)
+        let disclosure = app.buttons["已归档"]
+        for _ in 0..<5 where !disclosure.isHittable { app.swipeUp() }
+        disclosure.tap()
+        XCTAssertTrue(archive.waitForExistence(timeout: 5))
     }
-    @MainActor func testPhoneCompactCardsAndScrollingTitle() throws {
-        guard UIDevice.current.userInterfaceIdiom == .phone else { throw XCTSkip("Phone layout check") }
-        let app = XCUIApplication()
-        app.launchArguments = ["--fixtures"]
-        app.launch()
-        app.buttons["library-fixture-field-notes"].tap()
-        let card = app.buttons["text-fixture-reader"]
-        XCTAssertTrue(card.waitForExistence(timeout: 10))
-        XCTAssertLessThan(card.frame.height, 180)
-        capture(app, name: "Phone compact texts")
-        card.tap()
-        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "reading-document").firstMatch.waitForExistence(timeout: 10))
-        XCTAssertFalse(app.staticTexts["reader-scrolled-title"].exists)
-        capture(app, name: "Phone compact article header")
-        app.swipeUp()
-        XCTAssertTrue(app.staticTexts["reader-scrolled-title"].waitForExistence(timeout: 5))
-        capture(app, name: "Garamond scrolling title")
-        app.swipeDown()
-        XCTAssertTrue(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.staticTexts["reader-scrolled-title"])], timeout: 5) == .completed)
-    }
+
     @MainActor func testIPadAnchoredAnnotationAndRotation() throws {
         guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("iPad presentation check") }
         XCUIDevice.shared.orientation = .portrait
@@ -651,10 +606,9 @@ final class ReaderUITests: XCTestCase {
     }
     @MainActor func testEPUBContentsNavigationAndRotation() {
         let app = XCUIApplication()
-        app.launchArguments = ["--fixtures", "--ebook-fixtures"]
+        app.launchArguments = ["--fixtures"]
         app.launch()
-        app.buttons["library-fixture-ebooks"].tap()
-        app.buttons["text-fixture-epub"].tap()
+        openArticle(app, id: "workspace-epub")
         XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: 15))
         let opening = app.staticTexts["The river"]
         XCTAssertTrue(opening.waitForExistence(timeout: 20))
@@ -679,12 +633,9 @@ final class ReaderUITests: XCTestCase {
     @MainActor func testPDFControlsOmitReadingOptions() {
         let app = XCUIApplication()
         defer { app.terminate(); app.launchArguments = []; app.launch() }
-        app.launchArguments = ["--fixtures", "--ebook-fixtures"]
+        app.launchArguments = ["--fixtures"]
         app.launch()
-        app.buttons["library-fixture-ebooks"].tap()
-        let pdf = app.buttons["text-fixture-pdf"]
-        for _ in 0..<4 where !pdf.isHittable { app.swipeUp() }
-        pdf.tap()
+        openArticle(app, id: "workspace-pdf")
         revealEbookControls(app)
         XCTAssertTrue(app.buttons["ebook-contents"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["ebook-bookmarks"].exists)
@@ -695,12 +646,9 @@ final class ReaderUITests: XCTestCase {
     @MainActor func testPDFNavigation() {
         let app = XCUIApplication()
         defer { app.terminate(); app.launchArguments = []; app.launch() }
-        app.launchArguments = ["--fixtures", "--ebook-fixtures"]
+        app.launchArguments = ["--fixtures", "--ebook-read-only"]
         app.launch()
-        app.buttons["library-fixture-ebooks"].tap()
-        let pdf = app.buttons["text-fixture-pdf"]
-        for _ in 0..<4 where !pdf.isHittable { app.swipeUp() }
-        pdf.tap()
+        openArticle(app, id: "workspace-pdf")
         revealEbookControls(app)
         XCTAssertTrue(app.buttons["ebook-contents"].waitForExistence(timeout: 15))
         XCTAssertFalse(app.staticTexts["ebook-running-title"].exists)
@@ -714,6 +662,10 @@ final class ReaderUITests: XCTestCase {
         XCTAssertTrue(generate.waitForExistence(timeout: 5))
         XCTAssertFalse(generate.isEnabled)
         let navigation = app.navigationBars["目录"]
+        let title = navigation.staticTexts["目录"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        XCTAssertEqual(title.frame.midX, navigation.frame.midX, accuracy: 2)
+        XCTAssertGreaterThanOrEqual(generate.frame.minY, title.frame.maxY)
         let sheetScale = navigation.frame.width / app.frame.width
         XCTContext.runActivity(named: "Contents control dimensions") { activity in
             let dimensions = XCTAttachment(string: "screen=\(app.frame), navigation=\(navigation.frame), generation=\(generate.frame), chapter=\(app.buttons["1"].frame)")
@@ -730,15 +682,33 @@ final class ReaderUITests: XCTestCase {
         app.buttons["2"].tap()
         capture(app, name: "PDF final page")
     }
+    @MainActor func testWorkspaceOutlineGenerationUndoAndRedo() {
+        let app = XCUIApplication()
+        defer { app.terminate(); app.launchArguments = []; app.launch() }
+        app.launchArguments = ["--fixtures", "--workspace-open", "workspace-pdf"]
+        app.launch()
+        revealEbookControls(app)
+        app.buttons["ebook-contents"].tap()
+        let generate = app.buttons["pdf-outline-generate"]
+        XCTAssertTrue(generate.waitForExistence(timeout: 10))
+        XCTAssertTrue(generate.wait(for: \.isEnabled, toEqual: true, timeout: 10))
+        generate.tap()
+        let chapter = app.buttons["The river"]
+        XCTAssertTrue(chapter.waitForExistence(timeout: 10))
+        app.buttons["撤销"].tap()
+        XCTAssertTrue(app.buttons["1"].waitForExistence(timeout: 10))
+        app.buttons["重做"].tap()
+        XCTAssertTrue(chapter.waitForExistence(timeout: 10))
+        chapter.tap()
+        XCTAssertTrue(generate.waitForNonExistence(timeout: 5))
+    }
+
     @MainActor func testPDFOutlineFailureUsesTheOriginalGenerateButton() {
         let app = XCUIApplication()
         defer { app.terminate(); app.launchArguments = []; app.launch() }
-        app.launchArguments = ["--fixtures", "--ebook-fixtures", "--pdf-outline-failure-fixture"]
+        app.launchArguments = ["--fixtures", "--pdf-outline-failure-fixture"]
         app.launch()
-        app.buttons["library-fixture-ebooks"].tap()
-        let pdf = app.buttons["text-fixture-pdf"]
-        for _ in 0..<4 where !pdf.isHittable { app.swipeUp() }
-        pdf.tap()
+        openArticle(app, id: "workspace-pdf")
         revealEbookControls(app)
         app.buttons["ebook-contents"].tap()
         let generate = app.buttons["pdf-outline-generate"]
@@ -764,12 +734,9 @@ final class ReaderUITests: XCTestCase {
     @MainActor func testPDFPageTapDismissesSelectionAndKeepsControlsVisible() {
         let app = XCUIApplication()
         defer { app.terminate(); app.launchArguments = []; app.launch() }
-        app.launchArguments = ["--fixtures", "--ebook-fixtures"]
+        app.launchArguments = ["--fixtures"]
         app.launch()
-        app.buttons["library-fixture-ebooks"].tap()
-        let pdf = app.buttons["text-fixture-pdf"]
-        for _ in 0..<4 where !pdf.isHittable { app.swipeUp() }
-        pdf.tap()
+        openArticle(app, id: "workspace-pdf")
         revealEbookControls(app)
         app.buttons["ebook-contents"].tap()
         app.buttons["2"].tap()
@@ -789,13 +756,10 @@ final class ReaderUITests: XCTestCase {
     @MainActor func testSelectionOverflowSupportsChevronAndSwipe() {
         let app = XCUIApplication()
         defer { app.terminate(); app.launchArguments = []; app.launch() }
-        app.launchArguments = ["--fixtures", "--ebook-fixtures", "--ebook-bookmark-fixtures",
+        app.launchArguments = ["--fixtures", "--ebook-bookmark-fixtures",
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"]
         app.launch()
-        app.buttons["library-fixture-ebooks"].tap()
-        let pdf = app.buttons["text-fixture-pdf"]
-        for _ in 0..<4 where !pdf.isHittable { app.swipeUp() }
-        pdf.tap(); revealEbookControls(app)
+        openArticle(app, id: "workspace-pdf"); revealEbookControls(app)
         app.buttons["ebook-contents"].tap(); app.buttons["2"].tap()
         let passage = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "The final PDF page")).firstMatch
         XCTAssertTrue(passage.waitForExistence(timeout: 10))
@@ -827,12 +791,9 @@ final class ReaderUITests: XCTestCase {
     @MainActor private func assertPDFSelectionMenu(dark: Bool) {
         let app = XCUIApplication()
         defer { app.terminate(); app.launchArguments = []; app.launch() }
-        app.launchArguments = ["--fixtures", "--ebook-fixtures", "--ebook-bookmark-fixtures"] + (dark ? ["--dark-appearance"] : [])
+        app.launchArguments = ["--fixtures", "--ebook-bookmark-fixtures"] + (dark ? ["--dark-appearance"] : [])
         app.launch()
-        app.buttons["library-fixture-ebooks"].tap()
-        let pdf = app.buttons["text-fixture-pdf"]
-        for _ in 0..<4 where !pdf.isHittable { app.swipeUp() }
-        pdf.tap()
+        openArticle(app, id: "workspace-pdf")
         revealEbookControls(app)
         app.buttons["ebook-contents"].tap()
         app.buttons["2"].tap()
@@ -858,10 +819,9 @@ final class ReaderUITests: XCTestCase {
     }
     @MainActor func testEPUBControlsHaveFullTargets() {
         let app = XCUIApplication()
-        app.launchArguments = ["--fixtures", "--ebook-fixtures"]
+        app.launchArguments = ["--fixtures"]
         app.launch()
-        app.buttons["library-fixture-ebooks"].tap()
-        app.buttons["text-fixture-epub"].tap()
+        openArticle(app, id: "workspace-epub")
         let reader = app.descendants(matching: .any).matching(identifier: "ebook-reader").firstMatch
         XCTAssertTrue(reader.waitForExistence(timeout: 15))
         let pagination = app.staticTexts["ebook-page-position"]
@@ -878,10 +838,9 @@ final class ReaderUITests: XCTestCase {
     }
     @MainActor func testEPUBReadingPreferencesPreserveChapter() {
         let app = XCUIApplication()
-        app.launchArguments = ["--fixtures", "--ebook-fixtures"]
+        app.launchArguments = ["--fixtures"]
         app.launch()
-        app.buttons["library-fixture-ebooks"].tap()
-        app.buttons["text-fixture-epub"].tap()
+        openArticle(app, id: "workspace-epub")
         revealEbookControls(app)
         app.buttons["ebook-contents"].tap()
         app.buttons["The garden"].tap()
@@ -909,45 +868,21 @@ final class ReaderUITests: XCTestCase {
         XCTAssertTrue(app.segmentedControls["字号"].buttons["默认"].isSelected)
         app.navigationBars["阅读选项"].swipeDown()
     }
-    @MainActor func testLibrarySwitchNeverDisplaysPreviousLanguageTexts() throws {
-        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("Sidebar switching check") }
-        let app = XCUIApplication(); app.launchArguments = ["--fixtures", "--remote-gallery-fixtures"]
+    @MainActor func testWorkspaceFoldersKeepTheirOwnTexts() {
+        let app = XCUIApplication()
+        defer { app.terminate(); app.launchArguments = []; app.launch() }
+        app.launchArguments = ["--fixtures"]
         app.launch()
-        let english = app.buttons["library-fixture-field-notes"]
-        let japanese = app.buttons["library-fixture-japanese"]
-        XCTAssertTrue(english.waitForExistence(timeout: 10)); english.tap()
-        XCTAssertTrue(app.buttons["text-fixture-reader"].waitForExistence(timeout: 10))
-        japanese.tap()
-        XCTAssertFalse(app.buttons["text-fixture-reader"].exists)
-        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "reading-loading-scene").firstMatch.exists)
-        english.tap(); japanese.tap()
-        XCTAssertTrue(app.buttons["text-fixture-garden"].waitForExistence(timeout: 10))
-        XCTAssertFalse(app.buttons["text-fixture-reader"].exists)
-        sleep(2) // The non-cooperative old response must not replace this library.
-        XCTAssertTrue(app.buttons["text-fixture-garden"].exists)
-        XCTAssertFalse(app.buttons["text-fixture-reader"].exists)
-        capture(app, name: "Library switch retains the selected language")
+        openFolder(app, id: "workspace-folder")
+        let english = app.buttons["browser-resource-fixture-reader"]
+        XCTAssertTrue(english.waitForExistence(timeout: 10))
+        app.buttons["browser-open-folder"].tap()
+        XCTAssertTrue(english.waitForNonExistence(timeout: 5))
+        app.buttons["browser-folder-toggle-workspace-japanese-folder"].tap()
+        XCTAssertTrue(app.buttons["browser-resource-fixture-garden"].waitForExistence(timeout: 10))
+        XCTAssertFalse(english.exists)
     }
 
-    @MainActor func testIPadTextRailCounts() throws {
-        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("iPad gallery check") }
-        XCUIDevice.shared.orientation = .portrait
-        let app = XCUIApplication()
-        app.launchArguments = ["--fixtures", "--catalog-layout-fixtures"]
-        app.launch()
-        app.buttons["library-fixture-layout"].tap()
-        let rail = app.descendants(matching: .any).matching(identifier: "texts-supporting-rail").firstMatch
-        XCTAssertTrue(app.buttons["text-fixture-layout-0"].waitForExistence(timeout: 10))
-        XCTAssertFalse(rail.exists)
-        capture(app, name: "iPad portrait compact text column")
-        XCUIDevice.shared.orientation = .landscapeLeft
-        XCTAssertTrue(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 5"), object: rail.buttons)], timeout: 5) == .completed)
-        capture(app, name: "iPad landscape five supporting texts")
-        app.buttons["text-fixture-layout-0"].tap()
-        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "reading-document").firstMatch.waitForExistence(timeout: 10))
-        capture(app, name: "iPad reading cover title wash")
-        XCUIDevice.shared.orientation = .portrait
-    }
     @MainActor func testNavigationAndFinalSection() throws {
         let app = XCUIApplication()
         if !app.launchArguments.contains("--fixtures") { app.launchArguments.append("--fixtures") }
@@ -974,7 +909,7 @@ final class ReaderUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "reading-document").firstMatch.waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["录音"].exists)
         XCTAssertFalse(app.buttons["play-article-audio"].exists)
-        XCTAssertFalse(app.buttons["generate-article-audio"].exists)
+        XCTAssertTrue(app.buttons["generate-article-audio"].waitForExistence(timeout: 5))
     }
     @MainActor func testLongReaderAndRotation() throws {
         let app = XCUIApplication()
@@ -1101,49 +1036,45 @@ final class ReaderUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "last sentence matters")).firstMatch.waitForExistence(timeout: 5))
         capture(app, name: "Accessibility text final section")
     }
-    @MainActor func testLibraryTextsReaderJourney() throws {
+    @MainActor func testLibraryTextsReaderJourney() {
         let app = XCUIApplication()
-        if !app.launchArguments.contains("--fixtures") { app.launchArguments.append("--fixtures") }
+        defer { app.terminate(); app.launchArguments = []; app.launch() }
+        app.launchArguments = ["--fixtures"]
         app.launch()
-        XCTAssertFalse(app.buttons["text-fixture-reader"].exists)
-        app.buttons["library-fixture-field-notes"].tap()
-        XCTAssertTrue(app.buttons["text-fixture-reader"].waitForExistence(timeout: 5))
-        capture(app, name: "文章")
-        app.buttons["text-fixture-forest"].tap()
-        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "reading-document").firstMatch.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "The forest has no need to hurry")).firstMatch.exists)
-        app.buttons["BackButton"].tap()
-        XCTAssertTrue(app.buttons["text-fixture-reader"].waitForExistence(timeout: 5))
-        if UIDevice.current.userInterfaceIdiom == .phone {
-            app.buttons["BackButton"].tap()
-            XCTAssertTrue(app.buttons["library-fixture-french"].waitForExistence(timeout: 5))
-            app.buttons["library-fixture-french"].tap()
-            app.buttons["text-fixture-voyage"].tap()
-            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "On peut voyager sans aller loin")).firstMatch.waitForExistence(timeout: 5))
-        }
+        openArticle(app, id: "fixture-forest")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "The forest has no need to hurry")).firstMatch.waitForExistence(timeout: 10))
+        app.buttons["后退"].tap()
+        XCTAssertTrue(app.buttons["browser-resource-fixture-reader"].waitForExistence(timeout: 10))
     }
-    @MainActor func testCatalogDarkAppearance() throws {
+
+    @MainActor func testCatalogDarkAppearance() {
         let app = XCUIApplication()
-        app.launchArguments = ["--dark-appearance"]
-        if !app.launchArguments.contains("--fixtures") { app.launchArguments.append("--fixtures") }
+        defer { app.terminate(); app.launchArguments = []; app.launch() }
+        app.launchArguments = ["--fixtures", "--dark-appearance"]
         app.launch()
-        capture(app, name: "Libraries dark")
-        app.buttons["library-fixture-field-notes"].tap()
-        XCTAssertTrue(app.buttons["text-fixture-reader"].waitForExistence(timeout: 5))
-        capture(app, name: "Texts dark")
+        openFolder(app, id: "workspace-folder")
+        XCTAssertTrue(app.buttons["browser-resource-fixture-reader"].waitForExistence(timeout: 10))
+        capture(app, name: "Workspace shelf in dark mode")
     }
+
+    @MainActor private func openFolder(_ app: XCUIApplication, id: String) {
+        let bookmarks = app.buttons["我的书签"]
+        XCTAssertTrue(bookmarks.waitForExistence(timeout: 20))
+        bookmarks.tap()
+        let folder = app.buttons["browser-folder-toggle-\(id)"].firstMatch
+        XCTAssertTrue(folder.waitForExistence(timeout: 10))
+        folder.tap()
+    }
+
     @MainActor private func openArticle(_ app: XCUIApplication, id: String = "fixture-reader") {
-        let library = app.buttons["library-fixture-field-notes"]
-        XCTAssertTrue(library.waitForExistence(timeout: 5))
-        library.tap()
-        let article = app.buttons["text-\(id)"]
-        for _ in 0..<5 where !article.isHittable { app.swipeUp() }
-        XCTAssertTrue(article.waitForExistence(timeout: 5))
-        if app.launchArguments.contains("UICTContentSizeCategoryAccessibilityXXXL") {
-            capture(app, name: "Texts accessibility text")
-        }
-        article.tap()
+        let japanese = id == "fixture-garden" || id == "workspace-japanese"
+        openFolder(app, id: japanese ? "workspace-japanese-folder" : "workspace-folder")
+        let resource = app.buttons["browser-resource-\(id)"].firstMatch
+        XCTAssertTrue(resource.waitForExistence(timeout: 10))
+        for _ in 0..<5 where !resource.isHittable { app.swipeUp() }
+        resource.tap()
     }
+
     @MainActor private func dismissDefinitionTray(_ app: XCUIApplication) {
         let tray = app.descendants(matching: .any).matching(identifier: "definition-tray").firstMatch
         if app.descendants(matching: .any).matching(identifier: "definition-top-tray").firstMatch.exists {
