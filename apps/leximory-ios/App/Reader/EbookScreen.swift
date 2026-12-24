@@ -599,6 +599,12 @@ struct EbookScreen: View {
             }
         }.padding(.horizontal, 4) }
     }
+    private func trayBinding(_ item: EbookTray) -> Binding<Bool> {
+        Binding(get: { tray == item }, set: { presented in
+            if presented { tray = item }
+            else if tray == item { tray = nil }
+        })
+    }
     private var progressControl: some View {
         Slider(value: Binding(get: { scrubPosition ?? Double(reader.location ?? "1") ?? 1 }, set: { scrubPosition = $0 }), in: 1...Double(max(2, reader.totalPages)), step: 1) { editing in
             if !editing, let position = scrubPosition { reader.navigate("display", value: String(Int(position))); scrubPosition = nil }

@@ -14,7 +14,7 @@ struct ScreenAnnotationIntent: AppIntent, ProgressReportingIntent {
 
     @Parameter(
         title: "截图",
-        supportedTypeIdentifiers: ["public.image"],
+        supportedContentTypes: [.image],
         requestValueDialog: "请提供要查询的屏幕截图。",
         inputConnectionBehavior: .connectToPreviousIntentResult
     )

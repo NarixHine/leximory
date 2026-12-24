@@ -16,7 +16,7 @@ struct BrowserWorkspacePreview: View {
             if let client, let workspace {
                 BrowserWorkspaceView(client: client, namespace: "workspace-fixture", playback: playback,
                     pendingText: $pendingText, incomingEbooks: incomingEbooks, initialWorkspace: workspace)
-                    .environment(\.makePDFOutline, Self.outlineModel)
+                    .environment(\.makePDFOutline, .fixture)
                     .environment(\.browserHomeActivityFixture, ProcessInfo.processInfo.arguments.contains("--workspace-recent-card-fixtures") ? .sample(dayCount: 100) : nil)
             } else { ReadingLoadingIndicator(String(localized: "正在打开")) }
         }.onChange(of: workspace?.ebookReader?.ready) { _, ready in
@@ -124,7 +124,7 @@ struct BrowserWorkspacePreview: View {
         }
     }
     /// Simulate publication for the bundled book only. Supplied books keep their original bytes.
-    private static func outlineModel(_ book: LocalEbook, client: MobileClient) -> PDFOutlineModel {
+    static func outlineModel(_ book: LocalEbook, client: MobileClient) -> PDFOutlineModel {
         let id = book.descriptor.text.id
         guard id == "workspace-pdf", !ProcessInfo.processInfo.arguments.contains("--pdf-outline-failure-fixture"),
               let url = Bundle.main.url(forResource: "reader-fixture", withExtension: "pdf"),

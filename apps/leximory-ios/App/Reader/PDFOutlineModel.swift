@@ -2,10 +2,24 @@ import SwiftUI
 import PDFKit
 import LeximoryCore
 
-extension EnvironmentValues {
-    @Entry var makePDFOutline: @MainActor @Sendable (LocalEbook, MobileClient) -> PDFOutlineModel = {
-        PDFOutlineModel(book: $0, client: $1)
+enum PDFOutlineFactory: Sendable {
+    case live
+    #if DEBUG && targetEnvironment(simulator)
+    case fixture
+    #endif
+
+    @MainActor func callAsFunction(_ book: LocalEbook, _ client: MobileClient) -> PDFOutlineModel {
+        switch self {
+        case .live: PDFOutlineModel(book: book, client: client)
+        #if DEBUG && targetEnvironment(simulator)
+        case .fixture: BrowserWorkspacePreview.outlineModel(book, client: client)
+        #endif
+        }
     }
+}
+
+extension EnvironmentValues {
+    @Entry var makePDFOutline = PDFOutlineFactory.live
 }
 
 @MainActor @Observable final class PDFOutlineModel {
