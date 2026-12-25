@@ -676,12 +676,35 @@ final class ReaderUITests: XCTestCase {
         // The native sheet scales its contents; measure the target in its layout coordinates.
         XCTAssertGreaterThanOrEqual(generate.frame.height / sheetScale, 43.9)
         XCTAssertFalse(app.cells.containing(.button, identifier: "pdf-outline-generate").firstMatch.exists)
-        capture(app, name: "PDF contents with separate action header")
+        capture(app, name: "PDF contents with scrolling actions")
         XCTAssertTrue(app.buttons["1"].waitForExistence(timeout: 10)); app.buttons["1"].tap()
         app.buttons["ebook-contents"].tap()
         app.buttons["2"].tap()
         capture(app, name: "PDF final page")
     }
+    @MainActor func testPDFGenerationScrollsAwayWithPages() {
+        let app = XCUIApplication()
+        defer { app.terminate(); app.launchArguments = []; app.launchEnvironment = [:]; app.launch() }
+        let data = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 320, height: 480)).pdfData { context in
+            for page in 1...24 {
+                context.beginPage()
+                ("Opening of page \(page)" as NSString).draw(at: CGPoint(x: 20, y: 40), withAttributes: nil)
+            }
+        }
+        app.launchEnvironment["LEXIMORY_FIXTURE_PDF"] = data.base64EncodedString()
+        app.launchArguments = ["--fixtures", "--workspace-open", "workspace-pdf"]
+        app.launch()
+        revealEbookControls(app)
+        app.buttons["ebook-contents"].tap()
+        let generate = app.buttons["pdf-outline-generate"]
+        XCTAssertTrue(generate.waitForExistence(timeout: 10))
+        XCTAssertTrue(generate.isHittable)
+        let first = app.buttons["1"]
+        for _ in 0..<3 where generate.isHittable { first.swipeUp() }
+        XCTAssertFalse(generate.isHittable)
+        XCTAssertTrue(app.navigationBars["目录"].exists)
+    }
+
     @MainActor func testWorkspaceOutlineGenerationUndoAndRedo() {
         let app = XCUIApplication()
         defer { app.terminate(); app.launchArguments = []; app.launch() }

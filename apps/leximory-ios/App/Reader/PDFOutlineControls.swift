@@ -27,37 +27,18 @@ struct PDFContentsTray: View {
         NavigationStack {
             ScrollViewReader { proxy in
                 ScrollView {
-                    entries
+                    VStack(spacing: 0) {
+                        generationHeader
+                        entries
+                    }
                 }
                 .onAppear {
-                    if let currentID { proxy.scrollTo(currentID, anchor: .center) }
+                    if let currentID, currentID != reader.chapters.first?.id { proxy.scrollTo(currentID, anchor: .center) }
                 }
             }
             .background(LeximoryPalette.paper)
             .navigationTitle("目录")
             .navigationBarTitleDisplayMode(.inline)
-            .safeAreaInset(edge: .top, spacing: 0) {
-                VStack(spacing: 0) {
-                    controls
-                    if model?.busy == true {
-                        LeximoryLoadingLabel(
-                            title: model?.generating == true ? String(localized: "正在生成目录") : String(localized: "正在保存目录"),
-                            tint: LeximoryPalette.muted, typography: .inline
-                        )
-                        .frame(minHeight: 44)
-                    } else if let message = model?.error ?? model?.unavailableReason {
-                        Text(message)
-                            .interfaceFont(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                            .padding(.vertical, 8)
-                    }
-                }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 8)
-                .frame(maxWidth: .infinity)
-                .background(LeximoryPalette.paper)
-            }
         }
         .tint(LeximoryPalette.ink)
         .frame(idealHeight: fittedHeight)
@@ -78,6 +59,28 @@ struct PDFContentsTray: View {
     private var detents: Set<PresentationDetent> {
         if typeSize.isAccessibilitySize || verticalSizeClass == .compact { return [.large] }
         return fittedHeight < 360 ? [.height(fittedHeight), .large] : [.medium, .large]
+    }
+
+    private var generationHeader: some View {
+        VStack(spacing: 0) {
+            controls
+            if model?.busy == true {
+                LeximoryLoadingLabel(
+                    title: model?.generating == true ? String(localized: "正在生成目录") : String(localized: "正在保存目录"),
+                    tint: LeximoryPalette.muted, typography: .inline
+                )
+                .frame(minHeight: 44)
+            } else if let message = model?.error ?? model?.unavailableReason {
+                Text(message)
+                    .interfaceFont(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.vertical, 8)
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.bottom, 8)
+        .frame(maxWidth: .infinity)
     }
 
     private var controls: some View {
