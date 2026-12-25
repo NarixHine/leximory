@@ -724,11 +724,22 @@ private final class ScrollHistoryServer: Sendable {
         first.visit(.document(details))
         let url = try #require(URL(string: "https://example.invalid/last"))
         first.openURL(url, bookmarkID: "saved")
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 24, height: 32)).image { context in
+            UIColor.blue.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 24, height: 32))
+        }
+        for tab in first.tabs { first.setSnapshot(image, for: tab.id) }
         let calls = await transport.calls
         let restored = launch()
         #expect(restored.current.destination == "home")
         #expect(!restored.history.canGoBack && !restored.history.canGoForward)
         #expect(restored.tabs.map(\.id) == first.tabs.map(\.id))
+        for _ in 0..<100 where restored.tabSnapshots.count < 2 { try await Task.sleep(for: .milliseconds(10)) }
+        for tab in restored.tabs {
+            let data = try #require(restored.tabSnapshots[tab.id])
+            #expect(UIImage(data: data) != nil)
+            #expect(data == first.tabSnapshots[tab.id])
+        }
         #expect(restored.documents.isEmpty)
         #expect(await transport.calls == calls)
         #expect(BrowserWorkspaceModel(client: mobile, namespace: namespace + "-other", pinDefaults: defaults).tabs.isEmpty)

@@ -530,12 +530,23 @@ test('save forwards a validated retry identity after checking provenance', async
     assert.equal((await h.handler(request('vocabulary', { ...body, requestId: 'invalid/key' }))).status, 400)
 })
 
-test('explanation language picks an evaluated guide and keeps Simplified Chinese byte-identical', () => {
-    assert.equal(
-        mobileDefinitionInstructions('en', 'zh-Hans', 'BrE'),
-        `${mobileWordGuide('en')}\n${englishAccentPrompt('BrE')}`,
-    )
-    assert.equal(mobileDefinitionInstructions('fr', 'zh-Hans', 'BrE'), mobileWordGuide('fr'))
+test('mobile definitions end with the parser contract after guide and dialect selection', () => {
+    const english = mobileDefinitionInstructions('en', 'zh-Hans', 'BrE')
+    assert.ok(english.startsWith(`${mobileWordGuide('en')}\n${englishAccentPrompt('BrE')}\n\n`))
+    for (const language of ['en', 'fr', 'ja', 'zh', 'nl'] as const) {
+        const instructions = mobileDefinitionInstructions(language, 'zh-Hans', 'BrE')
+        assert.ok(instructions.startsWith(mobileWordGuide(language)))
+        assert.match(instructions, /解析会失败.*{{.*}}.*\|\|.*不得添加任何额外内容.*$/)
+    }
+    for (const gloss of ['ja', 'en'] as const) {
+        assert.match(
+            mobileDefinitionInstructions('en', gloss, 'AmE'),
+            /parsing will fail.*{{.*}}.*\|\|.*Add nothing else/,
+        )
+    }
+})
+
+test('explanation language picks an evaluated guide', () => {
     assert.equal(supportedGloss('en', 'ja'), 'ja')
     assert.equal(supportedGloss('ja', 'en'), 'en')
     assert.equal(supportedGloss('ja', 'ja'), 'zh-Hans')

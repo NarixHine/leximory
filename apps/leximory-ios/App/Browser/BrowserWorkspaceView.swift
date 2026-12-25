@@ -773,7 +773,7 @@ struct BrowserWorkspaceView: View {
                 window.drawHierarchy(in: window.bounds, afterScreenUpdates: false)
             }
             tabsScreen = image
-            if let id { workspace.setSnapshot(image, for: id) }
+            if let id, id == workspace.currentTabID { workspace.setSnapshot(image, for: id) }
             showingTabs = true; capturingTabs = false
         }
     }
@@ -796,8 +796,12 @@ struct BrowserWorkspaceView: View {
         // About two pixels per point of the overview's widest sheet.
         configuration.snapshotWidth = NSNumber(value: Double(BrowserWorkspaceModel.snapshotPixels / max(1, displayScale)))
         configuration.afterScreenUpdates = false
+        let navigation = browser.navigationID
         Task { [workspace] in
-            if let image = try? await browser.web.takeSnapshot(configuration: configuration) { workspace.setSnapshot(image, for: id) }
+            if let image = try? await browser.web.takeSnapshot(configuration: configuration),
+               browser.navigationID == navigation, browser === workspace.browser {
+                workspace.setSnapshot(image, for: id)
+            }
             finish?()
         }
     }

@@ -5,6 +5,129 @@
       "comment" : "Used in App/MembershipView.swift, App/OptionalAccountView.swift, App/Reader/EbookScreen.swift, App/VocabularyLevel/VocabularyCheckView.swift",
       "shouldTranslate" : false
     },
+    " / " : {
+      "comment" : "Used in App/Reader/EbookScreen.swift",
+      "shouldTranslate" : false
+    },
+    "—" : {
+      "comment" : "Used in Shared/SavedWordsWidgetView.swift",
+      "shouldTranslate" : false
+    },
+    "，" : {
+      "comment" : "Used in App/Reader/EbookScreen.swift, App/SettingsView.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ", "
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "、"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "，"
+          }
+        }
+      }
+    },
+    "、" : {
+      "comment" : "Used in App/VocabularyLevel/VocabularyLevelViews.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ", "
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "、"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "、"
+          }
+        }
+      }
+    },
+    "（使用 %@ 改写）" : {
+      "comment" : "After a rewrite exercise's sentence; %@ is the saved word, set in the learning language.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "(rewrite with %@)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "（%@を使って書き換える）"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "（使用 %@ 改写）"
+          }
+        }
+      }
+    },
+    "（使用 %@ 翻译）" : {
+      "comment" : "Used in App/Review/ReviewExerciseView.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "(use %@)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "（%@を使って訳す）"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "（使用 %@ 翻译）"
+          }
+        }
+      }
+    },
+    "/ 月" : {
+      "comment" : "Used in App/MembershipView.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "/ month"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "/ 月"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "/ 月"
+          }
+        }
+      }
+    },
     "%@ / 月" : {
       "comment" : "Used in App/MembershipView.swift",
       "localizations" : {
@@ -93,6 +216,145 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 每日复习"
+          }
+        }
+      }
+    },
+    "%@，%@" : {
+      "comment" : "Used in App/Browser/BrowserFoldersView.swift, App/Browser/BrowserHomeView.swift, App/Browser/BrowserTabOverview.swift, App/CatalogViews.swift, App/Review/ReviewTimelineView.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@, %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@、%2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@，%@"
+          }
+        }
+      }
+    },
+    "%@，已完成" : {
+      "comment" : "Used in App/Review/ReviewSessionView.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@, done"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@、完了"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@，已完成"
+          }
+        }
+      }
+    },
+    "%@，已归档" : {
+      "comment" : "Used in App/CatalogViews.swift",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@, archived"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@、アーカイブ済み"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@，已归档"
+          }
+        }
+      }
+    },
+    "%@，每月%@" : {
+      "comment" : "Used in App/MembershipView.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@, %2$@ a month"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@、月額%2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@，每月%@"
+          }
+        }
+      }
+    },
+    "%@，网页" : {
+      "comment" : "Used in App/Browser/BrowserHomeView.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@, web page"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@、ウェブページ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@，网页"
+          }
+        }
+      }
+    },
+    "%@，章节第%lld页，共%lld页" : {
+      "comment" : "Used in App/Reader/EbookScreen.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@, page %2$lld of %3$lld in this chapter"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@、この章の%3$lldページ中%2$lldページ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@，章节第%lld页，共%lld页"
           }
         }
       }
@@ -239,146 +501,12 @@
         }
       }
     },
-    "%@，%@" : {
-      "comment" : "Used in App/Browser/BrowserFoldersView.swift, App/Browser/BrowserHomeView.swift, App/Browser/BrowserTabOverview.swift, App/CatalogViews.swift, App/Review/ReviewTimelineView.swift",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%1$@, %2$@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%1$@、%2$@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@，%@"
-          }
-        }
-      }
-    },
-    "%@，已完成" : {
-      "comment" : "Used in App/Review/ReviewSessionView.swift",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@, done"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@、完了"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@，已完成"
-          }
-        }
-      }
-    },
-    "%@，已归档" : {
-      "comment" : "Used in App/CatalogViews.swift",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@, archived"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@、アーカイブ済み"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@，已归档"
-          }
-        }
-      }
-    },
-    "%@，每月%@" : {
-      "comment" : "Used in App/MembershipView.swift",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%1$@, %2$@ a month"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%1$@、月額%2$@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@，每月%@"
-          }
-        }
-      }
-    },
-    "%@，章节第%lld页，共%lld页" : {
-      "comment" : "Used in App/Reader/EbookScreen.swift",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%1$@, page %2$lld of %3$lld in this chapter"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%1$@、この章の%3$lldページ中%2$lldページ"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@，章节第%lld页，共%lld页"
-          }
-        }
-      }
-    },
-    "%@，网页" : {
-      "comment" : "Used in App/Browser/BrowserHomeView.swift",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@, web page"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@、ウェブページ"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@，网页"
-          }
-        }
-      }
-    },
     "%lld" : {
       "comment" : "Used in App/Browser/BrowserWorkspaceView.swift, App/Reader/EbookScreen.swift",
+      "shouldTranslate" : false
+    },
+    "%lld / %lld" : {
+      "comment" : "Used in App/Reader/EbookScreen.swift",
       "shouldTranslate" : false
     },
     "%lld 个" : {
@@ -525,10 +653,6 @@
       "comment" : "Used in App/Review/ReviewComponents.swift",
       "shouldTranslate" : false
     },
-    "%lld / %lld" : {
-      "comment" : "Used in App/Reader/EbookScreen.swift",
-      "shouldTranslate" : false
-    },
     "%lld天后重置" : {
       "comment" : "Used in App/MembershipView.swift",
       "localizations" : {
@@ -567,29 +691,6 @@
     "+%lld" : {
       "comment" : "Used in Shared/SavedWordsWidgetView.swift",
       "shouldTranslate" : false
-    },
-    "/ 月" : {
-      "comment" : "Used in App/MembershipView.swift",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "/ month"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "/ 月"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "/ 月"
-          }
-        }
-      }
     },
     "1天内重置" : {
       "comment" : "Used in App/MembershipView.swift",
@@ -710,29 +811,6 @@
         }
       }
     },
-    "生成目录" : {
-      "comment" : "Used in App/Reader/PDFOutlineControls.swift",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Generate"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "目次を作成"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "生成目录"
-          }
-        }
-      }
-    },
     "AI 辅助学习" : {
       "comment" : "Used in App/OptionalAccountView.swift",
       "localizations" : {
@@ -825,6 +903,29 @@
         }
       }
     },
+    "epub已打开，%@，章节第%lld页" : {
+      "comment" : "Used in App/Reader/EbookScreen.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "EPUB open, %1$@, page %2$lld of the chapter"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "EPUBを開きました。%1$@、この章の%2$lldページ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "epub已打开，%@，章节第%lld页"
+          }
+        }
+      }
+    },
     "GRE" : {
       "comment" : "English vocabulary level: GRE. About CEFR C2.",
       "localizations" : {
@@ -898,10 +999,6 @@
         }
       }
     },
-    "MY LIBRARIES" : {
-      "comment" : "Used in App/CatalogViews.swift",
-      "shouldTranslate" : false
-    },
     "N1 以上" : {
       "comment" : "Japanese vocabulary level: beyond JLPT N1.",
       "localizations" : {
@@ -921,52 +1018,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "N1 以上"
-          }
-        }
-      }
-    },
-    "Words" : {
-      "comment" : "Used in Shared/SavedWordsWidgetView.swift",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Words"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "単語"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "词汇"
-          }
-        }
-      }
-    },
-    "epub已打开，%@，章节第%lld页" : {
-      "comment" : "Used in App/Reader/EbookScreen.swift",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "EPUB open, %1$@, page %2$lld of the chapter"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "EPUBを開きました。%1$@、この章の%2$lldページ"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "epub已打开，%@，章节第%lld页"
           }
         }
       }
@@ -994,33 +1045,25 @@
         }
       }
     },
-    " / " : {
-      "comment" : "Used in App/Reader/EbookScreen.swift",
-      "shouldTranslate" : false
-    },
-    "—" : {
+    "Words" : {
       "comment" : "Used in Shared/SavedWordsWidgetView.swift",
-      "shouldTranslate" : false
-    },
-    "、" : {
-      "comment" : "Used in App/VocabularyLevel/VocabularyLevelViews.swift",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : ", "
+            "value" : "Words"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "、"
+            "value" : "単語"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "、"
+            "value" : "词汇"
           }
         }
       }
@@ -2439,6 +2482,168 @@
         }
       }
     },
+    "关闭这份 PDF 前可以撤销替换。" : {
+      "comment" : "Used in App/Reader/PDFOutlineControls.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can undo this change until you close this PDF."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このPDFを閉じるまでは、変更を取り消せます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭这份 PDF 前可以撤销替换。"
+          }
+        }
+      }
+    },
+    "最大" : {
+      "comment" : "Used in App/Reader/EbookScreen.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Largest"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "最大"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最大"
+          }
+        }
+      }
+    },
+    "最小" : {
+      "comment" : "Used in App/Reader/EbookScreen.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Smallest"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "最小"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最小"
+          }
+        }
+      }
+    },
+    "最松" : {
+      "comment" : "Used in App/Reader/EbookScreen.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Loosest"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "最も広い"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最松"
+          }
+        }
+      }
+    },
+    "最紧" : {
+      "comment" : "Used in App/Reader/EbookScreen.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Tightest"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "最も狭い"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最紧"
+          }
+        }
+      }
+    },
+    "最近打开：%@" : {
+      "comment" : "Used in App/CatalogViews.swift",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Recently opened: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "最近開いた項目：%@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最近打开：%@"
+          }
+        }
+      }
+    },
+    "最近访问" : {
+      "comment" : "Used in App/Browser/BrowserFoldersView.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Recent"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "最近アクセスした項目"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最近访问"
+          }
+        }
+      }
+    },
     "写给小黑猫的话" : {
       "comment" : "Used in App/Review/ReviewExerciseView.swift",
       "localizations" : {
@@ -2669,29 +2874,6 @@
         }
       }
     },
-    "删除后无法恢复。" : {
-      "comment" : "Used in App/CorpusWordTray.swift",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "This can't be undone."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "削除すると元に戻せません。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "删除后无法恢复。"
-          }
-        }
-      }
-    },
     "删除后无法恢复，已存词汇会保留。" : {
       "comment" : "Used in App/Browser/TextManagementSheet.swift",
       "localizations" : {
@@ -2711,6 +2893,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "删除后无法恢复，已存词汇会保留。"
+          }
+        }
+      }
+    },
+    "删除后无法恢复。" : {
+      "comment" : "Used in App/CorpusWordTray.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "This can't be undone."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "削除すると元に戻せません。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除后无法恢复。"
           }
         }
       }
@@ -2991,29 +3196,6 @@
         }
       }
     },
-    "剩余 %@" : {
-      "comment" : "Used in App/SettingsView.swift",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@ left"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "残り%@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "剩余 %@"
-          }
-        }
-      }
-    },
     "副标题" : {
       "comment" : "Used in App/Browser/ArticleEditor.swift",
       "localizations" : {
@@ -3033,6 +3215,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "副标题"
+          }
+        }
+      }
+    },
+    "剩余 %@" : {
+      "comment" : "Used in App/SettingsView.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ left"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "残り%@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "剩余 %@"
           }
         }
       }
@@ -3269,6 +3474,7 @@
     },
     "取消归档 %@" : {
       "comment" : "Used in App/CatalogViews.swift",
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3729,6 +3935,7 @@
     },
     "在网页版打开" : {
       "comment" : "Used in App/Reader/ReaderScreen.swift",
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4371,29 +4578,6 @@
         }
       }
     },
-    "已保留本机笔记。恢复这份电子书的访问权限后才能继续备份。" : {
-      "comment" : "Used in App/Reader/PDFNotesModel.swift",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Your notes are kept on this device. Backup resumes once you have access to this ebook again."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "メモはこのデバイスに残っています。この電子書籍へのアクセスが戻ると、バックアップを再開できます。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已保留本机笔记。恢复这份电子书的访问权限后才能继续备份。"
-          }
-        }
-      }
-    },
     "已保留本机笔记，暂时无法备份到账号。" : {
       "comment" : "Used in App/Reader/PDFNotesModel.swift",
       "localizations" : {
@@ -4413,6 +4597,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已保留本机笔记，暂时无法备份到账号。"
+          }
+        }
+      }
+    },
+    "已保留本机笔记。恢复这份电子书的访问权限后才能继续备份。" : {
+      "comment" : "Used in App/Reader/PDFNotesModel.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Your notes are kept on this device. Backup resumes once you have access to this ebook again."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "メモはこのデバイスに残っています。この電子書籍へのアクセスが戻ると、バックアップを再開できます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已保留本机笔记。恢复这份电子书的访问权限后才能继续备份。"
           }
         }
       }
@@ -4960,6 +5167,7 @@
     },
     "归档 %@" : {
       "comment" : "Used in App/CatalogViews.swift",
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5236,6 +5444,7 @@
     },
     "我的文库" : {
       "comment" : "Used in App/CatalogViews.swift",
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6223,6 +6432,29 @@
         }
       }
     },
+    "文言文" : {
+      "comment" : "Used in App/LeximoryApp.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Classical Chinese"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "漢文"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文言文"
+          }
+        }
+      }
+    },
     "文章" : {
       "comment" : "Used in App/Browser/BrowserHomeView.swift, App/Browser/BrowserTabOverview.swift",
       "localizations" : {
@@ -6288,29 +6520,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "文章注释队列"
-          }
-        }
-      }
-    },
-    "文言文" : {
-      "comment" : "Used in App/LeximoryApp.swift",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Classical Chinese"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "漢文"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "文言文"
           }
         }
       }
@@ -6660,6 +6869,29 @@
         }
       }
     },
+    "暂时无法加载，请稍后重试。" : {
+      "comment" : "Used in App/Browser/TextBrowserModel.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Can't load right now. Try again later."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "読み込めません。しばらくしてからもう一度お試しください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂时无法加载，请稍后重试。"
+          }
+        }
+      }
+    },
     "暂时无法加载书签" : {
       "comment" : "Used in App/Browser/BrowserFoldersView.swift",
       "localizations" : {
@@ -6685,6 +6917,7 @@
     },
     "暂时无法加载文章" : {
       "comment" : "Used in App/RemoteTextGallery.swift",
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6706,31 +6939,9 @@
         }
       }
     },
-    "暂时无法加载，请稍后重试。" : {
-      "comment" : "Used in App/Browser/TextBrowserModel.swift",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Can't load right now. Try again later."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "読み込めません。しばらくしてからもう一度お試しください。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "暂时无法加载，请稍后重试。"
-          }
-        }
-      }
-    },
     "暂时无法归档" : {
       "comment" : "Used in App/CatalogViews.swift",
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6869,6 +7080,7 @@
     },
     "暂时无法打开文章，请联网后重试。" : {
       "comment" : "Used in App/RemoteTextGallery.swift",
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7076,6 +7288,7 @@
     },
     "暂时无法访问这个文库。" : {
       "comment" : "Used in App/RemoteTextGallery.swift",
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7488,144 +7701,6 @@
         }
       }
     },
-    "最大" : {
-      "comment" : "Used in App/Reader/EbookScreen.swift",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Largest"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "最大"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最大"
-          }
-        }
-      }
-    },
-    "最小" : {
-      "comment" : "Used in App/Reader/EbookScreen.swift",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Smallest"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "最小"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最小"
-          }
-        }
-      }
-    },
-    "最松" : {
-      "comment" : "Used in App/Reader/EbookScreen.swift",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Loosest"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "最も広い"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最松"
-          }
-        }
-      }
-    },
-    "最紧" : {
-      "comment" : "Used in App/Reader/EbookScreen.swift",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Tightest"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "最も狭い"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最紧"
-          }
-        }
-      }
-    },
-    "最近打开：%@" : {
-      "comment" : "Used in App/CatalogViews.swift",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Recently opened: %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "最近開いた項目：%@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最近打开：%@"
-          }
-        }
-      }
-    },
-    "最近访问" : {
-      "comment" : "Used in App/Browser/BrowserFoldersView.swift",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Recent"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "最近アクセスした項目"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最近访问"
-          }
-        }
-      }
-    },
     "服务条款" : {
       "comment" : "Used in App/OptionalAccountView.swift",
       "localizations" : {
@@ -7718,6 +7793,29 @@
         }
       }
     },
+    "未能保存，请重新选择" : {
+      "comment" : "Used in App/SettingsView.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Couldn't save. Choose again."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "保存できませんでした。もう一度選んでください"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未能保存，请重新选择"
+          }
+        }
+      }
+    },
     "未能保存文件夹" : {
       "comment" : "Used in App/Browser/BrowserFoldersView.swift",
       "localizations" : {
@@ -7760,29 +7858,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未能保存网页"
-          }
-        }
-      }
-    },
-    "未能保存，请重新选择" : {
-      "comment" : "Used in App/SettingsView.swift",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Couldn't save. Choose again."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "保存できませんでした。もう一度選んでください"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未能保存，请重新选择"
           }
         }
       }
@@ -8224,29 +8299,6 @@
         }
       }
     },
-    "本期 %@额度已用完。" : {
-      "comment" : "Used in App/MembershipView.swift",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "You've used this period's %@."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "今期の%@の枠を使い切りました。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "本期 %@额度已用完。"
-          }
-        }
-      }
-    },
     "本期 %@额度已用完，%lld天后重置。" : {
       "comment" : "Used in App/MembershipView.swift",
       "localizations" : {
@@ -8311,6 +8363,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "本期 %@额度已用完，1天内重置。"
+          }
+        }
+      }
+    },
+    "本期 %@额度已用完。" : {
+      "comment" : "Used in App/MembershipView.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "You've used this period's %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "今期の%@の枠を使い切りました。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本期 %@额度已用完。"
           }
         }
       }
@@ -8892,6 +8967,7 @@
     },
     "正在加载文章" : {
       "comment" : "Used in App/RemoteTextGallery.swift",
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -10454,29 +10530,6 @@
         }
       }
     },
-    "关闭这份 PDF 前可以撤销替换。" : {
-      "comment" : "Used in App/Reader/PDFOutlineControls.swift",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You can undo this change until you close this PDF."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このPDFを閉じるまでは、変更を取り消せます。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "关闭这份 PDF 前可以撤销替换。"
-          }
-        }
-      }
-    },
     "生成并替换" : {
       "comment" : "Used in App/Reader/PDFOutlineControls.swift",
       "localizations" : {
@@ -10496,6 +10549,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "生成并替换"
+          }
+        }
+      }
+    },
+    "生成目录" : {
+      "comment" : "Used in App/Reader/PDFOutlineControls.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Generate"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "目次を作成"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "生成目录"
           }
         }
       }
@@ -10844,6 +10920,52 @@
         }
       }
     },
+    "登录后，Leximory 会保存你的账号资料、收藏词汇、书签与学习记录。你可以在账号中删除。" : {
+      "comment" : "Used in App/OptionalAccountView.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Once you sign in, Leximory keeps your account details, saved words, bookmarks and learning history. You can delete them from your account."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "サインインすると、Leximoryはアカウント情報、保存した単語、ブックマーク、学習の記録を保存します。アカウントから削除できます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录后，Leximory 会保存你的账号资料、收藏词汇、书签与学习记录。你可以在账号中删除。"
+          }
+        }
+      }
+    },
+    "登录后，复习你保存的生词。" : {
+      "comment" : "Used in App/OptionalAccountView.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sign in to review the words you've saved."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "サインインすると、保存した単語を復習できます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录后，复习你保存的生词。"
+          }
+        }
+      }
+    },
     "登录后即可在云端同步生词并定期复盘噢！" : {
       "comment" : "Used in App/OptionalAccountView.swift",
       "localizations" : {
@@ -10955,52 +11077,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登录后继续查词"
-          }
-        }
-      }
-    },
-    "登录后，Leximory 会保存你的账号资料、收藏词汇、书签与学习记录。你可以在账号中删除。" : {
-      "comment" : "Used in App/OptionalAccountView.swift",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Once you sign in, Leximory keeps your account details, saved words, bookmarks and learning history. You can delete them from your account."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "サインインすると、Leximoryはアカウント情報、保存した単語、ブックマーク、学習の記録を保存します。アカウントから削除できます。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "登录后，Leximory 会保存你的账号资料、收藏词汇、书签与学习记录。你可以在账号中删除。"
-          }
-        }
-      }
-    },
-    "登录后，复习你保存的生词。" : {
-      "comment" : "Used in App/OptionalAccountView.swift",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Sign in to review the words you've saved."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "サインインすると、保存した単語を復習できます。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "登录后，复习你保存的生词。"
           }
         }
       }
@@ -11741,29 +11817,6 @@
         }
       }
     },
-    "紫色" : {
-      "comment" : "Used in App/Reader/EbookControls.swift",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Purple"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "パープル"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "紫色"
-          }
-        }
-      }
-    },
     "约 %@ 倍" : {
       "comment" : "Used in App/MembershipView.swift",
       "localizations" : {
@@ -11806,6 +11859,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "纯色"
+          }
+        }
+      }
+    },
+    "紫色" : {
+      "comment" : "Used in App/Reader/EbookControls.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Purple"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "パープル"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "紫色"
           }
         }
       }
@@ -14527,6 +14603,7 @@
     },
     "还没有文章" : {
       "comment" : "Used in App/RemoteTextGallery.swift",
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -15813,29 +15890,6 @@
         }
       }
     },
-    "随时随地猫忆查" : {
-      "comment" : "Used in App/ScreenAnnotationGuide.swift, App/SettingsView.swift",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Gloss Anywhere"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "ほかのアプリで読み解く"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "随时随地猫忆查"
-          }
-        }
-      }
-    },
     "隐私" : {
       "comment" : "Used in App/MembershipView.swift",
       "localizations" : {
@@ -15924,6 +15978,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "隐藏阅读工具"
+          }
+        }
+      }
+    },
+    "随时随地猫忆查" : {
+      "comment" : "Used in App/ScreenAnnotationGuide.swift, App/SettingsView.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Gloss Anywhere"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ほかのアプリで読み解く"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "随时随地猫忆查"
           }
         }
       }
@@ -16200,75 +16277,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "鼠尾草绿"
-          }
-        }
-      }
-    },
-    "（使用 %@ 改写）" : {
-      "comment" : "After a rewrite exercise's sentence; %@ is the saved word, set in the learning language.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "(rewrite with %@)"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "（%@を使って書き換える）"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "（使用 %@ 改写）"
-          }
-        }
-      }
-    },
-    "（使用 %@ 翻译）" : {
-      "comment" : "Used in App/Review/ReviewExerciseView.swift",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "(use %@)"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "（%@を使って訳す）"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "（使用 %@ 翻译）"
-          }
-        }
-      }
-    },
-    "，" : {
-      "comment" : "Used in App/Reader/EbookScreen.swift, App/SettingsView.swift",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : ", "
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "、"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "，"
           }
         }
       }

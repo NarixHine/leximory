@@ -259,8 +259,12 @@ export const mobileWordGuide = (lang: Lang, gloss: GlossLanguage = 'zh-Hans') =>
 export const mobileDefinitionInstructions = (lang: Lang, gloss: GlossLanguage, accent: string) => {
     const resolved = supportedGloss(lang, gloss)
     const guide = mobileWordGuide(lang, resolved)
-    if (lang !== 'en') return guide
-    return `${guide}\n${englishAccentPromptFor(accent, resolved)}`
+    const dialect = lang === 'en' ? `\n${englishAccentPromptFor(accent, resolved)}` : ''
+    const syntax =
+        resolved === 'zh-Hans'
+            ? '必须严格遵守上述语法，否则解析会失败。只输出一行注解，以 {{ 开头、以 }} 结尾，按规定顺序用 || 分隔字段。不得添加任何额外内容，包括标题、解释、代码围栏、额外字段或分隔符。'
+            : 'Follow the specified syntax exactly or parsing will fail. Output one annotation on a single line, starting with {{ and ending with }}, with fields in the specified order separated by ||. Add nothing else, including headings, commentary, code fences, extra fields or separators.'
+    return `${guide}${dialect}\n\n${syntax}`
 }
 
 /** The reader's dialect sets how annotations are written; it is not a label for the annotated word. */

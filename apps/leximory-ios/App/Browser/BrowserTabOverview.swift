@@ -666,8 +666,19 @@ private struct TabThumbnail: View {
             .background(LeximoryPalette.paper)
             .clipped()
         } else {
-            Color(uiColor: .secondarySystemGroupedBackground).overlay {
-                Image(systemName: "globe").font(.system(size: 28)).foregroundStyle(.tertiary)
+            LeximoryPalette.paper.overlay {
+                VStack(spacing: 8) {
+                    Text(tab.title).interfaceFont(.body).fontWeight(.semibold).lineLimit(4)
+                    if case .web(let page) = tab.resource {
+                        let host = BrowserAddressDisplay.host(page.url)
+                        let detail = host == tab.title ? page.url.path(percentEncoded: false) : host
+                        if let detail, !detail.isEmpty, detail != "/" {
+                            Text(detail).interfaceFont(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                        }
+                    }
+                }
+                .multilineTextAlignment(.center)
+                .padding()
             }
         }
     }
