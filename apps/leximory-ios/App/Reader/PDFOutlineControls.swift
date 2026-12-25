@@ -87,7 +87,6 @@ struct PDFContentsTray: View {
             HStack(spacing: 12) { actions }.fixedSize(horizontal: true, vertical: false)
             VStack(spacing: 4) { actions }
         }
-        .buttonStyle(.plain)
         .controlSize(.regular)
     }
 
@@ -95,21 +94,16 @@ struct PDFContentsTray: View {
         generateButton
         if let model, let action = model.restoreAction {
             Button { model.start(action) } label: {
-                actionLabel(action == .undo ? "撤销" : "重做",
-                            symbol: action == .undo ? "arrow.uturn.backward" : "arrow.uturn.forward")
+                Label(action == .undo ? String(localized: "撤销") : String(localized: "重做"),
+                      systemImage: action == .undo ? "arrow.uturn.backward" : "arrow.uturn.forward")
+                    .interfaceFont(.body)
+                    .padding(.horizontal, 6)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(.rect)
             }
+            .buttonStyle(.plain)
             .disabled(reader.readOnly || !model.canRestore)
         }
-    }
-
-    private func actionLabel(_ title: LocalizedStringKey, symbol: String) -> some View {
-        Label(title, systemImage: symbol)
-            .interfaceFont(.body)
-            .padding(.horizontal, 14)
-            .frame(minHeight: 36)
-            .glassEffect(.regular.interactive(), in: .capsule)
-            .frame(minWidth: 44, minHeight: 44)
-            .contentShape(Rectangle())
     }
 
     private var generateButton: some View {
@@ -119,14 +113,19 @@ struct PDFContentsTray: View {
             else if model?.hasOutline == true { confirmReplacement = true }
             else { model?.start() }
         } label: {
-            if model?.hasPendingGeneration == true {
-                actionLabel("重试保存", symbol: "arrow.clockwise")
-            } else if model?.allowanceFailed == true {
-                actionLabel("重试", symbol: "arrow.clockwise")
-            } else {
-                actionLabel("生成目录", symbol: "sparkles")
+            Group {
+                if model?.hasPendingGeneration == true {
+                    Label("重试保存", systemImage: "arrow.clockwise")
+                } else if model?.allowanceFailed == true {
+                    Label("重试", systemImage: "arrow.clockwise")
+                } else {
+                    Label("生成目录", systemImage: "sparkles")
+                }
             }
+            .interfaceFont(.body, semibold: true)
+            .frame(minHeight: 20)
         }
+        .buttonStyle(.leximoryProminentText)
         .disabled(reader.readOnly || (model?.canGenerate != true && model?.allowanceFailed != true))
         .accessibilityIdentifier("pdf-outline-generate")
         .confirmationDialog("替换当前目录？", isPresented: $confirmReplacement, titleVisibility: .visible) {
