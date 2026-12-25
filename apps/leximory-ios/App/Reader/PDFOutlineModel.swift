@@ -40,8 +40,7 @@ extension EnvironmentValues {
     private(set) var revision: String?
     private(set) var savedData: Data
     private(set) var hasOutline = false
-    private(set) var canUndo = false
-    private(set) var canRedo = false
+    private(set) var restoreAction: Change?
     var writable: Bool
     var online = true
     @ObservationIgnored private weak var reader: EbookReaderState?
@@ -82,13 +81,15 @@ extension EnvironmentValues {
     }
     var exhausted: Bool { quotaBlocked || (allowance.map { $0.limit - $0.used < 1 } ?? false) }
     var hasPendingSave: Bool { pending != nil }
+    var hasPendingGeneration: Bool { pending?.change == .generation }
     var canGenerate: Bool {
         guard !busy, writable, online, document?.isLocked == false,
               document?.allowsDocumentChanges == true, document?.isEncrypted == false,
               (document?.pageCount ?? 0) <= 40 else { return false }
-        return pending != nil || (allowance != nil && !exhausted)
+        if let pending { return pending.change == .generation }
+        return allowance != nil && !exhausted
     }
-    var canRestore: Bool { !busy && pending == nil && writable && online && document?.allowsDocumentChanges == true }
+    var canRestore: Bool { !busy && restoreAction != nil && !hasPendingGeneration && writable && online && document?.allowsDocumentChanges == true }
     func attach(_ document: PDFDocument, reader: EbookReaderState) {
         self.document = document; self.reader = reader
         if let saved = PDFDocument(data: savedData) {
@@ -109,7 +110,7 @@ extension EnvironmentValues {
     @discardableResult func start(_ change: Change = .generation) -> Task<Void, Never>? {
         guard !busy, writable, online else { return nil }
         if change == .generation && !canGenerate { return nil }
-        if pending == nil && change != .generation && !canRestore { return nil }
+        if change != .generation && (change != restoreAction || !canRestore) { return nil }
         busy = true; generating = change == .generation && pending == nil; error = nil
         // This task belongs to the reading session, not the ToC presentation lifecycle.
         return Task { await perform(change) }
@@ -146,10 +147,10 @@ extension EnvironmentValues {
                   pending.change != .generation || (saved.outlineRoot?.numberOfChildren ?? 0) > 0 else { throw CocoaError(.fileReadCorruptFile) }
             switch pending.change {
             case .generation:
-                undoData = savedData; redoData = publication.data; canUndo = true; canRedo = false
+                undoData = savedData; redoData = publication.data; restoreAction = .undo
                 generationID = UUID()
-            case .undo: canUndo = false; canRedo = true
-            case .redo: canUndo = true; canRedo = false
+            case .undo: restoreAction = .redo
+            case .redo: restoreAction = .undo
             }
             savedData = publication.data; revision = publication.revision
             if let document {

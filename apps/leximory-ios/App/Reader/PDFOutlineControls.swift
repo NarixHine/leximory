@@ -16,7 +16,6 @@ struct PDFContentsTray: View {
         if model?.hasOutline == false { return true }
         return reader.chapters.allSatisfy { $0.title == $0.location }
     }
-    private var hasHistory: Bool { model?.canUndo == true || model?.canRedo == true }
 
     private var fittedHeight: CGFloat {
         let feedback = model?.busy == true || model?.error != nil || model?.unavailableReason != nil
@@ -84,48 +83,50 @@ struct PDFContentsTray: View {
     }
 
     private var controls: some View {
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))
-        return layout {
-            generateButton
-            if let model, hasHistory {
-                HStack(spacing: 0) {
-                    Button("撤销", systemImage: "arrow.uturn.backward") { model.start(.undo) }
-                        .disabled(reader.readOnly || !model.canRestore || !model.canUndo)
-                    Button("重做", systemImage: "arrow.uturn.forward") { model.start(.redo) }
-                        .disabled(reader.readOnly || !model.canRestore || !model.canRedo)
-                }
-                .labelStyle(.iconOnly)
-                .buttonStyle(.glass)
-                .controlSize(.regular)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) { actions }.fixedSize(horizontal: true, vertical: false)
+            VStack(spacing: 4) { actions }
+        }
+        .buttonStyle(.plain)
+        .controlSize(.regular)
+    }
+
+    @ViewBuilder private var actions: some View {
+        generateButton
+        if let model, let action = model.restoreAction {
+            Button { model.start(action) } label: {
+                actionLabel(action == .undo ? "撤销" : "重做",
+                            symbol: action == .undo ? "arrow.uturn.backward" : "arrow.uturn.forward")
             }
+            .disabled(reader.readOnly || !model.canRestore)
         }
     }
 
-    private var generateButton: some View {
-        Button {
-            if model?.hasPendingSave == true { model?.start() }
-            else if model?.allowanceFailed == true { Task { await model?.refreshAllowance() } }
-            else if model?.hasOutline == true { confirmReplacement = true }
-            else { model?.start() }
-        } label: {
-            Group {
-                if model?.hasPendingSave == true {
-                    Label("重试保存", systemImage: "arrow.clockwise")
-                } else if model?.allowanceFailed == true {
-                    Label("重试", systemImage: "arrow.clockwise")
-                } else {
-                    Label("生成目录", systemImage: "sparkles")
-                }
-            }
+    private func actionLabel(_ title: LocalizedStringKey, symbol: String) -> some View {
+        Label(title, systemImage: symbol)
             .interfaceFont(.body)
             .padding(.horizontal, 14)
             .frame(minHeight: 36)
             .glassEffect(.regular.interactive(), in: .capsule)
             .frame(minWidth: 44, minHeight: 44)
             .contentShape(Rectangle())
+    }
+
+    private var generateButton: some View {
+        Button {
+            if model?.hasPendingGeneration == true { model?.start() }
+            else if model?.allowanceFailed == true { Task { await model?.refreshAllowance() } }
+            else if model?.hasOutline == true { confirmReplacement = true }
+            else { model?.start() }
+        } label: {
+            if model?.hasPendingGeneration == true {
+                actionLabel("重试保存", symbol: "arrow.clockwise")
+            } else if model?.allowanceFailed == true {
+                actionLabel("重试", symbol: "arrow.clockwise")
+            } else {
+                actionLabel("生成目录", symbol: "sparkles")
+            }
         }
-        .buttonStyle(.plain)
-        .controlSize(.regular)
         .disabled(reader.readOnly || (model?.canGenerate != true && model?.allowanceFailed != true))
         .accessibilityIdentifier("pdf-outline-generate")
         .confirmationDialog("替换当前目录？", isPresented: $confirmReplacement, titleVisibility: .visible) {

@@ -160,7 +160,7 @@ import SwiftUI
         #expect(model.canGenerate)
         #expect(model.error == "目录未能保存，请再试一次。")
         #expect(model.savedData == data)
-        #expect(model.canUndo == false)
+        #expect(model.restoreAction == nil)
         service.failSave = false; service.loseResponse = true
         await model.start()?.value
         #expect(model.error != nil)
@@ -192,17 +192,22 @@ import SwiftUI
         #expect(model.canGenerate == false)
     }
 
-    @Test func originalGenerateButtonRetriesAnUnfinishedUndoWithoutGeneratingAgain() async throws {
+    @Test func failedUndoRetriesOnlyFromUndo() async throws {
         let data = Self.fixture(), service = Service(), model = service.model(data)
         let (reader, _) = try attach(model, data: data)
         await model.refreshAllowance()
         await model.start()?.value
         service.failSave = true
         await model.start(.undo)?.value
-        #expect(model.canGenerate)
+        #expect(!model.canGenerate)
+        #expect(model.start() == nil)
+        #expect(model.start(.redo) == nil)
+        #expect(model.restoreAction == .undo)
         #expect(reader.chapters.first?.title == "Generated 1")
         service.failSave = false
-        await model.start()?.value
+        await model.start(.undo)?.value
+        #expect(model.restoreAction == .redo)
+        #expect(service.requests[1] == service.requests[2])
         #expect(model.error == nil)
         #expect(reader.chapters.first?.title == "Original")
         #expect(service.generated == 1)
@@ -217,7 +222,7 @@ import SwiftUI
         await model.start(.undo)?.value
         #expect(document.outlineRoot?.child(at: 0)?.label == "Original")
         #expect(model.savedData == data)
-        #expect(model.canRedo)
+        #expect(model.restoreAction == .redo)
         await model.start(.redo)?.value
         #expect(reader.chapters.first?.title == "Generated 1")
         await model.start()?.value

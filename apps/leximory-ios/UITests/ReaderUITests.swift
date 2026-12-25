@@ -718,8 +718,10 @@ final class ReaderUITests: XCTestCase {
         generate.tap()
         let chapter = app.buttons["The river"]
         XCTAssertTrue(chapter.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["重做"].exists)
         app.buttons["撤销"].tap()
         XCTAssertTrue(app.buttons["1"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["撤销"].exists)
         app.buttons["重做"].tap()
         XCTAssertTrue(chapter.waitForExistence(timeout: 10))
         chapter.tap()
