@@ -19,7 +19,8 @@ struct PDFContentsTray: View {
 
     private var fittedHeight: CGFloat {
         let feedback = model?.busy == true || model?.error != nil || model?.unavailableReason != nil
-        return min(540, CGFloat(reader.chapters.count) * (showsPages ? 68 : 52) + (feedback ? 192 : 148))
+        let header: CGFloat = model?.showsExhaustedNotice == true ? 210 : (feedback ? 192 : 148)
+        return min(540, CGFloat(reader.chapters.count) * (showsPages ? 68 : 52) + header)
     }
 
     var body: some View {
@@ -62,6 +63,15 @@ struct PDFContentsTray: View {
 
     private var generationHeader: some View {
         VStack(spacing: 0) {
+            if let model, model.showsExhaustedNotice {
+                Text(AIAllowanceKind.definitions.exhaustedMessage(model.allowance))
+                    .interfaceFont(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: 240)
+                    .padding(.vertical, 12)
+            }
             controls
             if model?.busy == true {
                 LeximoryLoadingLabel(
@@ -91,7 +101,13 @@ struct PDFContentsTray: View {
     }
 
     @ViewBuilder private var actions: some View {
-        generateButton
+        if let model, model.showsExhaustedNotice {
+            UpgradeButton(prominent: true) {
+                Task { await model.refreshAllowance() }
+            }
+        } else {
+            generateButton
+        }
         if let model, let action = model.restoreAction {
             Button { model.start(action) } label: {
                 Label(action == .undo ? String(localized: "撤销") : String(localized: "重做"),

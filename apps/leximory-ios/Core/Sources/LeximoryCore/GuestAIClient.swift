@@ -107,6 +107,7 @@ public struct GuestAIClient: Sendable {
 
     private func send(path: String, method: HTTPRequest.Method, token: String?, data: Data?) async throws -> (HTTPResponse, HTTPBody?) {
         var request = HTTPRequest(method: method, scheme: baseURL.scheme, authority: baseURL.host, path: path)
+        ReaderLocale.apply(to: &request.headerFields)
         request.headerFields[.contentType] = "application/json"
         if let token { request.headerFields[.authorization] = "Bearer \(token)" }
         return try await transport.send(request, body: data.map { HTTPBody($0) }, baseURL: baseURL, operationID: "guest")

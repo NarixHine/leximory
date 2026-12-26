@@ -276,11 +276,38 @@ struct AnnotationActivity: Identifiable, Codable {
     private static let snapshotQueue = DispatchQueue(label: "leximory.tab-previews", qos: .utility)
     @ObservationIgnored private var snapshotRequests: [String: UUID] = [:]
 
+    private static var deletedPreviewDirectories: Set<URL> = []
+
+    static func previewDirectory(origin: URL, namespace: String) -> URL {
+        let key = origin.absoluteString + "/" + namespace
+        let name = SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()
+        return URL.cachesDirectory.appending(path: "AccountTabPreviews", directoryHint: .isDirectory)
+            .appending(path: name, directoryHint: .isDirectory)
+    }
+
+    static func purgePreviews(origin: URL, namespace: String) async throws {
+        let directory = previewDirectory(origin: origin, namespace: namespace)
+        deletedPreviewDirectories.insert(directory)
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            snapshotQueue.async {
+                continuation.resume(with: Result {
+                    // Older flat, hashed filenames cannot be attributed to individual accounts.
+                    for url in [directory, URL.cachesDirectory.appending(path: "TabPreviews")] {
+                        do { try FileManager.default.removeItem(at: url) }
+                        catch CocoaError.fileNoSuchFile { continue }
+                    }
+                })
+            }
+        }
+    }
+
     private func snapshotFile(_ tab: BrowserTab) -> URL? {
         guard !namespace.isEmpty, SavedBrowserTab(tab, localOnly: localOnly) != nil else { return nil }
+        let directory = Self.previewDirectory(origin: client.webURL, namespace: namespace)
+        guard !Self.deletedPreviewDirectories.contains(directory) else { return nil }
         let key = tabsKey + "/" + BrowserEntry(resource: tab.resource).destination
         let name = SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()
-        return URL.cachesDirectory.appending(path: "TabPreviews").appending(path: name + ".jpg")
+        return directory.appending(path: name + ".jpg")
     }
 
     private func loadSnapshot(for id: String, work: @escaping @Sendable () -> Data?) {

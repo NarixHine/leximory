@@ -354,6 +354,7 @@ struct AllowanceExhaustedNotice: View {
 /// when the sheet closes. The container stays in place so the sheet survives the plan change.
 struct UpgradeButton: View {
     var role: InterfaceRole = .footnote
+    var prominent = false
     let upgraded: () -> Void
     @Environment(\.accountSession) private var session
     @State private var showsPlans = false
@@ -366,12 +367,20 @@ struct UpgradeButton: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if freePlan {
-                Button("升级") { showsPlans = true }
-                    .interfaceFont(role, semibold: true)
-                    .frame(minHeight: 44)
-                    .buttonStyle(.borderless)
-                    .accessibilityHint("查看会员方案")
-                    .accessibilityIdentifier("upgrade-plan")
+                Group {
+                    if prominent {
+                        Button("升级") { showsPlans = true }
+                            .interfaceFont(.body, semibold: true)
+                            .buttonStyle(.leximoryProminentText)
+                    } else {
+                        Button("升级") { showsPlans = true }
+                            .interfaceFont(role, semibold: true)
+                            .frame(minHeight: 44)
+                            .buttonStyle(.borderless)
+                    }
+                }
+                .accessibilityHint("查看会员方案")
+                .accessibilityIdentifier("upgrade-plan")
             }
         }
         .sheet(isPresented: $showsPlans, onDismiss: {

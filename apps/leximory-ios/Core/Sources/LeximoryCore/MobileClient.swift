@@ -211,6 +211,12 @@ public enum ReaderLocale {
         let chosen = preferences.string(forKey: glossPreferenceKey) ?? ""
         return glossLanguages.contains(chosen) ? chosen : interfaceLanguage
     }
+
+    static func apply(to fields: inout HTTPFields) {
+        fields[.acceptLanguage] = interfaceLanguage
+        fields[HTTPField.Name("Leximory-Gloss-Language")!] = glossLanguage
+        fields[HTTPField.Name("Leximory-Time-Zone")!] = TimeZone.current.identifier
+    }
 }
 private struct BearerMiddleware: ClientMiddleware {
     let token: @Sendable (String?) async throws -> String
@@ -223,9 +229,7 @@ private struct BearerMiddleware: ClientMiddleware {
         var request = request
         let diagnosticID = UUID().uuidString
         request.headerFields[HTTPField.Name("X-Leximory-Request-ID")!] = diagnosticID
-        request.headerFields[.acceptLanguage] = ReaderLocale.interfaceLanguage
-        request.headerFields[HTTPField.Name("Leximory-Gloss-Language")!] = ReaderLocale.glossLanguage
-        request.headerFields[HTTPField.Name("Leximory-Time-Zone")!] = TimeZone.current.identifier
+        ReaderLocale.apply(to: &request.headerFields)
         let started = ContinuousClock.now
         let logger = Logger(subsystem: "com.leximory.reader", category: "api")
         let original = try await token(nil)

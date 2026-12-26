@@ -1,10 +1,64 @@
 import Foundation
+import Network
 import Testing
 import HTTPTypes
 import OpenAPIRuntime
 @testable import LeximoryCore
 
 struct GuestAccessTests {
+    @Test(.timeLimit(.minutes(1)))
+    func guestDefinitionLocaleReachesURLSession() async throws {
+        let listener = try NWListener(using: .tcp, on: .any)
+        defer { listener.cancel() }
+        listener.newConnectionHandler = { connection in
+            connection.start(queue: .global())
+            Self.respondToGuest(on: connection)
+        }
+        let port: UInt16 = try await withCheckedThrowingContinuation { ready in
+            listener.stateUpdateHandler = { state in
+                switch state {
+                case .ready:
+                    listener.stateUpdateHandler = nil
+                    if let port = listener.port { ready.resume(returning: port.rawValue) }
+                    else { ready.resume(throwing: URLError(.cannotConnectToHost)) }
+                case .failed(let error):
+                    listener.stateUpdateHandler = nil
+                    ready.resume(throwing: error)
+                default: break
+                }
+            }
+            listener.start(queue: .global())
+        }
+        let origin = try #require(URL(string: "http://127.0.0.1:\(port)"))
+        let client = GuestAIClient(baseURL: origin)
+        let input = try GuestDefinitionInput(requestID: "fa6ee154-4b6e-4aac-aa0e-9cc6f011c443", quote: "bank", context: "bank", offset: 0)
+        for try await _ in client.definitions(input, token: "fixture") {}
+    }
+
+    private static func respondToGuest(on connection: NWConnection, buffered: Data = Data()) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 4096) { received, _, complete, error in
+            guard let received, error == nil else { connection.cancel(); return }
+            let request = buffered + received
+            guard request.count < 4096 else { connection.cancel(); return }
+            let text = String(decoding: request, as: UTF8.self)
+            let fields = text.components(separatedBy: "\r\n\r\n")
+            let headers = fields[0].lowercased().components(separatedBy: "\r\n")
+            guard fields.count >= 2 else {
+                if complete { connection.cancel() }
+                else { respondToGuest(on: connection, buffered: request) }
+                return
+            }
+            let valid = headers.first == "post /api/mobile/v1/guest/definitions http/1.1"
+                && headers.contains("accept-language: " + ReaderLocale.interfaceLanguage.lowercased())
+                && headers.contains("leximory-gloss-language: " + ReaderLocale.glossLanguage.lowercased())
+                && headers.contains("leximory-time-zone: " + TimeZone.current.identifier.lowercased())
+            let body = #"{"kind":"started","requestId":"fa6ee154-4b6e-4aac-aa0e-9cc6f011c443"}"# + "\n"
+                + #"{"kind":"completed","requestId":"fa6ee154-4b6e-4aac-aa0e-9cc6f011c443","definition":{"lemma":"bank","definition":"河岸"}}"# + "\n"
+            let status = valid ? "200 OK" : "400 Bad Request"
+            connection.send(content: Data("HTTP/1.1 \(status)\r\nContent-Type: application/json\r\nContent-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n\(body)".utf8), completion: .contentProcessed { _ in connection.cancel() })
+        }
+    }
+
     @Test func contextualInputBoundsUnicodeWithoutBreakingTheSelection() throws {
         let before = String(repeating: "👨‍👩‍👧‍👦", count: 1000)
         let context = before + "riverbank" + String(repeating: "🌱", count: 1000)
@@ -95,6 +149,9 @@ struct GuestAccessTests {
         var identities: [String] = []
         func send(_ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String) async throws -> (HTTPResponse, HTTPBody?) {
             #expect(baseURL.path == "/api/mobile/v1")
+            #expect(request.headerFields[.acceptLanguage] == ReaderLocale.interfaceLanguage)
+            #expect(request.headerFields[HTTPField.Name("Leximory-Gloss-Language")!] == ReaderLocale.glossLanguage)
+            #expect(request.headerFields[HTTPField.Name("Leximory-Time-Zone")!] == TimeZone.current.identifier)
             if request.path == "/guest/session" {
                 #expect(request.headerFields[.authorization] == nil)
                 return (.init(status: .ok), HTTPBody(#"{"token":"guest-token","expiresAt":"2099-11-01T00:00:00Z","allowance":{"used":0,"limit":20,"resetsAt":"2099-11-01T00:00:00Z"}}"#))

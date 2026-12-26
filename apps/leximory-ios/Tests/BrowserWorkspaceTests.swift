@@ -423,16 +423,6 @@ private final class ScrollHistoryServer: Sendable {
         #expect(BrowserWorkspaceModel(client: mobile, namespace: namespace).homePins.isEmpty)
     }
 
-    @Test func automaticallyReconciledReviewFailureDoesNotNotifyOrLoseTheDraft() async throws {
-        let client = MobileClient(baseURL: try #require(URL(string: "https://workspace.test")), transport: OfflineTransport(), token: { _ in "verified" })
-        let model = ReviewModel(client: client, selection: ReviewSelection(date: "2026-10-13", language: "en"))
-        model.drafts["translation-0"] = "My answer"
-        await model.submit(index: 0, text: "My answer")
-        #expect(model.error == nil)
-        #expect(model.drafts["translation-0"] == "My answer")
-        #expect(model.awaitingConfirmation)
-        #expect(!model.submitting)
-    }
     private struct OfflineTransport: ClientTransport {
         func send(_ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String) async throws -> (HTTPResponse, HTTPBody?) {
             throw URLError(.networkConnectionLost)
@@ -734,7 +724,11 @@ private final class ScrollHistoryServer: Sendable {
         #expect(restored.current.destination == "home")
         #expect(!restored.history.canGoBack && !restored.history.canGoForward)
         #expect(restored.tabs.map(\.id) == first.tabs.map(\.id))
-        for _ in 0..<100 where restored.tabSnapshots.count < 2 { try await Task.sleep(for: .milliseconds(10)) }
+        for _ in 0..<500 where restored.tabSnapshots.count < 2 { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(first.tabSnapshots.count == 2)
+        let directory = BrowserWorkspaceModel.previewDirectory(origin: mobile.webURL, namespace: namespace)
+        let files = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        #expect(files.count == 2)
         for tab in restored.tabs {
             let data = try #require(restored.tabSnapshots[tab.id])
             #expect(UIImage(data: data) != nil)
@@ -754,6 +748,14 @@ private final class ScrollHistoryServer: Sendable {
         #expect(next.currentTabID == "text/article")
         #expect(next.documents["article"]?.text.format == format)
         #expect(next.tabs.count == 1)
+        let other = BrowserWorkspaceModel.previewDirectory(origin: mobile.webURL, namespace: namespace + "-other")
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: other) }
+        #expect(FileManager.default.fileExists(atPath: directory.path))
+        next.setSnapshot(image, for: "text/article")
+        try await BrowserWorkspaceModel.purgePreviews(origin: mobile.webURL, namespace: namespace)
+        #expect(!FileManager.default.fileExists(atPath: directory.path))
+        #expect(FileManager.default.fileExists(atPath: other.path))
         next.clearHistory()
         #expect(launch().tabs.isEmpty)
     }
@@ -1208,6 +1210,20 @@ private final class ScrollHistoryServer: Sendable {
         #expect(review.loadState == .preparing)
     }
 
+    @Test func automaticallyReconciledReviewFailureDoesNotNotifyOrLoseTheDraft() async throws {
+        let transport = LoadingTransport(mode: .complete)
+        let model = model(transport)
+        await model.observe(pause: { _ in throw CancellationError() })
+        try #require(model.snapshot?.exists == true)
+        await transport.setMode(.failure)
+        model.drafts["translation-0"] = "My answer"
+        await model.submit(index: 0, text: "My answer")
+        #expect(model.error == nil)
+        #expect(model.drafts["translation-0"] == "My answer")
+        #expect(model.awaitingConfirmation)
+        #expect(!model.submitting)
+    }
+
     private actor LoadingTransport: ClientTransport {
         enum Mode { case failure, unavailable, transient, complete, vanished, stalled, partial }
         var mode: Mode
@@ -1217,6 +1233,7 @@ private final class ScrollHistoryServer: Sendable {
         func setMode(_ mode: Mode) { self.mode = mode }
         func send(_ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String) async throws -> (HTTPResponse, HTTPBody?) {
             if request.method == .post {
+                if mode == .failure { throw URLError(.networkConnectionLost) }
                 starts += 1
                 return (HTTPResponse(status: .ok), HTTPBody(#"{"success":true}"#))
             }

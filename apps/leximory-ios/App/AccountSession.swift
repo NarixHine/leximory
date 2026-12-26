@@ -355,6 +355,7 @@ struct SignInFailure: LocalizedError {
             }
             let reading = try LocalReadingStore(root: LocalReadingStore.applicationRoot(), origin: configuration.apiURL, accountID: id)
             try await reading.purge()
+            try await BrowserWorkspaceModel.purgePreviews(origin: configuration.apiURL, namespace: id)
             try HomeWallpaperStore(namespace: id).removeAll()
             HomePinPersistence(origin: configuration.apiURL).completeGuestClaim(account: id)
             for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasSuffix(".\(id)") {

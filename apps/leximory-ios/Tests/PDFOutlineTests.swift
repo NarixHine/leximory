@@ -183,6 +183,7 @@ import SwiftUI
         await model.refreshAllowance()
         #expect(model.exhausted)
         #expect(model.error != nil)
+        #expect(!model.showsExhaustedNotice)
         #expect(model.canGenerate)
         await model.start()?.value
         #expect(model.error == nil)
@@ -281,7 +282,13 @@ import SwiftUI
         #expect(model.exhausted)
         #expect(model.canGenerate == false)
         #expect(model.error == nil)
+        #expect(model.showsExhaustedNotice)
+        service.used = 0
+        service.usageFails = false
+        await model.refreshAllowance()
         #expect(model.unavailableReason == nil)
+        #expect(model.canGenerate)
+        #expect(!model.showsExhaustedNotice)
         #expect(document.outlineRoot?.child(at: 0)?.label == "Original")
     }
 

@@ -80,6 +80,9 @@ extension EnvironmentValues {
         return nil
     }
     var exhausted: Bool { quotaBlocked || (allowance.map { $0.limit - $0.used < 1 } ?? false) }
+    var showsExhaustedNotice: Bool {
+        exhausted && !busy && !hasPendingSave && error == nil && unavailableReason == nil
+    }
     var hasPendingSave: Bool { pending != nil }
     var hasPendingGeneration: Bool { pending?.change == .generation }
     var canGenerate: Bool {
