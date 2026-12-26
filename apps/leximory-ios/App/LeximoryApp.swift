@@ -4,7 +4,6 @@ import LeximoryCore
 @main
 struct LeximoryApp: App {
     init() {
-        AppConfiguration.unlockPreview()
         let preferences = UserDefaults.standard
         if !preferences.bool(forKey: "ebook.typography.compact.v1") {
             if preferences.object(forKey: "ebook.prose.size") == nil || preferences.double(forKey: "ebook.prose.size") == 22 {
