@@ -19,7 +19,7 @@ struct PDFContentsTray: View {
 
     private var fittedHeight: CGFloat {
         let feedback = model?.busy == true || model?.error != nil || model?.unavailableReason != nil
-        let header: CGFloat = model?.showsExhaustedNotice == true ? 210 : (feedback ? 192 : 148)
+        let header: CGFloat = model?.showsExhaustedNotice == true ? 240 : (feedback ? 192 : 148)
         return min(540, CGFloat(reader.chapters.count) * (showsPages ? 68 : 52) + header)
     }
 
@@ -64,13 +64,17 @@ struct PDFContentsTray: View {
     private var generationHeader: some View {
         VStack(spacing: 0) {
             if let model, model.showsExhaustedNotice {
-                Text(AIAllowanceKind.definitions.exhaustedMessage(model.allowance))
-                    .interfaceFont(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: 240)
-                    .padding(.vertical, 12)
+                VStack(spacing: 6) {
+                    Text("用 AI 生成目录")
+                        .interfaceFont(.body, semibold: true)
+                    Text(AIAllowanceKind.definitions.exhaustedMessage(model.allowance))
+                        .interfaceFont(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: 280)
+                .padding(.vertical, 12)
             }
             controls
             if model?.busy == true {
@@ -102,7 +106,7 @@ struct PDFContentsTray: View {
 
     @ViewBuilder private var actions: some View {
         if let model, model.showsExhaustedNotice {
-            UpgradeButton(prominentTitle: "升级以生成目录") {
+            UpgradeButton(prominent: true) {
                 Task { await model.refreshAllowance() }
             }
         } else {

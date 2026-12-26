@@ -3288,25 +3288,25 @@
         }
       }
     },
-    "升级以生成目录" : {
+    "用 AI 生成目录" : {
       "comment" : "Used in App/Reader/PDFOutlineControls.swift",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Upgrade to generate the table of contents"
+            "value" : "Generate a table of contents with AI"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "目次を作成するためにアップグレード"
+            "value" : "AIで目次を作成"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "升级以生成目录"
+            "value" : "用 AI 生成目录"
           }
         }
       }
