@@ -1,10 +1,20 @@
+import { createClient } from '@supabase/supabase-js'
+import type { Database } from '@repo/supabase/types'
+import { createTextPageReader } from '../server/mobile/text-page-store'
 import { Redis } from '@upstash/redis'
 import { readAccountAllowance } from '../server/mobile/account-allowance'
 import { testMobileHandler } from './helpers/mobile'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mobileSubjectSchema } from '@repo/schema/mobile'
-import { createCatalog, PAGE_SIZE, type CatalogStore, type LibraryRow, type TextRow } from '../server/mobile/catalog'
+import {
+    createCatalog,
+    decodeTextCursor,
+    PAGE_SIZE,
+    type CatalogStore,
+    type LibraryRow,
+    type TextRow,
+} from '../server/mobile/catalog'
 import { createCatalogOperations } from '../server/mobile/catalog-operations'
 const subject = mobileSubjectSchema.parse({ userId: 'reader' })
 const own: LibraryRow = {
@@ -87,6 +97,37 @@ test('archived and shadow metadata survive catalog mapping', async () => {
     )
     assert.equal(result.items[0]?.archived, true)
     assert.equal(result.items[0]?.shadow, true)
+})
+test('catalog pages fetch metadata only and keep bookmark URLs and cursor positions', async () => {
+    const row = { ...article, bookmark_url: 'https://example.com/', no: 17 }
+    const database = createClient<Database>('https://database.test', 'test-key', {
+        global: {
+            fetch: async (input) => {
+                const params = new URL(String(input)).searchParams
+                assert.equal(params.get('lib'), 'eq.' + own.id)
+                assert.equal(params.get('limit'), String(PAGE_SIZE + 1))
+                const columns = params.get('select')?.split(',') ?? ['*']
+                assert.ok(!columns.includes('*') && !columns.includes('content'))
+                const rows = Array.from({ length: PAGE_SIZE + 1 }, (_, i) => ({ ...row, id: 'text-' + i }))
+                return Response.json(
+                    rows.map((item) =>
+                        Object.fromEntries(Object.entries(item).filter(([key]) => columns.includes(key))),
+                    ),
+                )
+            },
+        },
+    })
+    const catalog = createCatalog(store({ texts: createTextPageReader(database) }))
+    const page = await catalog.texts(subject, own.id, undefined, signal)
+    assert.equal(page.items.length, PAGE_SIZE)
+    assert.equal(page.items[0]?.format, 'bookmark')
+    assert.equal(page.items[0]?.bookmarkURL, row.bookmark_url)
+    assert.deepEqual(decodeTextCursor(page.nextCursor ?? undefined, own.id), {
+        libraryId: own.id,
+        no: 17,
+        createdAt: null,
+        id: 'text-' + (PAGE_SIZE - 1),
+    })
 })
 test('pagination reaches beyond 1000 rows with tied dates and null manual positions', async () => {
     const rows = Array.from(

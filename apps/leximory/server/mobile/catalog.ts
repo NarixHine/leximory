@@ -29,6 +29,8 @@ export const textRowSchema = z.object({
     no: z.number().nullable(),
     bookmark_url: z.string().nullable().optional(),
 })
+export const textSummaryRowSchema = textRowSchema.omit({ content: true, updated_at: true })
+type TextSummaryRow = z.infer<typeof textSummaryRowSchema>
 export type LibraryRow = z.infer<typeof libraryRowSchema>
 export type TextRow = z.infer<typeof textRowSchema>
 const cursorSchema = z
@@ -40,7 +42,7 @@ export interface CatalogStore {
     library(id: string, signal: AbortSignal): Promise<LibraryRow | null>
     text(id: string, signal: AbortSignal): Promise<TextRow | null>
     libraries(subject: MobileSubject, after: string | null, signal: AbortSignal): Promise<LibraryRow[]>
-    texts(libraryId: string, after: TextCursor | null, signal: AbortSignal): Promise<TextRow[]>
+    texts(libraryId: string, after: TextCursor | null, signal: AbortSignal): Promise<TextSummaryRow[]>
     archived(subject: MobileSubject, signal: AbortSignal): Promise<string[]>
     progress?(id: string): Promise<string | null>
     audio(id: string, signal: AbortSignal): Promise<string | null>
@@ -70,7 +72,7 @@ export function summarizeLibrary(row: LibraryRow, subject: MobileSubject, archiv
         shadow: row.shadow,
     }
 }
-export function summarizeText(row: TextRow): MobileText {
+export function summarizeText(row: TextSummaryRow): MobileText {
     if (!row.lib) throw new MobileError('inaccessible')
     return {
         id: row.id,

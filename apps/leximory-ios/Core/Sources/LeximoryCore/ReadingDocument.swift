@@ -23,8 +23,8 @@ public struct UTF16Range: Codable, Hashable, Sendable {
         guard location >= 0, length > 0, location <= text.utf16.count,
               length <= text.utf16.count - location,
               let range = Range(nsRange, in: text) else { throw SelectionError.invalidRange }
-        let boundaries = Set(text.indices).union([text.endIndex])
-        guard boundaries.contains(range.lowerBound), boundaries.contains(range.upperBound) else {
+        guard String.Index(range.lowerBound, within: text) != nil,
+              String.Index(range.upperBound, within: text) != nil else {
             throw SelectionError.invalidRange
         }
         return range

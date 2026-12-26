@@ -32,7 +32,18 @@ test(
                 join(root, 'package.json'),
                 JSON.stringify({ name: 'mobile-boundary-runtime-test', private: true }),
             )
-            await writeFile(join(root, 'next.config.mjs'), 'export default { cacheComponents: true }\n')
+            // Each fixture builds once in a fresh directory, so a disk cache can never be reused.
+            await writeFile(
+                join(root, 'next.config.mjs'),
+                `export default {
+                    cacheComponents: true,
+                    experimental: { webpackBuildWorker: true },
+                    webpack(config) {
+                        config.cache = false
+                        return config
+                    }
+                }`,
+            )
             await writeFile(
                 join(root, 'tsconfig.json'),
                 JSON.stringify({

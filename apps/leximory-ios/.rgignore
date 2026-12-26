@@ -1,0 +1,6 @@
+# Search generated and vendored bundles by explicit path or with rg --no-ignore-dot.
+/App/Resources/Browser/AdBlocking/ad-blocking-rules.json
+/App/Resources/Browser/defuddle.js
+/App/Resources/Editor/editor.js
+/App/Resources/Ebooks/epub.min.js
+/App/Resources/Ebooks/jszip.min.js
