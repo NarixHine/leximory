@@ -16,8 +16,11 @@ async function main() {
                 continue
             }
             if (!/\.tsx?$/.test(entry.name)) continue
-            const source = ts.createSourceFile(path, await readFile(path, 'utf8'), ts.ScriptTarget.Latest, true)
+            const text = await readFile(path, 'utf8')
             checked++
+            // Escapes and line continuations can hide a module name from a literal search.
+            if (!/inngest|@upstash\/workflow|next\/cache|\.\/client|\\/.test(text)) continue
+            const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true)
             const module = relative(app, path).replaceAll('\\', '/')
             const clients = new Set<string>()
             for (const statement of source.statements) {

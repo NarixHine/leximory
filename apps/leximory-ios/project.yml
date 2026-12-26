@@ -53,6 +53,12 @@ targets:
                 CURRENT_PROJECT_VERSION: 1
                 GENERATE_INFOPLIST_FILE: NO
                 ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+            configs:
+                Release:
+                    # The sample library and playback fixtures are only used by simulator previews and tests.
+                    EXCLUDED_SOURCE_FILE_NAMES: >-
+                        $(inherited) fixture-forest.png diagnostic-tone.wav account-preview.json
+                        reader.json long-reader.json forest.json garden.json voyage.json between.json
         info:
             path: Info.plist
             properties:

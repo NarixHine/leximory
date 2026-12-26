@@ -80,10 +80,14 @@ INTENT_KEYS = {
 INTENT_FILES = ('App/SaveWordIntent.swift', 'App/ScreenAnnotationIntent.swift', 'App/PencilIntent.swift')
 
 
-def literals(path):
+CODE_TOKEN = re.compile(r'//|/\*|#+(?=")|["()]')
+
+
+def literals(src):
     """Yield (line, column, text) for each top-level string literal, interpolations elided."""
-    src = open(path, encoding='utf-8').read()
-    i, n, line, col0 = 0, len(src), 1, 0
+    if not CJK.search(src):
+        return
+    n = len(src)
     out = []
 
     def pos(k):
@@ -120,7 +124,8 @@ def literals(path):
 
     def skip_code(k, until):
         depth = 0
-        while k < n:
+        while match := CODE_TOKEN.search(src, k):
+            k = match.start()
             c = src[k]
             if src.startswith('//', k):
                 k = src.find('\n', k)
@@ -130,7 +135,7 @@ def literals(path):
                 e = src.find('*/', k + 2)
                 k = n if e < 0 else e + 2
                 continue
-            if c == '"' or (c == '#' and re.match(r'#+"', src[k:k + 8])):
+            if c in ('"', '#'):
                 start = k
                 k, text = skip_string(k, 1)
                 if CJK.search(text):
@@ -147,9 +152,6 @@ def literals(path):
 
     skip_code(0, None)
     for start, text in out:
-        quote = start
-        while src[quote] == '#':
-            quote += 1
         yield (*pos(start), text)
 
 
@@ -235,8 +237,10 @@ def main():
                     used[catalog].add(key)
                     for other in ALSO_COMPILED_INTO.get(directory, []):
                         used[other].add(key)
-                source_lines = open(path, encoding='utf-8').read().split('\n')
-                for line, col, text in literals(path):
+                with open(path, encoding='utf-8') as source:
+                    src = source.read()
+                source_lines = src.split('\n')
+                for line, col, text in literals(src):
                     if allowed(rel, text):
                         continue
                     # Code in an inactive #if branch is not compiled, so it has no extraction record.
