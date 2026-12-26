@@ -43,9 +43,12 @@ import PDFKit
         }
     }
 
-    private func harness(readOnly: Bool = false) throws -> Harness {
+    private func harness(readOnly: Bool = false, wrapped: Bool = false) throws -> Harness {
         let data = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 400, height: 600)).pdfData { context in
             context.beginPage()
+            for (y, line) in [(240, "This is an exam-"), (265, "ple of wrapping.")] where wrapped {
+                (line as NSString).draw(at: CGPoint(x: 30, y: y), withAttributes: [.font: UIFont.systemFont(ofSize: 20)])
+            }
             ("A river flows past the old mill." as NSString).draw(at: CGPoint(x: 30, y: 80), withAttributes: [.font: UIFont.systemFont(ofSize: 20)])
             ("我们今天学习语块。" as NSString).draw(at: CGPoint(x: 30, y: 160), withAttributes: [.font: UIFont.systemFont(ofSize: 22)])
         }
@@ -76,6 +79,24 @@ import PDFKit
         scribble.begin(points)
         for count in stride(from: 4, through: points.count, by: 4) { scribble.extend(Array(points.prefix(count)), force: true) }
         return scribble.finish(points)
+    }
+
+    @Test(arguments: ["exam", "ple"]) func eitherEndOfAWrappedWord(_ fragment: String) throws {
+        let harness = try harness(wrapped: true)
+        defer { harness.close() }
+        let points = try harness.loop(around: fragment)
+        let capture = try #require(harness.scribble.capture(points))
+        #expect(capture.rects.count == 2)
+        #expect(trace(points, with: harness.scribble))
+        let selection = try #require(harness.reader.selectionAction?.selection)
+        #expect(selection.quote == "example")
+        #expect(selection.context.contains("an example of"))
+        #expect((selection.context as NSString).substring(with: NSRange(location: selection.offset, length: 7)) == "example")
+    }
+
+    @Test(arguments: ["well-\nknown", "well-known", "well\nknown", "well-\n\nknown", "anti-\nAmerican"])
+    func leavesSeparateWordsAlone(_ text: String) {
+        #expect(PDFScribbleLookup.wrappedWord(at: NSRange(location: 0, length: 4), in: text as NSString, language: "English") == nil)
     }
 
     @Test func liftingThePencilLooksUpTheCircledWordsInContext() async throws {

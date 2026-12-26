@@ -88,7 +88,7 @@ struct BrowserAddressField: UIViewRepresentable {
         field.tintColor = .systemBlue
         editor.field = field
         field.delegate = context.coordinator
-        field.placeholder = "输入网址或搜索"
+        field.placeholder = String(localized: "输入网址或搜索")
         field.font = LeximoryTypography.addressUI
         field.text = address
         field.adjustsFontForContentSizeCategory = true
@@ -266,11 +266,11 @@ struct BrowserLoadFailureView: View {
     var body: some View {
         let host = failure.url.flatMap(BrowserAddressDisplay.host)
         LeximoryLoadFailureView(
-            title: host.map { "未能打开 \($0)" } ?? "网页未能打开",
+            title: host.map { String(localized: "未能打开 \($0)") } ?? String(localized: "网页未能打开"),
             message: failure.message,
-            retry: .init(title: "重新载入", systemImage: "arrow.clockwise", identifier: "browser-load-retry", perform: retry),
+            retry: .init(title: String(localized: "重新载入"), systemImage: "arrow.clockwise", identifier: "browser-load-retry", perform: retry),
             secondary: failure.url.map { url in
-                .init(title: "在 Safari 中打开", systemImage: "safari", identifier: "browser-load-safari") { openExternally(url) }
+                .init(title: String(localized: "在 Safari 中打开"), systemImage: "safari", identifier: "browser-load-safari") { openExternally(url) }
             })
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("browser-load-error")

@@ -92,6 +92,26 @@ struct PDFNotesTests {
         #expect(saves[2].baseRevision == first.revision)
         #expect(try await reopened.record(for: key)?.state == .clean)
     }
+    @Test func matchingRemoteInkAdoptsItsRevisionAndKeepsSubsequentStrokes() async throws {
+        let root = try root(); defer { try? FileManager.default.removeItem(at: root) }
+        let store = try PDFNotesStore(root: root, origin: origin, accountID: "first")
+        let saved = note("ink")
+        let remote = NotesRemote(existing: [key: saved])
+        try await store.saveLocal(note("ink"), for: key)
+        try await PDFNotesSync(store: store, remote: remote).synchronize()
+        #expect(try await store.record(for: key)?.state == .clean)
+        #expect(try await store.record(for: key)?.note == saved)
+
+        try await store.saveLocal(note("second"), for: key)
+        let upload = try #require(await store.prepareUpload(for: key))
+        let newer = note("third")
+        try await store.saveLocal(newer, for: key)
+        let echoed = note("second")
+        try await store.conflict(upload, remote: echoed)
+        let next = try #require(await store.prepareUpload(for: key))
+        #expect(next.note == newer)
+        #expect(next.baseRevision == echoed.revision)
+    }
     @Test func conflictsPreserveBothDrawingsAndRequireAnExplicitChoice() async throws {
         let root = try root(); defer { try? FileManager.default.removeItem(at: root) }
         let store = try PDFNotesStore(root: root, origin: origin, accountID: "first")

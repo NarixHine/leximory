@@ -11,9 +11,9 @@ private enum TextSaveIssue {
     case failed, conflict, fileChanged
     var message: String {
         switch self {
-        case .failed: "修改未能保存。"
-        case .conflict: "文章已更新，请重新载入。"
-        case .fileChanged: "文件已更新，请重新载入后继续编辑。"
+        case .failed: String(localized: "修改未能保存。")
+        case .conflict: String(localized: "文章已更新，请重新载入。")
+        case .fileChanged: String(localized: "文件已更新，请重新载入后继续编辑。")
         }
     }
     var requiresReload: Bool {
@@ -79,7 +79,7 @@ struct TextManagementSheet: View {
                         }
                         if source.text.format == "ebook" { ebookSection }
                         Section {
-                            Button(source.text.format == "ebook" ? "删除电子书" : "删除文章", role: .destructive) { confirmingDelete = true }
+                            Button(source.text.format == "ebook" ? String(localized: "删除电子书") : String(localized: "删除文章"), role: .destructive) { confirmingDelete = true }
                                 .disabled(unavailable).accessibilityIdentifier("text-delete")
                         } footer: {
                             if removalFailed { Text("删除未能完成，请重试。").interfaceFont(.footnote).accessibilityAddTraits(.updatesFrequently) }
@@ -87,9 +87,9 @@ struct TextManagementSheet: View {
                     }.disabled(busy).scrollDismissesKeyboard(.interactively)
                 } else {
                     LeximorySheetPlaceholder {
-                        if loading { ReadingLoadingIndicator("正在加载") }
+                        if loading { ReadingLoadingIndicator(String(localized: "正在加载")) }
                         else {
-                            LeximoryUnavailableView("暂时无法编辑", systemImage: "pencil") {
+                            LeximoryUnavailableView(String(localized: "暂时无法编辑"), systemImage: "pencil") {
                                 Button("重试") { Task { await load() } }.disabled(unavailable)
                             }
                         }
@@ -104,7 +104,7 @@ struct TextManagementSheet: View {
                         LeximorySheetCloseButton("取消") { dismiss() }.disabled(busy)
                     }
                     ToolbarItem(placement: .topBarTrailing) {
-                        LeximorySheetConfirmButton("保存", busy: busy) { Task { await save() } }
+                        LeximorySheetConfirmButton(String(localized: "保存"), busy: busy) { Task { await save() } }
                             .disabled(!valid || source == nil || unavailable || saveIssue?.requiresReload == true)
                             .accessibilityIdentifier("text-edit-save")
                     }.sharedBackgroundVisibility(.hidden)
@@ -146,7 +146,7 @@ struct TextManagementSheet: View {
                 }
                 Button("取消", role: .cancel) {}
             } message: { Text("当前未保存的修改会丢失。") }
-            .confirmationDialog(source?.text.format == "ebook" ? "删除电子书？" : "删除文章？", isPresented: $confirmingDelete, titleVisibility: .visible) {
+            .confirmationDialog(source?.text.format == "ebook" ? String(localized: "删除电子书？") : String(localized: "删除文章？"), isPresented: $confirmingDelete, titleVisibility: .visible) {
                 Button("删除", role: .destructive) { Task { await remove() } }
                 Button("取消", role: .cancel) {}
             } message: { Text("删除后无法恢复，已存词汇会保留。") }
@@ -174,7 +174,7 @@ struct TextManagementSheet: View {
                 topics.append(topic); focusedTopic = topic.id
             }.disabled(topics.count >= 32 || topics.contains { $0.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
                 .accessibilityIdentifier("text-topic-add")
-        } header: { LeximorySectionHeader("标签") }
+        } header: { LeximorySectionHeader(String(localized: "标签")) }
     }
     private var ebookSection: some View {
         Section {
@@ -202,7 +202,7 @@ struct TextManagementSheet: View {
             Label(issue.message, systemImage: "exclamationmark.circle")
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
-            Button(issue.requiresReload ? "重新载入" : "重试") {
+            Button(issue.requiresReload ? String(localized: "重新载入") : String(localized: "重试")) {
                 if issue.requiresReload { confirmingReload = true }
                 else { Task { await save() } }
             }.disabled(unavailable).buttonStyle(.bordered).controlSize(.small)
@@ -266,7 +266,7 @@ struct TextManagementSheet: View {
                 upgradeMessage = failure.error.message
             } else {
                 replacementReady = failure?.error.retryable != false
-                fileError = failure?.error.retryable == false ? failure?.error.message : "文件未能替换，请重试。"
+                fileError = failure?.error.retryable == false ? failure?.error.message : String(localized: "文件未能替换，请重试。")
             }
         }
     }

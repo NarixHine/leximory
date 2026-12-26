@@ -5,6 +5,7 @@ import { redis } from '@repo/kv/redis'
 import { startReviewWorkflow } from '@/app/api/review/steps/start-review-workflow'
 import { getFlashback } from '@/server/db/flashback'
 import { replaceNativeReviewProgress } from './native-progress'
+import { requestGlossLanguage, requestTimeZone } from '@/server/mobile/http'
 
 export async function startReview(req: Request, userId: string, native = false) {
     try {
@@ -52,7 +53,15 @@ export async function startReview(req: Request, userId: string, native = false) 
         if (!claimed) return NextResponse.json({ success: true, inProgress: true })
 
         try {
-            await startReviewWorkflow({ date, lang, userId, progressKey, generationId })
+            await startReviewWorkflow({
+                date,
+                lang,
+                userId,
+                progressKey,
+                generationId,
+                // Only the native client sends these; the web keeps server days and Chinese.
+                ...(native && { timeZone: requestTimeZone(req), gloss: requestGlossLanguage(req) }),
+            })
         } catch (error) {
             if (generationId) await replaceNativeReviewProgress(progressKey, generationId, null)
             throw error

@@ -38,7 +38,7 @@ struct SavedWordsWidgetView: View {
                                 .lineLimit(1).minimumScaleFactor(0.6)
                                 .contentTransition(.numericText(value: Double(today ?? 0)))
                                 .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: today)
-                            Text("today").interfaceFont(size: 22, relativeTo: .body)
+                            Text(verbatim: "today").interfaceFont(size: 22, relativeTo: .body)
                                 .fixedSize()
                             Spacer(minLength: 0)
                         }
@@ -77,8 +77,8 @@ struct SavedWordsWidgetView: View {
 
     private var title: some View {
         VStack(alignment: .leading, spacing: -6) {
-            Text("Words saved")
-            Text("over 30 days")
+            Text(verbatim: "Words saved")
+            Text(verbatim: "over 30 days")
         }
             .font(Font(LeximoryTypography.displayUI(min(titleSize, 23))))
             .lineLimit(1).minimumScaleFactor(0.8)

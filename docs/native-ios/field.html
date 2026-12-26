@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Leximory · 打印带注释的讲义</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.6 "PingFang SC","Microsoft YaHei",sans-serif;color:#2a302a}body:not(.embed){background:#faf9f5;padding:3vw}main{max-width:900px;margin:auto}
+header,nav,footer{display:flex;justify-content:space-between;align-items:center;gap:8px}header{padding:12px 0;border-bottom:1px solid #aba998}b{font:bold 24px Georgia;letter-spacing:-1px}header span,footer{font-size:13px}
+h1{font:600 clamp(23px,4vw,33px)/1.4 "Songti SC",serif;margin:20px 0 4px}p{margin:0 0 16px}
+button,summary{font:inherit;cursor:pointer;border:0;color:inherit;background:none;padding:0}
+nav{justify-content:start;gap:22px}nav button{padding:9px 0;border-bottom:3px solid transparent}nav button[aria-pressed=true]{border-color:#bf552a;font-weight:bold}
+figure{margin:0;background:#dbded4;padding:clamp(10px,3.5vw,30px);border-radius:6px;color:#2b3029}
+article{background:#fffef9;box-shadow:1px 4px 9px #27311c24;padding:5%;font-family:Georgia,"Times New Roman",serif}
+.head{display:flex;justify-content:space-between;font:12px Georgia;letter-spacing:1.5px;border-bottom:1px solid #b7baaa;padding-bottom:10px}
+h2{font:normal clamp(25px,4.5vw,42px)/1.25 Georgia;margin:19px 0}
+.line{display:grid;grid-template-columns:67% 30%;gap:3%;margin:0 0 16px;break-inside:avoid}
+.line:last-child{margin-bottom:0}
+.line div{font:clamp(17px,2.85vw,24px)/1.55 Georgia,serif}
+aside{font:14px/1.55 "PingFang SC",sans-serif;color:#38533b;align-self:start;border-left:2px solid #a5b591;padding:2px 0 3px 10px}
+aside:empty{border:0}em{font:600 16px/1.4 Georgia,serif;display:block}
+mark{background:none;color:inherit;text-decoration:underline #8fa16a 2px;text-underline-offset:4px}
+footer{padding:14px 0;gap:14px}#print{padding:10px 16px;border-radius:22px;background:#375038;color:#fffef7;white-space:nowrap}
+details{border-top:1px solid #bcbcae;padding:12px 0;font-size:14px}details p{margin:10px 0}
+@media(max-width:540px){nav{gap:18px;font-size:14px}.line{grid-template-columns:1fr;gap:5px}aside:empty{display:none}aside{font-size:13px}em{display:inline;font-size:15px;margin-right:10px}h2{margin:12px 0}.head{font-size:10px}header span{font-size:11px}article{padding:5%}footer{align-items:start}}
+@media(prefers-color-scheme:dark){body.embed{color:var(--foreground,#eee)}}
+@page{size:A4;margin:17mm}
+@media print{body,body:not(.embed),figure,article{background:white!important;color:black!important;padding:0;box-shadow:none}header,nav,footer,details,h1,main>p{display:none}main{max-width:none}.line{grid-template-columns:67% 30%;gap:3%;margin-bottom:7mm}.line div{font-size:14pt}aside{font-size:10pt;color:black}em{display:block;font-size:11pt}mark{text-decoration-color:currentColor}}
+</style>
+<main>
+<header><b>Leximory</b><span>纸质阅读 · 可打印样张</span></header>
+<h1>打印讲义时，顺手把猫忆查印在页边。</h1>
+<p>明天上课本来就要读这篇英文材料。选一下注释难度，看看你会带走哪一版。</p>
+<nav aria-label="注释难度"><button>原文</button><button>基础</button><button>进阶</button></nav>
+<figure><article lang="en">
+<div class="head"><span>FIELD NOTES &nbsp; / &nbsp; 04</span><span>12</span></div>
+<h2>After the flood</h2>
+<div class="line"><div>At dawn, we walked along the <span>bank</span> of the river. The water had reached the school gates.</div><aside lang="zh-CN"></aside></div>
+<div class="line"><div>The mayor <span>ruled</span> a second bridge <span>out</span>. There was no money left to build one.</div><aside lang="zh-CN"></aside></div>
+<div class="line"><div>For now, the children would have to <span>bank on</span> the old ferry to get to school.</div><aside lang="zh-CN"></aside></div>
+</article></figure>
+<footer><span id="caption" aria-live="polite"></span><button id="print">打印这一版</button></footer>
+<details><summary>样张与实现范围</summary>
+<p>这是为演示编写的短文，三档注释已预设。打印只输出当前版本的正文和注释。若内嵌窗口不支持打印，请用浏览器打开独立网页。</p>
+<p>猫忆已有分级预注释和英语短语识别。第一步只需给可重排的文章增加打印版式。固定版式的 PDF 可能没有足够页边，暂不纳入。</p>
+<p>普通打印机即可。只有读者本来就要打印时，这个入口才值得做。</p></details>
+</main>
+<script>
+const notes=[['bank','河岸。这里指河流的一侧。'],['rule … out','排除修第二座桥的可能。'],['bank on','指望，依靠。孩子们得靠旧渡船上学。']]
+const captions=['同一篇文章，保留原文。','两处 bank 意思不同。第二段的 ruled 和 out 要连起来读。','省去熟悉的河岸义，留下两个容易漏读的短语。']
+const buttons=document.querySelectorAll('nav button')
+function select(level){
+ buttons.forEach((button,i)=>button.setAttribute('aria-pressed',i===level))
+ document.querySelectorAll('.line').forEach((row,i)=>{
+   const show=level===1||level===2&&i>0
+   row.querySelectorAll('div span').forEach(word=>{
+     const value=word.textContent
+     if(show){const mark=document.createElement('mark');mark.textContent=value;word.replaceChildren(mark)}
+     else word.textContent=value
+   })
+   const aside=row.querySelector('aside')
+   aside.replaceChildren()
+   if(show){const em=document.createElement('em');em.textContent=notes[i][0];aside.append(em,notes[i][1])}
+ })
+ document.querySelector('#caption').textContent=captions[level]
+}
+buttons.forEach((button,i)=>button.onclick=()=>select(i))
+document.querySelector('#print').onclick=()=>window.print()
+select(1)
+</script></html>

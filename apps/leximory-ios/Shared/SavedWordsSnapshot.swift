@@ -29,9 +29,11 @@ struct SavedWordsSnapshot: Codable, Equatable, Sendable {
         }
     }
 
+    /// Days follow the reader's time zone, which the app sends with every request; the server buckets
+    /// activity in the same zone.
     static var calendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "Asia/Shanghai")!
+        calendar.timeZone = .current
         return calendar
     }
 

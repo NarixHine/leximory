@@ -97,8 +97,8 @@ export const authoringStore: AuthoringStore = {
         expireWords(library)
         invalidateMutationCaches(id)
     },
-    async article(subject, library, input) {
-        const text = await importArticle(subject, library, input)
+    async article(subject, library, input, gloss) {
+        const text = await importArticle(subject, library, input, gloss)
         invalidateMutationCaches(`texts:${library.id}`)
         return text
     },

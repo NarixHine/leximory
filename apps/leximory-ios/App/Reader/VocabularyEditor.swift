@@ -14,10 +14,10 @@ struct VocabularyEditor: View {
         VStack(alignment: .leading, spacing: 18) {
             Group {
                 let fields = model.draft
-                field("词条", value: binding(\.lemma), lines: 1...3)
-                field("释义", value: binding(\.definition), lines: 3...12)
-                if fields.etymology != nil { field("语源", value: optionalBinding(\.etymology), lines: 2...8) }
-                if fields.cognates != nil { field("同源词", value: optionalBinding(\.cognates), lines: 2...8) }
+                field(String(localized: "词条"), id: "lemma", value: binding(\.lemma), lines: 1...3)
+                field(String(localized: "释义"), id: "definition", value: binding(\.definition), lines: 3...12)
+                if fields.etymology != nil { field(String(localized: "语源"), id: "etymology", value: optionalBinding(\.etymology), lines: 2...8) }
+                if fields.cognates != nil { field(String(localized: "同源词"), id: "cognates", value: optionalBinding(\.cognates), lines: 2...8) }
                 HStack(spacing: 12) {
                     Button {
                         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
@@ -41,19 +41,19 @@ struct VocabularyEditor: View {
     private func optionalBinding(_ key: WritableKeyPath<VocabularyFields, String?>) -> Binding<String> {
         Binding(get: { model.draft[keyPath: key] ?? "" }, set: { model.draft[keyPath: key] = $0 })
     }
-    private func field(_ label: String, value: Binding<String>, lines: ClosedRange<Int>) -> some View {
+    private func field(_ label: String, id: String, value: Binding<String>, lines: ClosedRange<Int>) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(label).interfaceFont(.subheadline).foregroundStyle(.secondary)
             Group {
-                if label == "词条" { TextField(label, text: value) }
+                if id == "lemma" { TextField(label, text: value) }
                 else { TextField(label, text: value, axis: .vertical).lineLimit(lines) }
             }
-                .tint(.blue).focused($focusedField, equals: label)
-                .submitLabel(label == "词条" ? .done : .return)
-                .onSubmit { if label == "词条" { focusedField = nil } }
+                .tint(.blue).focused($focusedField, equals: id)
+                .submitLabel(id == "lemma" ? .done : .return)
+                .onSubmit { if id == "lemma" { focusedField = nil } }
                 .font(LeximoryTypography.annotation(18, language: language)).lineSpacing(4)
                 .padding(12).background(LeximoryPalette.paper, in: RoundedRectangle(cornerRadius: 16))
-                .accessibilityIdentifier("edit-\(label)")
+                .accessibilityIdentifier("edit-\(id)")
         }
     }
 }

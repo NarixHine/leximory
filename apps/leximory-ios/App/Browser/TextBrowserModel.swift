@@ -20,20 +20,20 @@ import LeximorySemantics
         switch (failure.domain, failure.code) {
         case (NSURLErrorDomain, NSURLErrorNotConnectedToInternet),
              (NSURLErrorDomain, NSURLErrorNetworkConnectionLost):
-            message = "请检查网络连接后重试。"
+            message = String(localized: "请检查网络连接后重试。")
         case (NSURLErrorDomain, NSURLErrorTimedOut):
-            message = "网站响应时间过长，请稍后重试。"
+            message = String(localized: "网站响应时间过长，请稍后重试。")
         case (NSURLErrorDomain, NSURLErrorCannotFindHost),
              (NSURLErrorDomain, NSURLErrorDNSLookupFailed):
-            message = "未能找到这个网站，请检查网址是否正确。"
+            message = String(localized: "未能找到这个网站，请检查网址是否正确。")
         case (NSURLErrorDomain, NSURLErrorSecureConnectionFailed),
              (NSURLErrorDomain, NSURLErrorServerCertificateHasBadDate),
              (NSURLErrorDomain, NSURLErrorServerCertificateUntrusted),
              (NSURLErrorDomain, NSURLErrorServerCertificateHasUnknownRoot),
              (NSURLErrorDomain, NSURLErrorServerCertificateNotYetValid):
-            message = "无法与这个网站建立安全连接。"
+            message = String(localized: "无法与这个网站建立安全连接。")
         default:
-            message = "暂时无法加载，请稍后重试。"
+            message = String(localized: "暂时无法加载，请稍后重试。")
         }
     }
 }
@@ -41,11 +41,19 @@ import LeximorySemantics
 enum BrowserSearchEngine: String, CaseIterable, Identifiable {
     case bing, google, duckDuckGo, baidu
     static func selected(in defaults: UserDefaults = .standard) -> Self {
-        defaults.string(forKey: "browser.searchEngine").flatMap(Self.init(rawValue:)) ?? .bing
+        defaults.string(forKey: "browser.searchEngine").flatMap(Self.init(rawValue:)) ?? regionalDefault
+    }
+    /// Bing for the Simplified Chinese app and mainland China, as before; Google elsewhere, as Safari does.
+    static var regionalDefault: Self {
+        ReaderLocale.interfaceLanguage == "zh-Hans" || Locale.current.region?.identifier == "CN" ? .bing : .google
+    }
+    /// 百度 is offered in the Simplified Chinese app, or to anyone who already chose it.
+    static func offered(keeping selected: Self) -> [Self] {
+        allCases.filter { $0 != .baidu || selected == .baidu || ReaderLocale.interfaceLanguage == "zh-Hans" }
     }
     var id: String { rawValue }
     var name: String {
-        switch self { case .bing: "Bing"; case .google: "Google"; case .duckDuckGo: "DuckDuckGo"; case .baidu: "百度" }
+        switch self { case .bing: "Bing"; case .google: "Google"; case .duckDuckGo: "DuckDuckGo"; case .baidu: String(localized: "百度") }
     }
     var endpoint: String {
         switch self {
@@ -274,7 +282,7 @@ final class BrowserWebView: WKWebView {
             let rect = CGRect(x: value["x", default: 0] * scale, y: value["y", default: 0] * scale,
                               width: value["width", default: 0] * scale, height: value["height", default: 0] * scale)
             let nativeDictionary = ReadingSelectionMenu.nativeLookupActions(in: elements)
-            let dictionary = UIAction(title: "辞典", image: ReadingSelectionMenu.dictionaryImage) { [weak self] _ in
+            let dictionary = UIAction(title: String(localized: "辞典"), image: ReadingSelectionMenu.dictionaryImage) { [weak self] _ in
                 guard let self, self.selectionRequest == request else { return }
                 self.presentDictionary(term: quote)
             }
@@ -748,7 +756,7 @@ extension TextBrowserModel {
         guard navigation == navigationID else { throw URLError(.cancelled) }
         guard let payload = value as? [String: String], let content = payload["content"] else { throw URLError(.cannotParseResponse) }
         let extractedTitle = (payload["title"] ?? title).trimmingCharacters(in: .whitespacesAndNewlines)
-        return BrowserArticleDraft(url: url, title: extractedTitle.isEmpty ? url.host ?? "网页" : extractedTitle,
+        return BrowserArticleDraft(url: url, title: extractedTitle.isEmpty ? url.host ?? String(localized: "网页") : extractedTitle,
             content: ArticleMarkdownDocument.strippingLinks(content), extractionFailed: content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
 }

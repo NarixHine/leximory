@@ -84,8 +84,26 @@ import Testing
         #expect(asked)
     }
 
-    @Test func meaningOptionsNeverShareACharacterOfMeaning() {
-        for (code, bank) in Self.bank.languages {
+    @Test func meaningChecksFollowTheExplanationLanguage() {
+        let pairs = ["en": ["ja", "en"], "fr": ["ja", "en"], "ja": ["en"]]
+        for (code, explanations) in pairs {
+            let bank = Self.bank.languages[code]!
+            for explanation in explanations {
+                let explained = bank.explained(in: explanation)
+                for (original, word) in zip(bank.words, explained.words) {
+                    #expect(word.gloss == original.glosses?[explanation], "\(code) \(word.word) has no \(explanation) gloss")
+                    #expect(!word.gloss.localizedCaseInsensitiveContains(word.word), "\(word.gloss) echoes \(word.word)")
+                }
+            }
+        }
+        // Japanese words for a Japanese reader keep the Chinese glosses, as annotation does.
+        #expect(Self.bank.languages["ja"]!.explained(in: "ja").words.map(\.gloss) == Self.bank.languages["ja"]!.words.map(\.gloss))
+    }
+
+    @Test(arguments: ["zh-Hans", "ja", "en"])
+    func meaningOptionsNeverShareACharacterOfMeaning(explanation: String) {
+        for (code, original) in Self.bank.languages {
+            let bank = original.explained(in: explanation)
             for seed in UInt64(1)...30 {
                 var check = VocabularyCheck(language: code, version: Self.bank.version, seed: seed)
                 while let prompt = check.prompt(in: bank) {

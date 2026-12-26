@@ -39,8 +39,8 @@ const operations = createEbookAnnotationOperations({
                 requestId: `ebook-annotation-${unitId}`,
                 durableReceipt: true,
             }),
-        async *generate(text, language, accent, signal, unitId, readerLevel) {
-            yield* streamEbookAnnotations({ text, language, accent, readerLevel, signal, requestId: unitId })
+        async *generate(text, language, accent, signal, unitId, readerLevel, gloss) {
+            yield* streamEbookAnnotations({ text, language, accent, readerLevel, gloss, signal, requestId: unitId })
         },
     },
     readerLevel: getReaderLevelPrompt,

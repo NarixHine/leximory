@@ -60,7 +60,7 @@ enum ReviewLoadState: Equatable {
                         try Task.checkCancellation()
                         if !value.exists && !value.inProgress {
                             if requestedStart {
-                                loadState = .unavailable("练习还没有准备好，请稍后重试。")
+                                loadState = .unavailable(String(localized: "练习还没有准备好，请稍后重试。"))
                                 return
                             }
                             // A new run may select and order a different set of words.
@@ -84,12 +84,12 @@ enum ReviewLoadState: Equatable {
                 if Task.isCancelled { return }
                 failures += 1
                 if snapshot?.exists != true && (failures >= 4 || !MutationRetry.isRetryable(error)) {
-                    loadState = .unavailable("暂时无法打开复习，请稍后重试。")
+                    loadState = .unavailable(String(localized: "暂时无法打开复习，请稍后重试。"))
                     return
                 }
             }
             if snapshot?.exists != true && now().timeIntervalSince(startedAt) >= 120 {
-                loadState = .unavailable("练习还没有准备好，请稍后重试。")
+                loadState = .unavailable(String(localized: "练习还没有准备好，请稍后重试。"))
                 return
             }
             let idle = snapshot?.exists == true && snapshot?.needsRefresh == false && !awaitingConfirmation
@@ -130,7 +130,7 @@ enum ReviewLoadState: Equatable {
             error = nil
         } else if Date().timeIntervalSince(pendingSubmission.sentAt) > 30 {
             confirmationUnresolved = true
-            error = "暂时无法确认提交结果。你的回答已保留，请稍后查看。"
+            error = String(localized: "暂时无法确认提交结果。你的回答已保留，请稍后查看。")
         }
     }
 
@@ -153,7 +153,7 @@ enum ReviewLoadState: Equatable {
             }
             // A response may be lost after the server accepted the answer. Read before permitting a repeat.
             if let current = try? await client.reviewSnapshot(selection) { accept(current) }
-            self.error = "暂时无法确认提交结果。你的文字已保留，请稍后查看。"
+            self.error = String(localized: "暂时无法确认提交结果。你的文字已保留，请稍后查看。")
         }
     }
 }

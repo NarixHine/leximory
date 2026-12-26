@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { Lang } from '@repo/schema/library'
-import type { MobileSubject } from '@repo/schema/mobile'
+import type { GlossLanguage, MobileSubject } from '@repo/schema/mobile'
 import type { DefinitionServices, CompletedDefinition } from './definitions'
 import { parseGeneratedDefinition } from './definitions'
 import { MobileError } from './errors'
@@ -18,15 +18,18 @@ export async function prepareDefinition(
         language: Lang
         context: string
         cacheVersion: string
+        /** The reader's explanation language; Simplified Chinese when absent. */
+        gloss?: GlossLanguage
         signal: AbortSignal
         requestId?: string
         prepaid?: true
     },
 ): Promise<GenerateDefinition> {
     const { accent, limit } = await services.preferences(input.subject)
-    const key = createHash('sha256')
-        .update(JSON.stringify([input.cacheVersion, input.language, accent, input.context]))
-        .digest('hex')
+    const gloss = input.gloss ?? 'zh-Hans'
+    // Simplified Chinese keeps its existing cache keys.
+    const parts = [input.cacheVersion, input.language, accent, input.context, ...(gloss === 'zh-Hans' ? [] : [gloss])]
+    const key = createHash('sha256').update(JSON.stringify(parts)).digest('hex')
     const cached = await services.cached(key)
     input.signal.throwIfAborted()
     if (!cached && !input.prepaid && !(await services.charge(input.subject, limit, input.requestId)))
@@ -35,7 +38,7 @@ export async function prepareDefinition(
         signal.throwIfAborted()
         if (cached) return cached
         let generated = ''
-        for await (const text of services.generate(input.context, input.language, accent, signal)) {
+        for await (const text of services.generate(input.context, input.language, accent, signal, gloss)) {
             signal.throwIfAborted()
             generated += text
             if (generated.length > 32000) throw new MobileError('service_unavailable')

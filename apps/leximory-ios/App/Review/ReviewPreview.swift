@@ -9,10 +9,18 @@ actor ReviewFixtureTransport: ClientTransport {
         let streaming = ProcessInfo.processInfo.arguments.contains("--review-stream-fixture")
         let words = streaming ? ["discover", "quiet", "river", "connection", "wonder"]
             : ["quiet", "river", "discover", "connection", "wonder"]
+        let language = ReaderLocale.glossLanguage
+        let prompt = switch language {
+        case "ja": "私たちは川辺で静かな場所を見つけました。"
+        case "en": "We found a peaceful spot by the water."
+        default: "我们在河边发现了一个安静的地方。"
+        }
         return words.map { word in
             let complete = word == "quiet" || word == "river"
-            return ["prompt": "我们在河边发现了一个安静的地方。", "answer": "We discovered a quiet place by the river.", "keyword": word,
-                    "status": complete ? "complete" : "idle", "submission": complete ? "We found a quiet place." : NSNull(), "feedback": NSNull()]
+            var item: [String: Any] = ["prompt": prompt, "answer": "We discovered a quiet place by the river.", "keyword": word,
+                                      "status": complete ? "complete" : "idle", "submission": complete ? "We found a quiet place." : NSNull(), "feedback": NSNull()]
+            if language == "en" { item["kind"] = "rewrite" }
+            return item
         }
     }()
     private var conversation: [String: Any] = ["prompt": "小黑猫问：今天有什么让你停下脚步的小事？", "keywords": ["quiet", "discover", "wonder"], "status": "idle", "submission": NSNull(), "feedback": NSNull(), "reply": NSNull()]

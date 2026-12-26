@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Leximory • 随身学习工具</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#292b25;font:15px/1.45 "Avenir Next","Helvetica Neue",sans-serif}main{max-width:1080px;margin:auto;color:#292b25}
+header,nav,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header{padding:14px 0;border-bottom:1px solid #aaa99b}b{font: bold 24px Georgia;letter-spacing:-1.3px}
+small,aside{font-size:11px;letter-spacing:1.6px;text-transform:uppercase;font-weight:650}
+nav{margin:14px 0;flex-wrap:wrap;justify-content:flex-start;gap:4px 18px}
+button,summary{font:inherit;cursor:pointer;color:inherit;border:none;background:none;padding:0}
+nav button{font-size:14px;padding:8px 0;color:#666659;border-bottom:2px solid transparent}
+nav button[aria-pressed=true],nav button:hover{color:#a23715;border-color:#c94f24}
+article{background:#f3f0e6;display:grid;grid-template-columns:47% 53%;align-items:center;overflow:hidden;border-radius:12px}
+#object{width:100%;position:relative;display:block;touch-action:manipulation}
+#object svg{display:block;width:100%;overflow:visible;transition:transform .25s}
+#object:hover svg{transform:translateY(-3px)}
+#object:active svg{transform:scale(.96)}
+section{padding:36px 9% 36px 2%;position:relative}
+aside{color:#974022}h1{font:normal clamp(33px,5.7vw,63px)/1.03 Georgia,serif;letter-spacing:-.05em;margin:14px 0}
+p{margin:0 0 20px;max-width:36ch;text-wrap:pretty}
+#demo{border-top:1px solid #cecbbb;padding:14px 0 8px;min-height:96px;font:19px/1.35 Georgia,serif}
+#demo span{display:block;font:13px/1.45 "Avenir Next",sans-serif;margin-top:6px;color:#595849}
+mark{background:#dee4bc;color:inherit;padding:1px 2px}#action{background:#30362c;color:#fffdf2;border-radius:32px;padding:11px 20px;font-size:14px}
+#action:hover{background:#92401c}#reset{padding:10px;font-size:13px;text-decoration:underline;text-underline-offset:3px}
+footer{padding:14px 0;color:#656458;font-size:13px}footer button{font-size:21px;width:44px;height:40px}footer button:hover{background:#f3f0e6}
+details{border-top:1px solid #bfbfb4;padding:14px 0;font-size:14px}summary{font-weight:600}details p{max-width:72ch;margin:12px 0}a{color:#92401c}
+body:not(.embed){background:#fcfbf6;padding:2vw 5vw}
+@media(max-width:575px){article{grid-template-columns:1fr}#object svg{height:208px}section{padding:4px 22px 22px}nav{gap:0 14px;margin:8px 0}nav button{font-size:13px}h1{margin:8px 0}p{margin-bottom:12px}#demo{min-height:90px}header small{font-size:9px}footer{padding:6px 0}}
+@media(prefers-reduced-motion:reduce){#object svg{transition:none}}
+@media(prefers-color-scheme:dark){body.embed main>header,body.embed footer,body.embed details,body.embed nav button{color:var(--foreground,#efeede)}body.embed details a{color:#eba380}body.embed footer button:hover{color:#30362c}}
+body{font-family:"PingFang SC","Microsoft YaHei",sans-serif}
+nav{justify-content:space-between;gap:0}nav button{font-size:15px;padding:10px 3px;font-weight:550}
+article{grid-template-columns:35% 65%;padding:24px 4% 30px;column-gap:0}
+.intro{grid-column:1/-1;padding-bottom:14px}
+h1{font:600 clamp(24px,4vw,36px)/1.4 "Songti SC",serif;letter-spacing:0;margin:0 0 6px}
+p{max-width:none;margin:0;line-height:1.65}
+section{padding:0 0 0 6%;min-width:0}
+#object svg{height:clamp(200px,30vw,300px)}
+#object:after{content:"";position:absolute;right:-11%;top:45%;width:26%;height:12px;background:#ad4823;clip-path:polygon(0 42%,80% 42%,80% 0,100% 50%,80% 100%,80% 58%,0 58%)}
+#demo{font:16px/1.55 "PingFang SC",sans-serif;padding:17px 18px;background:#fffdf7;border:5px solid #363933;border-radius:20px;min-height:214px;box-shadow:0 8px 10px #33281612}
+#demo span{font:13px/1.6 sans-serif;color:#595849}
+#demo .top{font:600 12px/1.4 sans-serif;color:#59634b;display:flex;justify-content:space-between;padding-bottom:12px;border-bottom:1px solid #dedccd}
+#demo strong{display:block;font:normal clamp(18px,3vw,25px)/1.45 Georgia,serif;margin:12px 0 6px}
+#demo svg{display:block;width:100%;height:52px;margin:9px 0 0}
+#demo .times{display:flex;justify-content:space-between;color:#9b3d1a;font-size:12px;font-variant-numeric:tabular-nums}
+#demo .gloss{color:#34482e;background:#e5eddb;padding:6px 9px;border-left:3px solid #768a66}
+u{text-decoration:underline #9caa68 2px;text-underline-offset:4px}
+#demo .ink{font:italic 20px cursive;color:#426797;transform:rotate(-4deg);display:inline-block}
+#action{background:#a83c14;padding:12px 22px;font-weight:600;font-size:15px}
+.controls{grid-column:1/-1;justify-content:center;margin-top:20px;position:relative}
+#reset{position:absolute;right:0}
+#dots{display:flex;justify-content:center;gap:6px;margin-top:10px;grid-column:1/-1}
+#dots i{width:6px;height:6px;border-radius:6px;background:#cac6b9}
+#dots i.on{width:18px;background:#a83c14}
+@media(max-width:575px){article{padding:18px 12px;grid-template-columns:1fr}#object svg{height:133px}#object:after{display:none}section{padding:0}#demo{min-height:190px;padding:12px 15px}nav button{font-size:13px;padding:9px 1px}.intro{padding:0}p{font-size:14px}.controls{margin-top:14px}#reset{padding:6px}footer{font-size:12px}footer button{width:32px}h1{font-size:22px}}
+</style>
+<main>
+<header><b>Leximory</b><small>随身学习工具 · 交互草图</small></header>
+<nav aria-label="选择工具"></nav>
+<article>
+<div class="intro"><h1></h1><p id="story"></p></div>
+<button id="object"></button>
+<section><div id="demo" aria-live="polite"></div></section>
+<div class="row controls"><button id="action"></button><button id="reset">重来</button></div>
+<div id="dots" aria-hidden="true"></div>
+</article>
+<footer><span>点按插图或按钮，模拟操作</span><div class="row"><button aria-label="上一款" id="prev">←</button><button aria-label="下一款" id="next">→</button></div></footer>
+<details><summary>实现方式与待验证的问题</summary><div id="notes"></div></details>
+</main>
+<script>
+const $=s=>document.querySelector(s)
+const studies=[
+['回听夹','没听清？按一下，接着听。','散步听外刊，按一下衣领上的夹扣，标记刚刚听过的 10 秒。',[
+['锁屏播放','按下夹扣','刚才那句 “…ruled it out” 是什么意思？'],
+['已标记 02:04','稍后打开文章','橙色是回听片段，黑线是当前播放位置。'],
+['从 02:04 回听','选中 ruled','打开原文，听到这句时选中 ruled。'],
+['猫忆查','再试一次','rule out　排除……的可能性']],
+'优先试做。ESP32-C3 按键通过蓝牙通知手机，保存文章、音频版本和回听起点。示例中的原句由读者选中，系统无需自动定位句子。','需增加后台蓝牙支持。实测锁屏、耳机共用和断线重连时是否漏记。'],
+['查词旋钮','手不离桌，也能查词。','iPad 放在支架上。每转一格，查看当前页下一个带下划线的词。',[
+['外刊 · 预注释','转一格','这一页有两处预注释。'],['第 1 处','再转一格','ebb　退潮'],['第 2 处','按下旋钮收藏','come into view　映入眼帘'],['已收藏 ✓','再试一次','come into view 已收藏，留待复习。']],
+'旋转编码器通过 ESP32 发送方向和按压事件。阅读器按文中顺序选取屏幕内的预注释，按下时调用已有收藏功能。','需要跟踪页面滚动和可见词条。仅适合经常够不到屏幕的读者。'],
+['脚踏键','写笔记时，踩住就能查词。','在 PDF 上做批注。踩住踏板，下一笔用来查词，松脚继续写。',[
+['PDF · 手写中','踩住踏板','笔迹留在页边。'],['PDF · 临时查词','用笔划过 tentative','下一笔选词，不会留下墨迹。'],['猫忆查','松开踏板','tentative　初步的，暂定的'],['PDF · 已恢复手写','再试一次','原来的笔记还在，可以接着写。']],
+'踏板向 iPad 发送按下和松开事件。每次 Apple Pencil 落笔时确定是写字还是选词，一笔结束前保持不变。','只用于文本可选的 PDF。必须验证断连恢复、误触与笔迹完整性。'],
+['纸书签','纸上读，碰一下看注释。','常读的纸质讲义夹一枚 NFC 书签。把手机靠近，就能打开对应的电子文章。',[
+['纸质讲义 · 已配对','手机靠近书签','手机已解锁，书签已关联这篇文章。'],['猫忆浏览器','轻点 ebb','电子版已打开，点下划线查看释义。'],['猫忆查','再试一次','ebb　落潮。在这里指潮水退去。']],
+'一枚无源 NFC 贴纸即可。先在 iPhone 快捷指令中为这枚标签绑定一篇可访问的 Leximory 文章链接。','每篇文章需设置一次。验证登录后能否直达文章。无法自动定位到纸书页码。'],
+['跟读键','听一句，自己说一遍。','用左右两键截取喜欢的朗读片段。说完再听，可以自己掌握节奏。',[
+['文章朗读','按左键定起点','听到想练的句子时标记起点。'],['起点 00:12','按右键定终点','听到句尾时按右键。'],['已暂停 · 轮到你','按左键回听','试着说一遍。无需录音。'],['回听 00:12 至 00:16','按右键继续正文','朗读播完会停下，方便再说一次。'],['继续朗读','再试一次','从下一句接着听。']],
+'两个开关记录播放器的起止时间。回放到终点自动暂停。可与回听夹共用同一块 ESP32 开发板。','需验证按键延迟和截句精度，尤其是能否保留首个音节。']
+]
+function wave(start,end,pos){
+const bars=Array.from({length:70},(_,n)=>{
+const x=2+n*5,h=3+17*Math.abs(Math.sin(n*.29)*Math.cos(n*7))
+return `<path d="M${x} ${26-h}v${h*2}" stroke-width="3" stroke="${x>=start&&x<=end?'#b84719':x<pos?'#505548':'#cfcec3'}"/>`
+}).join('')
+return `<svg viewBox="0 0 350 52" preserveAspectRatio="none" aria-hidden="true"><rect x="${start}" width="${end-start}" height="52" rx="4" fill="#fbe5d3"/>${bars}<path d="M${pos} 0v52" stroke="#2c3026" stroke-width="2"/></svg>`
+}
+function screen(i,k,[label,,note]){
+let content=''
+if(i===0)content=k<2?wave(k?46:0,k?243:0,k?292:243)+`<div class="times"><div>${k?'⚑ 02:04':'02:04'}</div><div>${k?'02:14 按下':''}</div><div>▶ ${k?'02:16':'02:14'}</div></div>`:
+'<strong>The board '+(k===2?'<u>ruled</u> it out.':'<mark>ruled</mark> it <mark>out</mark>.')+'</strong>'
+if(i===1)content='<strong>The tide began to '+(k===1?'<mark>ebb</mark>':'<u>ebb</u>')+'. The rocks '+(k>=2?'<mark>came into view</mark>':'<u>came into view</u>')+'.</strong>'
+if(i===2)content='<strong>It was a '+(k===2?'<mark>tentative</mark>':k===1?'<u>tentative</u>':'tentative')+' result.</strong><div class="ink">✎  check data '+(k===3?'again ✓':'')+'</div>'
+if(i===3)content='<strong>The '+(k===0?'ebb':k===1?'<u>ebb</u>':'<mark>ebb</mark>')+' and flow of tides</strong>'
+if(i===4)content=wave(k&&k<4?65:0,k&&k<4?222:0,[65,222,222,140,305][k])+'<strong>'+(k===4?'By noon we were miles away.':k===2?'We set out …':'We set out before dawn.')+'</strong>'
+return '<div class="top">Leximory <div>'+label+'</div></div>'+content+'<span class="'+(content.includes('<mark>')?'gloss':'')+'">'+note+'</span>'
+}
+const defs=`<defs>
+<linearGradient id="shell" x2=".85" y2="1"><stop stop-color="#fffef7"/><stop offset=".55" stop-color="#e5e2d6"/><stop offset="1" stop-color="#b9b5a7"/></linearGradient>
+<linearGradient id="ink" x2=".8" y2="1"><stop stop-color="#62665a"/><stop offset="1" stop-color="#242922"/></linearGradient>
+<linearGradient id="red" x2=".5" y2="1"><stop stop-color="#ff985d"/><stop offset=".6" stop-color="#ec5d28"/><stop offset="1" stop-color="#cf4519"/></linearGradient>
+<filter id="shade" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="12"/></filter>
+<pattern id="ridge" width="8" height="7" patternUnits="userSpaceOnUse"><path d="M0 1H8" stroke="#181b14" opacity=".45"/><path d="M0 2H8" stroke="#fff" opacity=".15"/></pattern></defs>`
+function art(i,k){
+if(i===2)k=Number(k===1||k===2)
+const rect=(x,y,w,h,r,c)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${c}"/>`
+const disk=(x,y,r,c)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`
+const ticks=Array.from({length:80},(_,j)=>`<path d="M0 -107v9" transform="rotate(${j*4.5})" stroke="#b7b7a4" stroke-width="2"/>`).join('')
+const S='url(#shell)',R='url(#red)',I='url(#ink)',D='#292d25',W='#fff9e7'
+let shape=[
+`<path d="M-39 -95v-41q0 -29 39 -29t39 29v41" stroke="#66695d" stroke-width="13" fill="none"/>`+rect(-70,-122,144,263,65,'#99978b')+rect(-74,-130,144,261,65,S)+rect(-60,-118,116,233,56,'#eeece2')+disk(-2,-43,53,'#bbb9ad')+disk(-2,-43,51,'#9e3513')+disk(-2,k?-44:-49,50,R)+`<path d="M-16 -68h28v39L-2 -39l-14 10Z" fill="none" stroke="${W}" stroke-width="4"/>`+disk(-2,37,5,k?'#689444':D)+rect(-29,79,54,7,4,'#b6b3a9'),
+disk(0,8,131,'#a19e90')+disk(0,0,131,S)+disk(0,1,110,D)+ticks+disk(0,-4,97,I)+`<g transform="rotate(${-45+k*35})">`+rect(-5,-96,10,31,4,R)+disk(0,-49,14,'#303329')+'</g>'+disk(0,-4,24,'#797c70')+disk(0,-7,23,S),
+rect(-110,-119,220,261,27,D)+rect(-110,-129,220,257,27,I)+rect(-92,-116,184,66,18,R)+rect(-94,k===1?-69:-81,188,190,15,'#171b15')+rect(-94,k===1?-74:-94,188,190,15,I)+rect(-85,k===1?-65:-85,170,170,10,'url(#ridge)'),
+rect(-104,-121,204,265,6,'#7d8270')+rect(-104,-130,200,267,6,S)+rect(-91,-122,185,249,3,W)+Array.from({length:16},(_,j)=>rect(-72,-78+j*12,j%5===4?76:135,3,1,'#c5c1af')).join('')+rect(12,-155,62,272,5,R)+disk(43,-132,7,W)+`<path d="M28 -70q12 12 0 24m10 -31q19 19 0 38m10 -46q27 27 0 54" stroke="${W}" stroke-width="3" fill="none"/>`,
+rect(-76,-125,152,261,69,'#99978b')+rect(-76,-135,152,261,69,S)+rect(-62,-117,124,224,59,D)+rect(-57,-112,114,105,49,I)+rect(-57,-2,114,104,49,R)+`<path d="M-17 -68h34m-34 14h34M17 35L0 64 -17 35Z" fill="none" stroke="${W}" stroke-width="5"/>`
+][i]
+return `<svg viewBox="-180 -186 360 372" aria-hidden="true">${defs}<g transform="rotate(${[-21,0,-13,10,-72][i]})"><ellipse cx="7" cy="21" rx="${[72,127,107,100,76][i]}" ry="132" fill="#473929" opacity=".29" filter="url(#shade)"/>${shape}</g></svg>`
+}
+let index=0,step=0
+const ble='https://developer.apple.com/library/archive/documentation/NetworkingInternetWeb/Conceptual/CoreBluetooth_concepts/CoreBluetoothBackgroundProcessingForIOSApps/PerformingTasksWhileYourAppIsInTheBackground.html'
+const nfc='https://support.apple.com/guide/shortcuts/add-automations-apdfbdbd7123/ios'
+function show(i,k=0){
+index=(i+studies.length)%studies.length
+const [name,title,story,states,build,test]=studies[index]
+step=k%states.length
+const [,action]=states[step]
+document.querySelectorAll('nav button').forEach((b,j)=>b.setAttribute('aria-pressed',j===index))
+$('#dots').innerHTML=states.map((_,j)=>j===step?'<i class=on></i>':'<i></i>').join('')
+$('h1').textContent=title
+$('#story').textContent=story
+$('#demo').innerHTML=screen(index,step,states[step])
+$('#action').textContent=action
+$('#object').innerHTML=art(index,step)
+$('#object').setAttribute('aria-label',name+' · '+action)
+$('#reset').style.visibility=step?'visible':'hidden'
+$('#notes').innerHTML='<p>'+build+'</p><p>'+test+'</p><a target="_blank" rel="noopener" href="'+(index===3?nfc:ble)+'">Apple · '+(index===3?'NFC 自动化':'蓝牙后台通信')+' ↗</a>'
+}
+studies.forEach(([name],i)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>show(i);$('nav').append(b)})
+$('#action').onclick=$('#object').onclick=()=>show(index,step+1)
+$('#reset').onclick=()=>show(index)
+$('#prev').onclick=()=>show(index-1)
+$('#next').onclick=()=>show(index+1)
+show(0)
+</script></html>

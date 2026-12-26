@@ -23,6 +23,7 @@ struct EbookBookmarkColorRequest: Equatable {
               let bytes = type == .pdf ? (pdfOutline?.savedData ?? book?.data) : book?.data else { return nil }
         return EbookExport(data: bytes, format: type, title: title)
     }
+    var readingLanguage = "English"
     var pdfOutline: PDFOutlineModel?
     var pdfTextRepair: PDFTextRepairModel?
     var preannotations: EbookPreannotationModel?
@@ -74,7 +75,7 @@ struct EbookBookmarkColorRequest: Equatable {
     @ObservationIgnored var prepareForFind: (() async -> Void)?
     var bookmarkNotice: UUID?
     private(set) var bookmarkConfirmation: UUID?
-    var bookmarkErrorMessage = "标记未能保存，请重试。"
+    var bookmarkErrorMessage = String(localized: "标记未能保存，请重试。")
     var bookmarkColorRequest: EbookBookmarkColorRequest?
     var lastHighlightColor: EbookHighlightColor {
         get { EbookHighlightColor(rawValue: UserDefaults.standard.string(forKey: "pdfHighlightColor") ?? "") ?? .sage }
@@ -242,8 +243,8 @@ struct EbookScreen: View {
         if language == "Chinese" { return [1.4, 1.5, 1.6, 1.75, 1.9] }
         return usesCompactTypography ? [1.2, 1.25, 1.3, 1.4, 1.5] : [1.25, 1.35, 1.45, 1.55, 1.7]
     }
+    @Environment(\.makePDFOutline) private var makePDFOutline
     @Environment(\.nativeSync) private var sync
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -265,10 +266,10 @@ struct EbookScreen: View {
                     .glassEffect(.regular, in: .circle)
                     .accessibilityLabel("正在更新内容")
             }
-            if loading && !refreshingContent { ReadingLoadingIndicator("正在打开电子书").frame(maxWidth: .infinity, maxHeight: .infinity).background(LeximoryPalette.paper) }
+            if loading && !refreshingContent { ReadingLoadingIndicator(String(localized: "正在打开电子书")).frame(maxWidth: .infinity, maxHeight: .infinity).background(LeximoryPalette.paper) }
             if let loadError {
-                LeximoryLoadFailureView(title: "暂时无法打开电子书", message: loadError,
-                    retry: .init(title: "重试", systemImage: "arrow.clockwise", identifier: "ebook-load-retry") { Task { await load() } })
+                LeximoryLoadFailureView(title: String(localized: "暂时无法打开电子书"), message: loadError,
+                    retry: .init(title: String(localized: "重试"), systemImage: "arrow.clockwise", identifier: "ebook-load-retry") { Task { await load() } })
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -315,7 +316,7 @@ struct EbookScreen: View {
             preannotationPauseShown = true
             Task {
                 let allowance = await AIAllowanceKind.definitions.currentAllowance(session: accountSession)
-                let message = AIAllowanceKind.definitions.exhaustedMessage(allowance) + "预注释已暂停。"
+                let message = String(localized: "\(AIAllowanceKind.definitions.exhaustedMessage(allowance))预注释已暂停。")
                 preannotationPause = message
                 UIAccessibility.post(notification: .announcement, argument: message)
                 try? await Task.sleep(for: .seconds(5))
@@ -336,7 +337,7 @@ struct EbookScreen: View {
             UIAccessibility.post(notification: .announcement, argument: reader.bookmarkErrorMessage)
             do { try await Task.sleep(for: .seconds(4)); reader.bookmarkNotice = nil } catch {}
         }
-        .accessibilityAction(named: reader.chromeVisible ? "隐藏阅读工具" : "显示阅读工具") { reader.chromeVisible.toggle() }
+        .accessibilityAction(named: reader.chromeVisible ? String(localized: "隐藏阅读工具") : String(localized: "显示阅读工具")) { reader.chromeVisible.toggle() }
         .accessibilityScrollAction { edge in
             if edge == .trailing { reader.navigate(reader.rightToLeft ? "previous" : "next") }
             if edge == .leading { reader.navigate(reader.rightToLeft ? "next" : "previous") }
@@ -368,7 +369,7 @@ struct EbookScreen: View {
             else { retryPosition() }
             reader.preannotations?.resume(online: !reader.readOnly, active: resourceActive && phase == .active)
         }
-        .onChange(of: reader.backRequest) { _, _ in if let workspace { workspace.go(-1) } else { dismiss() } }
+        .onChange(of: reader.backRequest) { _, _ in workspace?.go(-1) }
         .onChange(of: resourceActive, initial: true) { _, active in updateResourceActivity(active) }
     }
     private var readerSelectionLifecycle: some View {
@@ -469,31 +470,37 @@ struct EbookScreen: View {
         .accessibilityValue(readerAccessibilityValue)
     }
     private var readerAccessibilityValue: String {
-        guard reader.ready else { return "正在打开" }
-        return format == "epub" ? "epub已打开，\(reader.chapter ?? "")，章节第\(reader.chapterPage)页" : "pdf已打开"
+        guard reader.ready else { return String(localized: "正在打开") }
+        return format == "epub" ? String(localized: "epub已打开，\(reader.chapter ?? "")，章节第\(reader.chapterPage)页") : String(localized: "pdf已打开")
     }
-    private var contentsTray: some View {
+    @ViewBuilder private var contentsTray: some View {
+        if format == "pdf" {
+            PDFContentsTray(reader: reader, data: data) { location in
+                reader.navigate("display", value: location)
+                tray = nil
+            }
+            .frame(minWidth: sizeClass == .regular ? 380 : nil)
+        } else {
+            epubContentsTray
+        }
+    }
+    private var epubContentsTray: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                if format == "pdf" {
-                    PDFOutlineControls(model: reader.pdfOutline, readOnly: reader.readOnly)
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 8)
-                }
-                List(reader.chapters) { chapter in
+            List {
+                ForEach(reader.chapters) { chapter in
                     Button { reader.navigate("display", value: chapter.location); tray = nil } label: {
                         Text(chapter.title).foregroundStyle(LeximoryPalette.ink)
                             .padding(.leading, CGFloat(chapter.depth) * 16)
                     }
                     .listRowBackground(LeximoryPalette.paper)
                 }
-                .listStyle(.plain)
-                .scrollContentBackground(.hidden)
             }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
             .background(LeximoryPalette.paper)
             .navigationTitle("目录").navigationBarTitleDisplayMode(.inline)
         }
-        .frame(minWidth: sizeClass == .regular ? 360 : nil, idealHeight: min(540, CGFloat(reader.chapters.count) * 48 + (format == "pdf" ? 164 : 100)))
+        .frame(minWidth: sizeClass == .regular ? 360 : nil, idealHeight: min(540, CGFloat(reader.chapters.count) * 48 + 100))
         .presentationCompactAdaptation(.sheet).presentationDetents([.medium, .large])
         .presentationBackground(LeximoryPalette.paper)
     }
@@ -515,8 +522,8 @@ struct EbookScreen: View {
             }.background(LeximoryPalette.paper)
                 .overlay {
                     if reader.bookmarks.isEmpty {
-                        LeximoryUnavailableView("暂无标记", systemImage: "highlighter",
-                            message: reader.canEditHighlights ? "选中文字后，轻点「荧光笔」即可摘录。" : nil)
+                        LeximoryUnavailableView(String(localized: "暂无标记"), systemImage: "highlighter",
+                            message: reader.canEditHighlights ? String(localized: "选中文字后，轻点「荧光笔」即可摘录。") : nil)
                     }
                 }
                 .navigationTitle("荧光笔").navigationBarTitleDisplayMode(.inline)
@@ -528,36 +535,13 @@ struct EbookScreen: View {
     /// The tools sit at the top trailing edge; the page position lives in the workspace's address bar.
     private var topControls: some View {
         HStack(spacing: 8) {
-            readerNavigation
+            Spacer(minLength: 0)
             if reader.chromeVisible || reader.drawingEnabled {
                 readerActions.fixedSize(horizontal: true, vertical: false).transition(.opacity)
             }
         }.frame(height: 44)
             .buttonStyle(.plain).foregroundStyle(LeximoryPalette.ink)
             .padding(.horizontal, 16)
-    }
-    /// Only the debug fixture harness shows a reader outside the workspace; it stands in for the
-    /// workspace's back button and address bar there.
-    @ViewBuilder private var readerNavigation: some View {
-        if workspace == nil {
-            if reader.chromeVisible {
-                Button { dismiss() } label: {
-                    Image(systemName: "chevron.left").font(.system(size: 16))
-                        .frame(width: 36, height: 36)
-                        .glassEffect(.regular.interactive(), in: Circle())
-                        .frame(width: 44, height: 44).contentShape(Rectangle())
-                }.accessibilityLabel("返回")
-            }
-            EbookPagePosition(reader: reader, title: article.title, color: readerLabelColor)
-                .interfaceFont(.subheadline).opacity(reader.ready ? 1 : 0)
-        }
-        Spacer(minLength: 0)
-    }
-    private func trayBinding(_ item: EbookTray) -> Binding<Bool> {
-        Binding(get: { tray == item }, set: { presented in
-            if presented { tray = item }
-            else if tray == item { tray = nil }
-        })
     }
     /// One of the reader's tools. Their glass unites into a single capsule, as tall as the back
     /// button and page pill; each tool keeps a full 44-point target.
@@ -573,20 +557,18 @@ struct EbookScreen: View {
     private var readerActions: some View {
         GlassEffectContainer(spacing: 0) { HStack(spacing: 0) {
             if format == "pdf" {
+                if let notes, !notes.drawing, !notes.problems.isEmpty {
+                    Button { notes.showsProblems = true } label: { readerActionIcon("exclamationmark.bubble") }
+                        .accessibilityLabel("查看笔记问题")
+                }
                 Button {
                     guard let notes else { return }
-                    if !notes.drawing && (notes.localError || notes.loadError || !notes.problems.isEmpty) { notes.showsProblems = true }
+                    if !notes.drawing && (notes.localError || notes.loadError) { notes.showsProblems = true }
                     else { Task { await notes.toggleDrawing() } }
                 } label: {
                     readerActionIcon(notes?.drawing == true ? "checkmark" : "pencil.tip")
-                        .overlay(alignment: .topTrailing) {
-                            if notes?.localError == true || notes?.loadError == true || notes?.problems.isEmpty == false {
-                                Image(systemName: "exclamationmark.circle.fill").font(.system(size: 12)).foregroundStyle(.orange)
-                                    .padding(.top, 7).padding(.trailing, 5)
-                            }
-                        }
                 }
-                .accessibilityLabel(notes?.drawing == true ? "完成手写" : "手写笔记")
+                .accessibilityLabel(notes?.drawing == true ? String(localized: "完成手写") : String(localized: "手写笔记"))
                 .accessibilityHint("手写时用双指滚动页面。")
                 .accessibilityIdentifier("pdf-drawing-toggle")
                 .disabled(!reader.ready || notes == nil || notes?.preparing == true || !PDFDrawingOverlays.supportsDrawing)
@@ -617,6 +599,12 @@ struct EbookScreen: View {
             }
         }.padding(.horizontal, 4) }
     }
+    private func trayBinding(_ item: EbookTray) -> Binding<Bool> {
+        Binding(get: { tray == item }, set: { presented in
+            if presented { tray = item }
+            else if tray == item { tray = nil }
+        })
+    }
     private var progressControl: some View {
         Slider(value: Binding(get: { scrubPosition ?? Double(reader.location ?? "1") ?? 1 }, set: { scrubPosition = $0 }), in: 1...Double(max(2, reader.totalPages)), step: 1) { editing in
             if !editing, let position = scrubPosition { reader.navigate("display", value: String(Int(position))); scrubPosition = nil }
@@ -624,12 +612,6 @@ struct EbookScreen: View {
             .accessibilityValue("第\(Int(scrubPosition ?? Double(reader.location ?? "1") ?? 1))页，共\(reader.totalPages)页")
             .disabled(reader.totalPages < 2)
     }
-    private var readerLabelColor: Color {
-        format == "epub"
-            ? appearance.inkColor(dark: colorScheme == .dark, softerInk: language == "Chinese" || language == "Japanese")
-            : LeximoryPalette.muted
-    }
-
     private var readingSettings: some View {
         NavigationStack {
             ScrollView {
@@ -642,8 +624,8 @@ struct EbookScreen: View {
                             }
                         }
                         EbookThemePicker(selection: $appearance)
-                        VStack(alignment: .leading, spacing: 12) { Text("字号"); EbookStepPicker(title: "字号", kind: .size(language == "Japanese" ? "あ" : language == "Chinese" ? "文" : "A"), value: proseSize, options: [-4, -2, 0, 2, 4].map { defaultProseSize + $0 }) }
-                        VStack(alignment: .leading, spacing: 12) { Text("行距"); EbookStepPicker(title: "行距", kind: .leading, value: proseLeading, options: leadingOptions) }
+                        VStack(alignment: .leading, spacing: 12) { Text("字号"); EbookStepPicker(title: String(localized: "字号"), kind: .size(language == "Japanese" ? "あ" : language == "Chinese" ? "文" : "A"), value: proseSize, options: [-4, -2, 0, 2, 4].map { defaultProseSize + $0 }) }
+                        VStack(alignment: .leading, spacing: 12) { Text("行距"); EbookStepPicker(title: String(localized: "行距"), kind: .leading, value: proseLeading, options: leadingOptions) }
                     }
                 }.interfaceFont(.body).foregroundStyle(LeximoryPalette.ink)
                     .padding(24).frame(maxWidth: .infinity, alignment: .leading)
@@ -662,15 +644,16 @@ struct EbookScreen: View {
         positionSaver?.flush()
         reader.positionSaver = nil; reader.location = nil; reader.resumeLocation = nil
         reader.pdfOpeningSpot = nil; reader.pdfReadingSpot = nil
-        reader.canBookmark = client != nil || ProcessInfo.processInfo.arguments.contains("--ebook-bookmark-fixtures")
+        reader.canBookmark = client != nil
         reader.offline = sync?.online == false && !ProcessInfo.processInfo.arguments.contains("--ebook-read-only")
         reader.readOnly = sync?.online == false || ProcessInfo.processInfo.arguments.contains("--ebook-read-only")
+        reader.readingLanguage = language
         reader.rightToLeft = language == "Japanese"
         bookRequest = UUID(); reader.book = nil
         loading = true; refreshingContent = false; loadError = nil; reader.ready = false; reader.loadFailure = nil; data = nil
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("--resource-load-failure-fixture") {
-            loading = false; loadError = "请检查网络后重试。"; return
+            loading = false; loadError = String(localized: "请检查网络后重试。"); return
         }
         #endif
         do {
@@ -695,7 +678,7 @@ struct EbookScreen: View {
                 if book.descriptor.format == "pdf" {
                     reader.pdfOpeningSpot = await client.pdfReadingSpot(textID: article.id.rawValue, url: book.descriptor.url,
                                                                         page: Int(book.location ?? "") ?? 1)
-                    reader.pdfOutline = PDFOutlineModel(book: book, client: client)
+                    reader.pdfOutline = makePDFOutline(book, client)
                     reader.pdfOutline?.online = !reader.readOnly
                     reader.pdfTextRepair = makeTextRepair(book, client: client)
                 }
@@ -706,48 +689,11 @@ struct EbookScreen: View {
                 await configurePreannotations(book, client: client)
                 if cached != nil { await refreshBook(book, client: client) }
             } else {
-                reader.format = article.resource.hasSuffix("pdf") ? "pdf" : "epub"
-                #if DEBUG
-                if ProcessInfo.processInfo.arguments.contains("--ebook-bookmark-fixtures") {
-                    reader.bookmarks = format == "pdf" ? [
-                        EbookBookmark(id: 1, quote: "The final PDF page", chapter: "The final page", location: "2")
-                    ] : [
-                        EbookBookmark(id: 1, quote: "We walked along the bank. The river was calm.", chapter: "The river", location: "one.xhtml"),
-                        EbookBookmark(id: 2, quote: "The final chapter remains readable after rotation.", chapter: "The garden", location: "two.xhtml", color: .pink)
-                    ]
-                }
-                if language == "Japanese", let path = ProcessInfo.processInfo.environment["LEXIMORY_EXAMPLE_EPUB"] {
-                    data = try Data(contentsOf: URL(fileURLWithPath: path))
-                } else if format == "pdf", let path = UserDefaults.standard.string(forKey: "LEXIMORY_EXAMPLE_PDF") {
-                    data = try Data(contentsOf: URL(fileURLWithPath: path))
-                } else {
-                    guard let url = Bundle.main.url(forResource: article.resource, withExtension: nil) else { throw CocoaError(.fileNoSuchFile) }
-                    data = try Data(contentsOf: url)
-                }
-                if format == "pdf", ProcessInfo.processInfo.arguments.contains("--pdf-outline-failure-fixture"), let data {
-                    reader.pdfOutline = PDFOutlineModel(textID: article.id.rawValue, data: data, revision: nil, writable: true,
-                        generate: { _, _ in throw URLError(.cannotConnectToHost) },
-                        save: { _, _, _, _ in throw URLError(.cannotConnectToHost) },
-                        usage: { Account.Allowance(used: 0, limit: 10, resetsIn: 300) })
-                }
-                if format == "pdf", ProcessInfo.processInfo.arguments.contains("--pdf-text-repair-fixture") {
-                    // Repairs stay on the device: the repaired file replaces the open one in place.
-                    reader.pdfTextRepair = PDFTextRepairModel(textID: article.id.rawValue, version: UUID().uuidString, language: language,
-                        writable: true, source: { data }, replace: { repaired in
-                            reader.pdfTextRepair = nil
-                            reader.ready = false; loading = true; refreshingContent = true
-                            data = repaired; contentID = UUID(); textRepaired = UUID()
-                            return nil
-                        })
-                }
-                #else
-                guard let url = Bundle.main.url(forResource: article.resource, withExtension: nil) else { throw CocoaError(.fileNoSuchFile) }
-                data = try Data(contentsOf: url)
-                #endif
+                throw CocoaError(.fileNoSuchFile)
             }
         } catch {
             if !Task.isCancelled {
-                loading = false; loadError = sync?.online == false ? "请连接网络后重试。" : "请检查网络后重试。"
+                loading = false; loadError = sync?.online == false ? String(localized: "请连接网络后重试。") : String(localized: "请检查网络后重试。")
             }
         }
     }
@@ -785,7 +731,7 @@ struct EbookScreen: View {
                 if refreshed.descriptor.format == "pdf", refreshed.descriptor.pdfSourceVersion != nil, let store = client.notesStore {
                     notes = PDFNotesModel(book: refreshed, store: store, sync: sync)
                 }
-                reader.pdfOutline = refreshed.descriptor.format == "pdf" ? PDFOutlineModel(book: refreshed, client: client) : nil
+                reader.pdfOutline = refreshed.descriptor.format == "pdf" ? makePDFOutline(refreshed, client) : nil
                 reader.pdfOutline?.online = !reader.readOnly
                 reader.pdfTextRepair?.stop()
                 reader.pdfTextRepair = refreshed.descriptor.format == "pdf" ? makeTextRepair(refreshed, client: client) : nil
@@ -804,7 +750,7 @@ struct EbookScreen: View {
                 reader.preannotations?.stop(); reader.preannotations = nil
                 notes?.deactivate(); notes = nil; data = nil; reader.book = nil; reader.pdfOutline = nil; loading = false
                 reader.pdfTextRepair?.stop(); reader.pdfTextRepair = nil
-                loadError = "暂时无法访问这本电子书。"
+                loadError = String(localized: "暂时无法访问这本电子书。")
             }
         }
     }
@@ -854,7 +800,7 @@ struct EbookScreen: View {
                                                  remote: remoteNotes)
         await adoptRepairedBook(replaced, client: client)
         textRepaired = UUID()
-        UIAccessibility.post(notification: .announcement, argument: "已重新识别文字")
+        UIAccessibility.post(notification: .announcement, argument: String(localized: "已重新识别文字"))
         return newVersion
     }
     /// Swaps in a repaired file at the same page without the server's reading position.
@@ -867,7 +813,7 @@ struct EbookScreen: View {
         reader.location = book.location; reader.resumeLocation = nil
         reader.pdfOpeningSpot = spot; reader.pdfReadingSpot = nil
         if let store = client.notesStore { notes = PDFNotesModel(book: book, store: store, sync: sync) }
-        reader.pdfOutline = PDFOutlineModel(book: book, client: client)
+        reader.pdfOutline = makePDFOutline(book, client)
         reader.pdfOutline?.online = !reader.readOnly
         // The finishing repair runs this; it ends on its own once this returns.
         reader.pdfTextRepair = makeTextRepair(book, client: client)
@@ -956,7 +902,7 @@ private struct EbookHighlightRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-        .accessibilityLabel([bookmark.color.title, page.map { "第\($0)页" } ?? "", chapter, quote].filter { !$0.isEmpty }.joined(separator: "，"))
+        .accessibilityLabel([bookmark.color.title, page.map { String(localized: "第\($0)页") } ?? "", chapter, quote].filter { !$0.isEmpty }.joined(separator: String(localized: "，")))
     }
 
     private struct MarkerStroke: Shape {
@@ -1106,7 +1052,7 @@ private struct NativeEPUBReader: UIViewRepresentable {
                 do {
                     _ = try await web.callAsyncJavaScript("return await window.readerCommand(action, value, quote)", arguments: ["action": command.action, "value": command.value ?? "", "quote": quote ?? ""], in: nil, contentWorld: .page)
                 } catch {
-                    reader.bookmarkErrorMessage = command.action == "display" ? "未能跳转到所选位置，请重试。" : "未能翻页，请重试。"
+                    reader.bookmarkErrorMessage = command.action == "display" ? String(localized: "未能跳转到所选位置，请重试。") : String(localized: "未能翻页，请重试。")
                     reader.bookmarkNotice = UUID()
                 }
                 coordinator?.pageTurn?.prepare()
@@ -1218,7 +1164,7 @@ private struct NativeEPUBReader: UIViewRepresentable {
                 "fonts": fonts,
                 "theme": theme, "bookmarks": bookmarks
             ], in: nil, contentWorld: .page)
-            } catch { parent.reader.loadFailure = "电子书未能加载，请重试。" } }
+            } catch { parent.reader.loadFailure = String(localized: "电子书未能加载，请重试。") } }
 
         }
         func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction) async -> WKNavigationActionPolicy {
@@ -1263,7 +1209,7 @@ private struct NativeEPUBReader: UIViewRepresentable {
                 let rect = web.convert(CGRect(x: anchor["x"] ?? 0, y: anchor["y"] ?? 0, width: anchor["width"] ?? 1, height: anchor["height"] ?? 1), to: nil)
                 (web as? LearningWebView)?.dismissHighlightMenu()
                 parent.reader.toggleAnnotation(prepared, rect: rect)
-            case "failed": parent.reader.loadFailure = "电子书未能加载，请重试。"
+            case "failed": parent.reader.loadFailure = String(localized: "电子书未能加载，请重试。")
             case "contents":
                 parent.reader.chapters = (body["items"] as? [[String: Any]] ?? []).compactMap { item in
                     guard let title = item["title"] as? String, let href = item["href"] as? String else { return nil }
@@ -1373,7 +1319,7 @@ struct PDFReaderView: UIViewRepresentable {
             view.pageOverlayViewProvider = overlays
         }
         guard let document = PDFDocument(data: data), document.pageCount > 0 else {
-            Task { reader.loadFailure = "电子书未能加载，请重试。" }
+            Task { reader.loadFailure = String(localized: "电子书未能加载，请重试。") }
             return view
         }
         view.document = document
@@ -1557,7 +1503,7 @@ struct PDFReaderView: UIViewRepresentable {
 /// select their nearest choice until the reader picks another.
 private struct EbookStepPicker: View {
     enum Kind { case size(String), leading }
-    let title: LocalizedStringKey
+    let title: String
     let kind: Kind
     @Binding var value: Double
     let options: [Double]
@@ -1565,10 +1511,10 @@ private struct EbookStepPicker: View {
     private var selection: Int {
         options.indices.min { abs(options[$0] - value) < abs(options[$1] - value) } ?? options.count / 2
     }
-    private var names: [LocalizedStringKey] {
+    private var names: [String] {
         switch kind {
-        case .size: ["最小", "较小", "默认", "较大", "最大"]
-        case .leading: ["最紧", "较紧", "默认", "较松", "最松"]
+        case .size: [String(localized: "最小"), String(localized: "较小"), String(localized: "默认"), String(localized: "较大"), String(localized: "最大")]
+        case .leading: [String(localized: "最紧"), String(localized: "较紧"), String(localized: "默认"), String(localized: "较松"), String(localized: "最松")]
         }
     }
 

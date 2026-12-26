@@ -18,7 +18,7 @@ struct BrowserWorkspaceView: View {
     @State private var wallpapers: HomeWallpaperStore
     @State private var address = ""
     @State private var addressQuery = ""
-    @AppStorage("browser.searchEngine") private var searchEngine = BrowserSearchEngine.bing
+    @AppStorage("browser.searchEngine") private var searchEngine = BrowserSearchEngine.regionalDefault
     @State private var editingAddress = false
     @State private var addressEditor = BrowserAddressEditor()
     @State private var choosingFile = false
@@ -121,8 +121,8 @@ struct BrowserWorkspaceView: View {
                                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
                                 .padding(.bottom, editingAddress ? chromeHeight + 12 : 0)
                         }
-                        if workspace.opening { ReadingLoadingIndicator("正在打开", background: LeximoryPalette.paper) }
-                        else if extracting { ProgressView().padding(20).glassEffect(.regular, in: .circle).accessibilityLabel(workspace.browser.isPDF ? "正在打开" : "正在提取正文") }
+                        if workspace.opening { ReadingLoadingIndicator(String(localized: "正在打开"), background: LeximoryPalette.paper) }
+                        else if extracting { ProgressView().padding(20).glassEffect(.regular, in: .circle).accessibilityLabel(workspace.browser.isPDF ? String(localized: "正在打开") : String(localized: "正在提取正文")) }
                     }
                 }
                 // Beneath the tab overview, Home is its desk: soft, sharpening as it is uncovered.
@@ -145,7 +145,7 @@ struct BrowserWorkspaceView: View {
             .overlay(alignment: .top) {
                 ZStack {
                     if completionNotice || clipboardNotice != nil {
-                        Label(clipboardNotice != nil ? "不是有效网页链接" : "预注释已完成", systemImage: clipboardNotice != nil ? "link" : "sparkles")
+                        Label(clipboardNotice != nil ? String(localized: "不是有效网页链接") : String(localized: "预注释已完成"), systemImage: clipboardNotice != nil ? "link" : "sparkles")
                             .interfaceFont(.subheadline).padding(.horizontal, 18).padding(.vertical, 12)
                             .glassEffect(.regular, in: .capsule).padding(.top, 16)
                             .transition(.opacity.combined(with: .scale(scale: reduceMotion ? 1 : 0.94)))
@@ -231,7 +231,7 @@ struct BrowserWorkspaceView: View {
                 }
             }
         }
-        .alert(workspace.error?.title ?? "操作未完成", isPresented: Binding(get: { workspace.error != nil }, set: { if !$0 { workspace.error = nil } }), presenting: workspace.error) { failure in
+        .alert(workspace.error?.title ?? String(localized: "操作未完成"), isPresented: Binding(get: { workspace.error != nil }, set: { if !$0 { workspace.error = nil } }), presenting: workspace.error) { failure in
             switch failure {
             case .openText(let text): Button("重试") { Task { await workspace.open(text) } }
             case .openArticle(let id): Button("重试") { pendingText = id }
@@ -465,10 +465,10 @@ struct BrowserWorkspaceView: View {
     @ViewBuilder private func resource(_ resource: BrowserResource) -> some View {
         switch resource {
         case .bookmarks:
-            if guest != nil { GuestAccountPrompt(title: "我的书签", message: "登录后查看你的文件夹和已保存内容。", purpose: .cloudLibrary) }
+            if guest != nil { GuestAccountPrompt(title: String(localized: "我的书签"), message: String(localized: "登录后查看你的文件夹和已保存内容。"), purpose: .cloudLibrary) }
             else { BrowserFoldersView(workspace: workspace, editText: { editingText = $0 }) }
         case .review:
-            if guest != nil { GuestAccountPrompt(title: "每日复习", message: "登录后复习你收藏的生词。", purpose: .review) }
+            if guest != nil { GuestAccountPrompt(title: String(localized: "每日复习"), message: String(localized: "登录后复习你收藏的生词。"), purpose: .review) }
             else { ReviewTimelineView(client: client, progressOverrides: workspace.reviewProgress, open: workspace.openReview) }
         case .reviewSession(let model):
             ReviewSessionView(model: model, onProgress: { workspace.updateReview(model) })
@@ -495,15 +495,15 @@ struct BrowserWorkspaceView: View {
         GlassEffectContainer(spacing: 6) {
             HStack(spacing: 6) {
                 if editingAddress {
-                    chromeButton("后退", symbol: "chevron.left", action: finishEditing)
+                    chromeButton(String(localized: "后退"), symbol: "chevron.left", action: finishEditing)
                 } else if !minimized {
-                    if workspace.history.canGoBack { chromeButton("后退", symbol: "chevron.left") { workspace.go(-1) } }
-                    if workspace.history.canGoForward { chromeButton("前进", symbol: "chevron.right") { workspace.go(1) } }
+                    if workspace.history.canGoBack { chromeButton(String(localized: "后退"), symbol: "chevron.left") { workspace.go(-1) } }
+                    if workspace.history.canGoForward { chromeButton(String(localized: "前进"), symbol: "chevron.right") { workspace.go(1) } }
                 }
                 addressControl.glassEffect(chromeGlass, in: .capsule)
                     .glassEffectID("workspace-address", in: chromeNamespace)
                 if !editingAddress && !minimized {
-                    if !isHome { chromeButton("首页", symbol: "house") { workspace.visit(.home) } }
+                    if !isHome { chromeButton(String(localized: "首页"), symbol: "house") { workspace.visit(.home) } }
                     if workspace.current.isWeb {
                         Button { Task { await extract() } } label: {
                             Image(systemName: "bookmark.fill").font(.system(size: 17, weight: .medium))
@@ -513,9 +513,9 @@ struct BrowserWorkspaceView: View {
                                     Color(red: 52 / 255.0, green: 138 / 255.0, blue: 167 / 255.0)
                                 ], startPoint: .topLeading, endPoint: .bottomTrailing))
                                 .frame(width: 44, height: 48).contentShape(Circle()).glassEffect(chromeGlass, in: .circle)
-                                .glassEffectID("保存", in: chromeNamespace)
+                                .glassEffectID("browser-save", in: chromeNamespace)
                         }.buttonStyle(.plain).disabled(extracting || sync?.online == false || workspace.browser.loading || workspace.browser.error != nil)
-                            .accessibilityLabel(workspace.browser.isPDF ? "保存 PDF" : "保存网页").accessibilityIdentifier("browser-magic-save")
+                            .accessibilityLabel(workspace.browser.isPDF ? String(localized: "保存 PDF") : String(localized: "保存网页")).accessibilityIdentifier("browser-magic-save")
                     }
                     moreFace
                 }
@@ -606,38 +606,38 @@ struct BrowserWorkspaceView: View {
     }
     private var more: some View {
         Menu {
-            if case .document(let document) = workspace.current.resource, document.library.owned && !document.library.shadow {
-                Section {
-                    Button("编辑", systemImage: "pencil") { editingText = workspace.documents[document.text.id]?.text ?? document.text }
-                        .disabled(sync?.online == false).accessibilityIdentifier("browser-edit-text")
-                }
-            }
-            if let pin = workspace.currentPin, guest == nil || workspace.current.isWeb {
-                Section {
-                    if workspace.current.isWeb {
-                        Button("在网页中查找", systemImage: "magnifyingglass") {
-                            beginFind(workspace.browser.web.findInteraction)
-                        }
-                    } else if let reader = workspace.ebookReader, workspace.ebookTextID == workspace.current.textID,
-                              reader.format == "pdf", reader.canFind {
-                        Button("在 PDF 中查找", systemImage: "magnifyingglass") { beginFind(reader.findInteraction) }
+            Section {
+                if workspace.current.isWeb {
+                    Button("在网页中查找", systemImage: "magnifyingglass") {
+                        beginFind(workspace.browser.web.findInteraction)
                     }
-                    Button("固定到主页", systemImage: "pin") { editingPin = pin }
-                    if workspace.current.isWeb, workspace.browser.recoveryURL != nil {
-                        Button(workspace.browser.loading ? "停止" : "重新加载", systemImage: workspace.browser.loading ? "xmark" : "arrow.clockwise") {
+                    if workspace.browser.recoveryURL != nil {
+                        Button(workspace.browser.loading ? String(localized: "停止") : String(localized: "重新加载"), systemImage: workspace.browser.loading ? "xmark" : "arrow.clockwise") {
                             if workspace.browser.loading { workspace.browser.web.stopLoading() } else { workspace.browser.reload() }
                         }
                     }
                 }
+                if case .document(let document) = workspace.current.resource, document.library.owned && !document.library.shadow {
+                    Button("编辑", systemImage: "pencil") { editingText = workspace.documents[document.text.id]?.text ?? document.text }
+                        .disabled(sync?.online == false).accessibilityIdentifier("browser-edit-text")
+                }
+                if !workspace.current.isWeb, guest == nil, let pin = workspace.currentPin {
+                    if let reader = workspace.ebookReader, workspace.ebookTextID == workspace.current.textID,
+                       reader.format == "pdf", reader.canFind {
+                        Button("在 PDF 中查找", systemImage: "magnifyingglass") { beginFind(reader.findInteraction) }
+                    }
+                    Button("固定到主页", systemImage: "pin") { editingPin = pin }
+                }
             }
-            if workspace.current.isWeb, let url = workspace.browser.recoveryURL {
-                Section {
+            Section {
+                if workspace.current.isWeb, let pin = workspace.currentPin {
+                    Button("固定到主页", systemImage: "pin") { editingPin = pin }
+                }
+                if workspace.current.isWeb, let url = workspace.browser.recoveryURL {
                     ShareLink(item: url) { Label("分享", systemImage: "square.and.arrow.up") }
                     Button("在 Safari 中打开", systemImage: "safari") { externalURL = url }
                 }
-            }
-            if case .document(let document) = workspace.current.resource, document.text.format == "ebook" {
-                Section {
+                if case .document(let document) = workspace.current.resource, document.text.format == "ebook" {
                     if let reader = workspace.ebookReader, workspace.ebookTextID == document.text.id,
                        let file = reader.export(title: workspace.documents[document.text.id]?.text.title ?? document.text.title) {
                         ShareLink(item: file, preview: SharePreview(file.filename)) {
@@ -691,12 +691,12 @@ struct BrowserWorkspaceView: View {
     private var moreFace: some View {
         Image(systemName: "ellipsis").font(.system(size: 17, weight: .medium))
             .frame(width: BrowserChromeMetrics.moreWidth, height: BrowserChromeMetrics.fullHeight)
-            .glassEffect(chromeGlass, in: .circle).glassEffectID("更多", in: chromeNamespace)
+            .glassEffect(chromeGlass, in: .circle).glassEffectID("browser-more", in: chromeNamespace)
             .overlay(alignment: .topTrailing) { annotationBadge }
             .allowsHitTesting(false).accessibilityHidden(true)
     }
     private var annotationActivityValue: String {
-        workspace.readyCount > 0 ? "\(workspace.readyCount) 篇预注释已完成" : workspace.hasPending ? "正在预注释" : ""
+        workspace.readyCount > 0 ? String(localized: "\(workspace.readyCount) 篇预注释已完成") : workspace.hasPending ? String(localized: "正在预注释") : ""
     }
     private var annotationQueueIcon: Image {
         guard workspace.readyCount > 0 || workspace.hasPending else { return Image(systemName: "tray") }
@@ -739,7 +739,7 @@ struct BrowserWorkspaceView: View {
                 .foregroundStyle(.primary)
                 .frame(width: Self.accessoryWidth, height: 48).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).accessibilityLabel("标签页").accessibilityValue("\(count) 个")
+        .buttonStyle(.plain).accessibilityLabel("标签页").accessibilityValue(String(localized: "\(count) 个"))
             .accessibilityIdentifier("browser-tabs")
     }
     /// Keyboard commands for tabs, as Safari has them on iPad.
@@ -773,7 +773,7 @@ struct BrowserWorkspaceView: View {
                 window.drawHierarchy(in: window.bounds, afterScreenUpdates: false)
             }
             tabsScreen = image
-            if let id { workspace.setSnapshot(image, for: id) }
+            if let id, id == workspace.currentTabID { workspace.setSnapshot(image, for: id) }
             showingTabs = true; capturingTabs = false
         }
     }
@@ -796,8 +796,12 @@ struct BrowserWorkspaceView: View {
         // About two pixels per point of the overview's widest sheet.
         configuration.snapshotWidth = NSNumber(value: Double(BrowserWorkspaceModel.snapshotPixels / max(1, displayScale)))
         configuration.afterScreenUpdates = false
+        let navigation = browser.navigationID
         Task { [workspace] in
-            if let image = try? await browser.web.takeSnapshot(configuration: configuration) { workspace.setSnapshot(image, for: id) }
+            if let image = try? await browser.web.takeSnapshot(configuration: configuration),
+               browser.navigationID == navigation, browser === workspace.browser {
+                workspace.setSnapshot(image, for: id)
+            }
             finish?()
         }
     }
@@ -821,7 +825,7 @@ struct BrowserWorkspaceView: View {
         guard let input, let url = TextBrowserModel.address(input), let host = url.host,
               host.contains(".") || host == "localhost" || host.contains(":") else {
             withAnimation(motion) { clipboardNotice = UUID() }
-            UIAccessibility.post(notification: .announcement, argument: "不是有效网页链接")
+            UIAccessibility.post(notification: .announcement, argument: String(localized: "不是有效网页链接"))
             return
         }
         clipboardNotice = nil
@@ -856,7 +860,7 @@ struct BrowserWorkspaceView: View {
                   !Task.isCancelled, !(error is CancellationError), (error as? URLError)?.code != .cancelled else { return }
             if pdf { workspace.error = .savePDF(oversized: (error as? URLError)?.code == .dataLengthExceedsMaximum) }
             else if let url = workspace.browser.url {
-                var draft = BrowserArticleDraft(url: url, title: workspace.browser.title.isEmpty ? url.host ?? "网页" : workspace.browser.title,
+                var draft = BrowserArticleDraft(url: url, title: workspace.browser.title.isEmpty ? url.host ?? String(localized: "网页") : workspace.browser.title,
                     content: "", extractionFailed: true)
                 if let id = webBookmarkID { draft.sourceFolderID = workspace.documents[id]?.library.id }
                 importRequest = BrowserImportRequest(source: .article(draft))
@@ -881,7 +885,7 @@ private struct BrowserAnnotationSheet: View {
                         }
                     }
                 }
-            }.overlay { if workspace.activities.isEmpty { LeximoryUnavailableView("暂无预注释文章", systemImage: "sparkles") } }
+            }.overlay { if workspace.activities.isEmpty { LeximoryUnavailableView(String(localized: "暂无预注释文章"), systemImage: "sparkles") } }
                 .navigationTitle("文章注释队列").navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -902,7 +906,7 @@ private struct BrowserAnnotationSheet: View {
         backdrop.backgroundColor = UIColor.black.withAlphaComponent(0.18)
         backdrop.isAccessibilityElement = true
         backdrop.accessibilityTraits = .button
-        backdrop.accessibilityLabel = "关闭查找"
+        backdrop.accessibilityLabel = String(localized: "关闭查找")
         backdrop.accessibilityIdentifier = "browser-find-backdrop"
         backdrop.addAction(UIAction { [weak interaction] _ in interaction?.dismissFindNavigator() }, for: .touchUpInside)
         window.addSubview(backdrop)

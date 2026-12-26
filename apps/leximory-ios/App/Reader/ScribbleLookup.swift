@@ -857,13 +857,13 @@ extension ReadingSelectionMenu {
     /// dictionary, copy and web search.
     static func capturedActions(quote: String, source: UIView, rect: CGRect, search: ((String) -> Void)?) -> [UIMenuElement] {
         [dictionaryAction(term: quote, source: source, rect: rect),
-         UIAction(title: "复制") { _ in UIPasteboard.general.string = quote },
+         UIAction(title: String(localized: "复制")) { _ in UIPasteboard.general.string = quote },
          searchAction(query: quote, perform: search)]
     }
 
     /// The system dictionary for a term, presented from the view that holds it.
     static func dictionaryAction(term: String, source: UIView, rect: CGRect) -> UIAction {
-        UIAction(title: "辞典", image: dictionaryImage) { [weak source] _ in
+        UIAction(title: String(localized: "辞典"), image: dictionaryImage) { [weak source] _ in
             guard let source, !term.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
             var responder: UIResponder? = source
             while let current = responder {

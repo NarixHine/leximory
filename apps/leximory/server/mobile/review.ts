@@ -10,15 +10,15 @@ import {
     reviewConversationSchema,
 } from '@repo/api'
 import { parseCommentParams } from '@/lib/comment'
-import type { getTimelineData } from '@/server/db/review'
+import type { TimelineData } from '@/server/db/review'
 import { mobileErrorFromStatus } from './errors'
-import { checkedResponse, jsonBody, query, type MobileContext, type MobileOperation } from './http'
+import { checkedResponse, jsonBody, query, requestTimeZone, type MobileContext, type MobileOperation } from './http'
 
 const reviewStreamType = 'application/x-ndjson'
 
 type ReviewBackendOperation = (request: Request, userId: string) => Promise<Response>
 type ReviewDependencies = {
-    timeline: typeof getTimelineData
+    timeline(userId: string, cursor: string | undefined, timeZone: string | undefined): Promise<TimelineData>
     check: ReviewBackendOperation
     start: ReviewBackendOperation
     translation: ReviewBackendOperation
@@ -55,7 +55,7 @@ export function createReviewOperations(dependencies: ReviewDependencies) {
         reviewTimeline: async ({ request, subject }) => {
             const parameters = query(request, ['cursor'])
             const cursor = z.string().max(100).optional().parse(parameters.cursor)
-            const timeline = await dependencies.timeline(subject.userId, cursor)
+            const timeline = await dependencies.timeline(subject.userId, cursor, requestTimeZone(request))
             const days = timeline.days.map((day) => ({
                 ...day,
                 words: day.words.map((word) => {
@@ -98,33 +98,40 @@ export function createReviewOperations(dependencies: ReviewDependencies) {
             const cancel = new AbortController()
             const streamSignal = AbortSignal.any([signal, cancel.signal])
             let previous = frame(first)
-            return new Response(new ReadableStream<Uint8Array>({
-                start(controller) {
-                    controller.enqueue(encoder.encode(previous))
-                    if (!first.inProgress) controller.close()
-                },
-                async pull(controller) {
-                    try {
-                        while (performance.now() - started < 20_000) {
-                            await delay(performance.now() - started < 10_000 ? 300 : 900, undefined, { signal: streamSignal })
-                            const snapshot = await read(streamSignal)
-                            const next = frame(snapshot)
-                            if (next !== previous) {
-                                previous = next
-                                controller.enqueue(encoder.encode(next))
-                                if (!snapshot.inProgress) controller.close()
-                                return
+            return new Response(
+                new ReadableStream<Uint8Array>({
+                    start(controller) {
+                        controller.enqueue(encoder.encode(previous))
+                        if (!first.inProgress) controller.close()
+                    },
+                    async pull(controller) {
+                        try {
+                            while (performance.now() - started < 20_000) {
+                                await delay(performance.now() - started < 10_000 ? 300 : 900, undefined, {
+                                    signal: streamSignal,
+                                })
+                                const snapshot = await read(streamSignal)
+                                const next = frame(snapshot)
+                                if (next !== previous) {
+                                    previous = next
+                                    controller.enqueue(encoder.encode(next))
+                                    if (!snapshot.inProgress) controller.close()
+                                    return
+                                }
                             }
+                            controller.close()
+                        } catch (error) {
+                            if (!cancel.signal.aborted) controller.error(error)
                         }
-                        controller.close()
-                    } catch (error) {
-                        if (!cancel.signal.aborted) controller.error(error)
-                    }
+                    },
+                    cancel() {
+                        cancel.abort()
+                    },
+                }),
+                {
+                    headers: { 'Content-Type': reviewStreamType, 'X-Accel-Buffering': 'no' },
                 },
-                cancel() { cancel.abort() },
-            }), {
-                headers: { 'Content-Type': reviewStreamType, 'X-Accel-Buffering': 'no' },
-            })
+            )
         },
         reviewStart: async (context) => forwardSubmission(context, dependencies.start, reviewStartSchema),
         reviewTranslation: async (context) =>

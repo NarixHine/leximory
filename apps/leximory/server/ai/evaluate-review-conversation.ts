@@ -2,6 +2,7 @@ import { generateObject } from 'ai'
 import { Lang } from '@repo/env/config'
 import { z } from '@repo/schema'
 import { reviewAI } from './config'
+import type { GlossLanguage } from '@repo/schema/mobile'
 import { getReviewLanguageCopy } from '@/lib/review-language'
 import { LEXIMORY_WORLD_VIEW, type ReviewConversationFeedback } from '@/lib/review'
 
@@ -21,18 +22,24 @@ const ReviewConversationEvaluationSchema = z.object({
     reply: z.string(),
 })
 
+const FEEDBACK_LANGUAGE: Record<GlossLanguage, string> = { 'zh-Hans': '中文', ja: '日语', en: '英语' }
+
 export async function evaluateReviewConversation({
     prompt,
     submission,
     keywords,
     lang,
+    explanation = 'zh-Hans',
 }: {
     prompt: string
     submission: string
     keywords: string[]
     lang: Lang
+    /** The language of the notes and corrections; the cat's reply stays in the language being learned. */
+    explanation?: GlossLanguage
 }): Promise<ReviewConversationFeedback & { reply: string }> {
     const reviewCopy = getReviewLanguageCopy(lang)
+    const notes = FEEDBACK_LANGUAGE[explanation]
 
     const { object } = await generateObject({
         ...reviewAI,
@@ -56,8 +63,8 @@ export async function evaluateReviewConversation({
 - \`goodPairs\` 截取小白猫原句中的精彩片段，突出其中自然、鲜活、贴切、动人的表达。
 - \`badPairs\` 仅针对清晰度、语法或地道度上真正值得轻轻润色之处。
 - 如果整体表达已经自然通顺，可以让 \`badPairs\` 为空。
-- \`improved\` 需要给出更顺滑的表达，并附上简短中文说明。
-- \`note\` 需要像小黑猫听到这句话后的轻声回应，用中文简短指出这段表达的语言优异之处。
+- \`improved\` 需要给出更顺滑的表达，并附上简短${notes}说明。
+- \`note\` 需要像小黑猫听到这句话后的轻声回应，用${notes}简短指出这段表达的语言优异之处。
 - \`reply\` 绝不能像老师、阅卷人、评审或纠错器。它必须就是小黑猫本人，用目标语言轻声回应刚刚读到的内容。
 - \`reply\` 应短、柔和、温存，可在合适时带一点心动感。Be creative with your reply, and feel free to say anything you want; mere repetition is forbidden. 禁止出现“tell me more“性质的问题，因为流程已结束、用户无法回复。
 </guidelines>

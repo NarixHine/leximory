@@ -6,6 +6,22 @@ import SwiftUI
 @testable import Leximory
 
 @MainActor struct PDFOutlineTests {
+    @Test func pageOpeningsSkipRunningHeadersAndPageNumbers() async {
+        let data = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 400, height: 600)).pdfData { context in
+            for (index, title) in ["The River", "The Garden", ""].enumerated() {
+                context.beginPage()
+                let lines = title.isEmpty ? ["3"] : [String(index + 1), "Field Notes", title]
+                for (line, value) in lines.enumerated() {
+                    (value as NSString).draw(at: CGPoint(x: 30, y: 40 + 32 * line), withAttributes: [.font: UIFont.systemFont(ofSize: 18)])
+                }
+            }
+        }
+        let openings = PDFPageOpenings()
+        #expect(await openings.opening(page: 1, data: data) == "The River")
+        #expect(await openings.opening(page: 2, data: data) == "The Garden")
+        #expect(await openings.opening(page: 3, data: data) == nil)
+    }
+
     @Test func highlightsShowTheirOutlineSection() {
         let reader = EbookReaderState(); reader.format = "pdf"
         reader.chapters = [EbookChapter(title: "Part one", location: "1"),
@@ -52,6 +68,7 @@ import SwiftUI
     @Test(arguments: [false, true]) func replacementSurvivesReopeningAndExportWithContentAndAnnotations(outline: Bool) async throws {
         let original = Self.fixture(outline: outline), service = Service(), model = service.model(Self.fixture(outline: outline))
         let (reader, live) = try attach(model, data: original)
+        #expect(model.hasOutline == outline)
         reader.format = "pdf"
         reader.location = "2"
         await model.refreshAllowance(); await model.start()?.value
@@ -61,6 +78,7 @@ import SwiftUI
         #expect(file.data == model.savedData)
         try file.data.write(to: root)
         let exported = try #require(PDFDocument(url: root)), before = try #require(PDFDocument(data: original))
+        #expect(model.hasOutline)
         #expect(exported.pageCount == 2)
         #expect(exported.string == before.string)
         #expect(exported.page(at: 0)?.annotations.first?.contents == "Keep this annotation")
@@ -142,7 +160,7 @@ import SwiftUI
         #expect(model.canGenerate)
         #expect(model.error == "目录未能保存，请再试一次。")
         #expect(model.savedData == data)
-        #expect(model.canUndo == false)
+        #expect(model.restoreAction == nil)
         service.failSave = false; service.loseResponse = true
         await model.start()?.value
         #expect(model.error != nil)
@@ -174,17 +192,22 @@ import SwiftUI
         #expect(model.canGenerate == false)
     }
 
-    @Test func originalGenerateButtonRetriesAnUnfinishedUndoWithoutGeneratingAgain() async throws {
+    @Test func failedUndoRetriesOnlyFromUndo() async throws {
         let data = Self.fixture(), service = Service(), model = service.model(data)
         let (reader, _) = try attach(model, data: data)
         await model.refreshAllowance()
         await model.start()?.value
         service.failSave = true
         await model.start(.undo)?.value
-        #expect(model.canGenerate)
+        #expect(!model.canGenerate)
+        #expect(model.start() == nil)
+        #expect(model.start(.redo) == nil)
+        #expect(model.restoreAction == .undo)
         #expect(reader.chapters.first?.title == "Generated 1")
         service.failSave = false
-        await model.start()?.value
+        await model.start(.undo)?.value
+        #expect(model.restoreAction == .redo)
+        #expect(service.requests[1] == service.requests[2])
         #expect(model.error == nil)
         #expect(reader.chapters.first?.title == "Original")
         #expect(service.generated == 1)
@@ -199,7 +222,7 @@ import SwiftUI
         await model.start(.undo)?.value
         #expect(document.outlineRoot?.child(at: 0)?.label == "Original")
         #expect(model.savedData == data)
-        #expect(model.canRedo)
+        #expect(model.restoreAction == .redo)
         await model.start(.redo)?.value
         #expect(reader.chapters.first?.title == "Generated 1")
         await model.start()?.value
@@ -233,6 +256,21 @@ import SwiftUI
         #expect(otherDocument.outlineRoot?.child(at: 0)?.label == "Original")
         #expect(service.used == 1)
     }
+    @Test func allowanceCanBeRetriedWithoutStartingGeneration() async throws {
+        let data = Self.fixture(), service = Service(), model = service.model(data)
+        let (reader, _) = try attach(model, data: data)
+        service.usageFails = true
+        await model.refreshAllowance()
+        #expect(model.allowanceFailed)
+        #expect(!model.canGenerate)
+        service.usageFails = false
+        await model.refreshAllowance()
+        #expect(!model.allowanceFailed)
+        #expect(model.canGenerate)
+        #expect(service.generated == 0)
+        #expect(reader.chapters.first?.title == "Original")
+    }
+
     @Test func quotaRejectionStillExplainsExhaustionWhenUsageRefreshFails() async throws {
         let data = Self.fixture(), service = Service(), model = service.model(data)
         let (_, document) = try attach(model, data: data)

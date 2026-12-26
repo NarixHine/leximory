@@ -7,7 +7,7 @@ export async function publishReviewTranslation(
     key: string,
     generationId: string,
     wordId: string,
-    translation: Pick<ReviewTranslation, 'prompt' | 'answer' | 'keyword'>,
+    translation: Pick<ReviewTranslation, 'prompt' | 'answer' | 'keyword' | 'kind'>,
 ) {
     await redis.eval(
         `

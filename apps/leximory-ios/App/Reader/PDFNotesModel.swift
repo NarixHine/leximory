@@ -109,6 +109,7 @@ import LeximoryCore
     }
     func resolve(_ key: PDFNoteKey, keepingLocal: Bool) async {
         await flush()?.value
+        guard !localError else { return }
         do { try await store.resolve(key, keepingLocal: keepingLocal); revision += 1; sync?.scheduleNotes(); await refreshProblems() }
         catch { localError = true }
     }
@@ -140,13 +141,9 @@ struct PDFNotesProblems: View {
                     Section {
                         switch record.state {
                         case .conflict(let other):
-                            Text("这页在另一台设备上也有修改。请选择要继续使用的版本。")
-                            HStack(alignment: .top) {
-                                preview(record.note, title: "本机")
-                                preview(other, title: "另一台设备")
+                            PDFNoteComparison(local: record.note, saved: other) { keepingLocal in
+                                await model.resolve(record.key, keepingLocal: keepingLocal)
                             }
-                            Button("使用本机版本") { Task { await model.resolve(record.key, keepingLocal: true) } }
-                            Button("使用另一设备版本") { Task { await model.resolve(record.key, keepingLocal: false) } }
                         case .blocked(let problem):
                             Text(problem == .tooLarge ? "这页的笔记过多，暂时无法备份。请擦除不需要的笔迹后重试。"
                                  : problem == .accessDenied ? "已保留本机笔记。恢复这份电子书的访问权限后才能继续备份。"
@@ -159,8 +156,11 @@ struct PDFNotesProblems: View {
                             } else { Button("重试备份") { Task { await model.retry(record.key) } } }
                         default: EmptyView()
                         }
-                    } header: { LeximorySectionHeader("第\(record.key.pageIndex + 1)页") }
+                    } header: { LeximorySectionHeader(String(localized: "第\(record.key.pageIndex + 1)页")) }
                 }
+            }
+            .onChange(of: model.problems.isEmpty) { _, empty in
+                if empty && !model.localError && !model.loadError { model.showsProblems = false }
             }
             .navigationTitle("手写笔记").navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -174,13 +174,40 @@ struct PDFNotesProblems: View {
         .presentationCompactAdaptation(.sheet)
         .presentationDetents([.medium, .large])
     }
-    private func preview(_ note: PDFPageDrawing, title: String) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title).foregroundStyle(.secondary)
-            if let drawing = try? PKDrawing(data: note.drawing) {
-                Image(uiImage: drawing.image(from: CGRect(x: 0, y: 0, width: note.canvasWidth, height: note.canvasHeight), scale: min(1, min(360 / note.canvasWidth, 200 / note.canvasHeight))))
-                    .resizable().scaledToFit().frame(maxHeight: 200).background(.white)
+}
+
+private struct PDFNoteComparison: View {
+    let local: PDFPageDrawing
+    let saved: PDFPageDrawing
+    let resolve: (Bool) async -> Void
+    @State private var showingLocal = true
+    @State private var resolving = false
+
+    var body: some View {
+        Text("这页有两份不同的笔记。切换查看，或稍后再选。")
+        Picker("笔记版本", selection: $showingLocal) {
+            Text("本机").tag(true)
+            Text("已备份").tag(false)
+        }
+        .pickerStyle(.segmented)
+        .disabled(resolving)
+        if let drawing = try? PKDrawing(data: (showingLocal ? local : saved).drawing) {
+            if drawing.strokes.isEmpty {
+                Text("没有笔迹").foregroundStyle(.secondary)
+            } else {
+                let bounds = drawing.bounds.insetBy(dx: -12, dy: -12)
+                let scale = min(3, 1080 / max(bounds.width, bounds.height))
+                Image(uiImage: drawing.image(from: bounds, scale: scale))
+                    .resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: 300)
+                    .background(.white).accessibilityHidden(true)
             }
-        }.frame(maxWidth: .infinity)
+            Button(showingLocal ? String(localized: "保留本机笔记") : String(localized: "保留备份笔记")) {
+                resolving = true
+                Task { await resolve(showingLocal); resolving = false }
+            }
+            .disabled(resolving)
+        } else {
+            Text("笔记暂时无法打开，请重试。")
+        }
     }
 }

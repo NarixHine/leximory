@@ -28,6 +28,8 @@ export const ReviewTranslationSchema = z.object({
     chinese: z.string().optional(),
     answer: z.string(),
     keyword: z.string(),
+    /** Absent on translations; `rewrite` for English readers studying English. */
+    kind: z.literal('rewrite').optional(),
     submission: z.string().nullable().optional(),
     status: ReviewTranslationStatusSchema.optional(),
     feedback: ReviewTranslationFeedbackSchema.nullable().optional(),
@@ -83,6 +85,7 @@ export function normalizeReviewTranslation(raw: unknown): ReviewTranslation | nu
     return {
         answer: parsed.data.answer,
         keyword: parsed.data.keyword,
+        ...(parsed.data.kind && { kind: parsed.data.kind }),
         prompt,
         submission: parsed.data.submission ?? null,
         status: parsed.data.status ?? 'idle',
@@ -94,9 +97,7 @@ export function normalizeReviewTranslation(raw: unknown): ReviewTranslation | nu
 
 export function normalizeReviewTranslations(raw: unknown): ReviewTranslation[] {
     if (!Array.isArray(raw)) return []
-    return raw
-        .map(normalizeReviewTranslation)
-        .filter((item): item is ReviewTranslation => item !== null)
+    return raw.map(normalizeReviewTranslation).filter((item): item is ReviewTranslation => item !== null)
 }
 
 export function normalizeReviewConversation(raw: unknown): ReviewConversation | null {
@@ -115,10 +116,7 @@ export function normalizeReviewConversation(raw: unknown): ReviewConversation | 
     }
 }
 
-export function normalizeReviewConversationPayload(
-    rawTranslations: unknown,
-    rawConversation?: unknown,
-) {
+export function normalizeReviewConversationPayload(rawTranslations: unknown, rawConversation?: unknown) {
     if (Array.isArray(rawTranslations)) {
         return {
             translations: normalizeReviewTranslations(rawTranslations),
@@ -157,22 +155,16 @@ export function isTranslationCompleted(translation: Pick<ReviewTranslation, 'sta
     return translation.status === 'complete'
 }
 
-export function isConversationCompleted(
-    conversation: Pick<ReviewConversation, 'status'> | null | undefined,
-) {
+export function isConversationCompleted(conversation: Pick<ReviewConversation, 'status'> | null | undefined) {
     return conversation?.status === 'complete'
 }
 
-export function getConversationUnlockProgress(
-    translations: Pick<ReviewTranslation, 'status'>[] | null | undefined,
-) {
+export function getConversationUnlockProgress(translations: Pick<ReviewTranslation, 'status'>[] | null | undefined) {
     const normalizedTranslations = translations ?? []
     const totalTranslations = normalizedTranslations.length
     const completedTranslations = normalizedTranslations.filter(isTranslationCompleted).length
     const requiredTranslations =
-        totalTranslations === 0
-            ? 0
-            : Math.ceil((totalTranslations * REVIEW_CONVERSATION_UNLOCK_PERCENT) / 100)
+        totalTranslations === 0 ? 0 : Math.ceil((totalTranslations * REVIEW_CONVERSATION_UNLOCK_PERCENT) / 100)
     const translationProgressPercent =
         totalTranslations === 0 ? 0 : Math.floor((completedTranslations / totalTranslations) * 100)
 

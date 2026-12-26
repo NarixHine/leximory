@@ -1,13 +1,13 @@
 import { randomUUID, createHash } from 'node:crypto'
 import { z } from 'zod'
 import { definitionSchema, vocabularyInputSchema, ebookSelectionSchema, resourceID } from '@repo/api'
-import { occurrenceSchema, type MobileSubject, type Occurrence } from '@repo/schema/mobile'
+import { occurrenceSchema, type GlossLanguage, type MobileSubject, type Occurrence } from '@repo/schema/mobile'
 import { LangSchema } from '@repo/schema/library'
 import type { Lang } from '@repo/schema/library'
 import { createCatalog, type CatalogStore } from './catalog'
 import { renderDocument, resolveOccurrence, OccurrenceError } from './render-document'
 import { MobileError } from './errors'
-import { checkedResponse, jsonBody, type MobileContext, type MobileOperation } from './http'
+import { checkedResponse, jsonBody, requestGlossLanguage, type MobileContext, type MobileOperation } from './http'
 import { prepareDefinition, definitionResponse } from './definition-generation'
 
 export type CompletedDefinition = z.infer<typeof definitionSchema>
@@ -26,7 +26,13 @@ export interface DefinitionServices {
     cached(key: string): Promise<CompletedDefinition | null>
     cache(key: string, definition: CompletedDefinition): Promise<void>
     charge(subject: MobileSubject, limit: number, requestId?: string): Promise<boolean>
-    generate(context: string, language: Lang, accent: string, signal: AbortSignal): AsyncIterable<string>
+    generate(
+        context: string,
+        language: Lang,
+        accent: string,
+        signal: AbortSignal,
+        gloss?: GlossLanguage,
+    ): AsyncIterable<string>
     complete(id: string, receipt: Receipt): Promise<void>
     receipt(id: string): Promise<Receipt | null>
     save(
@@ -38,7 +44,8 @@ export interface DefinitionServices {
     ): Promise<{ id: string; libraryId: string }>
 }
 export function parseGeneratedDefinition(value: string): CompletedDefinition {
-    const match = /^\s*\{\{([^{}]+)\}\}\s*$/.exec(value)
+    // The model occasionally drops the final brace; the fields are still complete.
+    const match = /^\s*\{\{([^{}]+)\}\}?\s*$/.exec(value)
     const portions = match?.[1]?.split('||').map((value) => value.trim())
     if (!portions || portions.length < 3 || portions.length > 5 || portions.slice(0, 3).some((value) => !value))
         throw new MobileError('service_unavailable')
@@ -104,6 +111,7 @@ export function createDefinitionOperations(dependencies: {
                 language: library.lang,
                 context: resolved.context,
                 cacheVersion: 'mobile-definition-v3',
+                gloss: requestGlossLanguage(context.request),
                 signal: context.signal,
             })
             const requestId = dependencies.requestID?.() ?? randomUUID()

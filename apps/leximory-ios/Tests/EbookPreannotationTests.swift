@@ -47,9 +47,14 @@ import LeximoryCore
         #expect(reopened.annotations.isEmpty)
         reopened.stop()
     }
-    @Test func pdfUnderlineTargetsSecondOccurrenceAndOpensItsSavedDefinition() async throws {
+    @Test(arguments: [false, true])
+    func pdfUnderlineTargetsSecondOccurrenceAndOpensItsSavedDefinition(denseBackground: Bool) async throws {
         let bytes = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 612, height: 792)).pdfData { context in
             context.beginPage()
+            if denseBackground {
+                context.cgContext.setFillColor(UIColor.darkGray.cgColor)
+                context.cgContext.fill(CGRect(x: 30, y: 55, width: 300, height: 60))
+            }
             ("The bank. Another bank." as NSString).draw(at: CGPoint(x: 45, y: 70), withAttributes: [.font: UIFont.systemFont(ofSize: 18)])
         }
         let document = try #require(PDFDocument(data: bytes)), page = try #require(document.page(at: 0))
@@ -81,6 +86,8 @@ import LeximoryCore
         let original = line.frame
         let path = try #require(line.path)
         #expect(path.boundingBox.height < 0.1)
+        #expect(path.boundingBox.width > 0)
+        #expect(line.zPosition > 0)
         try await Task.sleep(for: .milliseconds(200))
         #expect(line.superlayer === surface.layer)
         #expect(!stroke.shouldDisplay)
@@ -295,7 +302,7 @@ import LeximoryCore
     }
 
     @Test func leavingAPageCancelsItsStreamBeforePreparingTheNewWindow() async throws {
-        let transport = AnnotationTransport(holdFirst: true)
+        let transport = AnnotationTransport(heldLocation: "pdf:1:0")
         let client = MobileClient(baseURL: URL(string: "https://annotation.example")!, transport: transport, token: { _ in "test" })
         let model = EbookPreannotationModel(textID: "book", sourceVersion: "v1", client: client, settleDelay: .zero)
         model.setEnabled(true)
@@ -310,7 +317,7 @@ import LeximoryCore
     }
 
     @Test func neighboringPagesFinishWhileTheCurrentPageIsStillStreaming() async throws {
-        let transport = AnnotationTransport(holdFirst: true)
+        let transport = AnnotationTransport(heldLocation: "pdf:1:0")
         let client = MobileClient(baseURL: URL(string: "https://annotation.example")!, transport: transport, token: { _ in "test" })
         let model = EbookPreannotationModel(textID: "book", sourceVersion: "v1", client: client, settleDelay: .zero)
         defer { model.stop() }
@@ -347,7 +354,7 @@ import LeximoryCore
             context.beginPage()
             ("The bank near the shore." as NSString).draw(at: CGPoint(x: 45, y: 70), withAttributes: [.font: UIFont.systemFont(ofSize: 18)])
         }
-        let transport = AnnotationTransport(holdFirst: true)
+        let transport = AnnotationTransport(heldLocation: "pdf:1:0")
         let client = MobileClient(baseURL: URL(string: "https://annotation.example")!, transport: transport, token: { _ in "test" })
         let model = EbookPreannotationModel(textID: "book", sourceVersion: "v1", client: client, settleDelay: .zero)
         let reader = EbookReaderState(); reader.preannotations = model
@@ -399,20 +406,19 @@ import LeximoryCore
 private actor AnnotationTransport: ClientTransport {
     var count = 0
     var locations: [String] = []
-    let holdFirst: Bool
+    let heldLocation: String?
     let quote: String
     private var held: AsyncThrowingStream<ArraySlice<UInt8>, Error>.Continuation?
     private var heldText = ""
     private var heldID = ""
-    init(holdFirst: Bool = false, quote: String = "bank") { self.holdFirst = holdFirst; self.quote = quote }
+    init(heldLocation: String? = nil, quote: String = "bank") { self.heldLocation = heldLocation; self.quote = quote }
     func send(_ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String) async throws -> (HTTPResponse, HTTPBody?) {
         guard operationID == "ebookAnnotations", let body else { throw URLError(.unsupportedURL) }
         count += 1
-        let requestIndex = count
         struct Input: Decodable { let text: String; let location: String }
         let input = try JSONDecoder().decode(Input.self, from: await Data(collecting: body, upTo: 120000))
         locations.append(input.location)
-        if holdFirst, requestIndex == 1 {
+        if input.location == heldLocation, held == nil {
             let (stream, continuation) = AsyncThrowingStream<ArraySlice<UInt8>, Error>.makeStream()
             held = continuation
             heldText = input.text; heldID = input.location.replacingOccurrences(of: ":", with: "-")

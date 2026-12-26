@@ -8,6 +8,7 @@ import { revalidateTag } from 'next/cache'
 import { getLanguageStrategy } from '@/lib/languages'
 import getLanguageServerStrategy from '@/lib/languages/strategies.server'
 import { FRENCH_ETYMOLOGY_GUIDE } from '@/lib/prompt/fr-word.prompt'
+import { supportedGloss } from '@/lib/prompt'
 import { articleAnnotationPrompt } from '../ai/annotate'
 import { getReaderLevelPrompt } from '../db/vocabulary-level'
 import { emojiPrompt } from '../ai/text-metadata'
@@ -41,6 +42,8 @@ export async function annotateArticle(context: WorkflowContext<z.infer<typeof ar
     })
     if (!library) return
     const { libId, lang } = library
+    // Payloads queued before explanation languages existed carry no gloss.
+    const gloss = supportedGloss(lang, context.requestPayload.gloss ?? 'zh-Hans')
     // Workflow replays must follow the step names and results recorded before this deployment.
     const webpage = library.webpage === true
     const prose = webpage
@@ -70,20 +73,24 @@ export async function annotateArticle(context: WorkflowContext<z.infer<typeof ar
                   webpageAnnotationBatches(prose, maxChunkSize).map((batch, index) =>
                       context.run(`webpage-annotation-${index}`, async () => {
                           if (!(await isUserActive(userId))) return []
-                          const guidance = (
-                              await Promise.all([
-                                  getLanguageServerStrategy(lang).getAccentPrompt(userId),
-                                  getReaderLevelPrompt(userId, lang),
-                              ])
-                          )
-                              .filter(Boolean)
-                              .join('\n')
-                          return annotateWebpageBatch(batch, lang, guidance, async (request) => {
+                          const [accent, readerLevel] = await Promise.all([
+                              getLanguageServerStrategy(lang).getAccentPrompt(userId, gloss),
+                              getReaderLevelPrompt(userId, lang, undefined, gloss),
+                          ])
+                          const generate = async (request: { system: string; prompt: string }) => {
                               const result = await generateText({ ...request, ...mobileMiniAI, maxOutputTokens: 12000 })
                               return result.finishReason === 'stop' || result.finishReason === 'length'
                                   ? result.text
                                   : ''
-                          })
+                          }
+                          return gloss === 'zh-Hans'
+                              ? annotateWebpageBatch(
+                                    batch,
+                                    lang,
+                                    [accent, readerLevel].filter(Boolean).join('\n'),
+                                    generate,
+                                )
+                              : annotateWebpageBatch(batch, lang, accent, generate, { gloss, readerLevel })
                       }),
                   ),
               ).then((batches) => applyWebpageEdits(prose, batches.flat()))
@@ -97,9 +104,10 @@ export async function annotateArticle(context: WorkflowContext<z.infer<typeof ar
                               onlyComments,
                               userId,
                               !preserveSource,
+                              gloss,
                           )
                           const instructions =
-                              source === 'ios' && lang === 'fr'
+                              source === 'ios' && lang === 'fr' && gloss === 'zh-Hans'
                                   ? `${config.instructions}\n${FRENCH_ETYMOLOGY_GUIDE}`
                                   : config.instructions
                           const result = await generateText({ ...config, ...mobileMiniAI, instructions })

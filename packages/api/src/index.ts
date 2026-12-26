@@ -511,6 +511,8 @@ const reviewTranslation = z.object({
     prompt: z.string(),
     answer: z.string(),
     keyword: z.string(),
+    /** Absent for translations; `rewrite` when an English reader rewrites a plain English sentence. */
+    kind: z.literal('rewrite').optional(),
     submission: z.string().nullish(),
     status: reviewStatus.nullish(),
     feedback: reviewFeedback.nullish(),

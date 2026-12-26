@@ -1,0 +1,106 @@
+{
+  "sourceLanguage" : "zh-Hans",
+  "strings" : {
+    "+%lld" : {
+      "comment" : "Used in Shared/SavedWordsWidgetView.swift",
+      "shouldTranslate" : false
+    },
+    "Day" : {
+      "comment" : "Used in Shared/SavedWordsWidgetView.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Day"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "日"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日期"
+          }
+        }
+      }
+    },
+    "Saved words" : {
+      "comment" : "Used in Widgets/SavedWordsWidget.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Saved words"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "単語の足あと"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "词汇足迹"
+          }
+        }
+      }
+    },
+    "Words" : {
+      "comment" : "Used in Shared/SavedWordsWidgetView.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Words"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "単語"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "词汇"
+          }
+        }
+      }
+    },
+    "Your saved words over the last 30 days." : {
+      "comment" : "Used in Widgets/SavedWordsWidget.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Your saved words over the last 30 days."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "過去30日間に保存した単語です。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最近 30 天保存的词汇。"
+          }
+        }
+      }
+    },
+    "—" : {
+      "comment" : "Used in Shared/SavedWordsWidgetView.swift",
+      "shouldTranslate" : false
+    }
+  },
+  "version" : "1.0"
+}

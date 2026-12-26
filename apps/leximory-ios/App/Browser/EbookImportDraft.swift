@@ -76,7 +76,7 @@ struct EbookAutofillCue: View {
             }
                 .frame(width: indicatorSize, height: indicatorSize)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(state == .filling ? "正在自动填写，可随时修改" : "已自动填写，可随时修改")
+                .accessibilityLabel(state == .filling ? String(localized: "正在自动填写，可随时修改") : String(localized: "已自动填写，可随时修改"))
                 .allowsHitTesting(false)
         }
     }

@@ -3,7 +3,7 @@ import { shortcutSelectionInputSchema, shortcutSelectionMaxBytes, shortcutSelect
 import type { Lang } from '@repo/schema/library'
 import type { BrowserStore } from './browser'
 import type { DefinitionServices } from './definitions'
-import { checkedResponse, jsonBody, query, type MobileOperation } from './http'
+import { checkedResponse, jsonBody, query, requestGlossLanguage, type MobileOperation } from './http'
 import { MobileError, mobileDependency } from './errors'
 import { prepareDefinition, type DefinitionGenerationServices } from './definition-generation'
 import { retryShortcutPersistence } from './shortcuts'
@@ -46,6 +46,7 @@ export function createScreenAnnotationOperations(dependencies: {
                     language,
                     context,
                     cacheVersion: 'browser-definition-v1',
+                    gloss: requestGlossLanguage(request),
                     signal,
                     prepaid: true,
                 })

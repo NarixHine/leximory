@@ -1,3 +1,4 @@
+import * as glossGuides from '../lib/prompt/gloss-word.prompt'
 import { testMobileHandler } from './helpers/mobile'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -10,7 +11,15 @@ import {
     type Receipt,
 } from '../server/mobile/definitions'
 import { renderDocument } from '../server/mobile/render-document'
-import { mobileWordGuide, instruction, wordGuide } from '../lib/prompt'
+import {
+    englishAccentPrompt,
+    instruction,
+    mobileDefinitionInstructions,
+    mobileWordGuide,
+    supportedGloss,
+    wordGuide,
+} from '../lib/prompt'
+import { prepareDefinition } from '../server/mobile/definition-generation'
 import type { CatalogStore } from '../server/mobile/catalog'
 const subject = mobileSubjectSchema.parse({ userId: 'reader' })
 
@@ -114,6 +123,24 @@ test('mobile English usage example preserves the word lemma and parenthesized ph
         definition.definition,
         '**adj. 有能力的** `ˈkeɪpəbl` *(be capable of)* having the ability to do something: *He is capable of working independently.*',
     )
+})
+
+test('a definition missing its final brace still parses', () => {
+    assert.deepEqual(parseGeneratedDefinition('{{bore ... out||bear out||**phr. v. confirm** support}'), {
+        lemma: 'bear out',
+        definition: '**phr. v. confirm** support',
+        etymology: null,
+        cognates: null,
+    })
+})
+
+test('every example in the Japanese and English explanation guides satisfies the mobile contract', () => {
+    const { englishAccentPromptInEnglish: _accent, ...guides } = glossGuides
+    for (const guide of Object.values(guides)) {
+        const examples = [...guide.matchAll(/^\{\{[^\n]+\}\}$/gm)]
+        assert.ok(examples.length >= 3)
+        for (const [output] of examples) assert.doesNotThrow(() => parseGeneratedDefinition(output), output)
+    }
 })
 
 test('adapted English article shots preserve contextual senses, lemmas, usage and optional fields', () => {
@@ -501,4 +528,61 @@ test('save forwards a validated retry identity after checking provenance', async
     assert.equal((await h.handler(request('vocabulary', body))).status, 200)
     assert.equal(identity, 'retry-identity')
     assert.equal((await h.handler(request('vocabulary', { ...body, requestId: 'invalid/key' }))).status, 400)
+})
+
+test('mobile definitions end with the parser contract after guide and dialect selection', () => {
+    const english = mobileDefinitionInstructions('en', 'zh-Hans', 'BrE')
+    assert.ok(english.startsWith(`${mobileWordGuide('en')}\n${englishAccentPrompt('BrE')}\n\n`))
+    for (const language of ['en', 'fr', 'ja', 'zh', 'nl'] as const) {
+        const instructions = mobileDefinitionInstructions(language, 'zh-Hans', 'BrE')
+        assert.ok(instructions.startsWith(mobileWordGuide(language)))
+        assert.match(instructions, /解析会失败.*{{.*}}.*\|\|.*不得添加任何额外内容.*$/)
+    }
+    for (const gloss of ['ja', 'en'] as const) {
+        assert.match(
+            mobileDefinitionInstructions('en', gloss, 'AmE'),
+            /parsing will fail.*{{.*}}.*\|\|.*Add nothing else/,
+        )
+    }
+})
+
+test('explanation language picks an evaluated guide', () => {
+    assert.equal(supportedGloss('en', 'ja'), 'ja')
+    assert.equal(supportedGloss('ja', 'en'), 'en')
+    assert.equal(supportedGloss('ja', 'ja'), 'zh-Hans')
+    assert.equal(supportedGloss('zh', 'en'), 'zh-Hans')
+    assert.equal(supportedGloss('nl', 'ja'), 'zh-Hans')
+    assert.match(mobileDefinitionInstructions('en', 'ja', 'AmE'), /a Japanese reader[\s\S]*American English/)
+})
+
+test('definitions are generated and cached per explanation language', async () => {
+    const requested: (string | undefined)[] = []
+    const cache = new Map<string, unknown>()
+    const services = {
+        preferences: async () => ({ accent: 'AmE', limit: 10 }),
+        cached: async (key: string) => (cache.get(key) as never) ?? null,
+        cache: async (key: string, value: unknown) => void cache.set(key, value),
+        charge: async () => true,
+        async *generate(_context: string, _language: string, _accent: string, _signal: AbortSignal, gloss?: string) {
+            requested.push(gloss)
+            yield `{{bank||bank||**n. ${gloss}** side of a river}}`
+        },
+    }
+    const subject = mobileSubjectSchema.parse({ userId: 'reader' })
+    const signal = new AbortController().signal
+    const define = async (gloss?: 'zh-Hans' | 'ja' | 'en') =>
+        (
+            await prepareDefinition(services, {
+                subject,
+                language: 'en',
+                context: '[[bank]]',
+                cacheVersion: 'v',
+                gloss,
+                signal,
+            })
+        )(signal)
+    assert.match((await define('ja')).definition, /ja/)
+    assert.match((await define()).definition, /zh-Hans/)
+    assert.match((await define('zh-Hans')).definition, /zh-Hans/)
+    assert.deepEqual(requested, ['ja', 'zh-Hans'])
 })

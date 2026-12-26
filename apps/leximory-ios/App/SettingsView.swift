@@ -26,8 +26,9 @@ struct SettingsView: View {
     @State private var showsPlans = false
     @State private var confirmsClearing = false
     @State private var clearing = false
-    @AppStorage("browser.searchEngine") private var searchEngine = BrowserSearchEngine.bing
+    @AppStorage("browser.searchEngine") private var searchEngine = BrowserSearchEngine.regionalDefault
     @AppStorage(ScribbleLookupPreference.key) private var scribbleLookup = true
+    @AppStorage(ReaderLocale.glossPreferenceKey, store: ReaderLocale.preferences) private var glossLanguage = ""
     /// Kept with the account's reading data, so it loads with the account.
     @State private var ebookPreannotation = true
     /// A 网页广告拦截 choice still compiling its rules; the switches show it meanwhile.
@@ -125,31 +126,31 @@ struct SettingsView: View {
         Section {
             if !signedIn {
                 Button { session.entry = AccountEntryContext() } label: {
-                    SettingsProfileCard(title: "登录 Leximory", subtitle: "同步书签、词汇和复习进度", chevron: true) {
+                    SettingsProfileCard(title: String(localized: "登录 Leximory"), subtitle: String(localized: "同步书签、词汇和复习进度"), chevron: true) {
                         Image(systemName: "person.crop.circle.fill").resizable().foregroundStyle(Color(uiColor: .systemGray3))
                     }
                 }
                 .accessibilityIdentifier("settings-sign-in")
                 if session.deletion.accepted {
                     Button { session.deletion.presented = true } label: {
-                        SettingsRow("账号删除状态", symbol: "person.crop.circle.badge.xmark", color: .gray)
+                        SettingsRow(String(localized: "账号删除状态"), symbol: "person.crop.circle.badge.xmark", color: .gray)
                     }
                 }
             } else if let details = account.details {
                 NavigationLink(value: SettingsPage.account) {
-                    SettingsProfileCard(title: details.username ?? "你好 👋", subtitle: "个人资料、邮箱与密码") {
+                    SettingsProfileCard(title: details.username ?? String(localized: "你好 👋"), subtitle: String(localized: "个人资料、邮箱与密码")) {
                         AccountAvatar(session: session, image: details.image)
                     }
                 }
                 .accessibilityIdentifier("settings-account")
             } else if account.attemptedLoad && !account.loading {
                 Button { Task { await account.load() } } label: {
-                    SettingsProfileCard(title: "账号暂时无法载入", subtitle: "轻点重试") {
+                    SettingsProfileCard(title: String(localized: "账号暂时无法载入"), subtitle: String(localized: "轻点重试")) {
                         Image(systemName: "person.crop.circle.fill").resizable().foregroundStyle(Color(uiColor: .systemGray3))
                     }
                 }
             } else {
-                SettingsProfileCard(title: "正在载入账号", subtitle: " ", loading: true) {
+                SettingsProfileCard(title: String(localized: "正在载入账号"), subtitle: " ", loading: true) {
                     Image(systemName: "person.crop.circle.fill").resizable().foregroundStyle(Color(uiColor: .systemGray3))
                 }
             }
@@ -161,21 +162,21 @@ struct SettingsView: View {
     private func membership(_ details: AccountSettings) -> some View {
         Section {
             Button { showsPlans = true } label: {
-                SettingsRow("订阅计划", symbol: "crown.fill", color: .orange) {
+                SettingsRow(String(localized: "订阅计划"), symbol: "crown.fill", color: .orange) {
                     HStack(spacing: 8) {
                         Text(details.membershipTitle)
-                        if !details.hasPaidMembership { SettingsBadge("升级") }
+                        if !details.hasPaidMembership { SettingsBadge(String(localized: "升级")) }
                     }
                 }
             }
             .disabled(account.editingUnavailable)
             .accessibilityLabel("订阅计划，\(details.membershipTitle)")
-            .accessibilityHint(details.hasPaidMembership ? "管理当前订阅" : "升级以获得更多 AI 额度")
+            .accessibilityHint(details.hasPaidMembership ? String(localized: "管理当前订阅") : String(localized: "升级以获得更多 AI 额度"))
             .accessibilityIdentifier("account-subscription")
-            SettingsQuotaRow(title: "AI 注解", symbol: "character.book.closed.fill", color: .green,
+            SettingsQuotaRow(title: String(localized: "AI 注解"), symbol: "character.book.closed.fill", color: .green,
                              allowance: details.definitions, tint: LeximoryPalette.quotaDefinitions)
                 .accessibilityIdentifier("account-quota-summary-definitions")
-            SettingsQuotaRow(title: "AI 朗读", symbol: "speaker.wave.2.fill", color: .blue,
+            SettingsQuotaRow(title: String(localized: "AI 朗读"), symbol: "speaker.wave.2.fill", color: .blue,
                              allowance: details.audio, tint: LeximoryPalette.quotaAudio)
                 .accessibilityIdentifier("account-quota-summary-audio")
         } footer: {
@@ -187,17 +188,28 @@ struct SettingsView: View {
 
     // MARK: Learning and browsing
 
-    /// 英语偏好, 注解词汇难度 and 随时随地猫忆查 need an account.
+    /// 注解语言, 英语偏好, 注解词汇难度 and 随时随地猫忆查 need an account.
     @ViewBuilder private var learning: some View {
         if signedIn {
             Section {
+                // Language names stay in their own language, as in the system's language list.
+                Picker(selection: $glossLanguage) {
+                    Text("跟随系统").tag("")
+                    Text(verbatim: "简体中文").tag("zh-Hans")
+                    Text(verbatim: "日本語").tag("ja")
+                    Text(verbatim: "English").tag("en")
+                } label: {
+                    SettingsLabel(String(localized: "注解语言"), symbol: "character.bubble.fill", color: .purple)
+                }
+                .pickerStyle(.menu).tint(.secondary)
+                .accessibilityIdentifier("settings-gloss-language")
                 if account.details != nil {
                     Picker(selection: account.accentSelection) {
                         Text("美式英语").tag("AmE")
                         Text("英式英语").tag("BrE")
                     } label: {
                         VStack(alignment: .leading, spacing: 4) {
-                            SettingsLabel("英语偏好", symbol: "globe", color: .blue)
+                            SettingsLabel(String(localized: "英语偏好"), symbol: "globe", color: .blue)
                             if !account.preview && session.englishPreference.failed {
                                 Text("未能保存，请重新选择").interfaceFont(.footnote).foregroundStyle(.secondary)
                             }
@@ -207,12 +219,12 @@ struct SettingsView: View {
                     .accessibilityIdentifier("settings-accent")
                 }
                 NavigationLink(value: SettingsPage.vocabularyLevel) {
-                    SettingsLabel("注解词汇难度", symbol: "gauge.with.dots.needle.33percent", color: .teal)
+                    SettingsLabel(String(localized: "注解词汇难度"), symbol: "gauge.with.dots.needle.33percent", color: .teal)
                 }
                 .accessibilityIdentifier("settings-vocabulary-level")
                 #if !targetEnvironment(macCatalyst)
                 NavigationLink(value: SettingsPage.screenAnnotation) {
-                    SettingsLabel("随时随地猫忆查", symbol: "pawprint.fill", color: LeximoryPalette.brandTile)
+                    SettingsLabel(String(localized: "随时随地猫忆查"), symbol: "pawprint.fill", color: LeximoryPalette.brandTile)
                 }
                 .accessibilityIdentifier("account-screen-annotation")
                 #endif
@@ -231,7 +243,7 @@ struct SettingsView: View {
                     NotificationCenter.default.post(name: .ebookPreannotationPreferenceChanged, object: nil)
                 }
             })) {
-                SettingsLabel("电子书预注释", symbol: "text.badge.checkmark", color: .indigo)
+                SettingsLabel(String(localized: "电子书预注释"), symbol: "text.badge.checkmark", color: .indigo)
             }
             .accessibilityIdentifier("settings-ebook-preannotation")
         } footer: {
@@ -245,7 +257,7 @@ struct SettingsView: View {
     private var scribble: some View {
         Section {
             Toggle(isOn: $scribbleLookup) {
-                SettingsLabel("圈选查词", symbol: "applepencil.and.scribble", color: .gray)
+                SettingsLabel(String(localized: "圈选查词"), symbol: "applepencil.and.scribble", color: .gray)
             }
             .accessibilityIdentifier("settings-scribble-lookup")
         } footer: {
@@ -257,16 +269,16 @@ struct SettingsView: View {
     private var browser: some View {
         Section {
             Picker(selection: $searchEngine) {
-                ForEach(BrowserSearchEngine.allCases) { engine in Text(engine.name).tag(engine) }
+                ForEach(BrowserSearchEngine.offered(keeping: searchEngine)) { engine in Text(engine.name).tag(engine) }
             } label: {
-                SettingsLabel("搜索引擎", symbol: "magnifyingglass", color: .gray)
+                SettingsLabel(String(localized: "搜索引擎"), symbol: "magnifyingglass", color: .gray)
             }
             .pickerStyle(.menu).tint(.secondary)
             .accessibilityIdentifier("settings-search-engine")
             adBlocking
             if workspace != nil {
                 NavigationLink(value: SettingsPage.wallpaper) {
-                    SettingsLabel("主页壁纸", symbol: "photo.fill", color: .cyan)
+                    SettingsLabel(String(localized: "主页壁纸"), symbol: "photo.fill", color: .cyan)
                 }
                 .accessibilityIdentifier("settings-wallpaper")
             }
@@ -288,14 +300,14 @@ struct SettingsView: View {
         Toggle(isOn: Binding(get: { blockingChoice.enabled }, set: { enabled in
             changeBlocking(site: false) { $0.enabled = enabled }
         })) {
-            SettingsSwitchLabel("网页广告拦截", detail: adBlockingDetail(site: false), symbol: "hand.raised.fill", color: .blue)
+            SettingsSwitchLabel(String(localized: "网页广告拦截"), detail: adBlockingDetail(site: false), symbol: "hand.raised.fill", color: .blue)
         }
         .accessibilityIdentifier("settings-ad-blocking")
         if let host = webHost, blockingChoice.enabled {
             Toggle(isOn: Binding(get: { !blockingChoice.excludedHosts.contains(host) }, set: { blocks in
                 changeBlocking(site: true) { if blocks { $0.excludedHosts.remove(host) } else { $0.excludedHosts.insert(host) } }
             })) {
-                SettingsSwitchLabel("在此网站拦截", detail: [host, adBlockingDetail(site: true)].compactMap(\.self).joined(separator: " · "),
+                SettingsSwitchLabel(String(localized: "在此网站拦截"), detail: [host, adBlockingDetail(site: true)].compactMap(\.self).joined(separator: " · "),
                                     symbol: "network", color: .blue)
             }
             .accessibilityIdentifier("settings-ad-blocking-site")
@@ -304,8 +316,8 @@ struct SettingsView: View {
 
     private func adBlockingDetail(site: Bool) -> String? {
         guard let note = adBlockingNote, note.site == site else { return nil }
-        if note.failed { return "未能更改，请重试" }
-        return webHost != nil && blockingChoice != adBlockingBaseline ? "重新载入后生效" : nil
+        if note.failed { return String(localized: "未能更改，请重试") }
+        return webHost != nil && blockingChoice != adBlockingBaseline ? String(localized: "重新载入后生效") : nil
     }
 
     private func changeBlocking(site: Bool, _ change: (inout BrowserBlockingPreferences) -> Void) {
@@ -449,7 +461,7 @@ struct SettingsView: View {
         Task {
             defer { busy = false }
             do { try await action(); await load() }
-            catch { failure = (error as? AccountActionError)?.message ?? "操作未完成，请稍后重试。" }
+            catch { failure = (error as? AccountActionError)?.message ?? String(localized: "操作未完成，请稍后重试。") }
         }
     }
 }
@@ -688,6 +700,6 @@ private struct SettingsQuotaRow: View {
         .padding(.vertical, 2)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(title)可用额度")
-        .accessibilityValue([available.formatted(.percent.precision(.fractionLength(0))), reset].compactMap { $0 }.joined(separator: "，"))
+        .accessibilityValue([available.formatted(.percent.precision(.fractionLength(0))), reset].compactMap { $0 }.joined(separator: String(localized: "，")))
     }
 }

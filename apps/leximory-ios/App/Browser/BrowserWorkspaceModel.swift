@@ -1,3 +1,4 @@
+import CryptoKit
 import SwiftUI
 import WebKit
 import LeximoryCore
@@ -5,25 +6,25 @@ import LeximoryCore
 enum BrowserWorkspaceFailure {
     case openText(CatalogText), openArticle(TextID), archiveFolder(CatalogLibrary)
     case openFile(oversized: Bool), guestEbookTooLarge, savePDF(oversized: Bool)
-    var dismissal: String { if case .savePDF(true) = self { "好" } else { "取消" } }
+    var dismissal: String { if case .savePDF(true) = self { String(localized: "好") } else { String(localized: "取消") } }
 
     var title: String {
         switch self {
-        case .openText(let text): text.format == "ebook" ? "未能打开电子书" : text.format == "bookmark" ? "未能打开书签" : "未能打开文章"
-        case .openArticle: "未能打开文章"
-        case .archiveFolder: "未能更新文件夹"
-        case .openFile, .guestEbookTooLarge: "未能打开电子书"
-        case .savePDF: "未能保存 PDF"
+        case .openText(let text): text.format == "ebook" ? String(localized: "未能打开电子书") : text.format == "bookmark" ? String(localized: "未能打开书签") : String(localized: "未能打开文章")
+        case .openArticle: String(localized: "未能打开文章")
+        case .archiveFolder: String(localized: "未能更新文件夹")
+        case .openFile, .guestEbookTooLarge: String(localized: "未能打开电子书")
+        case .savePDF: String(localized: "未能保存 PDF")
         }
     }
     var message: String {
         switch self {
-        case .openText, .openArticle: "请稍后重试。"
-        case .archiveFolder: "更改尚未完成，请重试。"
+        case .openText, .openArticle: String(localized: "请稍后重试。")
+        case .archiveFolder: String(localized: "更改尚未完成，请重试。")
         case .openFile(let oversized):
-            oversized ? BrowserEbookFile.oversizedMessage : "请选择有效的 EPUB 或 PDF 文件"
-        case .guestEbookTooLarge: "电子书超过 4.5 MB，提高上限至 15 MB 请升级"
-        case .savePDF(let oversized): oversized ? BrowserEbookFile.oversizedMessage : "请稍后重试。"
+            oversized ? BrowserEbookFile.oversizedMessage : String(localized: "请选择有效的 EPUB 或 PDF 文件")
+        case .guestEbookTooLarge: String(localized: "电子书超过 4.5 MB，提高上限至 15 MB 请升级")
+        case .savePDF(let oversized): oversized ? BrowserEbookFile.oversizedMessage : String(localized: "请稍后重试。")
         }
     }
 }
@@ -61,7 +62,7 @@ struct RecentWebpage: Codable, Equatable, Identifiable {
         return origin?.url
     }
     var id: URL { url }
-    var displayTitle: String { Self.normalizedTitle(title) ?? "网页" }
+    var displayTitle: String { Self.normalizedTitle(title) ?? String(localized: "网页") }
     static func normalizedTitle(_ title: String?) -> String? {
         guard let title = title?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty else { return nil }
         return title
@@ -141,11 +142,11 @@ struct BrowserEntry: Identifiable {
     @MainActor var title: String {
         switch resource {
         case .home: "Leximory"
-        case .bookmarks: "我的书签"
-        case .review: "每日复习"
+        case .bookmarks: String(localized: "我的书签")
+        case .review: String(localized: "每日复习")
         case .reviewSession(let model):
-            model.selection.date.split(separator: "-").suffix(2).joined(separator: "/") + " 每日复习"
-        case .web(let page): page.item?.title ?? BrowserAddressDisplay.host(page.url) ?? "网页"
+            String(localized: "\(model.selection.date.split(separator: "-").suffix(2).joined(separator: "/")) 每日复习")
+        case .web(let page): page.item?.title ?? BrowserAddressDisplay.host(page.url) ?? String(localized: "网页")
         case .document(let document): document.text.title
         }
     }
@@ -271,7 +272,47 @@ struct AnnotationActivity: Identifiable, Codable {
         if saved.isEmpty { pinDefaults.removeObject(forKey: tabsKey) }
         else if let data = try? JSONEncoder().encode(saved) { pinDefaults.set(data, forKey: tabsKey) }
     }
-    /// How each webpage tab last looked, for the tab overview, kept compressed.
+    /// Keep JPEGs out of defaults. Order reads, writes and deletions across workspace launches.
+    private static let snapshotQueue = DispatchQueue(label: "leximory.tab-previews", qos: .utility)
+    @ObservationIgnored private var snapshotRequests: [String: UUID] = [:]
+
+    private func snapshotFile(_ tab: BrowserTab) -> URL? {
+        guard !namespace.isEmpty, SavedBrowserTab(tab, localOnly: localOnly) != nil else { return nil }
+        let key = tabsKey + "/" + BrowserEntry(resource: tab.resource).destination
+        let name = SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()
+        return URL.cachesDirectory.appending(path: "TabPreviews").appending(path: name + ".jpg")
+    }
+
+    private func loadSnapshot(for id: String, work: @escaping @Sendable () -> Data?) {
+        let request = UUID()
+        snapshotRequests[id] = request
+        Self.snapshotQueue.async { [weak self] in
+            let data = work()
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.snapshotRequests[id] == request else { return }
+                self.snapshotRequests[id] = nil
+                if let data { self.tabSnapshots[id] = data }
+            }
+        }
+    }
+
+    private func restoreSnapshots() {
+        for tab in tabs {
+            guard let file = snapshotFile(tab) else { continue }
+            loadSnapshot(for: tab.id) { try? Data(contentsOf: file) }
+        }
+    }
+
+    private func discardSnapshots(_ removed: [BrowserTab]) {
+        for tab in removed {
+            snapshotRequests[tab.id] = nil
+            tabSnapshots[tab.id] = nil
+            if let file = snapshotFile(tab) {
+                Self.snapshotQueue.async { try? FileManager.default.removeItem(at: file) }
+            }
+        }
+    }
+
     private(set) var tabSnapshots: [String: Data] = [:]
     /// Bumped when a text's reader must start over, so its retained view is rebuilt.
     private(set) var readerGenerations: [String: Int] = [:]
@@ -304,7 +345,7 @@ struct AnnotationActivity: Identifiable, Codable {
         if let id = current.textID { return documents[id]?.text.title ?? current.title }
         if case .web(let page) = current.resource {
             let liveURL = page.item != nil && page.item === browser.web.backForwardList.currentItem ? browser.url : nil
-            return BrowserAddressDisplay.host(liveURL ?? page.url) ?? "网页"
+            return BrowserAddressDisplay.host(liveURL ?? page.url) ?? String(localized: "网页")
         }
         return current.title
     }
@@ -425,6 +466,7 @@ struct AnnotationActivity: Identifiable, Codable {
         if !namespace.isEmpty, let data = pinDefaults.data(forKey: tabsKey),
            let saved = try? JSONDecoder().decode([SavedBrowserTab].self, from: data) {
             tabs = saved.map(\.tab)
+            restoreSnapshots()
         }
         connectBrowser()
     }
@@ -435,7 +477,7 @@ struct AnnotationActivity: Identifiable, Codable {
         case .web(let page):
             let url = page.url
             destination = .webpage(url, bookmarkID: page.bookmarkID)
-            title = (browser.url == url ? RecentWebpage.normalizedTitle(browser.title) : nil) ?? BrowserAddressDisplay.host(url) ?? "网页"
+            title = (browser.url == url ? RecentWebpage.normalizedTitle(browser.title) : nil) ?? BrowserAddressDisplay.host(url) ?? String(localized: "网页")
         case .document(let document):
             destination = .document(document.text)
             title = document.text.title
@@ -638,7 +680,12 @@ struct AnnotationActivity: Identifiable, Codable {
     private func adoptCurrentTab() {
         let entry = historyStorage.current
         guard let id = entry.tabID else { return }
-        if let index = tabs.firstIndex(where: { $0.id == id }) { tabs[index] = BrowserTab(id: id, resource: entry.resource) }
+        if let index = tabs.firstIndex(where: { $0.id == id }) {
+            if case .web(let old) = tabs[index].resource, case .web(let page) = entry.resource, old.url != page.url {
+                discardSnapshots([tabs[index]])
+            }
+            tabs[index] = BrowserTab(id: id, resource: entry.resource)
+        }
         else { tabs.append(BrowserTab(id: id, resource: entry.resource)) }
     }
     var currentTabID: String? { current.tabID }
@@ -675,8 +722,8 @@ struct AnnotationActivity: Identifiable, Codable {
         let leaving = current.tabID.map(ids.contains) ?? false
         let leavingWeb = leaving && current.isWeb
         if leaving { synchronizeWebHistory() }
+        discardSnapshots(tabs.filter { ids.contains($0.id) })
         tabs.removeAll { ids.contains($0.id) }
-        tabSnapshots = tabSnapshots.filter { !ids.contains($0.key) }
         history.removeAll { $0.tabID.map(ids.contains) ?? false }
         history.removeConsecutiveDuplicates { $0.destination == $1.destination }
         guard leaving else { return }
@@ -692,14 +739,14 @@ struct AnnotationActivity: Identifiable, Codable {
     func closeAllTabs() { closeTabs(Set(tabs.map(\.id))) }
     /// Texts taken in one appearance would show the wrong paper in the other; they fall back to their page
     /// set afresh. Webpages keep their own colors and keep their pictures.
-    func forgetTextSnapshots() { tabSnapshots = tabSnapshots.filter { !$0.key.hasPrefix("text/") } }
+    func forgetTextSnapshots() { discardSnapshots(tabs.filter { !$0.isWeb }) }
     /// Wide enough for the overview's largest sheet at two pixels per point.
     static let snapshotPixels: CGFloat = 1100
     /// Keeps how a tab looks, scaled to its sheet and compressed away from the main thread.
     func setSnapshot(_ image: UIImage, for id: String) {
-        guard tabs.contains(where: { $0.id == id }) else { return }
-        let limit = Self.snapshotPixels
-        Task.detached(priority: .utility) { [weak self] in
+        guard let tab = tabs.first(where: { $0.id == id }) else { return }
+        let limit = Self.snapshotPixels, file = snapshotFile(tab)
+        loadSnapshot(for: id) {
             let pixels = image.size.width * image.scale
             let factor = min(1, limit / max(1, pixels))
             let format = UIGraphicsImageRendererFormat.preferred(); format.scale = 1
@@ -707,11 +754,12 @@ struct AnnotationActivity: Identifiable, Codable {
             let scaled = factor < 1 ? UIGraphicsImageRenderer(size: size, format: format).image { _ in
                 image.draw(in: CGRect(origin: .zero, size: size))
             } : image
-            guard let data = scaled.jpegData(compressionQuality: 0.72) else { return }
-            await MainActor.run {
-                guard let self, self.tabs.contains(where: { $0.id == id }) else { return }
-                self.tabSnapshots[id] = data
+            guard let data = scaled.jpegData(compressionQuality: 0.72) else { return nil }
+            if let file {
+                try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try? data.write(to: file, options: [.atomic, .completeFileProtection])
             }
+            return data
         }
     }
     /// Shows a webpage the history already holds, from WebKit's back list when it still has it.
@@ -1258,8 +1306,8 @@ struct AnnotationActivity: Identifiable, Codable {
         browser = TextBrowserModel()
         connectBrowser()
         history.reset(to: BrowserEntry(resource: .home))
+        discardSnapshots(tabs)
         tabs = []
-        tabSnapshots = [:]
         recentWebpages = []
         webVisits = []
         recentImages = [:]

@@ -6,7 +6,7 @@ import PDFKit
     private let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
     private var continuation: CheckedContinuation<BrowserEbookFile, any Error>?
     private var download: WKDownload?
-    private var filename = "文档.pdf"
+    private var filename = String(localized: "文档.pdf")
 
     func file(from web: WKWebView, url: URL) async throws -> BrowserEbookFile {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

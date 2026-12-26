@@ -8,7 +8,7 @@ The reader follows the trusted web implementation in `packages/ui/src/epub-reade
 
 Swipe right to advance and left to return. Left Arrow advances Japanese pages; Right Arrow returns. Contents, selection, bookmarks, appearance changes, and resizing retain CFI-based navigation. Cancelled curl previews do not publish reading positions. PDF keeps its continuous layout.
 
-`--fixtures --ebook-fixtures` includes an original two-chapter Japanese EPUB with ruby and conflicting publisher styles. Rebuild it with `python3 apps/leximory-ios/scripts/make-japanese-fixture.py`.
+`--fixtures --workspace-open workspace-japanese` opens an original two-chapter Japanese EPUB with ruby and conflicting publisher styles. Rebuild it with `python3 apps/leximory-ios/scripts/make-japanese-fixture.py`.
 
 ## Local storage and synchronization
 

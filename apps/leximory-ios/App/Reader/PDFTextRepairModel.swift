@@ -143,16 +143,16 @@ import LeximoryCore
 
     private static func message(for error: any Error) -> String {
         if let failure = error as? PDFTextRepair.Failure {
-            return failure == .tooLarge ? "识别后的文件过大，无法保存。" : "这份 PDF 暂时无法识别。"
+            return failure == .tooLarge ? String(localized: "识别后的文件过大，无法保存。") : String(localized: "这份 PDF 暂时无法识别。")
         }
         if let failure = MobileClient.cause(of: error) as? MobileFailure {
             switch failure.error.code {
             case "ebook_subscription_required": return failure.error.message
-            case "inaccessible", "unauthenticated", "stale_revision": return "这份 PDF 已更新或暂不可修改，请重新打开。"
+            case "inaccessible", "unauthenticated", "stale_revision": return String(localized: "这份 PDF 已更新或暂不可修改，请重新打开。")
             default: break
             }
         }
-        return "文字未能保存，请再试一次。"
+        return String(localized: "文字未能保存，请再试一次。")
     }
 
     // MARK: - Verdicts
@@ -181,14 +181,14 @@ struct PDFTextRepairPanel: View {
             switch model.phase {
             case .idle:
                 Button { model.start() } label: {
-                    Text(model.failure == nil ? "重新识别" : "重试")
+                    Text(model.failure == nil ? String(localized: "重新识别") : String(localized: "重试"))
                         .interfaceFont(.body, semibold: true)
                         .frame(maxWidth: .infinity, minHeight: 26)
                 }
                 .buttonStyle(.leximoryProminentText)
                 .disabled(!model.canStart)
                 .accessibilityIdentifier("pdf-text-repair-start")
-                Text(model.failure ?? (model.online ? "识别时可以继续阅读，完成后自动更新。" : "连接网络后可重新识别。"))
+                Text(model.failure ?? (model.online ? String(localized: "识别时可以继续阅读，完成后自动更新。") : String(localized: "连接网络后可重新识别。")))
                     .interfaceFont(.footnote).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("pdf-text-repair-note")
@@ -196,7 +196,7 @@ struct PDFTextRepairPanel: View {
                 VStack(alignment: .leading, spacing: 8) {
                     ProgressView(value: Double(completed), total: Double(max(total, 1))).tint(LeximoryPalette.sage)
                     HStack {
-                        Text(total > 0 ? "正在识别第 \(min(completed + 1, total)) 页，共 \(total) 页" : "正在识别")
+                        Text(total > 0 ? String(localized: "正在识别第 \(min(completed + 1, total)) 页，共 \(total) 页") : String(localized: "正在识别"))
                             .interfaceFont(.footnote).foregroundStyle(.secondary).monospacedDigit()
                         Spacer(minLength: 8)
                         Button("停止") { model.cancel() }.interfaceFont(.footnote)

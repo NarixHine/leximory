@@ -50,8 +50,8 @@ public struct ShortcutWordResult: Decodable, Sendable {
 
     public var markdown: String {
         var sections = [annotation.lemma, annotation.definition]
-        if let etymology = annotation.etymology, !etymology.isEmpty { sections.append("### 语源\n\n" + etymology) }
-        if let cognates = annotation.cognates, !cognates.isEmpty { sections.append("### 同源词\n\n" + cognates) }
+        if let etymology = annotation.etymology, !etymology.isEmpty { sections.append("### " + String(localized: "语源", bundle: .module) + "\n\n" + etymology) }
+        if let cognates = annotation.cognates, !cognates.isEmpty { sections.append("### " + String(localized: "同源词", bundle: .module) + "\n\n" + cognates) }
         return sections.joined(separator: "\n\n")
     }
 }
@@ -196,6 +196,22 @@ private struct APIExpiryDates: DateTranscoder {
         return try Date.ISO8601FormatStyle().parse(value)
     }
 }
+/// The language the app runs in, and the language AI explanations are written in (`GlossLanguage` in `@repo/schema`).
+public enum ReaderLocale {
+    /// The app's resolved localization: `zh-Hans`, `ja` or `en`.
+    public static var interfaceLanguage: String {
+        Bundle.main.preferredLocalizations.first.flatMap { ["zh-Hans", "ja", "en"].contains($0) ? $0 : nil } ?? "en"
+    }
+    /// 设定 › 注解语言, shared with the extensions through the app group. Empty follows the interface language.
+    public static let glossPreferenceKey = "reader.glossLanguage"
+    public static let glossLanguages = ["zh-Hans", "ja", "en"]
+    public static var preferences: UserDefaults { UserDefaults(suiteName: "group.com.leximory.reader") ?? .standard }
+    /// The language definitions and feedback are written in.
+    public static var glossLanguage: String {
+        let chosen = preferences.string(forKey: glossPreferenceKey) ?? ""
+        return glossLanguages.contains(chosen) ? chosen : interfaceLanguage
+    }
+}
 private struct BearerMiddleware: ClientMiddleware {
     let token: @Sendable (String?) async throws -> String
     let unauthorized: @Sendable (String) async -> Void
@@ -207,6 +223,9 @@ private struct BearerMiddleware: ClientMiddleware {
         var request = request
         let diagnosticID = UUID().uuidString
         request.headerFields[HTTPField.Name("X-Leximory-Request-ID")!] = diagnosticID
+        request.headerFields[.acceptLanguage] = ReaderLocale.interfaceLanguage
+        request.headerFields[HTTPField.Name("Leximory-Gloss-Language")!] = ReaderLocale.glossLanguage
+        request.headerFields[HTTPField.Name("Leximory-Time-Zone")!] = TimeZone.current.identifier
         let started = ContinuousClock.now
         let logger = Logger(subsystem: "com.leximory.reader", category: "api")
         let original = try await token(nil)

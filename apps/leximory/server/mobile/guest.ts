@@ -9,8 +9,8 @@ import {
     guestSessionSchema,
 } from '@repo/api'
 import type { Lang } from '@repo/schema/library'
-import type { MobileErrorBody } from '@repo/schema/mobile'
-import { checkedResponse, jsonBody, query, type PublicMobileOperation } from './http'
+import type { GlossLanguage, MobileErrorBody } from '@repo/schema/mobile'
+import { checkedResponse, jsonBody, query, requestGlossLanguage, type PublicMobileOperation } from './http'
 import { definitionResponse } from './definition-generation'
 import { parseGeneratedDefinition, type CompletedDefinition } from './definitions'
 import { MobileError } from './errors'
@@ -50,7 +50,13 @@ export interface GuestDefinitionServices {
     cached(key: string): Promise<CompletedDefinition | null>
     cache(key: string, definition: CompletedDefinition): Promise<void>
     detectLanguage(context: string, quote: string): Promise<Lang>
-    generate(context: string, language: Lang, accent: string, signal: AbortSignal): AsyncIterable<string>
+    generate(
+        context: string,
+        language: Lang,
+        accent: string,
+        signal: AbortSignal,
+        gloss?: GlossLanguage,
+    ): AsyncIterable<string>
 }
 export function guestWindow(now: number, expiresAt: string): GuestWindow {
     return {
@@ -153,6 +159,7 @@ export function createGuestOperations(dependencies: {
                 window: guestWindow(now(), session.expiresAt),
             }
             const status = await store.begin(claim)
+            const gloss = requestGlossLanguage(request)
             const context =
                 input.context.slice(0, input.offset) +
                 '[[' +
@@ -176,7 +183,13 @@ export function createGuestOperations(dependencies: {
                     const language = input.language ?? (await definitions.detectLanguage(context, input.quote))
                     generationSignal.throwIfAborted()
                     const cacheKey = guestDigest(
-                        JSON.stringify(['guest-definition-v1', language, input.accent, context]),
+                        JSON.stringify([
+                            'guest-definition-v1',
+                            language,
+                            input.accent,
+                            context,
+                            ...(gloss === 'zh-Hans' ? [] : [gloss]),
+                        ]),
                     )
                     const cached = await definitions.cached(cacheKey)
                     let definition = cached
@@ -187,6 +200,7 @@ export function createGuestOperations(dependencies: {
                             language,
                             input.accent,
                             generationSignal,
+                            gloss,
                         )) {
                             generationSignal.throwIfAborted()
                             raw += text

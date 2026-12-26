@@ -3,8 +3,8 @@ import LeximoryCore
 
 struct BrowserEbookFile: Sendable {
     static let maximumSize = EbookFileLimit.subscriberBytes
-    static let oversizedMessage = "电子书超过上限 15 MB"
-    static let unreadableMessage = "未能读取文件"
+    static let oversizedMessage = String(localized: "电子书超过上限 15 MB")
+    static let unreadableMessage = String(localized: "未能读取文件")
     let name: String
     let data: Data
 

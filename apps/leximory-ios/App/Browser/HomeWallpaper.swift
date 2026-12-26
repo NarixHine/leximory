@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 enum HomeWallpaperAppearance: String, CaseIterable, Identifiable, Sendable {
     case light, dark
     var id: Self { self }
-    var title: String { self == .light ? "浅色" : "深色" }
+    var title: String { self == .light ? String(localized: "浅色") : String(localized: "深色") }
     var colorScheme: ColorScheme { self == .light ? .light : .dark }
     init(_ scheme: ColorScheme) { self = scheme == .dark ? .dark : .light }
 }
@@ -17,9 +17,9 @@ enum HomeWallpaperChoice: String, Codable, Sendable {
 
     var title: String {
         switch self {
-        case .bundled: "默认"
-        case .photo: "自选照片"
-        case .solid: "纯色"
+        case .bundled: String(localized: "默认")
+        case .photo: String(localized: "自选照片")
+        case .solid: String(localized: "纯色")
         }
     }
 }

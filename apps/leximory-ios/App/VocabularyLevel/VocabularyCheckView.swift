@@ -7,6 +7,8 @@ import LeximoryCore
 struct VocabularyCheckView: View {
     let model: VocabularyLevelModel
     let bank: VocabularyBank.Language
+    /// The language the meaning options are written in.
+    private let glossLanguage: String
     @State private var check: VocabularyCheck
     @State private var stage: Stage = .intro
     /// The meaning option just chosen, shown against the right one before moving on.
@@ -20,7 +22,9 @@ struct VocabularyCheckView: View {
 
     init(model: VocabularyLevelModel, bank: VocabularyBank.Language, check: VocabularyCheck) {
         self.model = model
-        self.bank = bank
+        let explanation = ReaderLocale.glossLanguage
+        self.bank = bank.explained(in: explanation)
+        glossLanguage = bank.words.first?.glosses?[explanation] == nil ? "zh-Hans" : explanation
         _check = State(initialValue: check)
     }
 
@@ -75,7 +79,7 @@ struct VocabularyCheckView: View {
 
     private var intro: some View {
         VStack(spacing: 0) {
-            Text(resuming ? "接着测\(languageName)词汇量" : "测一测你的\(languageName)词汇量")
+            Text(resuming ? String(localized: "接着测\(languageName)词汇量") : String(localized: "测一测你的\(languageName)词汇量"))
                 .displayFont(.title2)
                 .multilineTextAlignment(.center)
                 .accessibilityAddTraits(.isHeader)
@@ -87,7 +91,7 @@ struct VocabularyCheckView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 12)
             Spacer(minLength: 32)
-            Text(resuming ? "已答 \(check.realAnswers) 个词，恢复上次进度" : "大约两分钟，进度自动保存")
+            Text(resuming ? String(localized: "已答 \(check.realAnswers) 个词，恢复上次进度") : String(localized: "大约两分钟，进度自动保存"))
                 .interfaceFont(.footnote)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -95,7 +99,7 @@ struct VocabularyCheckView: View {
             Button {
                 withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) { stage = .asking }
             } label: {
-                Text(resuming ? "继续" : "开始")
+                Text(resuming ? String(localized: "继续") : String(localized: "开始"))
                     .interfaceFont(.body, semibold: true)
                     .frame(maxWidth: .infinity, minHeight: 26)
             }
@@ -115,12 +119,12 @@ struct VocabularyCheckView: View {
                 switch prompt {
                 case .word(let word):
                     headword(word)
-                    caption(check.progress(in: bank) >= 0.5 && check.progress(in: bank) < 0.65 ? "已经过半" : "认识这个词吗？")
+                    caption(check.progress(in: bank) >= 0.5 && check.progress(in: bank) < 0.65 ? String(localized: "已经过半") : String(localized: "认识这个词吗？"))
                     Spacer(minLength: 40)
                     wordAnswers
                 case .meaning(let word, let options, let answer):
                     headword(word)
-                    caption("它的意思是")
+                    caption(String(localized: "它的意思是"))
                     Spacer(minLength: 32)
                     meaningAnswers(options, answer: answer)
                 }
@@ -176,7 +180,8 @@ struct VocabularyCheckView: View {
                 Button { choose(index, answer: answer) } label: {
                     HStack(spacing: 8) {
                         Text(option)
-                            .font(LeximoryTypography.annotation(17, language: "Chinese"))
+                            .font(LeximoryTypography.annotation(17, language: ["ja": "Japanese", "en": "English"][glossLanguage] ?? "Chinese"))
+                            .typesettingLanguage(Locale.Language(identifier: glossLanguage))
                             .multilineTextAlignment(.leading)
                         Spacer(minLength: 0)
                         if chosen != nil, index == answer {
@@ -192,7 +197,7 @@ struct VocabularyCheckView: View {
                 .glassEffect(.regular.interactive(), in: .capsule)
                 .foregroundStyle(Color(uiColor: LeximoryPalette.readingInkUI))
                 .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: [])
-                .accessibilityValue(chosen == nil ? "" : index == answer ? "正确答案" : index == chosen ? "你的选择" : "")
+                .accessibilityValue(chosen == nil ? "" : index == answer ? String(localized: "正确答案") : index == chosen ? String(localized: "你的选择") : "")
             }
             Button("不确定") { unsure() }
                 .interfaceFont(.body)
@@ -220,7 +225,7 @@ struct VocabularyCheckView: View {
                     .interfaceFont(.subheadline)
                     .foregroundStyle(.secondary)
                     .padding(.top, 12)
-                Text(bank.label(for: level.threshold))
+                Text(bank.displayLabel(for: level.threshold))
                     .displayFont(.hero)
                     .foregroundStyle(.primary)
                     .padding(.top, 2)
@@ -301,13 +306,13 @@ struct VocabularyLevelSlider: View {
                in: 0...Double(bank.levels.count - 1), step: 1) {
             Text("词汇量")
         } minimumValueLabel: {
-            Text(bank.levels.first?.label ?? "").interfaceFont(.footnote).foregroundStyle(.secondary)
+            Text(bank.levels.first.map { VocabularyBank.Language.displayLabel($0.label) } ?? "").interfaceFont(.footnote).foregroundStyle(.secondary)
         } maximumValueLabel: {
-            Text(bank.levels.last?.label ?? "").interfaceFont(.footnote).foregroundStyle(.secondary)
+            Text(bank.levels.last.map { VocabularyBank.Language.displayLabel($0.label) } ?? "").interfaceFont(.footnote).foregroundStyle(.secondary)
         }
         .tint(LeximoryPalette.sage)
         .sensoryFeedback(.selection, trigger: level)
-        .accessibilityValue(bank.levels[level].label)
+        .accessibilityValue(VocabularyBank.Language.displayLabel(bank.levels[level].label))
         .accessibilityIdentifier("vocabulary-level-slider")
     }
 }

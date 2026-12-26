@@ -25,7 +25,7 @@ struct AccountDeletionView: View {
                 if let failure = authenticationFailure ?? model.failure {
                     Text(failure).interfaceFont(.subheadline).foregroundStyle(.red)
                 }
-                Link(destination: URL(string: "mailto:support@leximory.com")!) { AccountSheetLinkLabel("联系支持") }
+                Link(destination: URL(string: "mailto:support@leximory.com")!) { AccountSheetLinkLabel(String(localized: "联系支持")) }
             }
             .interfaceFont(.body).padding(28)
             .frame(maxWidth: 520).frame(maxWidth: .infinity)
@@ -43,12 +43,12 @@ struct AccountDeletionView: View {
         .onDisappear { password = "" }
     }
     private var title: String {
-        if model.localCleanupFailed { return "删除尚未完成" }
+        if model.localCleanupFailed { return String(localized: "删除尚未完成") }
         return switch model.status {
-        case .pending: "正在删除账号"
-        case .completed: "账号已删除"
-        case .failed: "删除尚未完成"
-        case nil: "删除账号"
+        case .pending: String(localized: "正在删除账号")
+        case .completed: String(localized: "账号已删除")
+        case .failed: String(localized: "删除尚未完成")
+        case nil: String(localized: "删除账号")
         }
     }
     private var explanation: some View {
@@ -60,14 +60,14 @@ struct AccountDeletionView: View {
                 Text("订阅需单独取消").interfaceFont(.body, semibold: true)
                 Text("如需停止续费，请在原购买渠道取消订阅。")
                     .foregroundStyle(.secondary)
-                Link(destination: URL(string: "https://apps.apple.com/account/subscriptions/")!) { AccountSheetLinkLabel("管理 Apple 订阅") }
+                Link(destination: URL(string: "https://apps.apple.com/account/subscriptions/")!) { AccountSheetLinkLabel(String(localized: "管理 Apple 订阅")) }
                 if session.state.isSignedIn {
                     Button {
                         Task {
                             do { openURL(try await session.client.accountBilling()) }
-                            catch { authenticationFailure = "暂时无法打开订阅管理，请在原购买渠道取消。" }
+                            catch { authenticationFailure = String(localized: "暂时无法打开订阅管理，请在原购买渠道取消。") }
                         }
-                    } label: { AccountSheetLinkLabel("管理其他渠道订阅") }
+                    } label: { AccountSheetLinkLabel(String(localized: "管理其他渠道订阅")) }
                 }
             }
             if model.needsAuthentication {
@@ -75,10 +75,10 @@ struct AccountDeletionView: View {
                 TextField("账号邮箱", text: $email).textContentType(.username).keyboardType(.emailAddress)
                     .textInputAutocapitalization(.never).autocorrectionDisabled().frame(minHeight: 44)
                 SecureField("密码", text: $password).textContentType(.password).frame(minHeight: 44)
-                Button(recoverySent ? "重设密码邮件已发送" : "忘记密码？") {
+                Button(recoverySent ? String(localized: "重设密码邮件已发送") : String(localized: "忘记密码？")) {
                     Task {
                         do { try await session.sendPasswordRecovery(email: email); recoverySent = true }
-                        catch { authenticationFailure = "邮件尚未发送，请稍后重试。" }
+                        catch { authenticationFailure = String(localized: "邮件尚未发送，请稍后重试。") }
                     }
                 }.disabled(email.isEmpty || recoverySent).frame(minHeight: 44)
             }
@@ -92,13 +92,13 @@ struct AccountDeletionView: View {
                             try await session.tokens.reauthenticate(email: email, password: password, expectedUserID: id)
                             await session.requestDeletion()
                         }
-                        catch { authenticationFailure = "验证未完成，请检查邮箱与密码。" }
+                        catch { authenticationFailure = String(localized: "验证未完成，请检查邮箱与密码。") }
                     }
                 } else { confirmsDeletion = true }
             } label: {
                 HStack {
                     if model.busy || authenticating { ProgressView() }
-                    Text(model.needsAuthentication ? "验证并永久删除" : "删除账号")
+                    Text(model.needsAuthentication ? String(localized: "验证并永久删除") : String(localized: "删除账号"))
                 }.frame(maxWidth: .infinity, minHeight: 52)
             }
             .buttonStyle(.bordered).buttonBorderShape(.capsule).tint(.red)
@@ -115,7 +115,7 @@ struct AccountDeletionView: View {
             Button("继续删除") { Task { await model.retry() } }.disabled(model.busy).frame(minHeight: 44)
         case .completed:
             Text("账号与关联的学习内容已删除。Apple 订阅仍需在系统中单独取消。")
-            Link(destination: URL(string: "https://apps.apple.com/account/subscriptions/")!) { AccountSheetLinkLabel("管理 Apple 订阅") }
+            Link(destination: URL(string: "https://apps.apple.com/account/subscriptions/")!) { AccountSheetLinkLabel(String(localized: "管理 Apple 订阅")) }
         case nil: EmptyView()
         }
     }

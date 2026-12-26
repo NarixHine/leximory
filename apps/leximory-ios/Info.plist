@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
-	<string>zh_CN</string>
+	<string>en</string>
 	<key>CFBundleDisplayName</key>
 	<string>Leximory</string>
 	<key>CFBundleDocumentTypes</key>
@@ -41,7 +41,9 @@
 	<string>6.0</string>
 	<key>CFBundleLocalizations</key>
 	<array>
+		<string>en</string>
 		<string>zh-Hans</string>
+		<string>ja</string>
 	</array>
 	<key>CFBundleName</key>
 	<string>$(PRODUCT_NAME)</string>
@@ -75,6 +77,8 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Leximory saves images you choose in the browser to your photo library.</string>
 	<key>UIAppFonts</key>
 	<array>
 		<string>LeximoryNotoEmoji.ttf</string>
@@ -91,6 +95,10 @@
 		<string>Urbanist-SemiBold.ttf</string>
 		<string>LeximoryHei-Regular.otf</string>
 		<string>LeximoryHei-Medium.otf</string>
+		<string>LeximoryRoundedJP-Regular.ttf</string>
+		<string>LeximoryRoundedJP-Medium.ttf</string>
+		<string>LeximoryDisplayJP-Regular.otf</string>
+		<string>LeximorySerifJP-Bold.ttf</string>
 	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>

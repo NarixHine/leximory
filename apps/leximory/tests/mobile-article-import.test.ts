@@ -229,11 +229,11 @@ function harness(failingStage?: Stage) {
         jobs,
         jobAttempts,
         quotaAttempts,
-        submit: async (body: unknown = input) => {
+        submit: async (body: unknown = input, headers: Record<string, string> = {}) => {
             const response = await handler(
                 new Request('https://leximory.test/api/mobile/v1/libraries/library/articles', {
                     method: 'POST',
-                    headers: { authorization: 'Bearer verified' },
+                    headers: { authorization: 'Bearer verified', ...headers },
                     body: JSON.stringify(body),
                 }),
             )
@@ -284,6 +284,15 @@ test('overlapping imports converge on one text and reuse the annotation and quot
     assert.equal(h.rows.size, 1)
     assert.equal(h.charges.size, 1)
     assert.equal(h.jobs.size, 1)
+})
+
+test('the annotation job carries a supported explanation language and stays unchanged for Chinese', async () => {
+    const chinese = harness()
+    assert.equal((await chinese.submit()).status, 200)
+    assert.equal('gloss' in (([...chinese.jobs.values()][0] ?? {}) as object), false)
+    const japanese = harness()
+    assert.equal((await japanese.submit(input, { 'Leximory-Gloss-Language': 'ja' })).status, 200)
+    assert.equal(([...japanese.jobs.values()][0] as { gloss?: string }).gloss, 'ja')
 })
 
 test('plain-text saves recover a lost response without depending on annotation services', async () => {

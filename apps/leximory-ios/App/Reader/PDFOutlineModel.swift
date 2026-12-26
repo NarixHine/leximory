@@ -2,6 +2,26 @@ import SwiftUI
 import PDFKit
 import LeximoryCore
 
+enum PDFOutlineFactory: Sendable {
+    case live
+    #if DEBUG && targetEnvironment(simulator)
+    case fixture
+    #endif
+
+    @MainActor func callAsFunction(_ book: LocalEbook, _ client: MobileClient) -> PDFOutlineModel {
+        switch self {
+        case .live: PDFOutlineModel(book: book, client: client)
+        #if DEBUG && targetEnvironment(simulator)
+        case .fixture: BrowserWorkspacePreview.outlineModel(book, client: client)
+        #endif
+        }
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var makePDFOutline = PDFOutlineFactory.live
+}
+
 @MainActor @Observable final class PDFOutlineModel {
     enum Change { case generation, undo, redo }
     private struct Pending {
@@ -15,11 +35,12 @@ import LeximoryCore
     private(set) var generating = false
     private(set) var error: String?
     private(set) var allowance: Account.Allowance?
+    private(set) var allowanceFailed = false
     private var quotaBlocked = false
     private(set) var revision: String?
     private(set) var savedData: Data
-    private(set) var canUndo = false
-    private(set) var canRedo = false
+    private(set) var hasOutline = false
+    private(set) var restoreAction: Change?
     var writable: Bool
     var online = true
     @ObservationIgnored private weak var reader: EbookReaderState?
@@ -51,22 +72,24 @@ import LeximoryCore
                   }, usage: { try await client.accountSettings().definitions })
     }
     var unavailableReason: String? {
-        if !writable { return "这份 PDF 暂不可修改。" }
-        if !online { return "连接网络后可生成目录。" }
-        if document?.isLocked != false || document?.allowsDocumentChanges != true { return "这份 PDF 不允许修改目录。" }
-        if document?.isEncrypted == true { return "加密 PDF 暂不支持生成目录。" }
-        if (document?.pageCount ?? 0) > 40 { return "暂不支持为超过 40 页的 PDF 生成目录" }
+        if !writable { return String(localized: "这份 PDF 暂不可修改。") }
+        if !online { return String(localized: "连接网络后可生成目录。") }
+        if document?.isLocked != false || document?.allowsDocumentChanges != true { return String(localized: "这份 PDF 不允许修改目录。") }
+        if document?.isEncrypted == true { return String(localized: "加密 PDF 暂不支持生成目录。") }
+        if (document?.pageCount ?? 0) > 40 { return String(localized: "暂不支持为超过 40 页的 PDF 生成目录") }
         return nil
     }
     var exhausted: Bool { quotaBlocked || (allowance.map { $0.limit - $0.used < 1 } ?? false) }
     var hasPendingSave: Bool { pending != nil }
+    var hasPendingGeneration: Bool { pending?.change == .generation }
     var canGenerate: Bool {
         guard !busy, writable, online, document?.isLocked == false,
               document?.allowsDocumentChanges == true, document?.isEncrypted == false,
               (document?.pageCount ?? 0) <= 40 else { return false }
-        return pending != nil || (allowance != nil && !exhausted)
+        if let pending { return pending.change == .generation }
+        return allowance != nil && !exhausted
     }
-    var canRestore: Bool { !busy && pending == nil && writable && online && document?.allowsDocumentChanges == true }
+    var canRestore: Bool { !busy && restoreAction != nil && !hasPendingGeneration && writable && online && document?.allowsDocumentChanges == true }
     func attach(_ document: PDFDocument, reader: EbookReaderState) {
         self.document = document; self.reader = reader
         if let saved = PDFDocument(data: savedData) {
@@ -75,12 +98,19 @@ import LeximoryCore
         updateChapters()
     }
     func refreshAllowance() async {
-        if let result = try? await usage() { allowance = result; quotaBlocked = result.limit - result.used < 1 }
+        allowanceFailed = false
+        do {
+            let result = try await usage()
+            allowance = result
+            quotaBlocked = result.limit - result.used < 1
+        } catch {
+            if !Task.isCancelled && allowance == nil { allowanceFailed = true }
+        }
     }
     @discardableResult func start(_ change: Change = .generation) -> Task<Void, Never>? {
         guard !busy, writable, online else { return nil }
         if change == .generation && !canGenerate { return nil }
-        if pending == nil && change != .generation && !canRestore { return nil }
+        if change != .generation && (change != restoreAction || !canRestore) { return nil }
         busy = true; generating = change == .generation && pending == nil; error = nil
         // This task belongs to the reading session, not the ToC presentation lifecycle.
         return Task { await perform(change) }
@@ -111,15 +141,16 @@ import LeximoryCore
                 }
             }
             guard let pending else { return }
+            generating = false
             let publication = try await save(pending.data, pending.requestID, pending.generationID, revision)
             guard let saved = PDFDocument(data: publication.data), saved.pageCount == document?.pageCount,
                   pending.change != .generation || (saved.outlineRoot?.numberOfChildren ?? 0) > 0 else { throw CocoaError(.fileReadCorruptFile) }
             switch pending.change {
             case .generation:
-                undoData = savedData; redoData = publication.data; canUndo = true; canRedo = false
+                undoData = savedData; redoData = publication.data; restoreAction = .undo
                 generationID = UUID()
-            case .undo: canUndo = false; canRedo = true
-            case .redo: canUndo = true; canRedo = false
+            case .undo: restoreAction = .redo
+            case .redo: restoreAction = .undo
             }
             savedData = publication.data; revision = publication.revision
             if let document {
@@ -141,10 +172,10 @@ import LeximoryCore
                     pending = nil
                     await refreshAllowance()
                 case "inaccessible", "unauthenticated", "stale_revision":
-                    writable = false; self.error = "这份 PDF 已更新或暂不可修改，请重新打开。"
-                default: self.error = pending == nil ? "目录未能生成，请再试一次。" : "目录未能保存，请再试一次。"
+                    writable = false; self.error = String(localized: "这份 PDF 已更新或暂不可修改，请重新打开。")
+                default: self.error = pending == nil ? String(localized: "目录未能生成，请再试一次。") : String(localized: "目录未能保存，请再试一次。")
                 }
-            } else { self.error = pending == nil ? "目录未能生成，请再试一次。" : "目录未能保存，请再试一次。" }
+            } else { self.error = pending == nil ? String(localized: "目录未能生成，请再试一次。") : String(localized: "目录未能保存，请再试一次。") }
         }
     }
     static func validate(entries: [PDFOutlineEntry], pageCount: Int) throws {
@@ -173,6 +204,7 @@ import LeximoryCore
     }
     private func updateChapters() {
         guard let document, let reader, reader.pdfOutline === self else { return }
+        hasOutline = (document.outlineRoot?.numberOfChildren ?? 0) > 0
         reader.chapters = Self.chapters(document)
     }
     static func chapters(_ document: PDFDocument) -> [EbookChapter] {

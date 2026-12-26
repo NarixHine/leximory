@@ -7,6 +7,8 @@ public struct VocabularyBank: Codable, Sendable {
     public struct Word: Codable, Hashable, Sendable {
         public let word: String
         public let gloss: String
+        /// Glosses for readers who read explanations in Japanese or English, keyed by language.
+        public var glosses: [String: String]? = nil
         public let rank: Int
     }
     public struct Level: Codable, Hashable, Sendable {
@@ -24,7 +26,7 @@ public struct VocabularyBank: Codable, Sendable {
         public let name: String
         public let prior: Int
         public let levels: [Level]
-        public let words: [Word]
+        public private(set) var words: [Word]
         public let pseudowords: [String]
         public let sample: [Fragment]
 
@@ -33,6 +35,18 @@ public struct VocabularyBank: Codable, Sendable {
         }
         public func level(for vocabulary: Double) -> Level { levels[levelIndex(for: vocabulary)] }
         public func label(for vocabulary: Double) -> String { level(for: vocabulary).label }
+
+        /// The bank with its meaning check in the reader's explanation language. Pairs the bank has
+        /// no glosses for keep the Chinese ones, as annotations do.
+        public func explained(in explanation: String) -> Language {
+            var copy = self
+            copy.words = words.map { word in
+                var word = word
+                if let translated = word.glosses?[explanation] { word = Word(word: word.word, gloss: translated, glosses: word.glosses, rank: word.rank) }
+                return word
+            }
+            return copy
+        }
     }
     public let version: Int
     public let languages: [String: Language]
@@ -170,12 +184,18 @@ public struct VocabularyCheck: Codable, Hashable, Sendable {
         return .word(next.word)
     }
 
-    /// The characters of a gloss that carry meaning: Han characters other than particles and
-    /// counters that many glosses share.
-    static func meaningCharacters(_ gloss: String) -> Set<Character> {
-        Set(gloss.filter { character in
+    /// The parts of a gloss that carry meaning: Han characters other than particles and counters
+    /// that many glosses share, or, for an English gloss, its words other than function words.
+    static func meaningCharacters(_ gloss: String) -> Set<String> {
+        let han = gloss.filter { character in
             character.unicodeScalars.allSatisfy { (0x4E00...0x9FFF).contains($0.value) } && !"的地得了不之儿一个".contains(character)
-        })
+        }
+        if !han.isEmpty || gloss.contains(where: { $0.unicodeScalars.allSatisfy { $0.value >= 0x3040 } }) {
+            return Set(han.map(String.init))
+        }
+        let function: Set<String> = ["a", "an", "the", "to", "of", "in", "on", "at", "for", "as", "or", "and", "be", "by",
+                                     "with", "not", "one", "who", "what", "something", "someone", "you", "it", "is", "up", "out", "over", "back"]
+        return Set(gloss.lowercased().split { !$0.isLetter }.map(String.init).filter { !function.contains($0) })
     }
 
     /// Start below the expected level so the first words are reassuring, then follow the estimate.

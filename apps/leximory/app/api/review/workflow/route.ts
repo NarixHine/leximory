@@ -1,6 +1,9 @@
 import { serve } from '@upstash/workflow/nextjs'
 import { generateObject, generateText } from 'ai'
 import { getWordsWithin } from '@repo/supabase/word'
+import type { GlossLanguage } from '@repo/schema/mobile'
+import { getWordsSavedBetween } from '@/server/db/word'
+import { reviewDayRange } from '@/lib/review-day'
 import { z } from '@repo/schema'
 import { parseCommentParams } from '@/lib/comment'
 import { reviewAI } from '@/server/ai/config'
@@ -9,7 +12,7 @@ import incrCommentaryQuota from '@repo/user/quota'
 import { ACTION_QUOTA_COST } from '@repo/env/config'
 import { redis } from '@repo/kv/redis'
 import { createFlashback, getFlashback } from '@/server/db/flashback'
-import { getReviewLanguageCopy } from '@/lib/review-language'
+import { getReviewLanguageCopy, nativeReviewExercise } from '@/lib/review-language'
 import { LEXIMORY_WORLD_VIEW, type ReviewConversation } from '@/lib/review'
 
 import { publishReviewTranslation, replaceNativeReviewProgress } from '@/server/review/native-progress'
@@ -25,6 +28,8 @@ interface ReviewWorkflowPayload {
     userId: string
     progressKey: string
     generationId?: string
+    timeZone?: string
+    gloss?: GlossLanguage
 }
 
 interface GeneratedConversation {
@@ -98,134 +103,136 @@ function reviewConversation(value: GeneratedConversation | null): ReviewConversa
         : null
 }
 
-export const { POST } = serve<ReviewWorkflowPayload>(async context => {
-    const { date, lang, userId, progressKey, generationId } = context.requestPayload
-    const reviewLang = lang as Lang
-    const reviewCopy = getReviewLanguageCopy(reviewLang)
+export const { POST } = serve<ReviewWorkflowPayload>(
+    async (context) => {
+        const { date, lang, userId, progressKey, generationId, timeZone } = context.requestPayload
+        const reviewLang = lang as Lang
+        const reviewCopy = getReviewLanguageCopy(reviewLang)
+        const { words, translationQuotaExceeded, selectedNativeWords } = await context.run(
+            'get-words-and-check-quotas',
+            async () => {
+                const allWords = timeZone
+                    ? await getWordsSavedBetween({ userId, ...reviewDayRange(date, timeZone) })
+                    : await (() => {
+                          const daysDiff = Math.floor((Date.now() - new Date(date).getTime()) / (1000 * 60 * 60 * 24))
+                          return getWordsWithin({ fromDayAgo: daysDiff, toDayAgo: daysDiff - 1, userId })
+                      })()
 
-    const { words, translationQuotaExceeded, selectedNativeWords } = await context.run(
-        'get-words-and-check-quotas',
-        async () => {
-            const targetDate = new Date(date)
-            const today = new Date()
-            const daysDiff = Math.floor((today.getTime() - targetDate.getTime()) / (1000 * 60 * 60 * 24))
+                const words = allWords.filter((word) => word.lang === reviewLang)
 
-            const allWords = await getWordsWithin({
-                fromDayAgo: daysDiff,
-                toDayAgo: daysDiff - 1,
-                userId,
+                if (words.length === 0) {
+                    throw new Error('No words found for the specified date')
+                }
+
+                const translationQuotaExceeded = await incrCommentaryQuota(
+                    ACTION_QUOTA_COST.wordAnnotation,
+                    userId,
+                    true,
+                )
+
+                if (translationQuotaExceeded) {
+                    throw new Error('Daily quota exceeded')
+                }
+
+                return {
+                    words,
+                    translationQuotaExceeded,
+                    selectedNativeWords: generationId ? [...words].sort(() => 0.5 - Math.random()).slice(0, 5) : [],
+                }
+            },
+        )
+
+        if (generationId) {
+            const exercise = nativeReviewExercise(reviewLang, context.requestPayload.gloss)
+            const [writing] = await Promise.all([
+                context.run('generate-native-conversation', () => generateConversation(words, reviewCopy)),
+                ...selectedNativeWords.map((word) =>
+                    context.run(`generate-native-translation-${word.id}`, async () => {
+                        const progress = await redis.get<{
+                            generationId?: string
+                            published?: Record<string, boolean>
+                        }>(progressKey)
+                        if (progress?.generationId !== generationId || progress.published?.[word.id]) return
+                        const [original, lemma, definition] = parseCommentParams(word.word)
+                        const keyword = original || lemma
+                        if (!keyword) throw new Error('Review word has no keyword')
+                        const { object } = await generateObject({
+                            ...reviewAI,
+                            schema: nativeTranslationSchema,
+                            maxOutputTokens: 300,
+                            instructions: exercise.instructions,
+                            prompt: JSON.stringify({ keyword, meaning: definition || lemma }),
+                        })
+                        await publishReviewTranslation(progressKey, generationId, word.id, {
+                            ...object,
+                            keyword,
+                            ...(exercise.kind === 'rewrite' && { kind: 'rewrite' as const }),
+                        })
+                    }),
+                ),
+            ])
+
+            await context.run('save-native-flashback', async () => {
+                const progress = await redis.get<{
+                    generationId?: string
+                    translations: ReviewGenerationProgress['translations']
+                }>(progressKey)
+                if (progress?.generationId !== generationId) return
+                const existing = await getFlashback({ userId, date, lang })
+                const content = existing ?? {
+                    translations: progress.translations ?? [],
+                    conversation: reviewConversation(writing),
+                }
+
+                // The published order is the same order used by submission indexes.
+                if (!existing) await createFlashback({ userId, date, lang, ...content })
+                const { translations, conversation } = content
+                await replaceNativeReviewProgress(progressKey, generationId, {
+                    stage: 'complete',
+                    translations,
+                    conversation,
+                })
             })
-
-            const words = allWords.filter((word) => word.lang === reviewLang)
-
-            if (words.length === 0) {
-                throw new Error('No words found for the specified date')
-            }
-
-            const translationQuotaExceeded = await incrCommentaryQuota(
-                ACTION_QUOTA_COST.wordAnnotation,
-                userId,
-                true,
-            )
-
-            if (translationQuotaExceeded) {
-                throw new Error('Daily quota exceeded')
-            }
-
-            return {
-                words,
-                translationQuotaExceeded,
-                selectedNativeWords: generationId ? [...words].sort(() => 0.5 - Math.random()).slice(0, 5) : [],
-            }
-        },
-    )
-
-    if (generationId) {
-        const [writing] = await Promise.all([
-            context.run('generate-native-conversation', () => generateConversation(words, reviewCopy)),
-            ...selectedNativeWords.map((word) =>
-                context.run(`generate-native-translation-${word.id}`, async () => {
-                    const progress = await redis.get<{
-                        generationId?: string
-                        published?: Record<string, boolean>
-                    }>(progressKey)
-                    if (progress?.generationId !== generationId || progress.published?.[word.id]) return
-                    const [original, lemma, definition] = parseCommentParams(word.word)
-                    const keyword = original || lemma
-                    if (!keyword) throw new Error('Review word has no keyword')
-                    const { object } = await generateObject({
-                        ...reviewAI,
-                        schema: nativeTranslationSchema,
-                        maxOutputTokens: 300,
-                        instructions: `Create one translation exercise. Write a natural Chinese sentence and its correct ${reviewCopy.targetLanguageName} translation. Include the given word or its inflected form in the translation.`,
-                        prompt: JSON.stringify({ keyword, meaning: definition || lemma }),
-                    })
-                    await publishReviewTranslation(progressKey, generationId, word.id, { ...object, keyword })
-                }),
-            ),
-        ])
-
-        await context.run('save-native-flashback', async () => {
-            const progress = await redis.get<{
-                generationId?: string
-                translations: ReviewGenerationProgress['translations']
-            }>(progressKey)
-            if (progress?.generationId !== generationId) return
-            const existing = await getFlashback({ userId, date, lang })
-            const content = existing ?? {
-                translations: progress.translations ?? [],
-                conversation: reviewConversation(writing),
-            }
-
-            // The published order is the same order used by submission indexes.
-            if (!existing) await createFlashback({ userId, date, lang, ...content })
-            const { translations, conversation } = content
-            await replaceNativeReviewProgress(progressKey, generationId, {
-                stage: 'complete',
-                translations,
-                conversation,
-            })
-        })
-        return
-    }
-
-    const progress: ReviewGenerationProgress = {
-        stage: 'translations',
-        translations: null,
-        conversation: null,
-    }
-
-    let translationsReady = false
-    let conversationReady = false
-
-    const getStage = (): ReviewGenerationProgress['stage'] => {
-        if (translationsReady && conversationReady) return 'complete'
-        if (translationsReady) return 'conversation'
-        return 'translations'
-    }
-
-    const updateProgress = async (patch: Partial<Omit<ReviewGenerationProgress, 'stage'>>) => {
-        Object.assign(progress, patch)
-        progress.stage = getStage()
-        await redis.set(progressKey, progress)
-    }
-
-    // Write initial progress so the frontend shows loading UI immediately
-    await context.run('init-progress', async () => {
-        await redis.set(progressKey, progress)
-    })
-
-    // Generate the visible review items in parallel.
-    const translationsPromise = context.run('generate-translations', async () => {
-        if (translationQuotaExceeded) {
-            console.log('Translation quota exceeded, skipping translations')
-            return []
+            return
         }
 
-        const selectedWords = [...words].sort(() => 0.5 - Math.random()).slice(0, Math.min(5, words.length))
+        const progress: ReviewGenerationProgress = {
+            stage: 'translations',
+            translations: null,
+            conversation: null,
+        }
 
-        const { text } = await generateText({
-            instructions: `Create translation exercises for learners of ${reviewCopy.targetLanguageName}. Return ONLY a JSON array, no markdown, no explanation.
+        let translationsReady = false
+        let conversationReady = false
+
+        const getStage = (): ReviewGenerationProgress['stage'] => {
+            if (translationsReady && conversationReady) return 'complete'
+            if (translationsReady) return 'conversation'
+            return 'translations'
+        }
+
+        const updateProgress = async (patch: Partial<Omit<ReviewGenerationProgress, 'stage'>>) => {
+            Object.assign(progress, patch)
+            progress.stage = getStage()
+            await redis.set(progressKey, progress)
+        }
+
+        // Write initial progress so the frontend shows loading UI immediately
+        await context.run('init-progress', async () => {
+            await redis.set(progressKey, progress)
+        })
+
+        // Generate the visible review items in parallel.
+        const translationsPromise = context.run('generate-translations', async () => {
+            if (translationQuotaExceeded) {
+                console.log('Translation quota exceeded, skipping translations')
+                return []
+            }
+
+            const selectedWords = [...words].sort(() => 0.5 - Math.random()).slice(0, Math.min(5, words.length))
+
+            const { text } = await generateText({
+                instructions: `Create translation exercises for learners of ${reviewCopy.targetLanguageName}. Return ONLY a JSON array, no markdown, no explanation.
 
 For each vocabulary word:
 1. Create a natural Chinese sentence that conveys the word's meaning clearly.
@@ -234,104 +241,106 @@ For each vocabulary word:
 4. Identify the key word being tested.
 
 Format: [{"prompt": "...", "answer": "...", "keyword": "..."}]`,
-            prompt: `Create ${selectedWords.length} translation exercises for these ${reviewCopy.targetLanguageName} vocabulary words:
+                prompt: `Create ${selectedWords.length} translation exercises for these ${reviewCopy.targetLanguageName} vocabulary words:
 ${selectedWords
-.map((w, i) => {
-    const parts = w.word.replace(/\{\{|\}\}/g, '').split('||')
-    return `${i + 1}. ${parts[0]} - ${parts[2] || parts[1]}`
-})
-.join('\n')}`,
-            maxOutputTokens: 2000,
-            ...reviewAI,
-        })
-
-        try {
-            const match = text.match(/\[[\s\S]*\]/)
-            if (match) {
-                return JSON.parse(match[0])
-            }
-            return []
-        } catch (error) {
-            console.error('Error parsing translations:', error)
-            return []
-        }
+    .map((w, i) => {
+        const parts = w.word.replace(/\{\{|\}\}/g, '').split('||')
+        return `${i + 1}. ${parts[0]} - ${parts[2] || parts[1]}`
     })
-
-    const conversationPromise = context.run('generate-conversation', () => generateConversation(words, reviewCopy))
-
-    const pending = new Map<string, Promise<PendingReviewResult>>([
-        [
-            'translations',
-            translationsPromise.then((translations) => ({
-                kind: 'translations' as const,
-                value: translations,
-            })),
-        ],
-        [
-            'conversation',
-            conversationPromise.then((generatedConversation) => ({
-                kind: 'conversation' as const,
-                value: generatedConversation,
-            })),
-        ],
-    ])
-
-    let translations: Array<{ prompt: string; answer: string; keyword: string }> = []
-    let conversation: ReviewConversation | null = null
-
-    while (pending.size > 0) {
-        const settled = await Promise.race(pending.values())
-        pending.delete(settled.kind)
-
-        if (settled.kind === 'translations') {
-            translations = settled.value
-
-            // Reveal translations one by one through Redis so they appear
-            // incrementally on the frontend instead of all at once.
-            for (let i = 0; i < translations.length; i++) {
-                const partial = translations.slice(0, i + 1)
-                await context.run(`reveal-translation-${i}`, async () => {
-                    const data = (await redis.get(progressKey)) as any
-                    data.translations = partial
-                    await redis.set(progressKey, data)
-                })
-            }
-
-            translationsReady = true
-
-            await context.run('update-progress-translations', async () => {
-                await updateProgress({ translations })
+    .join('\n')}`,
+                maxOutputTokens: 2000,
+                ...reviewAI,
             })
-            continue
+
+            try {
+                const match = text.match(/\[[\s\S]*\]/)
+                if (match) {
+                    return JSON.parse(match[0])
+                }
+                return []
+            } catch (error) {
+                console.error('Error parsing translations:', error)
+                return []
+            }
+        })
+
+        const conversationPromise = context.run('generate-conversation', () => generateConversation(words, reviewCopy))
+
+        const pending = new Map<string, Promise<PendingReviewResult>>([
+            [
+                'translations',
+                translationsPromise.then((translations) => ({
+                    kind: 'translations' as const,
+                    value: translations,
+                })),
+            ],
+            [
+                'conversation',
+                conversationPromise.then((generatedConversation) => ({
+                    kind: 'conversation' as const,
+                    value: generatedConversation,
+                })),
+            ],
+        ])
+
+        let translations: Array<{ prompt: string; answer: string; keyword: string }> = []
+        let conversation: ReviewConversation | null = null
+
+        while (pending.size > 0) {
+            const settled = await Promise.race(pending.values())
+            pending.delete(settled.kind)
+
+            if (settled.kind === 'translations') {
+                translations = settled.value
+
+                // Reveal translations one by one through Redis so they appear
+                // incrementally on the frontend instead of all at once.
+                for (let i = 0; i < translations.length; i++) {
+                    const partial = translations.slice(0, i + 1)
+                    await context.run(`reveal-translation-${i}`, async () => {
+                        const data = (await redis.get(progressKey)) as any
+                        data.translations = partial
+                        await redis.set(progressKey, data)
+                    })
+                }
+
+                translationsReady = true
+
+                await context.run('update-progress-translations', async () => {
+                    await updateProgress({ translations })
+                })
+                continue
+            }
+
+            conversation = reviewConversation(settled.value)
+            conversationReady = true
+
+            await context.run('update-progress-conversation', async () => {
+                await updateProgress({ conversation })
+            })
         }
 
-        conversation = reviewConversation(settled.value)
-        conversationReady = true
+        // Save the final result once all items are ready.
+        await context.run('save-flashback', async () => {
+            await redis.set(progressKey, {
+                stage: 'complete',
+                translations,
+                conversation,
+            })
 
-        await context.run('update-progress-conversation', async () => {
-            await updateProgress({ conversation })
+            await createFlashback({
+                userId,
+                date,
+                lang,
+                translations,
+                conversation,
+            })
         })
-    }
-
-    // Save the final result once all items are ready.
-    await context.run('save-flashback', async () => {
-        await redis.set(progressKey, {
-            stage: 'complete',
-            translations,
-            conversation,
-        })
-
-        await createFlashback({
-            userId,
-            date,
-            lang,
-            translations,
-            conversation,
-        })
-    })
-}, {
-    failureFunction: async ({ context }) => {
-        const { progressKey, generationId } = context.requestPayload
-        if (generationId) await replaceNativeReviewProgress(progressKey, generationId, null)
     },
-})
+    {
+        failureFunction: async ({ context }) => {
+            const { progressKey, generationId } = context.requestPayload
+            if (generationId) await replaceNativeReviewProgress(progressKey, generationId, null)
+        },
+    },
+)

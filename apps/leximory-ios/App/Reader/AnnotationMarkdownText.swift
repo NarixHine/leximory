@@ -48,24 +48,29 @@ struct AnnotationTrailingRun: Equatable {
         let parsed = (try? AttributedString(markdown: masked, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(masked)
         let output = NSMutableAttributedString()
         let baseFont = LeximoryTypography.annotationUI(size, language: language)
+        // Han in a Japanese annotation takes the Japanese face even when the text being read is English or
+        // French. Japanese annotations always contain kana; Chinese ones never do.
+        let japanese = language == "Japanese" || content.unicodeScalars.contains { (0x3040...0x30FF).contains($0.value) }
         for run in parsed.runs {
             let intent = run.inlinePresentationIntent ?? []
             let text = String(parsed[run.range].characters)
             let displayed = intent.contains(.code) ? "[\(text)]" : text
             for segment in Self.scriptSegments(displayed) {
-                let chineseBold = segment.cjk && language != "Japanese" && intent.contains(.stronglyEmphasized)
-                var font = segment.cjk ? LeximoryTypography.annotationUI(size, language: language == "Japanese" ? "Japanese" : "Chinese", bold: chineseBold) : baseFont
+                // Bold Han and kana use a real bold face: 寒蝉端黑宋 Bold, or Leximory Serif JP Bold beside kana.
+                let cjkBold = segment.cjk && intent.contains(.stronglyEmphasized)
+                    && (!japanese || LeximoryTypography.japaneseBoldFace == "LeximorySerifJP-Bold")
+                var font = segment.cjk ? LeximoryTypography.annotationUI(size, language: japanese ? "Japanese" : "Chinese", bold: cjkBold) : baseFont
                 var traits: UIFontDescriptor.SymbolicTraits = []
                 if intent.contains(.stronglyEmphasized) { traits.insert(.traitBold) }
                 if intent.contains(.emphasized) { traits.insert(.traitItalic) }
                 // CJK variants are separate families; keep explicit faces during matching.
-                if !font.fontName.hasPrefix("ChillDuanHeiSong"),
+                if !font.fontName.hasPrefix("ChillDuanHeiSong"), !font.fontName.hasPrefix("LeximorySerifJP"),
                    let descriptor = font.fontDescriptor.withSymbolicTraits(traits), !traits.isEmpty {
                     font = UIFont(descriptor: descriptor, size: size)
                 }
                 if intent.contains(.code) { font = LeximoryTypography.face("SourceCodePro-Medium", size: size * 0.85) }
                 var attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: LeximoryPalette.readingInkUI]
-                if intent.contains(.stronglyEmphasized), !chineseBold, !font.fontDescriptor.symbolicTraits.contains(.traitBold) {
+                if intent.contains(.stronglyEmphasized), !cjkBold, !font.fontDescriptor.symbolicTraits.contains(.traitBold) {
                     attributes[.strokeWidth] = -2.5
                 }
                 if intent.contains(.emphasized), !font.fontDescriptor.symbolicTraits.contains(.traitItalic) {

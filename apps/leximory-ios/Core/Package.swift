@@ -3,6 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "LeximoryCore",
+    defaultLocalization: "zh-Hans",
     platforms: [.iOS(.v26), .macOS(.v15)],
     products: [
         .library(name: "LeximoryCore", targets: ["LeximoryCore"]),
@@ -19,7 +20,7 @@ let package = Package(
             .product(name: "HTTPTypes", package: "swift-http-types"),
             .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
             .product(name: "OpenAPIURLSession", package: "swift-openapi-urlsession"),
-        ], plugins: [
+        ], resources: [.process("Resources/Localizable.xcstrings")], plugins: [
             .plugin(name: "OpenAPIGenerator", package: "swift-openapi-generator")
         ]),
         .testTarget(name: "LeximoryCoreTests", dependencies: ["LeximoryCore"], resources: [.copy("Fixtures")]),

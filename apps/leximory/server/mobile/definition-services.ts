@@ -11,7 +11,7 @@ import { redis } from '@repo/kv/redis'
 import { definitionSchema } from '@repo/api'
 import { PLAN_COMMENTARY_QUOTA, ACTION_QUOTA_COST } from '@repo/env/config'
 import { invalidateMutationCaches } from './mutation-effects'
-import { englishAccentPrompt, mobileWordGuide } from '@/lib/prompt'
+import { mobileDefinitionInstructions } from '@/lib/prompt'
 import { wordAI } from '@/server/ai/config'
 import { receiptSchema, type DefinitionServices } from './definitions'
 import { MobileError } from './errors'
@@ -37,13 +37,13 @@ export const definitionServices: DefinitionServices = {
     },
     charge: (subject, limit, requestId) =>
         chargeCommentaryQuota({ userId: subject.userId, cost: ACTION_QUOTA_COST.wordAnnotation, limit, requestId }),
-    async *generate(context, language, accent, signal) {
+    async *generate(context, language, accent, signal, gloss = 'zh-Hans') {
         const { textStream } = streamText({
             ...wordAI,
             abortSignal: signal,
             // Long selections occupy both opening fields before the explanation begins.
             maxOutputTokens: 4096,
-            instructions: `${mobileWordGuide(language)}${language === 'en' ? `\n${englishAccentPrompt(accent)}` : ''}`,
+            instructions: mobileDefinitionInstructions(language, gloss, accent),
             prompt: context,
         })
         for await (const delta of textStream) yield delta

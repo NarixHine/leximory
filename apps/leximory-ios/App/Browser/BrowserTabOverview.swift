@@ -584,8 +584,8 @@ struct BrowserTabOverview: View {
     }
 
     private func kind(_ tab: BrowserTab) -> String {
-        guard case .document(let document) = tab.resource else { return "网页" }
-        return document.text.format == "ebook" ? "电子书" : "文章"
+        guard case .document(let document) = tab.resource else { return String(localized: "网页") }
+        return document.text.format == "ebook" ? String(localized: "电子书") : String(localized: "文章")
     }
 
     private func byline(_ tab: BrowserTab) -> String {
@@ -666,8 +666,19 @@ private struct TabThumbnail: View {
             .background(LeximoryPalette.paper)
             .clipped()
         } else {
-            Color(uiColor: .secondarySystemGroupedBackground).overlay {
-                Image(systemName: "globe").font(.system(size: 28)).foregroundStyle(.tertiary)
+            LeximoryPalette.paper.overlay {
+                VStack(spacing: 8) {
+                    Text(tab.title).interfaceFont(.body).fontWeight(.semibold).lineLimit(4)
+                    if case .web(let page) = tab.resource {
+                        let host = BrowserAddressDisplay.host(page.url)
+                        let detail = host == tab.title ? page.url.path(percentEncoded: false) : host
+                        if let detail, !detail.isEmpty, detail != "/" {
+                            Text(detail).interfaceFont(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                        }
+                    }
+                }
+                .multilineTextAlignment(.center)
+                .padding()
             }
         }
     }

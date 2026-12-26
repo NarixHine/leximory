@@ -52,7 +52,6 @@ struct ReaderScreen: View {
     let playback: PlaybackController
     var language = "English"
     var client: MobileClient? = nil
-    var loadDocument: (@Sendable (TextID) async throws -> ReadingDocument)? = nil
     @Environment(\.nativeSync) private var sync
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.browserWorkspace) private var workspace
@@ -60,7 +59,6 @@ struct ReaderScreen: View {
     @Environment(\.browserResourceActive) private var resourceActive
     @State private var state: DocumentState = .loading
     @State private var definition: DefinitionPresentation?
-    @State private var titlePastViewport = false
     @State private var playbackHeight: CGFloat = 76
     @State private var audio = ArticleAudioModel()
     @State private var loadAttempt = 0
@@ -79,16 +77,16 @@ struct ReaderScreen: View {
         let audioRequest = audio.request
         ZStack {
             switch state {
-            case .loading: ReadingLoadingIndicator("正在打开文章")
+            case .loading: ReadingLoadingIndicator(String(localized: "正在打开文章"))
             case .failed(let message):
-                LeximoryLoadFailureView(title: "暂时无法打开文章", message: message,
-                    retry: .init(title: "重试", systemImage: "arrow.clockwise", identifier: "reader-load-retry") { loadAttempt += 1 })
+                LeximoryLoadFailureView(title: String(localized: "暂时无法打开文章"), message: message,
+                    retry: .init(title: String(localized: "重试"), systemImage: "arrow.clockwise", identifier: "reader-load-retry") { loadAttempt += 1 })
             case .loaded(let snapshot):
                 ReadingTextView(document: snapshot.document, article: snapshot.header,
                     language: language, textID: article.id, jumpToEnd: jumpToEnd,
                     bottomObstruction: browserChromeHeight + (playback.textID == article.id ? playbackHeight + 24 : 0), localStore: client?.localStore, client: client, sync: sync, readOnly: !online, resourceActive: resourceActive, lookupOpen: definition != nil,
                     articleAudio: ArticleAudioButton(textID: article.id, title: currentArticle.title, online: online, model: audio, playback: playback),
-                    onTitleVisibilityChange: { titlePastViewport = !$0 }, onDefine: { selection, embedded, _ in
+                    onDefine: { selection, embedded, _ in
                         definition = DefinitionPresentation(source: .article(selection), definition: embedded, sourceTitle: article.title)
                     })
                 .background(LeximoryPalette.paper)
@@ -115,33 +113,7 @@ struct ReaderScreen: View {
             }
         }
         .toolbar(.hidden, for: .tabBar)
-        .toolbar(workspace == nil ? .visible : .hidden, for: .navigationBar)
-        .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                Text(currentArticle.title).displayFont(.title3, language: language)
-                    .lineLimit(1).truncationMode(.tail).foregroundStyle(LeximoryPalette.ink)
-                    .padding(.horizontal, 16).padding(.vertical, 7)
-                    .glassEffect(.regular, in: Capsule())
-                    .opacity(titlePastViewport ? 1 : 0)
-                    .offset(y: reduceMotion || titlePastViewport ? 0 : 5)
-                    .animation(reduceMotion ? nil : .timingCurve(0.25, 1, 0.5, 1,
-                        duration: titlePastViewport ? 0.24 : 0.18), value: titlePastViewport)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(!titlePastViewport)
-                    .accessibilityIdentifier("reader-scrolled-title")
-            }
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                if let client {
-                    Menu("阅读选项", systemImage: "ellipsis") {
-                        Link(destination: client.webURL.appending(path: "read/\(article.id.rawValue)")) {
-                            Label("在网页版打开", systemImage: "safari")
-                        }
-                    }
-                }
-            }
-        }
+        .toolbar(.hidden, for: .navigationBar)
         .onChange(of: workspaceDocument, initial: true) { _, details in
             #if DEBUG
             if Self.forcesLoadFailure { return }
@@ -191,7 +163,7 @@ struct ReaderScreen: View {
             }
             guard audio.finish(request, with: .success(id)) else { return }
             workspace?.recordArticleAudio(textID: textID.rawValue, original: recordedDocument, audioID: id)
-            if workspace == nil || workspace?.current.textID == textID.rawValue {
+            if workspace?.current.textID == textID.rawValue {
                 let title = workspace?.documents[textID.rawValue]?.text.title ?? currentArticle.title
                 playback.play(textID: textID, audioID: id, title: title)
             }
@@ -221,46 +193,28 @@ struct ReaderScreen: View {
 
     private func load() async {
         #if DEBUG
-        if Self.forcesLoadFailure { state = .failed("请检查网络后重试。"); return }
+        if Self.forcesLoadFailure { state = .failed(String(localized: "请检查网络后重试。")); return }
         #endif
-        if workspace == nil, let cached = await client?.cachedDocument(textID: article.id.rawValue), !Task.isCancelled {
-            apply(cached)
-        }
         guard !Task.isCancelled else { return }
         if !online {
             if workspaceDocument?.document != nil { return }
             if case .loaded = state { return }
-            state = .failed("请连接网络后重试。")
+            state = .failed(String(localized: "请连接网络后重试。"))
             return
         }
         do {
-            if let workspace, client != nil {
-                try await workspace.refreshArticle(article.id.rawValue)
-            } else if let client {
-                for _ in 0..<90 {
-                    let details = try await client.documentDetails(textID: article.id.rawValue)
-                    try Task.checkCancellation()
-                    guard details.document != nil else { throw URLError(.cannotParseResponse) }
-                    apply(details)
-                    guard ["annotating", "saving"].contains(details.annotationProgress ?? "") else { return }
-                    try await Task.sleep(for: .seconds(2))
-                }
-            } else if workspaceDocument == nil {
-                let document = try await loadDocument?(article.id) ?? article.document()
-                try Task.checkCancellation()
-                state = .loaded(OpenArticle(document: document, header: article))
-            }
+            try await workspace?.refreshArticle(article.id.rawValue)
         } catch {
             guard !Task.isCancelled else { return }
             if MobileClient.isAccessFailure(error) {
                 if playback.textID == article.id { playback.stop() }
                 audio.update(document: nil, audioID: nil, canGenerate: false)
-                state = .failed("暂时无法访问这篇文章。")
+                state = .failed(String(localized: "暂时无法访问这篇文章。"))
                 return
             }
             if workspaceDocument?.document != nil { return }
             if case .loaded = state { return }
-            state = .failed("请检查网络后重试。")
+            state = .failed(String(localized: "请检查网络后重试。"))
         }
     }
 }
@@ -370,9 +324,9 @@ struct DefinitionView: View {
                     }
                 }
                 if let definition = model.visibleDefinition {
-                    section("释义", content: definition.definition)
-                    if let etymology = definition.etymology, !etymology.isEmpty { section("语源", content: etymology) }
-                    if let cognates = definition.cognates, !cognates.isEmpty { section("同源词", content: cognates) }
+                    section(String(localized: "释义"), content: definition.definition)
+                    if let etymology = definition.etymology, !etymology.isEmpty { section(String(localized: "语源"), content: etymology) }
+                    if let cognates = definition.cognates, !cognates.isEmpty { section(String(localized: "同源词"), content: cognates) }
                 }
                 if item.isDynamic { elaborationSection }
                 switch model.state {
@@ -386,7 +340,7 @@ struct DefinitionView: View {
                         Button("允许并查词") { guestAIConsent = true }
                             .interfaceFont(.body).buttonStyle(.leximoryProminentText)
                     } else if waiting {
-                        LeximoryLoadingLabel(title: "正在理解语境", tint: LeximoryPalette.muted, typography: .inline)
+                        LeximoryLoadingLabel(title: String(localized: "正在理解语境"), tint: LeximoryPalette.muted, typography: .inline)
                             .frame(maxWidth: .infinity, minHeight: topTrayHeight != nil ? 32 : 24)
                     } else if client == nil && guest == nil { Text("示例模式暂不支持生成语境释义。").foregroundStyle(LeximoryPalette.muted) }
                 case .failed(let message, _):
@@ -475,7 +429,7 @@ struct DefinitionView: View {
     }
     private func announceDefinition(ready: Bool) {
         guard ready, allowsFeedback, scenePhase == .active, UIAccessibility.isVoiceOverRunning else { return }
-        UIAccessibility.post(notification: .announcement, argument: "释义已显示")
+        UIAccessibility.post(notification: .announcement, argument: String(localized: "释义已显示"))
     }
     private func loadDefinition() async {
         if sync?.online == false, item.definition == nil { model.offline() }
@@ -506,7 +460,7 @@ struct DefinitionView: View {
         saveAcknowledged = false
         guard case .saved = model.saveState else { return }
         if allowsFeedback, scenePhase == .active, UIAccessibility.isVoiceOverRunning {
-            UIAccessibility.post(notification: .announcement, argument: "词汇已收藏")
+            UIAccessibility.post(notification: .announcement, argument: String(localized: "词汇已收藏"))
         }
         do { try await Task.sleep(for: .milliseconds(650)) } catch { return }
         withAnimation(actionMotion) { saveAcknowledged = true }
@@ -631,9 +585,9 @@ struct DefinitionView: View {
     }
     private var saveLabel: String {
         switch model.saveState {
-        case .idle: "收藏词汇"
-        case .queued, .saving: "正在收藏"
-        case .saved: saveAcknowledged ? "编辑词汇" : "已收藏"
+        case .idle: String(localized: "收藏词汇")
+        case .queued, .saving: String(localized: "正在收藏")
+        case .saved: saveAcknowledged ? String(localized: "编辑词汇") : String(localized: "已收藏")
         }
     }
     /// Only states the user cannot act on dim the button. In-flight and just-saved taps are ignored

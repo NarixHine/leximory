@@ -1,5 +1,6 @@
 import 'server-only'
 import { Lang } from '@repo/env/config'
+import type { GlossLanguage } from '@repo/schema/mobile'
 import { generateText } from 'ai'
 import getLanguageServerStrategy from '@/lib/languages/strategies.server'
 import { annotationPrompt } from './annotation-prompt'
@@ -12,12 +13,16 @@ export const articleAnnotationPrompt = async (
     onlyComments: boolean,
     userId: string,
     autoTrim: boolean = true,
+    gloss: GlossLanguage = 'zh-Hans',
 ) => {
     const [accentPrompt, readerLevel] = await Promise.all([
-        getLanguageServerStrategy(lang).getAccentPrompt(userId),
-        getReaderLevelPrompt(userId, lang),
+        getLanguageServerStrategy(lang).getAccentPrompt(userId, gloss),
+        getReaderLevelPrompt(userId, lang, undefined, gloss),
     ])
-    return { ...annotationPrompt({ lang, input, onlyComments, autoTrim, accentPrompt, readerLevel }), ...miniAI }
+    return {
+        ...annotationPrompt({ lang, input, onlyComments, autoTrim, accentPrompt, readerLevel, gloss }),
+        ...miniAI,
+    }
 }
 
 export const annotateParagraph = async ({

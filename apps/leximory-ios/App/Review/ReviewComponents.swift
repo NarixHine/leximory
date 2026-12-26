@@ -97,12 +97,20 @@ struct ReviewProgressRow: View {
     let value: Int
     let language: String
 
-    private var verb: String { value == 100 ? "查看" : value == 0 ? "开始" : "继续" }
-    var spokenLabel: String { "\(verb)\(language)词汇复习，复习进度 \(value)%" }
+    // One sentence per state, so each language can place the verb and the language name itself.
+    private var title: String {
+        value == 100 ? String(localized: "查看\(language)复习")
+            : value == 0 ? String(localized: "开始\(language)复习") : String(localized: "继续\(language)复习")
+    }
+    var spokenLabel: String {
+        value == 100 ? String(localized: "查看\(language)词汇复习，复习进度 \(value)%")
+            : value == 0 ? String(localized: "开始\(language)词汇复习，复习进度 \(value)%")
+            : String(localized: "继续\(language)词汇复习，复习进度 \(value)%")
+    }
 
     var body: some View {
         HStack(spacing: 7) {
-            Text("\(verb)\(language)复习")
+            Text(title)
                 .interfaceFont(.subheadline, semibold: true)
                 .fixedSize(horizontal: false, vertical: true)
             if value == 100 {

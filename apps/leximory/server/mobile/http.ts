@@ -2,7 +2,13 @@ import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { resourceID } from '@repo/api'
 import { deploymentRevision } from '@repo/env/deployment'
-import type { MobileSubject } from '@repo/schema/mobile'
+import {
+    GLOSS_LANGUAGE_HEADER,
+    TIME_ZONE_HEADER,
+    glossLanguageSchema,
+    type GlossLanguage,
+    type MobileSubject,
+} from '@repo/schema/mobile'
 import { requireMobileSubject, type BearerVerifier } from './auth'
 import { MobileError, MobileDependencyError, mobileErrorResponse } from './errors'
 import { ExternalServiceError } from '../errors/external-service'
@@ -51,7 +57,7 @@ function requestEndpoint<Identity extends object>(
             if (deploymentRevision) response.headers.set('X-Leximory-Revision', deploymentRevision)
             return response
         } catch (error) {
-            const response = mobileErrorResponse(error)
+            const response = mobileErrorResponse(error, request)
             if (response.status >= 500 && !request.signal.aborted) {
                 let cause = error
                 while (cause instanceof MobileError && cause.cause !== undefined) cause = cause.cause
@@ -85,6 +91,23 @@ export function mobileEndpoint(verify: BearerVerifier, operation: MobileOperatio
 
 export function publicMobileEndpoint(operation: PublicMobileOperation, timeout = 20000) {
     return requestEndpoint(async () => ({}), operation, timeout)
+}
+
+/** The explanation language a request asks for. Builds that predate the header keep Simplified Chinese. */
+export function requestGlossLanguage(request: Request): GlossLanguage {
+    const parsed = glossLanguageSchema.safeParse(request.headers.get(GLOSS_LANGUAGE_HEADER))
+    return parsed.success ? parsed.data : 'zh-Hans'
+}
+
+/** The reader's IANA time zone, or undefined when the header is missing or unknown, which keeps today's behaviour. */
+export function requestTimeZone(request: Request): string | undefined {
+    const zone = request.headers.get(TIME_ZONE_HEADER)
+    if (!zone || zone.length > 64) return undefined
+    try {
+        return new Intl.DateTimeFormat('en-US', { timeZone: zone }).resolvedOptions().timeZone
+    } catch {
+        return undefined
+    }
 }
 
 export async function bodyBytes(

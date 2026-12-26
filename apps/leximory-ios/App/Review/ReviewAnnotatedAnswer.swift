@@ -27,9 +27,9 @@ struct ReviewAnnotatedAnswer: View {
         guard url.scheme == "leximory-review", let index = Int(url.lastPathComponent) else { return }
         anchor = rect
         if url.host == "correction", let pairs = feedback?.badPairs, pairs.indices.contains(index) {
-            selected = ReviewInlineNote(id: url.absoluteString, title: "润色建议", original: pairs[index].original, content: pairs[index].improved)
+            selected = ReviewInlineNote(id: url.absoluteString, title: String(localized: "润色建议"), original: pairs[index].original, content: pairs[index].improved)
         } else if url.host == "praise", let pairs = feedback?.goodPairs, pairs.indices.contains(index) {
-            selected = ReviewInlineNote(id: url.absoluteString, title: "自然的表达", original: pairs[index].original, content: pairs[index].note)
+            selected = ReviewInlineNote(id: url.absoluteString, title: String(localized: "自然的表达"), original: pairs[index].original, content: pairs[index].note)
         }
     }
     private var attributed: NSAttributedString {
@@ -99,7 +99,7 @@ private struct ReviewAnswerText: UIViewRepresentable {
         }
         func textView(_ view: UITextView, primaryActionFor item: UITextItem, defaultAction: UIAction) -> UIAction? {
             guard case .link(let url) = item.content, url.scheme == "leximory-review" else { return defaultAction }
-            return UIAction(title: "查看建议") { [weak self, weak view] _ in
+            return UIAction(title: String(localized: "查看建议")) { [weak self, weak view] _ in
                 guard let self, let view else { return }
                 self.present(url, range: item.range, in: view)
             }

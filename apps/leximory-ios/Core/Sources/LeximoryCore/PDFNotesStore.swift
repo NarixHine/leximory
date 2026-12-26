@@ -42,6 +42,12 @@ public actor PDFNotesStore {
         guard FileManager.default.fileExists(atPath: url.path) else { return nil }
         let record = try JSONDecoder().decode(PDFNoteRecord.self, from: Data(contentsOf: url))
         guard record.key == key, record.note.pageIndex == key.pageIndex, record.note.isSupported else { throw CocoaError(.fileReadCorruptFile) }
+        // Older builds could persist a conflict between identical snapshots with different IDs.
+        if case .conflict(let remote) = record.state, record.note.matchesContent(of: remote) {
+            let recovered = PDFNoteRecord(key: key, note: remote, remoteRevision: remote.revision, state: .clean)
+            try commit(recovered)
+            return recovered
+        }
         return record
     }
     private func commit(_ record: PDFNoteRecord) throws {
@@ -112,7 +118,16 @@ public actor PDFNotesStore {
     public func conflict(_ upload: PDFNoteUpload, remote: PDFPageDrawing) throws {
         guard remote.isSupported, remote.pageIndex == upload.key.pageIndex else { throw URLError(.badServerResponse) }
         guard var record = try record(for: upload.key), case .uploading(let current) = record.state, current == upload else { return }
-        record.remoteRevision = remote.revision; record.state = .conflict(remote)
+        record.remoteRevision = remote.revision
+        if record.note.matchesContent(of: remote) {
+            record.note = remote
+            record.state = .clean
+        } else if upload.note.matchesContent(of: remote) {
+            // The frozen upload landed while this device kept drawing.
+            record.state = .dirty
+        } else {
+            record.state = .conflict(remote)
+        }
         try commit(record)
     }
     public func block(_ upload: PDFNoteUpload, problem: PDFNoteProblem) throws {

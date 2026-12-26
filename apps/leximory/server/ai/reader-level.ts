@@ -1,5 +1,6 @@
 import 'server-only'
 import type { Lang } from '@repo/env/config'
+import type { GlossLanguage } from '@repo/schema/mobile'
 import bank from './vocabulary-bank.json'
 
 /**
@@ -50,11 +51,18 @@ function exemplars(lang: ReaderLevelLang, from: number, to: number, target: numb
  * One fixed line per level: the prompt describes the level's centre, not the reader's exact score,
  * so every reader at a level gets the same words to compare against.
  */
-export function readerLevelPrompt(lang: ReaderLevelLang, vocabularySize: number, adjustment: number) {
+export function readerLevelPrompt(
+    lang: ReaderLevelLang,
+    vocabularySize: number,
+    adjustment: number,
+    /** Japanese and English readers get English instructions; callers resolve unsupported pairs to zh-Hans. */
+    gloss: GlossLanguage = 'zh-Hans',
+) {
     const level = readerLevel(lang, effectiveVocabulary(vocabularySize, adjustment))
     const familiar = exemplars(lang, level.center / 4, level.center / 1.25, level.center / 1.8)
     const unfamiliar = exemplars(lang, level.center * 1.25, level.center * 5, level.center * 1.8)
     const separator = lang === 'ja' ? '、' : ', '
+    if (gloss !== 'zh-Hans') return glossReaderLevelPrompt(lang, level.label, gloss, familiar, unfamiliar, separator)
     const groups = [
         familiar.length ? `大多认识 ${familiar.join(separator)} 这类词` : '',
         unfamiliar.length ? `对 ${unfamiliar.join(separator)} 这类词多半陌生` : '',
@@ -64,4 +72,48 @@ export function readerLevelPrompt(lang: ReaderLevelLang, vocabularySize: number,
         familiar.length ? `与${unfamiliar.length ? '前一组' : '这些词'}同样常见或更常见、按常用义使用的词不注解` : '',
     ].filter(Boolean)
     return `读者${LANGUAGE_NAMES[lang]}词汇${phrase(level.label)}${groups.length ? `：${groups.join('，')}` : ''}${rules.length ? `。${rules.join('，')}` : ''}`
+}
+
+/**
+ * Level names that mean something to the reader (decision D13): English for Japanese readers is
+ * anchored to 英検, otherwise CEFR; Japanese uses JLPT. The labels in vocabulary-bank.json are Chinese.
+ */
+const GLOSS_LEVEL_NAMES: Record<string, { ja?: string; en: string }> = {
+    初中: { ja: '英検3級 (about A1–A2)', en: 'about A2' },
+    高考: { ja: '英検準2級 (about A2–B1)', en: 'about B1' },
+    四级: { ja: '英検2級 (about B1)', en: 'about B1–B2' },
+    六级: { ja: '英検準1級 (about B2)', en: 'about B2' },
+    雅思托福: { ja: '英検1級 (about C1)', en: 'about C1' },
+    GRE: { en: 'about C2' },
+    'N1 以上': { en: 'beyond JLPT N1' },
+    接近母语者: { en: 'near-native' },
+}
+const GLOSS_LANGUAGE_NAMES: Record<ReaderLevelLang, string> = { en: 'English', fr: 'French', ja: 'Japanese' }
+
+function glossReaderLevelPrompt(
+    lang: ReaderLevelLang,
+    label: string,
+    gloss: Exclude<GlossLanguage, 'zh-Hans'>,
+    familiar: string[],
+    unfamiliar: string[],
+    separator: string,
+) {
+    const named = GLOSS_LEVEL_NAMES[label]
+    const name = named
+        ? (gloss === 'ja' && lang === 'en' && named.ja) || named.en
+        : lang === 'ja'
+          ? `about JLPT ${label}`
+          : `about ${label}`
+    const groups = [
+        familiar.length ? `they mostly know words like ${familiar.join(separator)}` : '',
+        unfamiliar.length ? `words like ${unfamiliar.join(separator)} are mostly unfamiliar` : '',
+    ].filter(Boolean)
+    const rules = [
+        unfamiliar.length ? `annotate words as rare as ${familiar.length ? 'the second group' : 'these'} or rarer` : '',
+        familiar.length
+            ? `do not annotate words as common as ${unfamiliar.length ? 'the first group' : 'these'} or more common when used in their usual sense`
+            : '',
+    ].filter(Boolean)
+    const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+    return `The reader's ${GLOSS_LANGUAGE_NAMES[lang]} vocabulary is ${name}${groups.length ? `: ${groups.join('; ')}` : ''}${rules.length ? `. ${sentence(rules.join(', and '))}` : ''}`
 }

@@ -2,6 +2,7 @@ import 'server-only'
 import { EN_ANNOTATION_PROMPT } from '@repo/service/prompts'
 import { commentSyntaxRegex, parseWord } from '@repo/utils/comment'
 import { Lang } from '@repo/env/config'
+import type { GlossLanguage } from '@repo/schema/mobile'
 import { NOT_LISTED_PROMPT } from './nl.prompt'
 import { NOT_LISTED_MOBILE_WORD_PROMPT } from './nl-word.prompt'
 import { FRENCH_MOBILE_WORD_PROMPT } from './fr-word.prompt'
@@ -10,6 +11,14 @@ import { CLASSICAL_CHINESE_MOBILE_WORD_PROMPT } from './zh-word.prompt'
 import { JAPANESE_PROMPT } from './ja.prompt'
 import { CHINESE_PROMPT } from './zh.prompt'
 import { FRENCH_PROMPT } from './fr.prompt'
+import {
+    ENGLISH_MOBILE_WORD_PROMPT_EN,
+    ENGLISH_MOBILE_WORD_PROMPT_JA,
+    FRENCH_MOBILE_WORD_PROMPT_EN,
+    FRENCH_MOBILE_WORD_PROMPT_JA,
+    JAPANESE_MOBILE_WORD_PROMPT_EN,
+    englishAccentPromptInEnglish,
+} from './gloss-word.prompt'
 
 export const instruction: {
     [lang: string]: string
@@ -30,7 +39,12 @@ const PASSAGE_REFERENCE_WORDS = {
 } satisfies Record<Lang, string[]>
 
 /** Reuse the definition rules and references; the caller owns page selection and output. */
-export function passageAnnotationGuide(lang: Lang, format: 'inline' | 'jsonl' = 'inline'): string {
+export function passageAnnotationGuide(
+    lang: Lang,
+    format: 'inline' | 'jsonl' = 'inline',
+    gloss: GlossLanguage = 'zh-Hans',
+): string {
+    if (supportedGloss(lang, gloss) !== 'zh-Hans') return glossPassageGuide(lang, format, gloss)
     const guide = MOBILE_WORD_GUIDES[lang]
     const selection =
         lang === 'fr'
@@ -66,6 +80,41 @@ export function passageAnnotationGuide(lang: Lang, format: 'inline' | 'jsonl' = 
         return `输入：${text}\n输出：${context.replace(`[[${word}]]`, annotation)}`
     })
     return `${selection}${rules}\n\n# 格式与语境示例\n${references.join('\n\n')}`
+}
+
+/** The same derivation from an evaluated Japanese or English tap-to-define guide. */
+function glossPassageGuide(lang: Lang, format: 'inline' | 'jsonl', gloss: GlossLanguage): string {
+    const guide = mobileWordGuide(lang, gloss)
+    const examplesAt = guide.indexOf('## Examples')
+    const rules = guide
+        .slice(0, examplesAt)
+        .split(/\n\s*\n/u)
+        .slice(2)
+        .filter((paragraph) => !paragraph.startsWith('Usually there is one marked span'))
+        .join('\n\n')
+        .split('\n')
+        .filter((line) => !/^- (Annotate only the settled target|If a whole sentence is selected)/u.test(line))
+        .map((line) =>
+            /^Output one line only/u.test(line) ? (line.includes('{{') ? line.slice(line.indexOf('{{')) : '') : line,
+        )
+        .join('\n')
+        .replace(/, code fences or other text/gu, ' or code fences')
+        .replace(/\n{3,}/gu, '\n\n')
+        .trim()
+    const paired = Array.from(guide.slice(examplesAt).matchAll(/([^\n]*\[\[([^\]]+)\]\][^\n]*)\n(\{\{[^{}]+\}\})/gu))
+    const references = PASSAGE_REFERENCE_WORDS[lang].map((word, id) => {
+        const pair = paired.find((match) => match[2] === word)
+        const context = pair?.[1] ?? 'We need better schools to [[bridge the gap]].'
+        const annotation =
+            pair?.[3] ??
+            Array.from(guide.matchAll(commentSyntaxRegex)).find((match) => parseWord(match[0])[0] === word)?.[0]
+        if (!annotation) throw new Error(`Missing ${lang}/${gloss} annotation reference: ${word}`)
+        const text = context.replace('[[', '').replace(']]', '')
+        if (format === 'jsonl')
+            return `Input ${JSON.stringify([{ id, text }])}\nOutput ${JSON.stringify({ id, annotations: [{ marker: annotation }] })}`
+        return `Input: ${text}\nOutput: ${context.replace(`[[${word}]]`, annotation)}`
+    })
+    return `${rules}\n\n# Format and context examples\n${references.join('\n\n')}`
 }
 
 /** Example that teaches the model to annotate a whole chunk, not just its head. */
@@ -187,14 +236,46 @@ const MOBILE_WORD_GUIDES = {
     nl: NOT_LISTED_MOBILE_WORD_PROMPT,
 } satisfies Record<Lang, string>
 
+/**
+ * Tap-to-define guides for other explanation languages. Only pairs that passed the evaluation gate
+ * (scripts/benchmark-gloss.ts: at least as good as zh-Hans on the same content) are listed.
+ */
+const GLOSS_MOBILE_WORD_GUIDES: Record<Exclude<GlossLanguage, 'zh-Hans'>, Partial<Record<Lang, string>>> = {
+    ja: { en: ENGLISH_MOBILE_WORD_PROMPT_JA, fr: FRENCH_MOBILE_WORD_PROMPT_JA },
+    en: { en: ENGLISH_MOBILE_WORD_PROMPT_EN, fr: FRENCH_MOBILE_WORD_PROMPT_EN, ja: JAPANESE_MOBILE_WORD_PROMPT_EN },
+}
+
+/** The explanation language a definition is written in; pairs without an evaluated guide keep Simplified Chinese. */
+export const supportedGloss = (lang: Lang, gloss: GlossLanguage): GlossLanguage =>
+    gloss !== 'zh-Hans' && GLOSS_MOBILE_WORD_GUIDES[gloss][lang] ? gloss : 'zh-Hans'
+
 /** Mobile guides define one selected chunk and each language's braced field contract. */
-export const mobileWordGuide = (lang: Lang) => MOBILE_WORD_GUIDES[lang]
+export const mobileWordGuide = (lang: Lang, gloss: GlossLanguage = 'zh-Hans') => {
+    const resolved = supportedGloss(lang, gloss)
+    return resolved === 'zh-Hans' ? MOBILE_WORD_GUIDES[lang] : GLOSS_MOBILE_WORD_GUIDES[resolved][lang]!
+}
+
+/** System prompt for one tap-to-define request, including the reader's English dialect. */
+export const mobileDefinitionInstructions = (lang: Lang, gloss: GlossLanguage, accent: string) => {
+    const resolved = supportedGloss(lang, gloss)
+    const guide = mobileWordGuide(lang, resolved)
+    const dialect = lang === 'en' ? `\n${englishAccentPromptFor(accent, resolved)}` : ''
+    const syntax =
+        resolved === 'zh-Hans'
+            ? '必须严格遵守上述语法，否则解析会失败。只输出一行注解，以 {{ 开头、以 }} 结尾，按规定顺序用 || 分隔字段。不得添加任何额外内容，包括标题、解释、代码围栏、额外字段或分隔符。'
+            : 'Follow the specified syntax exactly or parsing will fail. Output one annotation on a single line, starting with {{ and ending with }}, with fields in the specified order separated by ||. Add nothing else, including headings, commentary, code fences, extra fields or separators.'
+    return `${guide}${dialect}\n\n${syntax}`
+}
 
 /** The reader's dialect sets how annotations are written; it is not a label for the annotated word. */
 export const englishAccentPrompt = (accent: string) => {
     const dialect = accent === 'BrE' || /british/iu.test(accent) ? '英式' : '美式'
     return `注解中的音标、拼写和例句用词采用${dialect}英语。AmE/BrE 标签仅用于拼写或词义因英美而异的词，不因此偏好而添加。`
 }
+
+/** The English accent instruction in the reader's explanation language. */
+export const englishAccentPromptFor = (accent: string, gloss: GlossLanguage = 'zh-Hans') =>
+    supportedGloss('en', gloss) === 'zh-Hans' ? englishAccentPrompt(accent) : englishAccentPromptInEnglish(accent)
 
 /** System prompt for the single-chunk (tap-to-define) annotation path. */
 export const wordAnnotationInstructions = (lang: Lang) => `

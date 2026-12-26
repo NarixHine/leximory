@@ -19,6 +19,12 @@ struct AccountSessionTests {
         #expect(try reopened.retrieve(key: key) == value)
         try reopened.remove(key: key)
     }
+
+    @Test func connectionDecodesProductionURL() throws {
+        let plain = #"{"apiURL":"https://leximory.com","supabaseURL":"https://auth.invalid","anonKey":"k"}"#
+        let configuration = try JSONDecoder().decode(AppConfiguration.self, from: Data(plain.utf8))
+        #expect(configuration.apiURL.absoluteString == "https://leximory.com")
+    }
 }
 
 @MainActor struct AccountIdentityTests {

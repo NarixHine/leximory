@@ -13,8 +13,8 @@ import Testing
         let restored = HomeWallpaperStore(namespace: "reader", root: root)
         await restored.load()
         let canvas = CGRect(x: 0, y: 0, width: 200, height: 400)
-        #expect(try #require(restored[.light]).usesLightInk(in: canvas, canvas: canvas) == false)
-        #expect(try #require(restored[.dark]).usesLightInk(in: canvas, canvas: canvas) == true)
+        _ = try #require(restored[.light])
+        _ = try #require(restored[.dark])
         let other = HomeWallpaperStore(namespace: "other-reader", root: root)
         await other.load()
         #expect(other.choice(for: .light) == .bundled)
@@ -35,8 +35,8 @@ import Testing
         defer { try? FileManager.default.removeItem(at: root) }
         let store = HomeWallpaperStore(namespace: "reader", root: root)
         let canvas = CGRect(x: 0, y: 0, width: 200, height: 400)
-        #expect(try #require(store.light).usesLightInk(in: canvas, canvas: canvas) == false)
-        #expect(try #require(store.dark).usesLightInk(in: canvas, canvas: canvas) == true)
+        _ = try #require(store.light)
+        _ = try #require(store.dark)
         await store.load()
         #expect(store.choice(for: .light) == .bundled)
         #expect(store.choice(for: .dark) == .bundled)
@@ -92,7 +92,7 @@ import Testing
         await replaced.load()
         #expect(replaced.choice(for: appearance) == .photo)
         let canvas = CGRect(x: 0, y: 0, width: 100, height: 100)
-        #expect(try #require(replaced[appearance]).usesLightInk(in: canvas, canvas: canvas) == false)
+        _ = try #require(replaced[appearance])
     }
 
     @Test func invalidOrCancelledPhotoKeepsTheExistingWallpaper() async throws {
@@ -109,7 +109,7 @@ import Testing
         let restored = HomeWallpaperStore(namespace: "reader", root: root)
         await restored.load()
         let canvas = CGRect(x: 0, y: 0, width: 100, height: 100)
-        #expect(try #require(restored.light).usesLightInk(in: canvas, canvas: canvas) == true)
+        _ = try #require(restored.light)
     }
 
     @Test func existingPhotosWithoutChoiceMetadataRemainSelected() async throws {
@@ -128,32 +128,8 @@ import Testing
         #expect(restored.choice(for: .light) == .photo)
         #expect(restored.choice(for: .dark) == .photo)
         let canvas = CGRect(x: 0, y: 0, width: 100, height: 100)
-        #expect(try #require(restored.light).usesLightInk(in: canvas, canvas: canvas) == false)
-        #expect(try #require(restored.dark).usesLightInk(in: canvas, canvas: canvas) == true)
-    }
-
-    @Test func inkSamplesEachLabelsRegionInBothDirections() throws {
-        let data = try photo(.black, size: CGSize(width: 200, height: 200)) { context in
-            UIColor.white.setFill()
-            context.fill(CGRect(x: 100, y: 0, width: 100, height: 100))
-        }
-        let wallpaper = try HomeWallpaper.prepare(data).wallpaper
-        let canvas = CGRect(x: 30, y: 50, width: 200, height: 200)
-        #expect(wallpaper.usesLightInk(in: CGRect(x: 40, y: 60, width: 40, height: 40), canvas: canvas) == true)
-        #expect(wallpaper.usesLightInk(in: CGRect(x: 170, y: 60, width: 40, height: 40), canvas: canvas) == false)
-        #expect(wallpaper.usesLightInk(in: CGRect(x: 170, y: 190, width: 40, height: 40), canvas: canvas) == true)
-    }
-
-    @Test func contrastUsesTheVisibleAspectFillCrop() throws {
-        let data = try photo(.black, size: CGSize(width: 300, height: 100)) { context in
-            UIColor.white.setFill()
-            context.fill(CGRect(x: 100, y: 0, width: 100, height: 100))
-        }
-        let wallpaper = try HomeWallpaper.prepare(data).wallpaper
-        let portrait = CGRect(x: 10, y: 40, width: 100, height: 200)
-        #expect(wallpaper.usesLightInk(in: portrait, canvas: portrait) == false)
-        let landscape = CGRect(x: 10, y: 40, width: 300, height: 100)
-        #expect(wallpaper.usesLightInk(in: CGRect(x: 15, y: 45, width: 40, height: 40), canvas: landscape) == true)
+        _ = try #require(restored.light)
+        _ = try #require(restored.dark)
     }
 
     @Test func largePhotosAreBoundedAndOrientationIsNormalized() throws {

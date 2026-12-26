@@ -16,7 +16,7 @@ struct EbookExport: Transferable {
         if name.lowercased().hasSuffix(".\(format.rawValue)") { name.removeLast(format.rawValue.count + 1) }
         name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         while name.utf8.count > 200 { name.removeLast() }
-        filename = "\(name.isEmpty ? "电子书" : name).\(format.rawValue)"
+        filename = "\(name.isEmpty ? String(localized: "电子书") : name).\(format.rawValue)"
     }
 
     static var transferRepresentation: some TransferRepresentation {

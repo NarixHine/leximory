@@ -28,7 +28,7 @@ struct PlaybackBar: View {
                         .font(.system(size: 20, weight: .medium))
                         .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
                         .frame(width: 44, height: 44).contentShape(Circle())
-                }.accessibilityLabel(playing ? "暂停" : "播放")
+                }.accessibilityLabel(playing ? String(localized: "暂停") : String(localized: "播放"))
                 timeline(elapsed: elapsed, duration: duration)
             }
             Button { playback.stop() } label: {
@@ -79,7 +79,7 @@ private struct PlaybackSlider: UIViewRepresentable {
         let control = Control(frame: .zero)
         control.minimumValue = 0
         control.tintColor = UIColor(LeximoryPalette.ink)
-        control.accessibilityLabel = "播放进度"
+        control.accessibilityLabel = String(localized: "播放进度")
         control.addTarget(control, action: #selector(Control.valueChanged), for: .valueChanged)
         control.setContentHuggingPriority(.defaultLow, for: .horizontal)
         return control
@@ -96,7 +96,7 @@ private struct PlaybackSlider: UIViewRepresentable {
         if !control.isTracking { control.value = Float(elapsed) }
         let position = Duration.seconds(Double(control.value)).formatted(.time(pattern: .minuteSecond))
         let total = duration > 0 ? Duration.seconds(duration).formatted(.time(pattern: .minuteSecond)) : "--:--"
-        control.accessibilityValue = "已播放 \(position)，总时长 \(total)"
+        control.accessibilityValue = String(localized: "已播放 \(position)，总时长 \(total)")
     }
 
     final class Control: UISlider {

@@ -25,7 +25,7 @@ struct AccountView: View {
                 defer { photo = nil }
                 guard let data = try await item.loadTransferable(type: Data.self),
                       let encoded = await Self.avatarJPEG(data), encoded.count <= 1_048_576 else {
-                    throw AccountActionError(message: "请上传小于 1MB 的图片。")
+                    throw AccountActionError(message: String(localized: "请上传小于 1MB 的图片。"))
                 }
                 // The new photo replaces the old one in place; no separate confirmation.
                 try await session.updateAvatar(encoded)
@@ -43,9 +43,9 @@ struct AccountView: View {
     @ViewBuilder private func sections(_ value: AccountSettings) -> some View {
         Section { profile(value) }
         Section {
-            editRow("用户名", symbol: "person.fill", color: .gray, value: value.username, field: .username)
-            editRow("邮箱", symbol: "envelope.fill", color: .blue, value: value.email, field: .email)
-            editRow("密码", symbol: "key.fill", color: .gray, value: nil, field: .password)
+            editRow(String(localized: "用户名"), symbol: "person.fill", color: .gray, value: value.username, field: .username)
+            editRow(String(localized: "邮箱"), symbol: "envelope.fill", color: .blue, value: value.email, field: .email)
+            editRow(String(localized: "密码"), symbol: "key.fill", color: .gray, value: nil, field: .password)
         }
         Section {
             Button("退出登录", role: .destructive) { confirmsSignOut = true }.disabled(model.busy)
@@ -68,10 +68,10 @@ struct AccountView: View {
             .accessibilityLabel("更换头像")
             .accessibilityIdentifier("account-avatar")
             VStack(spacing: 2) {
-                Text(value.username ?? "你好 👋").displayFont(.title2)
+                Text(value.username ?? String(localized: "你好 👋")).displayFont(.title2)
                     .fixedSize(horizontal: false, vertical: true)
                 if let date = joinedDate(value.createdAt) {
-                    Text("\(date.formatted(.dateTime.year().month().day().locale(Locale(identifier: "zh_CN")))) 加入")
+                    Text("\(date.formatted(.dateTime.year().month().day())) 加入")
                         .interfaceFont(.subheadline).foregroundStyle(.secondary)
                 }
             }
@@ -138,7 +138,7 @@ private struct AccountEditor: View {
     enum Field: String, Identifiable {
         case username, email, password
         var id: String { rawValue }
-        var title: String { switch self { case .username: "用户名"; case .email: "邮箱"; case .password: "密码" } }
+        var title: String { switch self { case .username: String(localized: "用户名"); case .email: String(localized: "邮箱"); case .password: String(localized: "密码") } }
     }
     let field: Field
     let session: AccountSession
@@ -160,7 +160,7 @@ private struct AccountEditor: View {
                         SecureField("新密码", text: $value).tint(.blue).textContentType(.newPassword)
                         SecureField("确认密码", text: $confirmation).tint(.blue).textContentType(.newPassword)
                     } else {
-                        TextField(field == .email ? "电子邮箱地址" : "你的用户名", text: $value).tint(.blue)
+                        TextField(field == .email ? String(localized: "电子邮箱地址") : String(localized: "你的用户名"), text: $value).tint(.blue)
                             .textContentType(field == .email ? .emailAddress : .nickname)
                             .keyboardType(field == .email ? .emailAddress : .default)
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
@@ -174,12 +174,12 @@ private struct AccountEditor: View {
                     LeximorySheetCloseButton("取消") { dismiss() }.disabled(saving)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    LeximorySheetConfirmButton("保存", busy: saving, action: save)
+                    LeximorySheetConfirmButton(String(localized: "保存"), busy: saving, action: save)
                         .disabled(saving || session.sync?.online == false || value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (field == .password && value != confirmation))
                 }.sharedBackgroundVisibility(.hidden)
             }
             .interactiveDismissDisabled(saving)
-            .alert("请确认新邮箱", isPresented: $emailUpdated) { Button("好") { dismiss() } } message: { Text("请查看邮箱中的确认邮件，完成邮箱更新。") }
+            .alert("请确认新邮箱", isPresented: $emailUpdated) { Button(String(localized: "好")) { dismiss() } } message: { Text(String(localized: "请查看邮箱中的确认邮件，完成邮箱更新。")) }
         }.leximorySheetStyle().presentationDetents([.medium, .large])
     }
     private func save() {
@@ -194,7 +194,7 @@ private struct AccountEditor: View {
                 }
                 value = ""; confirmation = ""
                 if field == .email { emailUpdated = true } else { dismiss() }
-            } catch { message = "更新失败，请检查填写内容后重试。" }
+            } catch { message = String(localized: "更新失败，请检查填写内容后重试。") }
         }
     }
 }

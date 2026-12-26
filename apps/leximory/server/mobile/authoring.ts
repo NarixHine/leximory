@@ -12,9 +12,17 @@ import {
 import { maxArticleLength } from '@repo/env/content'
 import { readEbookUpload, type EbookStaging, type EbookUpload } from './ebook-upload'
 import { canWriteLibrary } from '@repo/service/access'
-import type { MobileSubject } from '@repo/schema/mobile'
+import type { GlossLanguage, MobileSubject } from '@repo/schema/mobile'
 import { MobileError } from './errors'
-import { checkedResponse, jsonBody, query, type MobileContext, type MobileOperation } from './http'
+import {
+    checkedResponse,
+    jsonBody,
+    query,
+    requestGlossLanguage,
+    type MobileContext,
+    type MobileOperation,
+} from './http'
+import { supportedGloss } from '@/lib/prompt'
 import { createCatalog, type CatalogStore, type LibraryRow } from './catalog'
 import { isValidEmoji } from '@/lib/utils'
 
@@ -37,6 +45,8 @@ export interface AuthoringStore {
         subject: MobileSubject,
         library: LibraryRow,
         input: z.infer<typeof articleImportSchema>,
+        /** The explanation language annotations are written in, already resolved for the library's language. */
+        gloss: GlossLanguage,
     ): Promise<z.infer<typeof textSchema>>
     ebook(
         library: LibraryRow,
@@ -112,7 +122,8 @@ export function createAuthoringOperations(dependencies: {
             await jsonBody(context.request, maxArticleLength(library.lang) * 6 + 8192, context.signal),
         )
         if (input.content.length > maxArticleLength(library.lang)) throw new MobileError('invalid_input')
-        return checkedResponse(textSchema, await store.article(context.subject, library, input))
+        const gloss = supportedGloss(library.lang, requestGlossLanguage(context.request))
+        return checkedResponse(textSchema, await store.article(context.subject, library, input, gloss))
     }
 
     const uploadEbook: MobileOperation = async (context) => {

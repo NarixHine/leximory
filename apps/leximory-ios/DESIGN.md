@@ -43,9 +43,9 @@ Three families, chosen by what the copy does, not by how important it should loo
 
 | Family | Latin | Chinese | Japanese | Use for |
 | --- | --- | --- | --- | --- |
-| **Interface** | Urbanist | Leximory Hei (方润黑体) | Leximory Hei | Copy you operate or scan |
-| **Display** | EB Garamond | 欣意吉祥宋 at 120% | 寒蝉端黑宋 JP | Copy you look at |
-| **Prose** | EB Garamond | 寒蝉端黑宋 | 寒蝉端黑宋 JP | Copy you read |
+| **Interface** | Urbanist | Leximory Hei (方润黑体) | Leximory Rounded JP (M PLUS Rounded 1c) in a Japanese interface | Copy you operate or scan |
+| **Display** | EB Garamond | 欣意吉祥宋 at 120% | Leximory Display JP (Corporate Mincho) | Copy you look at |
+| **Prose** | EB Garamond | 寒蝉端黑宋 | 寒蝉端黑宋 JP, with Leximory Serif JP Bold (Noto Serif JP) for bold | Copy you read |
 
 - **Interface** sets rows, buttons, fields, menus, tabs, toolbars, group headers, footers, captions, metadata, topics, errors and inline loading. Library or text names inside a row, picker, chip or recent item are interface too: a list is a list, whatever it contains.
 - **Display** sets page, sheet and navigation titles; library and text titles on cards and reader headers; Home card and panel headings; empty-state titles; slogans; hero numerals; and the only caption on an otherwise empty loading page. Keep it to a line or two. A control takes display type only as an accent for Leximory's signature actions: Home cards, and 猫忆查 and 荧光笔 in the selection menu.
@@ -53,7 +53,7 @@ Three families, chosen by what the copy does, not by how important it should loo
 - **Annotations keep their own type**: Libre Baskerville with 寒蝉端黑宋 for definitions, headwords and review exercises (word pills, prompts, the keyword, answers and the composer), Source Code Pro for IPA and code. Its open forms stay legible at the 15–18 pt these surfaces use, where Garamond turns faint.
 - **The address bar keeps its serif**: Garamond with 寒蝉端黑宋 at 18 pt for the label, placeholder and input, and 17 pt for autocomplete. Han, CJK punctuation and full-width forms set at 85% to match Garamond's optical size. A string with kana takes 寒蝉端黑宋 JP, and its kana shrink too, except in autocomplete. Marked and committed IME text keep one size.
 
-Content passes its library language. Japanese display copy swaps 吉祥宋 for 寒蝉端黑宋 JP, since 吉祥宋 has no kana. Characters outside 吉祥宋's GB 2312 set fall back to 寒蝉端黑宋, keeping serif with serif. A bookmark folder title with any letter outside that set sets all its Han and kana in 寒蝉端黑宋, so one title never mixes two CJK serifs.
+Content passes its library language. Japanese display copy swaps 吉祥宋 for Leximory Display JP, since 吉祥宋 has no kana and draws mainland forms. The interface language picks the CJK faces for copy without a content language: a Japanese interface never reaches Leximory Hei or 吉祥宋, and rare kanji fall back to Hiragino, not to Chinese faces. Characters outside 吉祥宋's GB 2312 set fall back to 寒蝉端黑宋, keeping serif with serif. A bookmark folder title with any letter outside that set sets all its Han and kana in 寒蝉端黑宋, so one title never mixes two CJK serifs.
 
 **Weight.** Interface uses Regular, plus Semibold (Urbanist SemiBold with Hei Medium) only for group headers, prominent button labels, plan names and badges; never for sentences. Display is always Regular: emphasize it with size, Latin italic or ink, never bold. Prose bold is Garamond 600 or 寒蝉端黑宋 Bold, and italic is Garamond Italic; CJK is never slanted or faux-bolded. Latin prose on light paper sets at weight 440 to match print ink, as EPUB does.
 
@@ -113,6 +113,8 @@ Keep native transitions and immediate touch feedback. Honor Reduce Motion and Re
 Name the action or result in the user's terms. Keep implementation details out of the interface. Use Chinese punctuation in app-authored Chinese and preserve punctuation in imported text. Omit trailing periods from short labels unless needed for meaning.
 
 ## Components
+
+- **PDF contents.** Keep the sheet title centered and actions in a separate row that scrolls with the chapters. Apply eligibility silently. Never mention quota, cost, resets or upgrades in this flow, including errors, confirmations and accessibility text.
 
 - **Buttons and forms.** Use native controls, SF Symbols, visible disabled states, and accessible names for icon-only actions. Primary actions are solid ink finished with Liquid Glass: use `LeximoryProminentButtonStyle`: `.leximoryProminentText` for text buttons, `.leximoryProminent` for custom-sized capsules and `.leximoryProminentCircle` for icon circles. It paints the fill itself, so it stays solid under every system glass appearance; do not rely on tinted glass alone for a solid fill.
 - **Sheets and popovers.** Use native presentation. Apply `leximorySheetStyle()` for ordinary sheets with grouped content and 17 pt interface text. A form sheet that loads first shows its loading scene or failure page in `LeximorySheetPlaceholder`, over the same grouped background as the form, never on a plain background or as a spinner row in the form.

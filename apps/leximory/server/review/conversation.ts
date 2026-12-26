@@ -5,6 +5,8 @@ import { z } from '@repo/schema'
 import { publishReviewEvaluation } from './native-progress'
 import { getFlashback, updateFlashbackReview } from '@/server/db/flashback'
 import { evaluateReviewConversation } from '@/server/ai/evaluate-review-conversation'
+import { requestGlossLanguage } from '@/server/mobile/http'
+import { supportedGloss } from '@/lib/prompt'
 import { getConversationUnlockProgress } from '@/lib/review'
 
 const submitConversationSchema = z.object({
@@ -69,6 +71,7 @@ export async function submitReviewConversation(request: Request, userId: string)
                     submission,
                     keywords: flashback.conversation!.keywords,
                     lang: lang as Lang,
+                    explanation: supportedGloss(lang as Lang, requestGlossLanguage(request)),
                 })
 
                 const latestFlashback = await getFlashback({ userId, date, lang })

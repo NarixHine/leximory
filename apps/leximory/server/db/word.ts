@@ -35,7 +35,7 @@ export async function getTimelineWords({
 
     const { data } = await query.throwOnError()
 
-    return data.flatMap(row => {
+    return data.flatMap((row) => {
         if (!row.created_at) {
             return []
         }
@@ -50,4 +50,17 @@ export async function getTimelineWords({
             },
         ]
     })
+}
+
+/** Words saved in a review day measured in the reader's time zone; see lib/review-day.ts. */
+export async function getWordsSavedBetween({ userId, start, end }: { userId: string; start: string; end: string }) {
+    const { data } = await supabase
+        .from('lexicon')
+        .select('word, id, lib:libraries!inner(id, lang)')
+        .gte('created_at', start)
+        .lt('created_at', end)
+        .not('word', 'in', `(${Object.values(languageWelcomeWords).join(',')})`)
+        .eq('lib.owner', userId)
+        .throwOnError()
+    return data.map(({ word, id, lib }) => ({ word, id, lang: lib.lang as Lang, lib: lib.id }))
 }
