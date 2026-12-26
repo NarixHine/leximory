@@ -3,20 +3,12 @@ import 'server-only'
 import { supabase } from '@repo/supabase'
 import { z } from 'zod'
 import { getTextAnnotationProgress } from '@/server/db/text'
-import { libraryRowSchema, textRowSchema, PAGE_SIZE, type CatalogStore, type TextCursor } from './catalog'
+import { libraryRowSchema, textRowSchema, PAGE_SIZE, type CatalogStore } from './catalog'
+import { createTextPageReader } from './text-page-store'
 import { createLibraryPreferenceStore } from './library-preference-store'
 
 export const libraryPreferences = createLibraryPreferenceStore(supabase)
 
-// Equal sort keys continue by ID; null manual positions precede numbered texts.
-export function textContinuation(cursor: TextCursor): string {
-    const dateAfter =
-        cursor.createdAt === null
-            ? `and(created_at.is.null,id.gt.${cursor.id})`
-            : `created_at.lt.${cursor.createdAt},created_at.is.null,and(created_at.eq.${cursor.createdAt},id.gt.${cursor.id})`
-    const sameNo = cursor.no === null ? 'no.is.null' : `no.eq.${cursor.no}`
-    return [cursor.no === null ? 'no.not.is.null' : `no.gt.${cursor.no}`, `and(${sameNo},or(${dateAfter}))`].join(',')
-}
 export const catalogStore: CatalogStore = {
     async library(id, signal) {
         const { data } = await supabase
@@ -52,20 +44,7 @@ export const catalogStore: CatalogStore = {
         const { data } = await query.throwOnError()
         return checkedResponse(z.array(libraryRowSchema), data)
     },
-    async texts(libraryId, after, signal) {
-        let query = supabase
-            .from('texts')
-            .select('*')
-            .eq('lib', libraryId)
-            .order('no', { ascending: true, nullsFirst: true })
-            .order('created_at', { ascending: false, nullsFirst: false })
-            .order('id')
-            .limit(PAGE_SIZE + 1)
-            .abortSignal(signal)
-        if (after) query = query.or(textContinuation(after))
-        const { data } = await query.throwOnError()
-        return checkedResponse(z.array(textRowSchema), data)
-    },
+    texts: createTextPageReader(supabase),
     async archived(subject, signal) {
         return libraryPreferences.archived(subject.userId, signal)
     },
