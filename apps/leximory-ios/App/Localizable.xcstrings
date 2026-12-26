@@ -3288,6 +3288,29 @@
         }
       }
     },
+    "升级以生成目录" : {
+      "comment" : "Used in App/Reader/PDFOutlineControls.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upgrade to generate the table of contents"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目次を作成するためにアップグレード"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "升级以生成目录"
+          }
+        }
+      }
+    },
     "升级以获得更多 AI 额度" : {
       "comment" : "Used in App/SettingsView.swift",
       "localizations" : {

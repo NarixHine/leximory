@@ -102,7 +102,7 @@ struct PDFContentsTray: View {
 
     @ViewBuilder private var actions: some View {
         if let model, model.showsExhaustedNotice {
-            UpgradeButton(prominent: true) {
+            UpgradeButton(prominentTitle: "升级以生成目录") {
                 Task { await model.refreshAllowance() }
             }
         } else {
