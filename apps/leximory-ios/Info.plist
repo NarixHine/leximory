@@ -77,6 +77,8 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Leximory saves images you choose in the browser to your photo library.</string>
 	<key>UIAppFonts</key>
 	<array>
 		<string>LeximoryNotoEmoji.ttf</string>

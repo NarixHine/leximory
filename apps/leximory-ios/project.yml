@@ -75,6 +75,7 @@ targets:
                       CFBundleURLSchemes: [leximory]
                 CFBundleDevelopmentRegion: en
                 CFBundleLocalizations: [en, zh-Hans, ja]
+                NSPhotoLibraryAddUsageDescription: Leximory saves images you choose in the browser to your photo library.
                 NSAppTransportSecurity:
                     NSAllowsLocalNetworking: true
                     NSAllowsArbitraryLoadsInWebContent: true
