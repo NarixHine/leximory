@@ -199,12 +199,7 @@ private struct BrowserHomeActivityPanel: View {
 
     private func heatmap(grid: BrowserHomeActivityGrid, dates: [Date], values: [Int?]) -> some View {
         let calendar = SavedWordsSnapshot.calendar
-        let dark = colorScheme == .dark
-        // Fresh spring growth: from new shoots to young leaves, near the annotation underline's green.
-        let lowActivity = dark ? Color(red: 0.27, green: 0.36, blue: 0.15)
-            : Color(red: 0.89, green: 0.94, blue: 0.71)
-        let highActivity = dark ? Color(red: 0.76, green: 0.88, blue: 0.40)
-            : Color(red: 0.58, green: 0.74, blue: 0.19)
+        let palette = WordActivityPalette(dark: colorScheme == .dark)
         let noActivity = Color.primary.opacity(0.075)
         let cellShape = RoundedRectangle(cornerRadius: 4.5)
         let todayIndex = grid.dayCount - 1
@@ -217,11 +212,7 @@ private struct BrowserHomeActivityPanel: View {
 
         return Canvas { context, size in
             for index in values.indices {
-                let fill = values[index].map { count in
-                    guard count > 0 else { return noActivity }
-                    let additionalSaves = Double(count - 1)
-                    return lowActivity.mix(with: highActivity, by: additionalSaves / (additionalSaves + 4))
-                } ?? .primary.opacity(0.035)
+                let fill = values[index].map { palette.fill(for: $0) } ?? .primary.opacity(0.035)
                 let rect = grid.rect(for: index)
                 context.fill(cellShape.path(in: rect), with: .color(fill))
                 if index == todayIndex, rect.width >= 1 {

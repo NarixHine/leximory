@@ -1,4 +1,3 @@
-import Charts
 import SwiftUI
 import WidgetKit
 
@@ -7,129 +6,94 @@ struct SavedWordsWidgetView: View {
     let family: WidgetFamily
     var date: Date = .now
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.widgetRenderingMode) private var renderingMode
-    @Environment(\.dynamicTypeSize) private var typeSize
-    @ScaledMetric(relativeTo: .largeTitle) private var numberSize: CGFloat = 60
-    @ScaledMetric(relativeTo: .title3) private var titleSize: CGFloat = 20
-    @ScaledMetric(relativeTo: .largeTitle) private var todaySize: CGFloat = 44
-
-    private var compact: Bool { family == .systemSmall }
-    private var today: Int? { snapshot?.count(on: date) }
 
     var body: some View {
-        GeometryReader { geometry in
-            if compact {
-                paperPanel {
+        GeometryReader { proxy in
+            let height = proxy.size.height
+            let compact = family == .systemSmall
+            let inset = height * 0.115
+            let mapWidth = compact ? proxy.size.width - inset * 2 : proxy.size.width * 0.52
+            let layout = compact ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+                                 : AnyLayout(HStackLayout(spacing: inset))
+            layout {
+                if let snapshot {
                     VStack(alignment: .leading, spacing: 0) {
-                        title
-                        Spacer(minLength: 0)
-                        numeral(snapshot?.total, size: min(numberSize, typeSize.isAccessibilitySize ? 52 : 66))
+                        Text("今日新词").displayFont(.headline, chill: true)
+                            .layoutPriority(1)
+                        number(snapshot.count(on: date), size: height * (compact ? 0.47 : 0.6))
+                            .frame(height: height * (compact ? 0.42 : 0.56))
+                            .widgetAccentable()
                     }
-                    .padding(16)
-                }
-                .padding(5)
-            } else {
-                let panelWidth = max(134, geometry.size.width * 0.41)
-                ZStack(alignment: .leading) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        HStack(alignment: .firstTextBaseline, spacing: 5) {
-                            Text(today.map { "+\($0)" } ?? "—")
-                                .font(Font(LeximoryTypography.displayUI(min(todaySize, 48))))
-                                .lineLimit(1).minimumScaleFactor(0.6)
-                                .contentTransition(.numericText(value: Double(today ?? 0)))
-                                .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: today)
-                            Text(verbatim: "today").interfaceFont(size: 22, relativeTo: .body)
-                                .fixedSize()
-                            Spacer(minLength: 0)
-                        }
-                        .padding(.top, 13)
-                        if let snapshot {
-                            SavedWordsAreaChart(snapshot: snapshot)
-                                .padding(.top, 8).padding(.bottom, 10)
-                                .padding(.horizontal, -17)
-                        } else {
-                            Spacer(minLength: 0)
+                    .frame(maxWidth: .infinity, maxHeight: compact ? .infinity : nil, alignment: .topLeading)
+                    VStack(spacing: height * 0.075) {
+                        DailyActivity(days: snapshot.days)
+                            .frame(height: (mapWidth + 3) * 0.3 - 3)
+                        if !compact {
+                            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                                Text("近 30 天").interfaceFont(.footnote).foregroundStyle(.secondary)
+                                Spacer(minLength: 0)
+                                number(snapshot.total, size: height * 0.17)
+                            }
                         }
                     }
-                    .padding(.horizontal, 17)
-                    .padding(.leading, panelWidth + 5)
-                    .foregroundStyle(renderingMode == .fullColor ? .white : LeximoryPalette.ink)
-
-                    paperPanel {
-                        VStack(alignment: .leading, spacing: 0) {
-                            title
-                            Spacer(minLength: 0)
-                            numeral(snapshot?.total, size: min(numberSize, typeSize.isAccessibilitySize ? 52 : 66))
-                        }
-                        .padding(16)
-                    }
-                    .frame(width: panelWidth)
-                    .padding(5)
+                    .frame(width: mapWidth)
+                } else {
+                    Text("打开猫忆浏览器查看词汇足迹")
+                        .displayFont(.headline, chill: true)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(3)
+                        .frame(maxWidth: .infinity)
                 }
             }
+            .lineLimit(1)
+            .minimumScaleFactor(0.42)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .padding(inset)
+            .frame(maxHeight: .infinity)
         }
-        .environment(\.locale, Locale(identifier: "en_US"))
-        .containerBackground(for: .widget) { LeximoryWidgetMesh() }
+        .containerBackground(for: .widget) { LeximoryPalette.paper }
         .widgetURL(SavedWordsWidgetLink.home)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilitySummary)
+        .accessibilityElement(children: .combine)
     }
 
-    private var title: some View {
-        VStack(alignment: .leading, spacing: -6) {
-            Text(verbatim: "Words saved")
-            Text(verbatim: "over 30 days")
-        }
-            .font(Font(LeximoryTypography.displayUI(min(titleSize, 23))))
-            .lineLimit(1).minimumScaleFactor(0.8)
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityAddTraits(.isHeader)
-    }
-
-    private func numeral(_ count: Int?, size: CGFloat) -> some View {
-        Text(count.map { $0.formatted(.number.locale(Locale(identifier: "en_US"))) } ?? "—")
-            .font(Font(LeximoryTypography.displayUI(size))).tracking(-1)
-            .lineLimit(1).minimumScaleFactor(0.45)
-            .contentTransition(.numericText(value: Double(count ?? 0)))
+    private func number(_ count: Int, size: CGFloat) -> some View {
+        Text(count, format: .number)
+            .displayFont(size: size, relativeTo: .hero)
+            .dynamicTypeSize(...DynamicTypeSize.large)
+            .contentTransition(.numericText(value: Double(count)))
             .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: count)
-            .widgetAccentable()
-            .padding(.bottom, -8)
-    }
-
-    private func paperPanel<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        content().frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            .foregroundStyle(LeximoryPalette.ink)
-            .background {
-                if renderingMode == .fullColor {
-                    RoundedRectangle(cornerRadius: 23).fill(LeximoryPalette.paper.opacity(0.88))
-                }
-            }
-    }
-
-    private var accessibilitySummary: String {
-        guard let snapshot else { return "Leximory. Open the app to see your saved words." }
-        return "Leximory. \(snapshot.total) words saved in 30 days. \(today ?? 0) saved today."
     }
 }
 
-struct SavedWordsAreaChart: View {
-    let snapshot: SavedWordsSnapshot
-    @Environment(\.widgetRenderingMode) private var renderingMode
+private struct DailyActivity: View {
+    let days: [SavedWordsSnapshot.Day]
+
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.widgetRenderingMode) private var mode
 
     var body: some View {
-        Chart(snapshot.cumulativeDays) { day in
-            AreaMark(x: .value("Day", day.date), y: .value("Words", day.count))
-                .interpolationMethod(.monotone)
-                .foregroundStyle(LinearGradient(colors: [.white.opacity(0.48), .white.opacity(0)],
-                    startPoint: .top, endPoint: .bottom))
-            LineMark(x: .value("Day", day.date), y: .value("Words", day.count))
-                .interpolationMethod(.monotone)
-                .foregroundStyle(renderingMode == .fullColor ? .white : LeximoryPalette.ink)
-                .lineStyle(StrokeStyle(lineWidth: 1, lineCap: .round))
+        let palette = WordActivityPalette(dark: scheme == .dark)
+        GeometryReader { proxy in
+            let pitch = min((proxy.size.width + 3) / 10, (proxy.size.height + 3) / 3)
+            let side = max(0, pitch - 3)
+            let shape = RoundedRectangle(cornerRadius: min(4.5, side * 0.3))
+            ZStack(alignment: .topLeading) {
+                ForEach(Array(days.suffix(30).enumerated()), id: \.element.id) { index, day in
+                    let intensity = day.count == 0 ? 0.08 : 0.32 + 0.68 * Double(day.count) / (Double(day.count) + 4)
+                    let fill = mode == .fullColor ? palette.fill(for: day.count) : Color.primary.opacity(intensity)
+                    shape.fill(fill)
+                        .overlay {
+                            if day.id == days.last?.id {
+                                shape.strokeBorder(.primary.opacity(0.62), lineWidth: 1.25)
+                            }
+                        }
+                        .frame(width: side, height: side)
+                        .offset(x: CGFloat(index / 3) * pitch, y: CGFloat(index % 3) * pitch)
+                }
+            }
+            .frame(width: pitch * 10 - 3, height: pitch * 3 - 3, alignment: .topLeading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
         }
-        .chartXScale(range: .plotDimension(padding: 1))
-        .chartYScale(domain: 0...max(5, Double(snapshot.total) * 1.15), range: .plotDimension(padding: 1))
-        .chartXAxis(.hidden).chartYAxis(.hidden).chartLegend(.hidden)
         .accessibilityHidden(true)
     }
 }

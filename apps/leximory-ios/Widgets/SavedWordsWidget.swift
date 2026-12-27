@@ -37,7 +37,7 @@ struct SavedWordsWidget: Widget {
             SavedWordsEntryView(entry: entry)
         }
         .configurationDisplayName("Saved words")
-        .description("Your saved words over the last 30 days.")
+        .description("Words saved today and over the last 30 days.")
         .supportedFamilies([.systemSmall, .systemMedium])
         .contentMarginsDisabled()
     }

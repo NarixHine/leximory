@@ -1,33 +1,6 @@
 {
   "sourceLanguage" : "zh-Hans",
   "strings" : {
-    "+%lld" : {
-      "comment" : "Used in Shared/SavedWordsWidgetView.swift",
-      "shouldTranslate" : false
-    },
-    "Day" : {
-      "comment" : "Used in Shared/SavedWordsWidgetView.swift",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Day"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "日"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "日期"
-          }
-        }
-      }
-    },
     "Saved words" : {
       "comment" : "Used in Widgets/SavedWordsWidget.swift",
       "localizations" : {
@@ -51,55 +24,94 @@
         }
       }
     },
-    "Words" : {
-      "comment" : "Used in Shared/SavedWordsWidgetView.swift",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Words"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "単語"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "词汇"
-          }
-        }
-      }
-    },
-    "Your saved words over the last 30 days." : {
+    "Words saved today and over the last 30 days." : {
       "comment" : "Used in Widgets/SavedWordsWidget.swift",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Your saved words over the last 30 days."
+            "value" : "Words saved today and over the last 30 days."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "過去30日間に保存した単語です。"
+            "value" : "今日と過去30日間に保存した単語です。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "最近 30 天保存的词汇。"
+            "value" : "今天和近 30 天保存的词汇。"
           }
         }
       }
     },
-    "—" : {
-      "comment" : "Used in Shared/SavedWordsWidgetView.swift",
-      "shouldTranslate" : false
+    "今日新词" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved today"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日の単語"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日新词"
+          }
+        }
+      }
+    },
+    "近 30 天" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last 30 days"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "過去30日間"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "近 30 天"
+          }
+        }
+      }
+    },
+    "打开猫忆浏览器查看词汇足迹" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Leximory to see your saved words"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leximoryを開いて単語の足あとを見る"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开猫忆浏览器查看词汇足迹"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

@@ -4,18 +4,6 @@ import WidgetKit
 @testable import Leximory
 
 @MainActor struct SavedWordsWidgetRenderingTests {
-    @Test func meshFitsWidgetKitArchiveLimitsAtRetinaScale() throws {
-        for name in ["WidgetMeshLight", "WidgetMeshDark"] {
-            let small = try #require(LeximoryWidgetMesh.raster(named: name, size: CGSize(width: 164, height: 164), scale: 3).cgImage)
-            #expect(small.width == 492)
-            #expect(small.height == 492)
-            #expect(small.width < 1084 && small.height < 986)
-            let medium = try #require(LeximoryWidgetMesh.raster(named: name, size: CGSize(width: 350, height: 164), scale: 3).cgImage)
-            #expect(medium.width == 1050)
-            #expect(medium.height == 492)
-        }
-    }
-
     @Test(arguments: [DynamicTypeSize.large, .xxxLarge])
     func exportDesignPreviews(typeSize: DynamicTypeSize) throws {
         for dark in [false, true] {
@@ -27,6 +15,7 @@ import WidgetKit
             }
             .padding(32)
             .background(Color(uiColor: .systemGroupedBackground))
+            .environment(\.locale, Locale(identifier: "zh-Hans"))
             .environment(\.colorScheme, dark ? .dark : .light)
             .environment(\.dynamicTypeSize, typeSize)
             let renderer = ImageRenderer(content: preview)
@@ -39,14 +28,31 @@ import WidgetKit
     @Test func narrowAccessibilityLayoutsRender() throws {
         for typeSize in [DynamicTypeSize.large, .accessibility3] {
             let preview = VStack(spacing: 24) {
+                widget(.systemSmall, width: 148, height: 148)
                 widget(.systemMedium, width: 320, height: 155)
             }
-            .padding(24).background(LeximoryPalette.shell)
+            .padding(24).background(Color(uiColor: .systemGroupedBackground))
             .environment(\.dynamicTypeSize, typeSize)
             let renderer = ImageRenderer(content: preview)
             renderer.scale = 2
             Attachment.record(try #require(renderer.uiImage?.pngData()), named: "widget-narrow-\(typeSize).png")
         }
+    }
+
+    @Test(arguments: ["en", "ja", "zh-Hans"])
+    func longCountsFit(language: String) throws {
+        let snapshot = SavedWordsSnapshot(activity: [("2026-10-30", 12345)], endingOn: "2026-10-30")
+        let preview = VStack(spacing: 20) {
+            widget(.systemSmall, width: 148, height: 148, snapshot: snapshot)
+            widget(.systemMedium, width: 320, height: 155, snapshot: snapshot)
+        }
+        .padding(24)
+        .background(Color(uiColor: .systemGroupedBackground))
+        .environment(\.locale, Locale(identifier: language))
+        .environment(\.dynamicTypeSize, .accessibility3)
+        let renderer = ImageRenderer(content: preview)
+        renderer.scale = 2
+        Attachment.record(try #require(renderer.uiImage?.pngData()), named: "widget-long-\(language).png")
     }
 
     @Test func emptyStatesRenderWithoutInventingActivity() throws {
@@ -62,9 +68,9 @@ import WidgetKit
     }
 
     private func widget(_ family: WidgetFamily, width: CGFloat, height: CGFloat, snapshot: SavedWordsSnapshot? = .sample()) -> some View {
-        SavedWordsWidgetView(snapshot: snapshot, family: family)
+        SavedWordsWidgetView(snapshot: snapshot, family: family, date: snapshot?.days.last?.date ?? .now)
             .frame(width: width, height: height)
-            .background { LeximoryWidgetMesh() }
+            .background(LeximoryPalette.paper)
             .clipShape(.rect(cornerRadius: 24))
     }
 }

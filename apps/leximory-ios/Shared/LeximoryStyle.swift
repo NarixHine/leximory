@@ -414,3 +414,19 @@ struct LeximorySectionHeader: View {
             .accessibilityAddTraits(.isHeader)
     }
 }
+
+/// Shared by the Home activity panel and both widget sizes.
+struct WordActivityPalette {
+    let dark: Bool
+
+    func fill(for count: Int) -> Color {
+        guard count > 0 else { return .primary.opacity(0.075) }
+        // Fresh spring growth: from new shoots to young leaves, near the annotation underline's green.
+        let lowActivity = dark ? Color(red: 0.27, green: 0.36, blue: 0.15)
+            : Color(red: 0.89, green: 0.94, blue: 0.71)
+        let highActivity = dark ? Color(red: 0.76, green: 0.88, blue: 0.40)
+            : Color(red: 0.58, green: 0.74, blue: 0.19)
+        let additionalSaves = Double(count - 1)
+        return lowActivity.mix(with: highActivity, by: additionalSaves / (additionalSaves + 4))
+    }
+}
