@@ -344,6 +344,11 @@ import WebKit
     }
 }
 
+private func suppliedBookPath(_ key: String) -> String? {
+    let environment = ProcessInfo.processInfo.environment
+    return environment[key] ?? environment["TEST_RUNNER_" + key]
+}
+
 @MainActor @Suite(.serialized) struct JapaneseEbookTests {
     @Test func pageNumbersCountVisibleSpreadsForTapsSwipesAndResize() async throws {
         let page = try #require(Bundle.main.url(forResource: "ebook-reader", withExtension: "html"))
@@ -772,9 +777,9 @@ import WebKit
         #expect(portrait == 1)
     }
 
-    @Test func suppliedJapaneseBookKeepsPagesRubyAndViewport() async throws {
-        let environment = ProcessInfo.processInfo.environment
-        guard let path = environment["LEXIMORY_EXAMPLE_EPUB"] ?? environment["TEST_RUNNER_LEXIMORY_EXAMPLE_EPUB"] else { return }
+    @Test(.enabled(if: suppliedBookPath("LEXIMORY_EXAMPLE_EPUB") != nil, "Set LEXIMORY_EXAMPLE_EPUB to run this test"))
+    func suppliedJapaneseBookKeepsPagesRubyAndViewport() async throws {
+        let path = try #require(suppliedBookPath("LEXIMORY_EXAMPLE_EPUB"))
         let page = try #require(Bundle.main.url(forResource: "ebook-reader", withExtension: "html"))
         let font = try #require(Bundle.main.url(forResource: "LeximorySongJP-Regular", withExtension: "otf"))
         let config = WKWebViewConfiguration(); config.websiteDataStore = .nonPersistent()
@@ -1096,9 +1101,9 @@ import WebKit
         #expect(abs((offset / extent).rounded() - offset / extent) < 0.01, "resize left the viewport mid-page at \(offset)/\(extent)")
     }
 
-    @Test func resizingKeepsChapterPositionInHorizontalBook() async throws {
-        let environment = ProcessInfo.processInfo.environment
-        guard let path = environment["LEXIMORY_HORIZONTAL_EPUB"] ?? environment["TEST_RUNNER_LEXIMORY_HORIZONTAL_EPUB"] else { return }
+    @Test(.enabled(if: suppliedBookPath("LEXIMORY_HORIZONTAL_EPUB") != nil, "Set LEXIMORY_HORIZONTAL_EPUB to run this test"))
+    func resizingKeepsChapterPositionInHorizontalBook() async throws {
+        let path = try #require(suppliedBookPath("LEXIMORY_HORIZONTAL_EPUB"))
         let page = try #require(Bundle.main.url(forResource: "ebook-reader", withExtension: "html"))
         let font = try #require(Bundle.main.url(forResource: "LibreBaskerville", withExtension: "ttf"))
         let config = WKWebViewConfiguration(); config.websiteDataStore = .nonPersistent()

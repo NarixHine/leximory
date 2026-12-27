@@ -7,7 +7,7 @@ import { createClient } from '@supabase/supabase-js'
 import type { Database } from '@repo/supabase/types'
 import { mobileSubjectSchema } from '@repo/schema/mobile'
 import { commentSyntaxRegex, parseWord } from '@repo/utils/comment'
-import type { CatalogStore } from '../server/mobile/catalog'
+import { ebookCatalog } from './helpers/ebook-catalog'
 import { parseGeneratedDefinition, type DefinitionServices } from '../server/mobile/definitions'
 import { createEbookAnnotationStore } from '../server/mobile/ebook-annotation-store'
 import {
@@ -25,33 +25,7 @@ const subject = mobileSubjectSchema.parse({ userId: 'reader' })
 const definition = { lemma: 'bank', definition: 'n. 河岸', etymology: null, cognates: null }
 const output: GeneratedEbookAnnotation = { quote: 'bank', occurrence: 2, definition }
 const input = { sourceVersion: 'v1', location: 'pdf:1:0', text: 'The bank is closed. We walked along the bank.' }
-const catalog: CatalogStore = {
-    library: async () => ({
-        id: 'folder',
-        name: 'Books',
-        lang: 'en',
-        owner: 'reader',
-        access: 0,
-        starred_by: null,
-        shadow: false,
-    }),
-    text: async () => ({
-        id: 'book',
-        lib: 'folder',
-        title: 'Book',
-        content: '',
-        no: null,
-        created_at: null,
-        updated_at: null,
-        topics: [],
-        emoji: null,
-        has_ebook: true,
-    }),
-    libraries: async () => [],
-    texts: async () => [],
-    archived: async () => [],
-    audio: async () => null,
-}
+const catalog = ebookCatalog('folder')
 function fixture() {
     type Row = Database['public']['Tables']['ebook_preannotations']['Row']
     const rows = new Map<string, Row>()

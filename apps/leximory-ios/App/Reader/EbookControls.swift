@@ -36,9 +36,6 @@ enum EbookAppearance: String, CaseIterable, Identifiable {
     func paperColor(dark: Bool) -> Color {
         color(hex: colors(dark: dark).paper)
     }
-    func inkColor(dark: Bool, softerInk: Bool = false) -> Color {
-        color(hex: colors(dark: dark, softerInk: softerInk).ink)
-    }
     private func color(hex: String) -> Color {
         let rgb = UInt32(hex.dropFirst(), radix: 16)!
         return Color(.sRGB, red: Double((rgb >> 16) & 255) / 255,
@@ -940,13 +937,6 @@ struct PageTurnSpring {
     func settledValue(at time: CGFloat) -> CGFloat {
         let time = min(1, max(0, time))
         return value(at: time) - (value(at: 1) - target) * time
-    }
-    /// Physical velocity, including the same endpoint correction as the position.
-    func settledVelocity(at time: CGFloat) -> CGFloat {
-        let seconds = min(1, max(0, time)) * CGFloat(duration)
-        let slope = velocity + omega * (from - target)
-        return (velocity - omega * slope * seconds) * exp(-omega * seconds)
-            - (value(at: 1) - target) / CGFloat(duration)
     }
 }
 

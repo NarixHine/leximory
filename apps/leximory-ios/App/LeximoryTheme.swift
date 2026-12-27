@@ -154,14 +154,9 @@ struct LeximoryLoadFailureView: View {
 
 enum LeximoryLayout {
     static let pageInset: CGFloat = 20
-    static let cardInset: CGFloat = 14
-    static let cardTitleBottom: CGFloat = 16
-    static let cardRadius: CGFloat = 46
-    static let innerCardRadius: CGFloat = 32
     static let readingMeasure: CGFloat = 640
     static let annotationMeasure: CGFloat = 512
     static let libraryMeasure: CGFloat = 640
-    static let textGalleryMeasure: CGFloat = 880
 }
 
 struct LeximoryLoadingLabel: View {

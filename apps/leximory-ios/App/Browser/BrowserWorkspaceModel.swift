@@ -762,7 +762,6 @@ struct AnnotationActivity: Identifiable, Codable {
         rememberCurrentReading()
     }
     func closeTab(_ id: String) { closeTabs([id]) }
-    func closeOtherTabs(_ id: String) { closeTabs(Set(tabs.map(\.id)).subtracting([id])) }
     func closeAllTabs() { closeTabs(Set(tabs.map(\.id))) }
     /// Texts taken in one appearance would show the wrong paper in the other; they fall back to their page
     /// set afresh. Webpages keep their own colors and keep their pictures.

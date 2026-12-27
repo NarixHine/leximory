@@ -679,7 +679,12 @@ private final class ScrollHistoryServer: Sendable {
         await transport.delayNextRead()
         let calls = await transport.calls
         let poll = Task { await workspace.poll() }
-        while await transport.calls == calls { await Task.yield() }
+        defer { poll.cancel() }
+        let deadline = ContinuousClock.now + .seconds(5)
+        while await transport.calls == calls, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        try #require(await transport.calls > calls, "The poll never requested the document")
         workspace.contentRemoved(text)
         await poll.value
         #expect(workspace.history.entries.allSatisfy { $0.textID != text.id })
