@@ -23,67 +23,41 @@ const specification = await generator.generate(mobileContract, {
     components: { securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer' } } },
 })
 specification.paths ??= {}
-specification.paths['/libraries/{libraryId}/ebooks'] = {
-    post: {
-        operationId: 'uploadEbook',
-        parameters: [
-            { name: 'libraryId', in: 'path', required: true, schema: { type: 'string' } },
-            ...Object.entries(ebookUploadQuerySchema.shape).map(([name, schema]) => ({
-                name,
-                in: 'query' as const,
-                required: !schema.isOptional(),
-                schema: z.toJSONSchema(schema, { target: 'openapi-3.0' }),
-            })),
-        ],
-        requestBody: {
-            required: false,
-            description: 'Required when uploadId is absent. Omit the body when finalizing a staged upload.',
-            content: { 'application/octet-stream': { schema: { type: 'string', format: 'binary' } } },
-        },
-        responses: {
-            '200': {
-                description: 'Uploaded ebook',
-                content: {
-                    'application/json': {
-                        schema: specification.paths['/libraries/{libraryId}/articles']!.post!.responses!['200']!
-                            .content!['application/json']!.schema,
+for (const [path, operationId, pathParameter, query, description] of [
+    ['/libraries/{libraryId}/ebooks', 'uploadEbook', 'libraryId', ebookUploadQuerySchema, 'Uploaded ebook'],
+    ['/texts/{textId}/ebook-replace', 'replaceEbook', 'textId', ebookReplaceQuerySchema, 'Replaced ebook'],
+] as const) {
+    specification.paths[path] = {
+        post: {
+            operationId,
+            parameters: [
+                { name: pathParameter, in: 'path', required: true, schema: { type: 'string' } },
+                ...Object.entries(query.shape).map(([name, schema]) => ({
+                    name,
+                    in: 'query' as const,
+                    required: !schema.isOptional(),
+                    schema: z.toJSONSchema(schema, { target: 'openapi-3.0' }),
+                })),
+            ],
+            requestBody: {
+                required: false,
+                description: 'Required when uploadId is absent. Omit the body when finalizing a staged upload.',
+                content: { 'application/octet-stream': { schema: { type: 'string', format: 'binary' } } },
+            },
+            responses: {
+                '200': {
+                    description,
+                    content: {
+                        'application/json': {
+                            schema: specification.paths['/libraries/{libraryId}/articles']!.post!.responses!['200']!
+                                .content!['application/json']!.schema,
+                        },
                     },
                 },
             },
+            security: [{ bearerAuth: [] }],
         },
-        security: [{ bearerAuth: [] }],
-    },
-}
-specification.paths['/texts/{textId}/ebook-replace'] = {
-    post: {
-        operationId: 'replaceEbook',
-        parameters: [
-            { name: 'textId', in: 'path', required: true, schema: { type: 'string' } },
-            ...Object.entries(ebookReplaceQuerySchema.shape).map(([name, schema]) => ({
-                name,
-                in: 'query' as const,
-                required: !schema.isOptional(),
-                schema: z.toJSONSchema(schema, { target: 'openapi-3.0' }),
-            })),
-        ],
-        requestBody: {
-            required: false,
-            description: 'Required when uploadId is absent. Omit the body when finalizing a staged upload.',
-            content: { 'application/octet-stream': { schema: { type: 'string', format: 'binary' } } },
-        },
-        responses: {
-            '200': {
-                description: 'Replaced ebook',
-                content: {
-                    'application/json': {
-                        schema: specification.paths['/libraries/{libraryId}/articles']!.post!.responses!['200']!
-                            .content!['application/json']!.schema,
-                    },
-                },
-            },
-        },
-        security: [{ bearerAuth: [] }],
-    },
+    }
 }
 for (const path of Object.values(specification.paths ?? {})) {
     for (const method of ['get', 'post'] as const) {

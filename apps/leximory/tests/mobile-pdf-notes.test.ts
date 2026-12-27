@@ -5,7 +5,7 @@ import type { Database } from '@repo/supabase/types'
 import { mobileSubjectSchema } from '@repo/schema/mobile'
 import { createPDFNotesOperations, type PDFPageDrawing, type PDFNotesStore } from '../server/mobile/pdf-notes'
 import { createPDFNotesStore } from '../server/mobile/pdf-notes-store'
-import type { CatalogStore } from '../server/mobile/catalog'
+import { ebookCatalog } from './helpers/ebook-catalog'
 import { testMobileHandler } from './helpers/mobile'
 
 const firstRevision = '00000000-0000-4000-8000-000000000001'
@@ -20,33 +20,7 @@ const note: PDFPageDrawing = {
     revision: firstRevision,
 }
 const subject = mobileSubjectSchema.parse({ userId: 'reader' })
-const catalog: CatalogStore = {
-    library: async () => ({
-        id: 'folder',
-        name: 'Books',
-        lang: 'en',
-        owner: 'reader',
-        access: 0,
-        starred_by: null,
-        shadow: false,
-    }),
-    text: async () => ({
-        id: 'book',
-        lib: 'folder',
-        title: 'Book',
-        content: '',
-        no: null,
-        created_at: null,
-        updated_at: null,
-        topics: [],
-        emoji: null,
-        has_ebook: true,
-    }),
-    libraries: async () => [],
-    texts: async () => [],
-    archived: async () => [],
-    audio: async () => null,
-}
+const catalog = ebookCatalog('folder')
 function request(body?: unknown, query = '?pdfVersion=source-v1') {
     return new Request('https://example.com/api/mobile/v1/texts/book/pdf-notes' + (body ? '' : query), {
         method: body ? 'POST' : 'GET',

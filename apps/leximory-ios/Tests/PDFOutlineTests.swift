@@ -241,15 +241,26 @@ import SwiftUI
         let data = Self.fixture(), service = Service(), model = service.model(data)
         let (reader, document) = try attach(model, data: data)
         await model.refreshAllowance(); service.pause = true
-        let task = model.start()
-        while service.gate == nil { await Task.yield() }
+        let task = try #require(model.start())
+        defer {
+            service.pause = false
+            service.gate?.resume()
+            task.cancel()
+        }
+        let deadline = ContinuousClock.now + .seconds(5)
+        while service.gate == nil, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let gate = try #require(service.gate, "Outline generation never reached the pause point")
         #expect(model.busy)
         #expect(model.start() == nil)
         reader.location = "2"
         let otherService = Service(), other = otherService.model(data, id: "other")
         reader.pdfOutline = other
         let otherDocument = try #require(PDFDocument(data: data)); other.attach(otherDocument, reader: reader)
-        service.gate?.resume(); await task?.value
+        service.gate = nil
+        gate.resume()
+        await task.value
         #expect(reader.location == "2")
         #expect(reader.pdfOutline === other)
         #expect(reader.chapters.first?.title == "Original")

@@ -15,22 +15,7 @@ struct ShortcutWordTests {
             connection.start(queue: .global())
             Self.respondToScreenAnnotation(on: connection, hasSelection: hasSelection)
         }
-        let port: UInt16 = try await withCheckedThrowingContinuation { ready in
-            listener.stateUpdateHandler = { state in
-                switch state {
-                case .ready:
-                    listener.stateUpdateHandler = nil
-                    if let port = listener.port { ready.resume(returning: port.rawValue) }
-                    else { ready.resume(throwing: URLError(.cannotConnectToHost)) }
-                case .failed(let error):
-                    listener.stateUpdateHandler = nil
-                    ready.resume(throwing: error)
-                default: break
-                }
-            }
-            listener.start(queue: .global())
-        }
-        let origin = try #require(URL(string: "http://127.0.0.1:\(port)"))
+        let origin = try await startLoopbackListener(listener)
         let client = MobileClient(baseURL: origin, token: { _ in "fixture" })
         let result = try await client.annotateShortcutSelection(jpeg: jpeg)
         #expect(result?.language == (hasSelection ? "en" : nil))

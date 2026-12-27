@@ -12,38 +12,13 @@ import {
 } from '../server/mobile/pdf-outline'
 import { publishPDFOutlineScript } from '../server/mobile/pdf-outline-publication'
 import type { CatalogStore } from '../server/mobile/catalog'
+import { ebookCatalog } from './helpers/ebook-catalog'
 import type { EbookStore } from '../server/mobile/ebooks'
 import { MobileError } from '../server/mobile/errors'
 import { testMobileHandler } from './helpers/mobile'
 
 const subject = mobileSubjectSchema.parse({ userId: 'reader' })
-const catalog: CatalogStore = {
-    library: async () => ({
-        id: 'library',
-        name: 'Books',
-        lang: 'en',
-        owner: 'reader',
-        access: 0,
-        starred_by: null,
-        shadow: false,
-    }),
-    text: async () => ({
-        id: 'book',
-        lib: 'library',
-        title: 'Book',
-        content: '',
-        no: null,
-        created_at: null,
-        updated_at: null,
-        topics: [],
-        emoji: null,
-        has_ebook: true,
-    }),
-    libraries: async () => [],
-    texts: async () => [],
-    archived: async () => [],
-    audio: async () => null,
-}
+const catalog = ebookCatalog('library')
 const ebooks: EbookStore = {
     asset: async () => ({ url: 'https://example.com/book.pdf', format: 'pdf', sourceVersion: 'source-v1' }),
     location: async () => null,

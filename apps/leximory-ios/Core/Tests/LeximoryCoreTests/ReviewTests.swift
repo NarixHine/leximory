@@ -59,22 +59,7 @@ struct ReviewTests {
                 })
             }
         }
-        let port: UInt16 = try await withCheckedThrowingContinuation { continuation in
-            listener.stateUpdateHandler = { state in
-                switch state {
-                case .ready:
-                    listener.stateUpdateHandler = nil
-                    if let port = listener.port { continuation.resume(returning: port.rawValue) }
-                    else { continuation.resume(throwing: URLError(.cannotConnectToHost)) }
-                case .failed(let error):
-                    listener.stateUpdateHandler = nil
-                    continuation.resume(throwing: error)
-                default: break
-                }
-            }
-            listener.start(queue: .global())
-        }
-        let origin = try #require(URL(string: "http://127.0.0.1:\(port)"))
+        let origin = try await startLoopbackListener(listener)
         let client = MobileClient(baseURL: origin, token: { _ in "fixture" })
         let selection = ReviewSelection(date: "2026-10-12", language: "en")
         var updates = client.reviewUpdates(selection).makeAsyncIterator()

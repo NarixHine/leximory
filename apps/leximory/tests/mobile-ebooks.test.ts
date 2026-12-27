@@ -5,35 +5,10 @@ import { mobileSubjectSchema } from '@repo/schema/mobile'
 import { createEbookOperations, type EbookStore } from '../server/mobile/ebooks'
 import { createDefinitionOperations, type DefinitionServices, type Receipt } from '../server/mobile/definitions'
 import type { CatalogStore } from '../server/mobile/catalog'
+import { ebookCatalog } from './helpers/ebook-catalog'
 
 const subject = mobileSubjectSchema.parse({ userId: 'reader' })
-const catalog: CatalogStore = {
-    library: async () => ({
-        id: 'library',
-        name: 'Books',
-        lang: 'en',
-        owner: 'reader',
-        access: 0,
-        starred_by: null,
-        shadow: false,
-    }),
-    text: async () => ({
-        id: 'book',
-        lib: 'library',
-        title: 'Book',
-        content: '',
-        no: null,
-        created_at: null,
-        updated_at: null,
-        topics: [],
-        emoji: null,
-        has_ebook: true,
-    }),
-    libraries: async () => [],
-    texts: async () => [],
-    archived: async () => [],
-    audio: async () => null,
-}
+const catalog = ebookCatalog('library')
 const verify = async () =>
     ({ kind: 'authenticated', subject }) satisfies { kind: 'authenticated'; subject: typeof subject }
 function request(operation: string, body?: unknown) {

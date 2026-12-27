@@ -17,7 +17,6 @@ enum LeximoryPalette {
     static let secondaryLabel = Color(uiColor: .secondaryLabel)
     static let cover = Color(uiColor: adaptive(light: 0xF1F5F1, dark: 0x27272A))
     static let shell = Color(uiColor: adaptive(light: 0xF8FAF8, dark: 0x18181B))
-    static let annotationSurface = Color(uiColor: adaptive(light: 0xFAFAFA, dark: 0x18181B))
     static let illustration = Color(uiColor: adaptive(light: 0x9CAEA1, dark: 0x878580))
 
     /// Light paper softens the lime so marks recede behind the text; dark paper keeps 3:1 against its grayest paper.
