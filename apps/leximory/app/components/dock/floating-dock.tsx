@@ -33,7 +33,8 @@ type IconContainerVerticalProps = IconContainerProps & {
 }
 
 export const FloatingDock = ({ items, className }: FloatingDockProps) => {
-    if (usePathname() === '/ios/intro') return null
+    const pathname = usePathname()
+    if (pathname === '/ios/intro' || pathname === '/mobile') return null
     return (
         <>
             <FloatingDockHorizontal items={items} className={className} />

@@ -1,0 +1,330 @@
+.page {
+    --paper: #fff;
+    --ink: #1b1c1a;
+    --muted: #565954;
+    --leaf: #486640;
+    --soft: #f4f6f1;
+    --serif: var(--font-english-fancy), var(--font-mincho), serif;
+    --ease: cubic-bezier(0.2, 0.78, 0.24, 1);
+    color: var(--ink);
+    background: var(--paper);
+    font-family: var(--font-english-sans), 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    padding: 0 max(5vw, calc((100vw - 1260px) / 2)) 2rem;
+}
+.brand,
+.download {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35em;
+    margin: 1.8rem auto 0;
+}
+.brand {
+    margin: 0 auto clamp(2rem, 4vw, 3.5rem);
+    font: 600 1.92rem/1 var(--serif);
+    letter-spacing: -0.015em;
+}
+.brand img,
+.closing img {
+    border-radius: 24%;
+}
+.hero,
+.closing {
+    text-align: center;
+}
+.hero {
+    padding: clamp(3rem, 7vh, 6.5rem) 0 clamp(2.5rem, 4vw, 4rem);
+}
+.hero h1,
+.page h2,
+.page h3 {
+    font-weight: 650;
+    line-height: 1.2;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+}
+.hero h1 {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: clamp(2rem, 6.8vw, 6rem);
+    font-weight: 750;
+    letter-spacing: -0.03em;
+}
+.hero h1 img {
+    width: 1.72em;
+    height: 1.02em;
+    object-fit: cover;
+    margin-left: 0.13em;
+}
+.hero p,
+.reading > p,
+.closing p {
+    font-size: clamp(1.0625rem, 1.5vw, 1.3rem);
+    line-height: 1.6;
+    margin-top: 1.4rem;
+    text-wrap: pretty;
+    color: var(--muted);
+}
+.download {
+    gap: 0.45rem;
+    background: var(--ink);
+    color: var(--paper);
+    padding: 0.83rem 1.3rem;
+    border-radius: 0.76rem;
+    cursor: not-allowed;
+    font-weight: 550;
+}
+.download svg {
+    font-size: 1.35em;
+    margin-top: -0.14em;
+}
+/* Keep the screen beneath the transparent opening of each supplied frame. */
+.demo,
+.phone {
+    position: relative;
+    filter: drop-shadow(0 18px 20px #1619111c);
+}
+.demo {
+    width: min(100%, 1000px);
+    aspect-ratio: 2000 / 1450;
+    margin: auto;
+}
+.demo img,
+.phone img {
+    position: absolute;
+}
+.homeScreen {
+    inset: 6.6% 4.8%;
+    width: 90.4%;
+    height: 86.8%;
+    object-fit: cover;
+}
+.tabletFrame {
+    left: 50%;
+    top: 50%;
+    width: 72.5%;
+    height: auto;
+    transform: translate(-50%, -50%) rotate(-90deg);
+}
+.phone {
+    aspect-ratio: 980 / 2000;
+    width: min(80%, 300px);
+    justify-self: center;
+    align-self: center;
+}
+.phoneFrame {
+    inset: 0;
+    width: 100%;
+}
+.reviewScreen {
+    inset: 2% 4.8%;
+    width: 90.4%;
+    height: 96%;
+    object-fit: contain;
+    object-position: center bottom;
+    background: #fffef9;
+    border-radius: 16% / 8%;
+}
+.reading video {
+    display: block;
+    width: min(100%, 850px);
+    aspect-ratio: 2360/1584;
+    margin: clamp(2rem, 4vw, 4rem) auto 0;
+    border-radius: 1rem;
+    box-shadow:
+        0 5px 30px #14211414,
+        0 0 0 1px #8882;
+}
+.page h2 svg {
+    display: inline;
+    margin-right: 0.3em;
+    vertical-align: -0.12em;
+    color: var(--leaf);
+}
+.formats {
+    margin-top: clamp(6rem, 11vw, 11rem);
+}
+.reading,
+.review {
+    max-width: 1140px;
+    margin: clamp(6rem, 11vw, 11rem) auto 0;
+}
+.page h2 {
+    font-size: clamp(1.75rem, 3.35vw, 3rem);
+}
+.reading > h2,
+.reading > p {
+    text-align: center;
+}
+.examples {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4vw;
+    margin-top: 4rem;
+}
+.reading article img {
+    border-radius: 1rem;
+    box-shadow:
+        0 5px 30px #14211414,
+        0 0 0 1px #8882;
+    width: 100%;
+}
+.page h3 {
+    font-size: clamp(1.25rem, 1.9vw, 1.65rem);
+}
+.examples h3 {
+    margin-top: 1.65rem;
+}
+.reading article p,
+.review p {
+    margin-top: 1rem;
+    font-size: clamp(1rem, 1.25vw, 1.15rem);
+    line-height: 1.75;
+    color: var(--muted);
+    text-wrap: pretty;
+}
+.book,
+.review {
+    display: grid;
+    align-items: center;
+    gap: 8%;
+    grid-template-columns: 38% 54%;
+    margin-top: clamp(6rem, 11vw, 12rem);
+}
+.book {
+    background: var(--soft);
+    padding: 5%;
+    border-radius: 2rem;
+}
+.review {
+    grid-template-columns: 40% 52%;
+    max-width: 1040px;
+}
+.review p {
+    max-width: 24em;
+    margin-top: 1.5rem;
+}
+.closing {
+    margin: clamp(7rem, 14vw, 13rem) 0 clamp(6rem, 10vw, 10rem);
+}
+.closing img,
+.closing button {
+    margin: 1.8rem auto;
+}
+.closing p {
+    margin-top: 0.6rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .hero h1,
+    .hero p,
+    .hero .download,
+    .demo {
+        animation: enter 0.8s var(--ease) backwards;
+    }
+    .hero p {
+        animation-delay: 0.08s;
+    }
+    .hero .download {
+        animation-delay: 0.14s;
+    }
+    .demo {
+        animation: arrive 1.22s var(--ease) 0.16s backwards;
+    }
+    @keyframes enter {
+        from {
+            opacity: 0;
+            transform: translateY(16px);
+        }
+    }
+    @keyframes arrive {
+        from {
+            opacity: 0;
+            transform: perspective(1400px) translateY(60px) rotateX(9deg) scale(0.95);
+        }
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .page * {
+        transition: none;
+    }
+}
+@media (max-width: 760px) {
+    .brand {
+        font-size: 1.58rem;
+    }
+    .brand img {
+        width: 30px;
+    }
+    .hero {
+        padding: 3.5rem 0 2.6rem;
+    }
+    .hero h1 {
+        font-size: 10vw;
+    }
+    .hero p {
+        font-size: clamp(1rem, 3.65vw, 1.18rem);
+        max-width: 21em;
+        margin: 1.25rem auto 0;
+    }
+    .hero .download {
+        font-size: 0.94rem;
+        margin-top: 1.6rem;
+    }
+    .download {
+        padding: 0.8rem 0.92rem;
+    }
+
+    .page h2 {
+        font-size: clamp(1.35rem, 6vw, 2.2rem);
+    }
+    .reading > p {
+        font-size: 1rem;
+        text-align: left;
+    }
+    .reading > h2 {
+        text-align: left;
+    }
+    .examples,
+    .book,
+    .review {
+        grid-template-columns: 1fr;
+        gap: 3.75rem;
+        margin-top: 3rem;
+    }
+    .examples h3 {
+        margin-top: 1.65rem;
+    }
+    .book,
+    .review {
+        margin-top: 5rem;
+        gap: 2rem;
+    }
+    .book {
+        padding: 1.35rem;
+        border-radius: 1.4rem;
+    }
+    .book img {
+        grid-row: 1;
+    }
+    .phone {
+        grid-row: 2;
+        width: 60%;
+        max-width: 250px;
+    }
+}
+@media (prefers-color-scheme: dark) {
+    .page {
+        --paper: #121312;
+        --ink: #f7f7f4;
+        --muted: #c4c7c2;
+        --leaf: #b8d8a6;
+        --soft: #252824;
+    }
+}
+
+@media (max-width: 370px) {
+    .hero p {
+        font-size: 0.95rem;
+    }
+}
