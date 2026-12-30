@@ -600,6 +600,12 @@ public final class PDFFile {
         return result
     }
 
+    fileprivate func contentReferences(of page: Page) throws -> [PDFObject] {
+        guard let object = page.dictionary["Contents"] else { return [] }
+        if let items = try resolve(object)?.array { return items }
+        return [object]
+    }
+
     /// The page's content streams, decoded and joined.
     public func content(of page: Page) throws -> Data {
         let parts: [PDFObject]
@@ -731,10 +737,13 @@ public enum PDFContentEditor {
 
 public enum PDFPageEdit: Sendable {
     /// Keep the page's drawing with its invisible text removed, then draw page
-    /// `overlay` of the graft source over it.
-    case replaceText(content: Data, overlay: Int?)
+    /// `overlay` of the graft source over it. Nil content reuses the original
+    /// streams unchanged, with the overlay isolated before the drawing.
+    case replaceText(content: Data?, overlay: Int?)
     /// Replace the page's drawing with page `page` of the graft source.
     case replaceDrawing(page: Int)
+    /// A compact invisible text stream, using a shared single-byte font.
+    case selection(content: Data, unicode: Data)
 }
 
 public enum PDFIncrementalEditor {
@@ -754,6 +763,7 @@ public enum PDFIncrementalEditor {
         let source = try graft.map(PDFFile.init)
         let sourcePages = try source?.pages() ?? []
         var copied: [Int: PDFReference] = [:]
+        var fonts: [Data: PDFReference] = [:]
 
         func form(_ index: Int, origin: (Double, Double)) throws -> PDFReference {
             guard let source, sourcePages.indices.contains(index) else { throw PDFEditError.malformed("graft page") }
@@ -774,9 +784,34 @@ public enum PDFIncrementalEditor {
             var dictionary = page.dictionary
             let origin = origins[index] ?? (0, 0)
             switch edit {
+            case .selection(let content, let unicode):
+                if fonts[unicode] == nil {
+                    let map = writer.add(.stream(PDFDictionary([("Filter", .name("FlateDecode"))]), try PDFFlate.encode(unicode)))
+                    fonts[unicode] = writer.add(.dictionary(PDFDictionary([
+                        ("Type", .name("Font")), ("Subtype", .name("Type1")), ("BaseFont", .name("Helvetica")),
+                        ("Encoding", .name("WinAnsiEncoding")), ("ToUnicode", .reference(map))
+                    ])))
+                }
+                var resources = try file.resolve(page.resources)?.dictionary ?? PDFDictionary()
+                var pageFonts = try file.resolve(resources["Font"])?.dictionary ?? PDFDictionary()
+                var name = "LexOCR"
+                while pageFonts[name] != nil { name += "X" }
+                pageFonts[name] = .reference(fonts[unicode]!)
+                resources["Font"] = .dictionary(pageFonts)
+                dictionary["Resources"] = .dictionary(resources)
+                var body = Data("q 0.1 0 0 0.1 0 0 cm BT 3 Tr /\(name) 1 Tf\n".utf8)
+                body.append(content)
+                body.append(Data("ET Q\n".utf8))
+                let stream = writer.add(.stream(PDFDictionary([("Filter", .name("FlateDecode"))]), try PDFFlate.encode(body)))
+                dictionary["Contents"] = .array([.reference(stream)] + (try file.contentReferences(of: page)))
             case .replaceText(let content, let overlay):
-                var body = Data("q\n".utf8); body.append(content); body.append(Data("\nQ\n".utf8))
-                var contents: [PDFObject] = [.reference(writer.add(.stream(PDFDictionary([("Filter", .name("FlateDecode"))]), try PDFFlate.encode(body))))]
+                var contents: [PDFObject]
+                if let content {
+                    var body = Data("q\n".utf8); body.append(content); body.append(Data("\nQ\n".utf8))
+                    contents = [.reference(writer.add(.stream(PDFDictionary([("Filter", .name("FlateDecode"))]), try PDFFlate.encode(body))))]
+                } else {
+                    contents = try file.contentReferences(of: page)
+                }
                 var resources = try file.resolve(page.resources)?.dictionary ?? PDFDictionary()
                 if let overlay {
                     var objects = try file.resolve(resources["XObject"])?.dictionary ?? PDFDictionary()
@@ -784,7 +819,9 @@ public enum PDFIncrementalEditor {
                     while objects[name] != nil { suffix += 1; name = "LexText\(suffix)" }
                     objects[name] = .reference(try form(overlay, origin: origin))
                     resources["XObject"] = .dictionary(objects)
-                    contents.append(.reference(writer.add(.stream(PDFDictionary(), Data("q /\(name) Do Q\n".utf8)))))
+                    let invocation = writer.add(.stream(PDFDictionary(), Data("q /\(name) Do Q\n".utf8)))
+                    // Start with a clean graphics state, even if the drawing leaves a clip or transform behind.
+                    contents.insert(.reference(invocation), at: content == nil ? 0 : contents.count)
                 }
                 dictionary["Contents"] = .array(contents)
                 dictionary["Resources"] = .dictionary(resources)

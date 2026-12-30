@@ -1,5 +1,6 @@
 import CoreText
 import PDFKit
+import LeximoryCore
 import Testing
 import UIKit
 @testable import Leximory
@@ -23,6 +24,62 @@ struct PDFTextRepairTests {
         #expect(PDFTextRepair.decide(existing: page, recognized: page, confidence: 0.9, placement: 0.2) == .repair)
         #expect(PDFTextRepair.decide(existing: page, recognized: page, confidence: 0.9, placement: 0.9) == .keep)
         #expect(PDFTextRepair.decide(existing: page, recognized: page, confidence: 0.9, placement: nil) == .keep)
+    }
+
+    @Test func missingUnicodeIsDistinctFromAScanWithAStamp() {
+        let print = String(repeating: sentence, count: 4)
+        #expect(PDFTextRepair.decide(existing: "", recognized: print, confidence: 1, placement: nil, textBytes: 450) == .repair)
+        #expect(PDFTextRepair.decide(existing: "12", recognized: print, confidence: 1, placement: nil, textBytes: 450) == .repair)
+        #expect(PDFTextRepair.decide(existing: "JSTOR", recognized: print, confidence: 1, placement: nil, textBytes: 5) == .keep)
+        #expect(PDFTextRepair.decide(existing: "", recognized: print, confidence: 0.2, placement: nil, textBytes: 450) == .keep)
+        let unmapped = String(repeating: "\u{FFFD}", count: 60)
+        #expect(PDFTextRepair.decide(existing: unmapped, recognized: print, confidence: 1, placement: nil) == .repair)
+    }
+
+    @Test func missingUnicodeGetsASelectableOverlayWithoutRasterizing() async throws {
+        let original = try unmappedFont()
+        let document = try #require(PDFDocument(data: original))
+        let before = try #require(document.page(at: 0))
+        #expect(before.numberOfCharacters == 0)
+        #expect(PDFTextRepair.textBytes(on: before) >= 100)
+        #expect(await PDFTextRepair.needsRepair(data: original, language: "English", around: 0))
+        let analysis = try #require(try await PDFTextRepair.analyze(data: original, language: "English") { _, _ in })
+        let normal = try analysis.output(sizeLimit: 15_000_000)
+        let compact = try analysis.output(sizeLimit: normal.count - 1)
+        let source = try PDFFile(original)
+        let drawing = try #require(try source.pages().first?.dictionary["Contents"])
+        for output in [normal, compact] {
+            #expect(output.starts(with: original))
+            let file = try PDFFile(output)
+            let contents = try #require(try file.pages().first?.dictionary["Contents"]?.array)
+            #expect(contents.last == drawing)
+            let repaired = try #require(PDFDocument(data: output))
+            let page = try #require(repaired.page(at: 0))
+            let selected = page.selection(for: CGRect(x: 36, y: 677, width: 525, height: 20))
+            #expect(selected?.string?.lowercased().contains("quiet river") == true)
+            #expect(try await PDFTextRepair.analyze(data: output, language: "English") { _, _ in } == nil)
+        }
+    }
+
+    /// Embed a subset that needs its Unicode map, then remove only the map's key.
+    private func unmappedFont() throws -> Data {
+        let data = NSMutableData()
+        var box = CGRect(x: 0, y: 0, width: 612, height: 792)
+        let consumer = try #require(CGDataConsumer(data: data as CFMutableData))
+        let context = try #require(CGContext(consumer: consumer, mediaBox: &box, nil))
+        context.beginPDFPage(nil)
+        let font = CTFontCreateWithName("PingFangSC-Regular" as CFString, 18, nil)
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: sentence, attributes: [.font: font]))
+        for index in 0..<5 {
+            context.textPosition = CGPoint(x: 40, y: 680 - CGFloat(index) * 40)
+            CTLineDraw(line, context)
+        }
+        context.endPDFPage()
+        context.closePDF()
+        var result = data as Data
+        let key = try #require(result.range(of: Data("/ToUnicode".utf8)))
+        result.replaceSubrange(key, with: Data("/NoUnicode".utf8))
+        return result
     }
 
     @Test func garbledTextIgnoresPaddingAndShortStrings() {

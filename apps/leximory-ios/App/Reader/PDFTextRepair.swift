@@ -11,11 +11,12 @@ import LeximoryCore
 /// sit away from the words on the page, and fonts that extract as gibberish.
 ///
 /// Each page is read with Vision and compared with its own text layer. Pages
-/// whose text matches what is printed, and pages without any text (which
+/// whose text matches what is printed, and image-only scans (which
 /// PDFView recognizes by itself), stay exactly as they are. On a broken page the
 /// invisible text is removed and replaced with what Vision read, positioned over
 /// the printed words; the drawing itself, including a scan's original image, is
-/// untouched. Only when visible glyphs carry the wrong text is the page redrawn
+/// untouched. Visible glyphs that PDFKit cannot decode get an invisible
+/// overlay. Only when glyphs extract as the wrong text is the page redrawn
 /// as an image under the recognized text.
 ///
 /// Changes are appended to the file as an incremental update, so untouched
@@ -79,6 +80,10 @@ enum PDFTextRepair {
         /// The repaired file, as large as `sizeLimit` allows.
         func output(sizeLimit: Int) throws -> Data {
             guard let document = PDFDocument(data: data) else { throw Failure.unreadable }
+            if work.edits.isEmpty {
+                guard data.count <= sizeLimit else { throw Failure.tooLarge }
+                return data
+            }
             for quality in Quality.ladder {
                 try Task.checkCancellation()
                 let output = try work.incremental
@@ -88,6 +93,10 @@ enum PDFTextRepair {
                 // Only redrawn pages shrink with lower settings.
                 if !work.edits.values.contains(where: { if case .redraw = $0 { true } else { false } }) { break }
             }
+            if work.incremental, let compact = CompactOverlay(work.edits) {
+                let output = try write(work, data: data, document: document, quality: Quality.ladder.last!, compact: compact)
+                if output.count <= sizeLimit { return output }
+            }
             throw Failure.tooLarge
         }
     }
@@ -95,11 +104,13 @@ enum PDFTextRepair {
     /// Reads every page. Nil when no page needs repair. `progress` receives the
     /// number of pages read so far and the page count.
     static func analyze(data: Data, language: String, progress: @escaping @Sendable (Int, Int) -> Void) async throws -> Analysis? {
-        guard let document = PDFDocument(data: data), !document.isLocked, document.pageCount > 0 else { throw Failure.unreadable }
-        // An earlier repair already fixed the text; only the structure it kept has to go.
-        if let pages = try? PDFIncrementalEditor.earlierRepairToFinish(data) {
-            return Analysis(data: data, work: Rewrite(edits: pages.mapValues { .retext(content: $0, words: []) }, incremental: true))
-        }
+        // Clean up older repairs, but still check the pages they skipped.
+        let prior = try? PDFIncrementalEditor.earlierRepairToFinish(data)
+        let source = try prior.map { pages in
+            try PDFIncrementalEditor.apply(pages.mapValues { .replaceText(content: $0, overlay: nil) },
+                                           to: data, graft: nil, origins: [:])
+        } ?? data
+        guard let document = PDFDocument(data: source), !document.isLocked, document.pageCount > 0 else { throw Failure.unreadable }
         let count = document.pageCount
         var plans: [PagePlan] = []
         plans.reserveCapacity(count)
@@ -111,12 +122,14 @@ enum PDFTextRepair {
             progress(index + 1, count)
         }
         let broken = plans.indices.filter { plans[$0].action == .repair }
-        guard !broken.isEmpty else { return nil }
-        do { return Analysis(data: data, work: try rewrite(data, document: document, plans: plans, broken: broken)) }
+        guard !broken.isEmpty else {
+            return prior == nil ? nil : Analysis(data: source, work: Rewrite(edits: [:], incremental: true))
+        }
+        do { return Analysis(data: source, work: try rewrite(source, document: document, plans: plans, broken: broken)) }
         catch is CancellationError { throw CancellationError() }
         catch {
             // A file this editor cannot read in place is rebuilt by PDFKit instead.
-            return Analysis(data: data, work: Rewrite(edits: Dictionary(uniqueKeysWithValues: broken.map { ($0, .redraw(plans[$0].words)) }),
+            return Analysis(data: source, work: Rewrite(edits: Dictionary(uniqueKeysWithValues: broken.map { ($0, .redraw(plans[$0].words)) }),
                                                       incremental: false))
         }
     }
@@ -132,29 +145,93 @@ enum PDFTextRepair {
         let lines = try await recognize(image, language: language)
         let words = lines.flatMap(\.words)
         let existing = page.string ?? ""
-        let checks = placement(of: words, on: page, geometry: geometry)
+        let checks = existing.isEmpty ? [] : placement(of: words, on: page, geometry: geometry)
         let confidence = lines.isEmpty ? 0 : lines.map(\.confidence).reduce(0, +) / Float(lines.count)
-        let action = decide(existing: existing, recognized: lines.map(\.text).joined(separator: "\n"),
-                            confidence: confidence, placement: checks.count >= 8 ? Double(checks.filter { $0 }.count) / Double(checks.count) : nil)
+        let recognized = lines.map(\.text).joined(separator: "\n")
+        let action = decide(existing: existing, recognized: recognized, confidence: confidence,
+                            placement: checks.count >= 8 ? Double(checks.filter { $0 }.count) / Double(checks.count) : nil,
+                            textBytes: textBytes(on: page))
         return PagePlan(action: action, words: action == .keep ? [] : words)
     }
 
     /// Kept separate from Vision so it can be tested with plain strings.
     /// `placement` is the share of recognized words found under their own
     /// position in the existing text layer, or nil when too few could be checked.
-    static func decide(existing: String, recognized: String, confidence: Float, placement: Double?) -> Action {
+    static func decide(existing: String, recognized: String, confidence: Float, placement: Double?, textBytes: @autoclosure () -> Int = 0) -> Action {
         let printed = significantCount(recognized)
         guard printed >= 12 else { return .keep }
-        let present = significantCount(existing)
-        // Pages without text are left to PDFView's own recognition.
-        if present < max(12, printed / 5) { return .keep }
         if looksGarbled(existing) { return .repair }
+        let present = significantCount(existing)
+        // A missing Unicode map can make a whole typeset page extract as an
+        // empty string. A scan with only a short publisher stamp is different.
+        if present < max(12, printed / 5) {
+            return confidence >= 0.6 && textBytes() >= max(12, printed / 5, 3 * present) ? .repair : .keep
+        }
         let agreement = similarity(existing, recognized)
         // A confident reading that shares almost nothing with the text layer.
         if agreement < 0.25 { return confidence >= 0.6 ? .repair : .keep }
         // The right words in the wrong places.
         if let placement, placement < 0.5 { return .repair }
         return .keep
+    }
+
+    /// Count actual text operands, including those inside invoked form XObjects.
+    /// A font resource alone is not evidence that the page uses it.
+    static func textBytes(on page: PDFPage) -> Int {
+        guard let ref = page.pageRef else { return 0 }
+        let stream = CGPDFContentStreamCreateWithPage(ref)
+        defer { CGPDFContentStreamRelease(stream) }
+        let counter = TextCounter()
+        counter.scan(stream)
+        return counter.bytes
+    }
+
+    private final class TextCounter {
+        var bytes = 0
+        private var visited = Set<CGPDFStreamRef>()
+        private var depth = 0
+
+        func scan(_ stream: CGPDFContentStreamRef) {
+            guard depth < 32, let table = CGPDFOperatorTableCreate() else { return }
+            depth += 1
+            defer { depth -= 1; CGPDFOperatorTableRelease(table) }
+            for op in ["Tj", "'", "\""] {
+                CGPDFOperatorTableSetCallback(table, op) { scanner, info in
+                    var text: CGPDFStringRef?
+                    if let info, CGPDFScannerPopString(scanner, &text), let text {
+                        Unmanaged<TextCounter>.fromOpaque(info).takeUnretainedValue().bytes += CGPDFStringGetLength(text)
+                    }
+                }
+            }
+            CGPDFOperatorTableSetCallback(table, "TJ") { scanner, info in
+                var array: CGPDFArrayRef?
+                guard let info, CGPDFScannerPopArray(scanner, &array), let array else { return }
+                let counter = Unmanaged<TextCounter>.fromOpaque(info).takeUnretainedValue()
+                for i in 0..<CGPDFArrayGetCount(array) {
+                    var text: CGPDFStringRef?
+                    if CGPDFArrayGetString(array, i, &text), let text { counter.bytes += CGPDFStringGetLength(text) }
+                }
+            }
+            CGPDFOperatorTableSetCallback(table, "Do") { scanner, info in
+                var name: UnsafePointer<CChar>?
+                var form: CGPDFStreamRef?
+                var subtype: UnsafePointer<CChar>?
+                guard let info, CGPDFScannerPopName(scanner, &name), let name,
+                      let object = CGPDFContentStreamGetResource(CGPDFScannerGetContentStream(scanner), "XObject", name),
+                      CGPDFObjectGetValue(object, .stream, &form), let form, let dict = CGPDFStreamGetDictionary(form),
+                      CGPDFDictionaryGetName(dict, "Subtype", &subtype), let subtype, String(cString: subtype) == "Form" else { return }
+                let counter = Unmanaged<TextCounter>.fromOpaque(info).takeUnretainedValue()
+                guard counter.visited.insert(form).inserted else { return }
+                var resources: CGPDFDictionaryRef?
+                CGPDFDictionaryGetDictionary(dict, "Resources", &resources)
+                let nested = CGPDFContentStreamCreateWithStream(form, resources ?? dict, CGPDFScannerGetContentStream(scanner))
+                defer { CGPDFContentStreamRelease(nested) }
+                counter.scan(nested)
+            }
+            let scanner = CGPDFScannerCreate(stream, table, Unmanaged.passUnretained(self).toOpaque())
+            defer { CGPDFScannerRelease(scanner) }
+            CGPDFScannerScan(scanner)
+        }
     }
 
     /// Letters and digits, the characters both readings can be compared on.
@@ -241,6 +318,7 @@ enum PDFTextRepair {
         case retext(content: Data, words: [RecognizedWord])
         /// Draw the page as an image under these words.
         case redraw([RecognizedWord])
+        case overlay([RecognizedWord])
     }
 
     struct Rewrite: Sendable {
@@ -270,13 +348,20 @@ enum PDFTextRepair {
         var edits: [Int: PageEdit] = [:]
         for index in broken {
             let words = plans[index].words
-            guard let result = stripped[index], result.removed > 0, let page = remaining?.page(at: index) else {
-                edits[index] = .redraw(words); continue
+            guard let result = stripped[index],
+                  let page = (result.removed > 0 ? remaining : document)?.page(at: index) else { throw Failure.unreadable }
+            let kept = page.string ?? ""
+            if kept.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                edits[index] = result.removed == 0 ? .overlay(words) : .retext(content: result.content, words: words)
+                continue
+            }
+            if result.removed == 0, significantCount(kept) >= max(12, words.reduce(0) { $0 + significantCount($1.text) } / 5) {
+                edits[index] = .redraw(words)
+                continue
             }
             // Visible text left on the page (a publisher's footer, say) stays unless it
             // contradicts what is printed where it sits.
             let geometry = PageGeometry(page)
-            let kept = page.string ?? ""
             let readings = words.map { reading(under: $0, on: page, geometry: geometry) }
             let contradicted = zip(words, readings).filter { $0.1 == .different }.reduce(0) { $0 + significantCount($1.0.text) }
             if looksGarbled(kept) || contradicted > max(12, significantCount(kept) / 3) {
@@ -290,7 +375,7 @@ enum PDFTextRepair {
 
     /// Appends the edits to the original file. Overlays and redrawn pages are
     /// drawn with Core Graphics first, then grafted in.
-    private static func write(_ work: Rewrite, data: Data, document: PDFDocument, quality: Quality) throws -> Data {
+    private static func write(_ work: Rewrite, data: Data, document: PDFDocument, quality: Quality, compact: CompactOverlay? = nil) throws -> Data {
         var drawings: [GraftPage] = []
         var edits: [Int: PDFPageEdit] = [:]
         var origins: [Int: (Double, Double)] = [:]
@@ -303,6 +388,13 @@ enum PDFTextRepair {
                 if words.isEmpty { edits[index] = .replaceText(content: content, overlay: nil); continue }
                 edits[index] = .replaceText(content: content, overlay: drawings.count)
                 drawings.append(GraftPage(index: index, image: false, words: words))
+            case .overlay(let words):
+                if let compact {
+                    edits[index] = compact.edit(words, geometry: PageGeometry(page))
+                    continue
+                }
+                edits[index] = .replaceText(content: nil, overlay: drawings.count)
+                drawings.append(GraftPage(index: index, image: false, words: words))
             case .redraw(let words):
                 edits[index] = .replaceDrawing(page: drawings.count)
                 drawings.append(GraftPage(index: index, image: true, words: words))
@@ -312,6 +404,106 @@ enum PDFTextRepair {
         let output = try PDFIncrementalEditor.apply(edits, to: data, graft: graft, origins: origins)
         guard PDFDocument(data: output)?.pageCount == document.pageCount else { throw Failure.unreadable }
         return output
+    }
+
+    /// For long, typeset books a Core Graphics form per page can exceed the upload
+    /// limit. Fit a single shared font to Vision's lines, correcting the pen at
+    /// word boundaries. Only use this encoding when the entire alphabet fits.
+    private struct CompactOverlay {
+        let codes: [Character: UInt8]
+        let widths: [Character: CGFloat]
+        let unicode: Data
+
+        init?(_ edits: [Int: PageEdit]) {
+            var alphabet = Set<Character>()
+            for edit in edits.values {
+                guard case .overlay(let words) = edit else { continue }
+                for word in words { alphabet.formUnion(word.text) }
+            }
+            guard !alphabet.isEmpty else { return nil }
+            alphabet.insert(" ")
+            var codes: [Character: UInt8] = [:]
+            var widths: [Character: CGFloat] = [:]
+            let font = CTFontCreateWithName("Helvetica" as CFString, 1000, nil)
+            var next = 161
+            var mappings: [String] = []
+            for character in alphabet.sorted() {
+                let code: UInt8
+                if let ascii = character.asciiValue, (32...126).contains(ascii) {
+                    code = ascii
+                } else {
+                    guard next <= 255 else { return nil }
+                    code = UInt8(next)
+                    next += 1
+                }
+                codes[character] = code
+                let utf16 = String(character).utf16.map { String(format: "%04X", $0) }.joined()
+                mappings.append(String(format: "<%02X> ", code) + "<\(utf16)>")
+                var scalar = UniChar(code)
+                var glyph: CGGlyph = 0
+                CTFontGetGlyphsForCharacters(font, &scalar, &glyph, 1)
+                widths[character] = CTFontGetAdvancesForGlyphs(font, .horizontal, &glyph, nil, 1).rounded() / 1000
+            }
+            var map = """
+            /CIDInit /ProcSet findresource begin
+            12 dict begin begincmap
+            /CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def
+            /CMapName /LexOCR def /CMapType 2 def
+            1 begincodespacerange <00> <FF> endcodespacerange
+
+            """
+            for start in stride(from: 0, to: mappings.count, by: 100) {
+                let group = mappings[start..<min(start + 100, mappings.count)]
+                map += "\(group.count) beginbfchar\n" + group.joined(separator: "\n") + "\nendbfchar\n"
+            }
+            map += "endcmap CMapName currentdict /CMap defineresource pop end end"
+            self.codes = codes
+            self.widths = widths
+            unicode = Data(map.utf8)
+        }
+
+        func edit(_ words: [RecognizedWord], geometry: PageGeometry) -> PDFPageEdit {
+            var content = Data()
+            var start = words.startIndex
+            while start < words.endIndex {
+                var end = start + 1
+                while end < words.endIndex, words[end - 1].trailingSpace, words[end].line == words[start].line { end += 1 }
+                let line = words[start..<end].map(geometry.place)
+                start = end
+                guard let first = line.first, let last = line.last, first.height > 0 else { continue }
+                let dx = cos(first.angle), dy = sin(first.angle)
+                func offset(_ word: Word) -> CGFloat {
+                    (word.origin.x - first.origin.x) * dx + (word.origin.y - first.origin.y) * dy
+                }
+                let strings = line.map { $0.text + ($0.trailingSpace ? " " : "") }
+                let advances = strings.map { text in text.reduce(CGFloat.zero) { $0 + widths[$1]! } }
+                let width = offset(last) + last.width
+                let scale = width / advances.reduce(0, +)
+                guard scale.isFinite, scale > 0 else { continue }
+                let height = first.height
+                let x = geometry.crop.minX + first.origin.x - dy * height * 0.22
+                let y = geometry.crop.minY + first.origin.y + dx * height * 0.22
+                let matrix = [dx * scale, dy * scale, -dy * height, dx * height, x, y].map { String(Int(($0 * 10).rounded())) }
+                content.append(contentsOf: (matrix.joined(separator: " ") + " Tm[(").utf8)
+                var pen: CGFloat = 0
+                for (index, word) in line.enumerated() {
+                    let delta = pen - offset(word)
+                    if abs(delta) > height * 0.28 {
+                        let move = Int((delta * 1000 / scale).rounded())
+                        content.append(contentsOf: ")\(move)(".utf8)
+                        pen -= CGFloat(move) * scale / 1000
+                    }
+                    for character in strings[index] {
+                        let code = codes[character]!
+                        if code == 40 || code == 41 || code == 92 { content.append(92) }
+                        content.append(code)
+                    }
+                    pen += advances[index] * scale
+                }
+                content.append(contentsOf: " )]TJ\n".utf8)
+            }
+            return .selection(content: content, unicode: unicode)
+        }
     }
 
     struct GraftPage {
@@ -420,6 +612,11 @@ enum PDFTextRepair {
         let text: String
         let confidence: Float
         let words: [RecognizedWord]
+
+        var bounds: CGRect? {
+            guard let corners = words.first?.line else { return nil }
+            return corners.reduce(CGRect.null) { $0.union(CGRect(origin: $1, size: .zero)) }
+        }
     }
 
     /// Reads the page in two overlapping bands. On full book pages Vision can
@@ -429,6 +626,32 @@ enum PDFTextRepair {
     /// paragraphs on scanned pages that this one reads.
     private static func recognize(_ image: CGImage, language: String) async throws -> [RecognizedLine] {
         let bands = [CGRect(x: 0, y: 0.45, width: 1, height: 0.55), CGRect(x: 0, y: 0, width: 1, height: 0.55)]
+        let lines = try recognize(image, language: language, bands: bands)
+        // Dot leaders can cause Vision to flip one half of a contents page.
+        // Recheck with different boundaries. Leave genuinely rotated pages alone.
+        func reversed(_ line: RecognizedLine) -> Bool {
+            guard let points = line.words.first?.line else { return false }
+            return points[1].x < points[0].x
+        }
+        guard lines.filter(reversed).count >= 3, lines.contains(where: { !reversed($0) }) else { return lines }
+        let whole = try recognize(image, language: language, bands: [CGRect(x: 0, y: 0, width: 1, height: 1)])
+        if !whole.contains(where: reversed), !whole.isEmpty { return whole }
+        let tiles = [0.5, 0.25, 0.0].map { CGRect(x: 0, y: $0, width: 1, height: 0.5) }
+        let retry = try recognize(image, language: language, bands: tiles)
+        let upright = retry.filter { !reversed($0) }
+        let original = lines.filter { !reversed($0) }
+        let replacements = upright.filter { candidate in
+            guard let bounds = candidate.bounds else { return false }
+            return !original.contains { line in
+                guard let other = line.bounds else { return false }
+                return overlapRatio(bounds, other) > 0.5
+            }
+        }
+        guard !replacements.isEmpty else { return lines }
+        return (original + replacements).sorted { ($0.bounds?.midY ?? 0) > ($1.bounds?.midY ?? 0) }
+    }
+
+    private static func recognize(_ image: CGImage, language: String, bands: [CGRect]) throws -> [RecognizedLine] {
         let requests = bands.map { band in
             let request = VNRecognizeTextRequest()
             request.recognitionLevel = .accurate
@@ -700,9 +923,9 @@ enum PDFTextRepair {
             let measured = CTLineCreateWithAttributedString(NSAttributedString(string: word.text, attributes: attributes))
             let natural = CGFloat(CTLineGetTypographicBounds(measured, nil, nil, nil))
             guard natural > 0 else { continue }
-            let line = word.trailingSpace
-                ? CTLineCreateWithAttributedString(NSAttributedString(string: word.text + " ", attributes: attributes))
-                : measured
+            // PDFKit may join the last word to the first through undecodable
+            // glyphs in the original drawing. Terminate even the final line.
+            let line = CTLineCreateWithAttributedString(NSAttributedString(string: word.text + " ", attributes: attributes))
             context.saveGState()
             context.translateBy(x: word.origin.x, y: word.origin.y)
             context.rotate(by: word.angle)

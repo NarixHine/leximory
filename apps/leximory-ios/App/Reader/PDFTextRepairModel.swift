@@ -157,7 +157,7 @@ import LeximoryCore
 
     // MARK: - Verdicts
 
-    private static func key(textID: String, version: String) -> String { "pdfTextRepair.\(textID).\(version)" }
+    private static func key(textID: String, version: String) -> String { "pdfTextRepair.\(textID).\(version).v2" }
 
     static func verdict(textID: String, version: String) -> Bool? {
         UserDefaults.standard.object(forKey: key(textID: textID, version: version)) as? Bool
