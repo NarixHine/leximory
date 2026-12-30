@@ -1,72 +1,6 @@
 {
   "sourceLanguage" : "zh-Hans",
   "strings" : {
-    "今日新词" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Saved today"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今日の単語"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今日新词"
-          }
-        }
-      }
-    },
-    "近 30 天" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Last 30 days"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "過去30日間"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "近 30 天"
-          }
-        }
-      }
-    },
-    "打开猫忆浏览器查看词汇足迹" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open Leximory to see your saved words"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Leximoryを開いて単語の足あとを見る"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开猫忆浏览器查看词汇足迹"
-          }
-        }
-      }
-    },
     "" : {
       "comment" : "Used in App/MembershipView.swift, App/OptionalAccountView.swift, App/Reader/EbookScreen.swift, App/VocabularyLevel/VocabularyCheckView.swift",
       "shouldTranslate" : false
@@ -754,10 +688,6 @@
         }
       }
     },
-    "+%lld" : {
-      "comment" : "Used in Shared/SavedWordsWidgetView.swift",
-      "shouldTranslate" : false
-    },
     "1天内重置" : {
       "comment" : "Used in App/MembershipView.swift",
       "localizations" : {
@@ -948,6 +878,7 @@
     },
     "Day" : {
       "comment" : "Used in Shared/SavedWordsWidgetView.swift",
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1113,6 +1044,7 @@
     },
     "Words" : {
       "comment" : "Used in Shared/SavedWordsWidgetView.swift",
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1521,6 +1453,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "今天，%@"
+          }
+        }
+      }
+    },
+    "今日新词" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved today"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日の単語"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日新词"
           }
         }
       }
@@ -3350,29 +3304,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "升级"
-          }
-        }
-      }
-    },
-    "用 AI 生成目录" : {
-      "comment" : "Used in App/Reader/PDFOutlineControls.swift",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Generate a table of contents with AI"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AIで目次を作成"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用 AI 生成目录"
           }
         }
       }
@@ -5781,6 +5712,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打开所在文件夹"
+          }
+        }
+      }
+    },
+    "打开猫忆浏览器查看词汇足迹" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Leximory to see your saved words"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leximoryを開いて単語の足あとを見る"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开猫忆浏览器查看词汇足迹"
           }
         }
       }
@@ -10665,6 +10618,29 @@
         }
       }
     },
+    "用 AI 生成目录" : {
+      "comment" : "Used in App/Reader/PDFOutlineControls.swift",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generate a table of contents with AI"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AIで目次を作成"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用 AI 生成目录"
+          }
+        }
+      }
+    },
     "用 Apple Pencil 圈出文章、电子书或网页中的字词即可查询。" : {
       "comment" : "Used in App/SettingsView.swift",
       "localizations" : {
@@ -14571,6 +14547,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "辞典"
+          }
+        }
+      }
+    },
+    "近 30 天" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last 30 days"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "過去30日間"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "近 30 天"
           }
         }
       }
