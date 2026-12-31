@@ -684,55 +684,41 @@ private struct TabThumbnail: View {
     }
 }
 
-/// The page a text opens on: the reader's heading band, then its opening prose in the reader's own setting.
-/// Ebooks, whose pages come from the book itself, open on a title page made from the same cover and title.
+/// Restored tabs have metadata only. Read opening prose locally without opening the reader.
 private struct ReaderPagePreview: View {
     let document: RemoteDocument
+    @Environment(\.browserWorkspace) private var workspace
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.colorScheme) private var colorScheme
+    @State private var cached: RemoteDocument?
 
     var body: some View {
-        let article = document.text.preview
         let language = document.library.preview.language
-        if document.text.format == "ebook" {
-            titlePage(article, language: language)
-        } else {
-            VStack(spacing: 0) {
-                ArticleReadingHeader(article: article, language: language, animatedCover: false)
-                if let text = OpeningProse.text(for: document, wide: sizeClass == .regular && verticalSizeClass != .compact,
-                                                printInk: colorScheme == .light) {
-                    GeometryReader { geometry in
-                        let side = max(22, (geometry.size.width - LeximoryLayout.readingMeasure) / 2)
-                        ReaderProse(text: text).padding(.horizontal, side).padding(.top, 28)
-                    }
-                }
-            }
-            .background(LeximoryPalette.paper)
-        }
-    }
-
-    private func titlePage(_ article: FixtureArticle, language: String) -> some View {
+        let source = document.document == nil ? cached ?? document : document
+        let text = OpeningProse.text(for: source, wide: sizeClass == .regular && verticalSizeClass != .compact,
+                                     printInk: colorScheme == .light)
         GeometryReader { geometry in
-            VStack(spacing: 28) {
-                CoverArt(motif: article.cover, identity: article.id.rawValue, emoji: article.coverEmoji, cornerRadius: 0)
-                    .frame(width: geometry.size.width * 0.46, height: geometry.size.width * 0.46 * 1.32)
-                    .clipShape(.rect(cornerRadius: 6))
-                VStack(spacing: 10) {
-                    Text(article.title).displayFont(.largeTitle, language: language)
-                        .multilineTextAlignment(.center).foregroundStyle(LeximoryPalette.ink)
-                    CatalogFlowLayout(spacing: 10) {
-                        ForEach(Array(article.topics.prefix(3)), id: \.self) { topic in
-                            Text(topic).interfaceFont(.footnote).foregroundStyle(LeximoryPalette.muted)
-                        }
-                    }
+            let side = max(22, (geometry.size.width - LeximoryLayout.readingMeasure) / 2)
+            VStack(alignment: .leading, spacing: 18) {
+                Text(document.text.title).displayFont(.largeTitle, language: language).lineLimit(5)
+                if let text {
+                    ReaderProse(text: text)
+                } else {
+                    Text(document.library.name).interfaceFont(.body).foregroundStyle(.secondary)
+                    Text(document.text.topics.joined(separator: " · ")).interfaceFont(.subheadline)
                 }
-                .padding(.horizontal, 40)
             }
-            // A title page sits a little above the middle, as printed ones do.
-            .frame(width: geometry.size.width, height: geometry.size.height * 0.9)
+            .padding(.horizontal, side).padding(.top, 64)
         }
         .background(LeximoryPalette.paper)
+        .task(id: document.text.id) {
+            guard document.document == nil, document.text.format != "ebook",
+                  let store = workspace?.client.localStore else { return }
+            let details = await store.value(RemoteDocument.self, for: "document/\(document.text.id)")
+            guard !Task.isCancelled, details?.text.id == document.text.id else { return }
+            cached = details
+        }
     }
 }
 

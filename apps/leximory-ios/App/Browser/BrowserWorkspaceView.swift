@@ -372,8 +372,22 @@ struct BrowserWorkspaceView: View {
             workspace.browser.web.allowsBackForwardNavigationGestures = enabled
         }
         .onChange(of: workspace.browser.loading) { _, _ in workspace.refreshRecentWebpageTitle() }
-        .onChange(of: colorScheme) { _, _ in workspace.forgetTextSnapshots() }
+        .onChange(of: visibleReaderID, initial: true) { _, id in
+            workspace.captureLeavingReader = nil
+            guard let id else { return }
+            workspace.captureLeavingReader = { [weak workspace, weak window] leaving in
+                guard leaving == id, let image = window?.readerSnapshot() else { return }
+                workspace?.setSnapshot(image, for: id)
+            }
+        }
+        .task(id: [visibleReaderID, colorScheme == .dark ? "dark" : "light"]) {
+            guard let id = visibleReaderID else { return }
+            do { try await Task.sleep(for: .milliseconds(750)) } catch { return }
+            guard !Task.isCancelled, id == visibleReaderID else { return }
+            workspace.captureLeavingReader?(id)
+        }
         .onChange(of: scenePhase) { _, phase in
+            if phase == .inactive, let id = visibleReaderID { workspace.captureLeavingReader?(id) }
             if phase == .background {
                 workspace.rememberWebPosition()
                 findInteraction?.dismissFindNavigator()
@@ -756,6 +770,15 @@ struct BrowserWorkspaceView: View {
         }
         .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
     }
+    private var visibleReaderID: String? {
+        guard !showingTabs, !capturingTabs, !editingAddress, !revealingHome,
+              case .document(let details) = workspace.current.resource else { return nil }
+        if details.text.format == "ebook" {
+            guard workspace.ebookTextID == details.text.id, workspace.ebookReader?.ready == true else { return nil }
+        }
+        return workspace.currentTabID
+    }
+
     private func showTabs() {
         guard !workspace.tabs.isEmpty, !showingTabs, !capturingTabs else { return }
         finishEditing()
@@ -810,6 +833,7 @@ struct BrowserWorkspaceView: View {
             .buttonStyle(.plain).accessibilityLabel(title)
     }
     private func beginEditing() {
+        if let id = visibleReaderID { workspace.captureLeavingReader?(id) }
         if case .web(let page) = workspace.current.resource { address = BrowserAddressDisplay.editable(page.url) } else { address = "" }
         addressQuery = address
         withAnimation(motion) { editingAddress = true }
@@ -1059,6 +1083,17 @@ enum BrowserChromeMetrics {
 /// The window the workspace sits in, for taking the screen as the tab overview opens.
 final class WindowReference {
     weak var window: UIWindow?
+
+    @MainActor func readerSnapshot() -> UIImage? {
+        guard let window, !window.bounds.isEmpty, window.rootViewController?.presentedViewController == nil else { return nil }
+        let format = UIGraphicsImageRendererFormat(for: window.traitCollection)
+        format.scale = min(2, BrowserWorkspaceModel.snapshotPixels / window.bounds.width)
+        var drawn = false
+        let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
+            drawn = window.drawHierarchy(in: window.bounds, afterScreenUpdates: false)
+        }
+        return drawn ? image : nil
+    }
 }
 
 private struct WindowReader: UIViewRepresentable {

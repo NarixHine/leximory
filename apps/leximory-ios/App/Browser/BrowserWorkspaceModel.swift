@@ -259,8 +259,15 @@ struct AnnotationActivity: Identifiable, Codable {
     /// One Back and Forward sequence across every resource. Whatever it shows becomes or updates a tab.
     private(set) var history: ResourceHistory<BrowserEntry> {
         get { historyStorage }
-        set { historyStorage = newValue; adoptCurrentTab() }
+        set {
+            if let id = historyStorage.current.tabID, id != newValue.current.tabID {
+                captureLeavingReader?(id)
+            }
+            historyStorage = newValue
+            adoptCurrentTab()
+        }
     }
+    @ObservationIgnored var captureLeavingReader: ((String) -> Void)?
     /// Open resources in the order they were opened.
     private(set) var tabs: [BrowserTab] = [] {
         didSet { saveTabs() }
@@ -323,10 +330,23 @@ struct AnnotationActivity: Identifiable, Codable {
         }
     }
 
+    private nonisolated static func legacyFile(for file: URL) -> URL {
+        URL.cachesDirectory.appending(path: "TabPreviews").appending(path: file.lastPathComponent)
+    }
+
     private func restoreSnapshots() {
         for tab in tabs {
             guard let file = snapshotFile(tab) else { continue }
-            loadSnapshot(for: tab.id) { try? Data(contentsOf: file) }
+            loadSnapshot(for: tab.id) {
+                if let data = try? Data(contentsOf: file) { return data }
+                // Only migrate the exact account, origin and destination saved in this workspace.
+                let legacy = Self.legacyFile(for: file)
+                guard let data = try? Data(contentsOf: legacy) else { return nil }
+                let manager = FileManager.default
+                try? manager.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try? manager.moveItem(at: legacy, to: file)
+                return data
+            }
         }
     }
 
@@ -335,7 +355,10 @@ struct AnnotationActivity: Identifiable, Codable {
             snapshotRequests[tab.id] = nil
             tabSnapshots[tab.id] = nil
             if let file = snapshotFile(tab) {
-                Self.snapshotQueue.async { try? FileManager.default.removeItem(at: file) }
+                Self.snapshotQueue.async {
+                    try? FileManager.default.removeItem(at: file)
+                    try? FileManager.default.removeItem(at: Self.legacyFile(for: file))
+                }
             }
         }
     }
@@ -763,9 +786,6 @@ struct AnnotationActivity: Identifiable, Codable {
     }
     func closeTab(_ id: String) { closeTabs([id]) }
     func closeAllTabs() { closeTabs(Set(tabs.map(\.id))) }
-    /// Texts taken in one appearance would show the wrong paper in the other; they fall back to their page
-    /// set afresh. Webpages keep their own colors and keep their pictures.
-    func forgetTextSnapshots() { discardSnapshots(tabs.filter { !$0.isWeb }) }
     /// Wide enough for the overview's largest sheet at two pixels per point.
     static let snapshotPixels: CGFloat = 1100
     /// Keeps how a tab looks, scaled to its sheet and compressed away from the main thread.
@@ -783,7 +803,10 @@ struct AnnotationActivity: Identifiable, Codable {
             guard let data = scaled.jpegData(compressionQuality: 0.72) else { return nil }
             if let file {
                 try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try? data.write(to: file, options: [.atomic, .completeFileProtection])
+                do {
+                    try data.write(to: file, options: [.atomic, .completeFileProtection])
+                    try? FileManager.default.removeItem(at: Self.legacyFile(for: file))
+                } catch { return data }
             }
             return data
         }

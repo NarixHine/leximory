@@ -20,6 +20,9 @@ struct AppRootView: View {
         #if DEBUG && targetEnvironment(simulator)
         if Self.usesWorkspaceFixtures { return }
         try? FileManager.default.removeItem(at: FileManager.default.temporaryDirectory.appending(path: "browser-workspace-fixture", directoryHint: .isDirectory))
+        if let origin = URL(string: "https://workspace-fixture.invalid") {
+            try? FileManager.default.removeItem(at: BrowserWorkspaceModel.previewDirectory(origin: origin, namespace: "workspace-fixture"))
+        }
         let fixtureWallpapers = HomeWallpaperStore(namespace: "workspace-fixture")
         try? fixtureWallpapers.removeAll()
         for key in ["browser.hidden-home-recents.workspace-fixture", "browser.home-pins.workspace-fixture", "browser.annotations.workspace-fixture", "browser.recent.workspace-fixture", "browser.recent-web.workspace-fixture", "browser.web-history.workspace-fixture", "recent-access.workspace-fixture"] { UserDefaults.standard.removeObject(forKey: key) }

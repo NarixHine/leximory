@@ -734,6 +734,18 @@ private final class ScrollHistoryServer: Sendable {
         let directory = BrowserWorkspaceModel.previewDirectory(origin: mobile.webURL, namespace: namespace)
         let files = try FileManager.default.contentsOfDirectory(atPath: directory.path)
         #expect(files.count == 2)
+        let legacy = URL.cachesDirectory.appending(path: "TabPreviews")
+        try FileManager.default.createDirectory(at: legacy, withIntermediateDirectories: true)
+        for file in files {
+            try FileManager.default.moveItem(at: directory.appending(path: file), to: legacy.appending(path: file))
+        }
+        let migrated = launch()
+        for _ in 0..<500 where migrated.tabSnapshots.count < 2 { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(migrated.tabSnapshots == restored.tabSnapshots)
+        for file in files {
+            #expect(FileManager.default.fileExists(atPath: directory.appending(path: file).path))
+            #expect(!FileManager.default.fileExists(atPath: legacy.appending(path: file).path))
+        }
         for tab in restored.tabs {
             let data = try #require(restored.tabSnapshots[tab.id])
             #expect(UIImage(data: data) != nil)
