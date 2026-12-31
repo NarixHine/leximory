@@ -415,9 +415,11 @@ struct EbookScreen: View {
         }
         .onChange(of: reader.loadFailure) { _, failure in if let failure { loading = false; refreshingContent = false; loadError = failure } }
         .onChange(of: reader.ready) { _, ready in if ready { loading = false; refreshingContent = false } }
-        .onChange(of: textRepairAssessment, initial: true) { _, key in
-            guard key != nil else { return }
-            reader.pdfTextRepair?.assess(around: max(0, (Int(reader.location ?? "") ?? 1) - 1))
+        .task(id: textRepairAssessment) {
+            guard let check = textRepairAssessment else { return }
+            // Don't run recognition on intermediate pages while scrolling.
+            do { try await Task.sleep(for: .milliseconds(750)) } catch { return }
+            await reader.pdfTextRepair?.assess(around: check.page)
         }
         .onChange(of: reader.location) { previous, location in
             // Only pages the reader settled on while reading here are saved; offline ones wait on this device.
@@ -761,10 +763,13 @@ struct EbookScreen: View {
               (reader.location ?? "1") == (book.location ?? "1") else { return }
         reader.navigate("display", value: remote)
     }
-    /// Starts the text check once the PDF is on screen.
-    private var textRepairAssessment: ObjectIdentifier? {
-        guard reader.ready, resourceActive, let repair = reader.pdfTextRepair else { return nil }
-        return ObjectIdentifier(repair)
+    private struct RepairAssessment: Equatable {
+        let reader: ObjectIdentifier
+        let page: Int
+    }
+    private var textRepairAssessment: RepairAssessment? {
+        guard reader.ready, resourceActive, let repair = reader.pdfTextRepair, repair.writable, !repair.needed else { return nil }
+        return RepairAssessment(reader: ObjectIdentifier(repair), page: max(0, (Int(reader.location ?? "") ?? 1) - 1))
     }
     private func makeTextRepair(_ book: LocalEbook, client: MobileClient) -> PDFTextRepairModel? {
         guard book.descriptor.format == "pdf", let version = book.descriptor.pdfSourceVersion, !version.isEmpty else { return nil }

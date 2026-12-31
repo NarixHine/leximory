@@ -3,8 +3,8 @@ import PDFKit
 import LeximoryCore
 
 /// Offers to repair a PDF whose text does not match its pages, and runs the
-/// repair for the reading session. The check runs once per file version on this
-/// device and only reads a few pages.
+/// repair for the reading session. Only a full analysis can clear the whole
+/// file. A good sample clears just the pages it examined.
 @MainActor @Observable final class PDFTextRepairModel {
     enum Phase: Equatable {
         case idle
@@ -28,7 +28,7 @@ import LeximoryCore
     /// Uploads the repaired file and returns the new file version.
     @ObservationIgnored private let replace: (Data) async throws -> String?
     @ObservationIgnored private var analysis: (source: Data, result: PDFTextRepair.Analysis)?
-    @ObservationIgnored private var assessment: Task<Void, Never>?
+    @ObservationIgnored private var checked = IndexSet()
     @ObservationIgnored private var run: Task<Void, Never>?
     @ObservationIgnored private var work: Task<PDFTextRepair.Analysis?, any Error>?
 
@@ -50,21 +50,23 @@ import LeximoryCore
         }
     }
 
-    /// Reads a few pages around `page` to find out whether the repair is needed.
-    func assess(around page: Int) {
-        let known = Self.verdict(textID: textID, version: version)
-        guard writable, assessment == nil, known != true, let data = source() else { return }
-        assessment = Task { [language, textID, version] in
-            let result = await Task.detached(priority: .utility) {
-                // A file an earlier repair left with its structure in place still needs it
-                // removed, whatever was recorded for it then.
-                if (try? PDFIncrementalEditor.earlierRepairToFinish(data)) != nil { return true }
-                guard known == nil else { return false }
-                return await PDFTextRepair.needsRepair(data: data, language: language, around: page)
-            }.value
-            guard !Task.isCancelled else { return }
-            if known == nil || result { Self.record(result, textID: textID, version: version) }
-            if !busy { needed = result }
+    /// The reader's page task owns this check and cancels it on navigation.
+    func assess(around page: Int) async {
+        guard writable, !busy, !needed, !checked.contains(page),
+              Self.verdict(textID: textID, version: version) == nil, let data = source() else { return }
+        let reading = Task.detached(priority: .utility) { [language, checked] in
+            await PDFTextRepair.assess(data: data, language: language, around: page, excluding: checked)
+        }
+        let result = await withTaskCancellationHandler {
+            await reading.value
+        } onCancel: {
+            reading.cancel()
+        }
+        guard !Task.isCancelled, !busy else { return }
+        checked.formUnion(result.checked)
+        if result.needsRepair {
+            Self.record(true, textID: textID, version: version)
+            needed = true
         }
     }
 
@@ -82,7 +84,7 @@ import LeximoryCore
     }
 
     func stop() {
-        assessment?.cancel(); work?.cancel(); run?.cancel()
+        work?.cancel(); run?.cancel()
     }
 
     private func perform() async {
@@ -157,13 +159,13 @@ import LeximoryCore
 
     // MARK: - Verdicts
 
-    private static func key(textID: String, version: String) -> String { "pdfTextRepair.\(textID).\(version).v2" }
+    private static func key(textID: String, version: String) -> String { "pdfTextRepair.\(textID).\(version).v4" }
 
     static func verdict(textID: String, version: String) -> Bool? {
         UserDefaults.standard.object(forKey: key(textID: textID, version: version)) as? Bool
     }
 
-    static func record(_ needed: Bool, textID: String, version: String) {
+    static func record(_ needed: Bool?, textID: String, version: String) {
         UserDefaults.standard.set(needed, forKey: key(textID: textID, version: version))
     }
 }

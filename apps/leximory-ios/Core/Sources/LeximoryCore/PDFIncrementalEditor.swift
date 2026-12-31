@@ -742,8 +742,8 @@ public enum PDFPageEdit: Sendable {
     case replaceText(content: Data?, overlay: Int?)
     /// Replace the page's drawing with page `page` of the graft source.
     case replaceDrawing(page: Int)
-    /// A compact invisible text stream, using a shared single-byte font.
-    case selection(content: Data, unicode: Data)
+    /// Each run continues at the current text position with its own Unicode map.
+    case selection(runs: [(unicode: Data, content: Data)])
 }
 
 public enum PDFIncrementalEditor {
@@ -784,23 +784,30 @@ public enum PDFIncrementalEditor {
             var dictionary = page.dictionary
             let origin = origins[index] ?? (0, 0)
             switch edit {
-            case .selection(let content, let unicode):
-                if fonts[unicode] == nil {
-                    let map = writer.add(.stream(PDFDictionary([("Filter", .name("FlateDecode"))]), try PDFFlate.encode(unicode)))
-                    fonts[unicode] = writer.add(.dictionary(PDFDictionary([
-                        ("Type", .name("Font")), ("Subtype", .name("Type1")), ("BaseFont", .name("Helvetica")),
-                        ("Encoding", .name("WinAnsiEncoding")), ("ToUnicode", .reference(map))
-                    ])))
-                }
+            case .selection(let runs):
                 var resources = try file.resolve(page.resources)?.dictionary ?? PDFDictionary()
                 var pageFonts = try file.resolve(resources["Font"])?.dictionary ?? PDFDictionary()
-                var name = "LexOCR"
-                while pageFonts[name] != nil { name += "X" }
-                pageFonts[name] = .reference(fonts[unicode]!)
+                var names: [Data: String] = [:]
+                var body = Data("q 0.1 0 0 0.1 0 0 cm BT 3 Tr ".utf8)
+                for (unicode, content) in runs {
+                    if names[unicode] == nil {
+                        if fonts[unicode] == nil {
+                            let map = writer.add(.stream(PDFDictionary([("Filter", .name("FlateDecode"))]), try PDFFlate.encode(unicode)))
+                            fonts[unicode] = writer.add(.dictionary(PDFDictionary([
+                                ("Type", .name("Font")), ("Subtype", .name("Type1")), ("BaseFont", .name("Helvetica")),
+                                ("Encoding", .name("WinAnsiEncoding")), ("ToUnicode", .reference(map))
+                            ])))
+                        }
+                        var name = names.isEmpty ? "LexOCR" : "LexOCR\(names.count)"
+                        while pageFonts[name] != nil { name += "X" }
+                        pageFonts[name] = .reference(fonts[unicode]!)
+                        names[unicode] = name
+                    }
+                    body.append(contentsOf: "/\(names[unicode]!) 1 Tf\n".utf8)
+                    body.append(content)
+                }
                 resources["Font"] = .dictionary(pageFonts)
                 dictionary["Resources"] = .dictionary(resources)
-                var body = Data("q 0.1 0 0 0.1 0 0 cm BT 3 Tr /\(name) 1 Tf\n".utf8)
-                body.append(content)
                 body.append(Data("ET Q\n".utf8))
                 let stream = writer.add(.stream(PDFDictionary([("Filter", .name("FlateDecode"))]), try PDFFlate.encode(body)))
                 dictionary["Contents"] = .array([.reference(stream)] + (try file.contentReferences(of: page)))

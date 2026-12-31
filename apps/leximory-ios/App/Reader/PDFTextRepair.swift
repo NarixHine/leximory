@@ -48,16 +48,30 @@ enum PDFTextRepair {
 
     // MARK: - Assessment
 
-    /// Whether any of a few sample pages, starting from `page`, needs repair.
-    /// Reading four pages is cheap enough to run when a PDF opens.
-    static func needsRepair(data: Data, language: String, around page: Int) async -> Bool {
-        guard let document = PDFDocument(data: data), !document.isLocked, document.pageCount > 0 else { return false }
-        for index in samplePages(count: document.pageCount, current: page) {
-            if Task.isCancelled { return false }
-            guard let page = document.page(at: index), let plan = try? await plan(page, language: language) else { continue }
-            if plan.action == .repair { return true }
+    struct Assessment: Sendable {
+        var checked = IndexSet()
+        var needsRepair = false
+    }
+
+    /// The first check samples the book. Later checks only visit pages that
+    /// haven't been checked yet. Failed or cancelled reads remain retryable.
+    static func assess(data: Data, language: String, around page: Int, excluding checked: IndexSet = []) async -> Assessment {
+        var result = Assessment()
+        guard let document = PDFDocument(data: data), !document.isLocked, document.pageCount > 0 else { return result }
+        if checked.isEmpty, (try? PDFIncrementalEditor.earlierRepairToFinish(data)) != nil {
+            result.needsRepair = true
+            return result
         }
-        return false
+        for index in samplePages(count: document.pageCount, current: page) where !checked.contains(index) {
+            if Task.isCancelled { break }
+            guard let page = document.page(at: index), let plan = try? await plan(page, language: language) else { continue }
+            result.checked.insert(index)
+            if plan.action == .repair {
+                result.needsRepair = true
+                break
+            }
+        }
+        return result
     }
 
     /// Up to four pages spread through the book, starting where the reader is.
@@ -84,20 +98,29 @@ enum PDFTextRepair {
                 guard data.count <= sizeLimit else { throw Failure.tooLarge }
                 return data
             }
+            var failure = Failure.tooLarge
+            func acceptable(_ output: Data) throws -> Bool {
+                guard output.count <= sizeLimit else { return false }
+                guard try verify(output, pageCount: document.pageCount, edits: work.edits) else {
+                    failure = .unreadable
+                    return false
+                }
+                return true
+            }
             for quality in Quality.ladder {
                 try Task.checkCancellation()
                 let output = try work.incremental
                     ? write(work, data: data, document: document, quality: quality)
                     : rebuild(data, edits: work.edits, quality: quality)
-                if output.count <= sizeLimit { return output }
+                if try acceptable(output) { return output }
                 // Only redrawn pages shrink with lower settings.
                 if !work.edits.values.contains(where: { if case .redraw = $0 { true } else { false } }) { break }
             }
             if work.incremental, let compact = CompactOverlay(work.edits) {
                 let output = try write(work, data: data, document: document, quality: Quality.ladder.last!, compact: compact)
-                if output.count <= sizeLimit { return output }
+                if try acceptable(output) { return output }
             }
-            throw Failure.tooLarge
+            throw failure
         }
     }
 
@@ -139,18 +162,23 @@ enum PDFTextRepair {
     static func plan(_ page: PDFPage, language: String) async throws -> PagePlan {
         let geometry = PageGeometry(page)
         guard geometry.isValid else { return PagePlan(action: .keep, words: []) }
-        // About 200 dpi for a letter page, enough for small print.
-        let scale = min(4, max(1.5, 2200 / max(geometry.upright.width, geometry.upright.height)))
+        let existing = page.string ?? ""
+        // A true scan has neither readable text nor text-showing operators.
+        // Avoid running Vision on every image-only page the reader visits.
+        let bytes = existing.isEmpty ? textBytes(on: page) : nil
+        if bytes == 0 { return PagePlan(action: .keep, words: []) }
+        // PDFs can use pixel-sized coordinates for high-resolution scans.
+        // Bound the raster size independently of the page's units.
+        let scale = 2200 / max(geometry.upright.width, geometry.upright.height)
         guard let image = render(page, geometry: geometry, scale: scale, color: false) else { return PagePlan(action: .keep, words: []) }
         let lines = try await recognize(image, language: language)
         let words = lines.flatMap(\.words)
-        let existing = page.string ?? ""
-        let checks = existing.isEmpty ? [] : placement(of: words, on: page, geometry: geometry)
         let confidence = lines.isEmpty ? 0 : lines.map(\.confidence).reduce(0, +) / Float(lines.count)
         let recognized = lines.map(\.text).joined(separator: "\n")
-        let action = decide(existing: existing, recognized: recognized, confidence: confidence,
-                            placement: checks.count >= 8 ? Double(checks.filter { $0 }.count) / Double(checks.count) : nil,
-                            textBytes: textBytes(on: page))
+        let placement = existing.isEmpty ? Placement() : placement(of: words, existing: existing, on: page, geometry: geometry)
+        let action: Action = placement.displaced ? .repair :
+            decide(existing: existing, recognized: recognized, confidence: confidence,
+                   placement: placement.share, textBytes: bytes ?? textBytes(on: page))
         return PagePlan(action: action, words: action == .keep ? [] : words)
     }
 
@@ -275,21 +303,74 @@ enum PDFTextRepair {
         text.lowercased().filter { character in character.unicodeScalars.allSatisfy { CharacterSet.alphanumerics.contains($0) } }
     }
 
-    /// Whether the text selected under each word is that word, for words long enough to tell.
-    private static func placement(of words: [RecognizedWord], on page: PDFPage, geometry: PageGeometry, limit: Int = 40) -> [Bool] {
-        let candidates = words.filter { significantCount($0.text) >= 3 }
-        guard !candidates.isEmpty else { return [] }
-        let step = max(1, candidates.count / limit)
-        return stride(from: 0, to: candidates.count, by: step).compactMap { covered(candidates[$0], on: page, geometry: geometry) }
+    private struct Placement {
+        var checked = 0
+        var matched = 0
+        var displaced = false
+        var share: Double? { checked >= 8 ? Double(matched) / Double(checked) : nil }
     }
 
-    /// Whether the page's text under a recognized word reads as that word; nil when it cannot be checked.
-    private static func covered(_ word: RecognizedWord, on page: PDFPage, geometry: PageGeometry) -> Bool? {
-        switch reading(under: word, on: page, geometry: geometry) {
-        case .same: true
-        case .different, .none: false
-        case .unknown: nil
+    /// Check the beginning, middle and end of each line. A fixed stride through
+    /// the page can miss an entire column or a short block of shifted lines.
+    private static func probes(_ words: ArraySlice<RecognizedWord>) -> [RecognizedWord] {
+        let candidates = words.filter { significantCount($0.text) > 0 }
+        guard candidates.count > 3 else { return candidates }
+        return [candidates[0], candidates[candidates.count / 2], candidates[candidates.count - 1]]
+    }
+
+    private static func placement(of words: [RecognizedWord], existing: String, on page: PDFPage, geometry: PageGeometry) -> Placement {
+        var result = Placement()
+        var previous: CGVector?
+        let source = existing as NSString
+        for line in lineGroups(words) {
+            var missed = false
+            for word in probes(line) {
+                let reading = reading(under: word, on: page, geometry: geometry)
+                guard reading != .unknown else { continue }
+                result.checked += 1
+                if reading == .same { result.matched += 1 } else { missed = true }
+            }
+            // A local miss could just be bad OCR. Check the entire suspect line
+            // for text that occurs unambiguously outside its printed box.
+            var current: CGVector?
+            if missed && line.allSatisfy({ $0.confidence >= 0.8 }) {
+                for word in line {
+                    guard let shift = displacement(of: word, source: source, page: page, geometry: geometry) else { continue }
+                    // A displaced layer moves neighboring selections together.
+                    // Swapped reading order can move them in opposite directions.
+                    if let other = current ?? previous, shift.dx * other.dx + shift.dy * other.dy > 0 {
+                        result.displaced = true
+                        return result
+                    }
+                    current = shift
+                }
+            }
+            previous = current
         }
+        // A title or an unspaced script may have only one selection box.
+        // A unanimous miss is meaningful when the readings agree closely.
+        if (1..<8).contains(result.checked), result.matched == 0 {
+            let text = words.map(\.text).joined()
+            // Vision confidence varies across scripts. Exact agreement with
+            // the embedded text independently corroborates a short reading.
+            let agrees = normalized(existing) == normalized(text)
+                || (words.allSatisfy { $0.confidence >= 0.8 } && similarity(existing, text) >= 0.8)
+            result.displaced = significantCount(text) >= 4 && agrees
+        }
+        return result
+    }
+
+    private static func displacement(of word: RecognizedWord, source: NSString, page: PDFPage, geometry: PageGeometry) -> CGVector? {
+        let token = word.text.trimmingCharacters(in: .punctuationCharacters)
+        guard significantCount(token) > 0 else { return nil }
+        let range = source.range(of: token, options: .caseInsensitive)
+        guard range.location != NSNotFound, range == source.range(of: token, options: [.caseInsensitive, .backwards]),
+              NSMaxRange(range) <= page.numberOfCharacters,
+              let selection = page.selection(for: range) else { return nil }
+        let actual = selection.bounds(for: page)
+        let printed = geometry.pageRect(for: word.corners)
+        guard !actual.isEmpty, !actual.intersects(printed) else { return nil }
+        return CGVector(dx: actual.midX - printed.midX, dy: actual.midY - printed.midY)
     }
 
     enum Reading { case same, different, none, unknown }
@@ -333,10 +414,23 @@ enum PDFTextRepair {
         let file = try PDFFile(data)
         let pages = try file.pages()
         guard pages.count == document.pageCount else { throw Failure.unreadable }
+        var edits: [Int: PageEdit] = [:]
         var stripped: [Int: PDFContentEditor.Result] = [:]
         for index in broken {
             try Task.checkCancellation()
-            stripped[index] = try PDFContentEditor.removingInvisibleText(try file.content(of: pages[index]))
+            guard let page = document.page(at: index) else { throw Failure.unreadable }
+            // With no selectable characters there is nothing competing with
+            // the overlay. Keep the drawing even when its filters are unknown.
+            if page.numberOfCharacters == 0 {
+                edits[index] = .overlay(plans[index].words)
+            } else {
+                do {
+                    stripped[index] = try PDFContentEditor.removingInvisibleText(try file.content(of: pages[index]))
+                } catch {
+                    // One unsupported stream shouldn't flatten the rest of the book.
+                    edits[index] = .redraw(plans[index].words)
+                }
+            }
         }
         let removals = stripped.filter { $0.value.removed > 0 }
         var remaining: PDFDocument?
@@ -345,11 +439,10 @@ enum PDFTextRepair {
             remaining = PDFDocument(data: try PDFIncrementalEditor.apply(edits, to: data, graft: nil, origins: [:]))
             guard remaining?.pageCount == document.pageCount else { throw Failure.unreadable }
         }
-        var edits: [Int: PageEdit] = [:]
-        for index in broken {
+        for (index, result) in stripped {
+            try Task.checkCancellation()
             let words = plans[index].words
-            guard let result = stripped[index],
-                  let page = (result.removed > 0 ? remaining : document)?.page(at: index) else { throw Failure.unreadable }
+            guard let page = (result.removed > 0 ? remaining : document)?.page(at: index) else { throw Failure.unreadable }
             let kept = page.string ?? ""
             if kept.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 edits[index] = result.removed == 0 ? .overlay(words) : .retext(content: result.content, words: words)
@@ -371,6 +464,36 @@ enum PDFTextRepair {
             }
         }
         return Rewrite(edits: edits, incremental: true)
+    }
+
+    private static func lineGroups(_ words: [RecognizedWord]) -> [ArraySlice<RecognizedWord>] {
+        var groups: [ArraySlice<RecognizedWord>] = []
+        var start = words.startIndex
+        while start < words.endIndex {
+            var end = start + 1
+            while end < words.endIndex, words[end - 1].trailingSpace, words[end].line == words[start].line { end += 1 }
+            groups.append(words[start..<end])
+            start = end
+        }
+        return groups
+    }
+
+    /// Reopen the actual bytes before replacing the reader's copy. A valid
+    /// page tree alone says nothing about selection or the font's Unicode map.
+    static func verify(_ data: Data, pageCount: Int, edits: [Int: PageEdit]) throws -> Bool {
+        guard let document = PDFDocument(data: data), document.pageCount == pageCount else { return false }
+        for (index, edit) in edits {
+            try Task.checkCancellation()
+            guard let page = document.page(at: index) else { return false }
+            let words: [RecognizedWord]
+            switch edit {
+            case .retext(_, let overlay), .overlay(let overlay), .redraw(let overlay): words = overlay
+            }
+            let result = placement(of: words, existing: page.string ?? "", on: page, geometry: PageGeometry(page))
+            if result.checked == 0 && words.contains(where: { significantCount($0.text) > 0 }) { return false }
+            if result.displaced || result.matched * 2 < result.checked { return false }
+        }
+        return true
     }
 
     /// Appends the edits to the original file. Overlays and redrawn pages are
@@ -401,18 +524,20 @@ enum PDFTextRepair {
             }
         }
         let graft = drawings.isEmpty ? nil : try draw(drawings, from: document, quality: quality)
-        let output = try PDFIncrementalEditor.apply(edits, to: data, graft: graft, origins: origins)
-        guard PDFDocument(data: output)?.pageCount == document.pageCount else { throw Failure.unreadable }
-        return output
+        return try PDFIncrementalEditor.apply(edits, to: data, graft: graft, origins: origins)
     }
 
     /// For long, typeset books a Core Graphics form per page can exceed the upload
-    /// limit. Fit a single shared font to Vision's lines, correcting the pen at
-    /// word boundaries. Only use this encoding when the entire alphabet fits.
-    private struct CompactOverlay {
-        let codes: [Character: UInt8]
+    /// limit. Share single-byte fonts across pages and switch maps as needed
+    /// within a line. Printable ASCII has the same code in every map.
+    struct CompactOverlay {
+        struct Code {
+            let byte: UInt8
+            let font: Int?
+        }
+        let codes: [Character: Code]
         let widths: [Character: CGFloat]
-        let unicode: Data
+        let unicode: [Data]
 
         init?(_ edits: [Int: PageEdit]) {
             var alphabet = Set<Character>()
@@ -422,28 +547,37 @@ enum PDFTextRepair {
             }
             guard !alphabet.isEmpty else { return nil }
             alphabet.insert(" ")
-            var codes: [Character: UInt8] = [:]
+            var codes: [Character: Code] = [:]
             var widths: [Character: CGFloat] = [:]
             let font = CTFontCreateWithName("Helvetica" as CFString, 1000, nil)
-            var next = 161
-            var mappings: [String] = []
+            var asciiMappings: [String] = []
+            var subsets: [[String]] = [[]]
             for character in alphabet.sorted() {
                 let code: UInt8
+                let subset: Int?
                 if let ascii = character.asciiValue, (32...126).contains(ascii) {
                     code = ascii
+                    subset = nil
                 } else {
-                    guard next <= 255 else { return nil }
-                    code = UInt8(next)
-                    next += 1
+                    if subsets[subsets.count - 1].count == 95 { subsets.append([]) }
+                    subset = subsets.count - 1
+                    code = UInt8(161 + subsets[subsets.count - 1].count)
                 }
-                codes[character] = code
+                codes[character] = Code(byte: code, font: subset)
                 let utf16 = String(character).utf16.map { String(format: "%04X", $0) }.joined()
-                mappings.append(String(format: "<%02X> ", code) + "<\(utf16)>")
+                let mapping = String(format: "<%02X> ", code) + "<\(utf16)>"
+                if let subset { subsets[subset].append(mapping) } else { asciiMappings.append(mapping) }
                 var scalar = UniChar(code)
                 var glyph: CGGlyph = 0
                 CTFontGetGlyphsForCharacters(font, &scalar, &glyph, 1)
                 widths[character] = CTFontGetAdvancesForGlyphs(font, .horizontal, &glyph, nil, 1).rounded() / 1000
             }
+            self.codes = codes
+            self.widths = widths
+            unicode = subsets.map { Self.cmap(asciiMappings + $0) }
+        }
+
+        private static func cmap(_ mappings: [String]) -> Data {
             var map = """
             /CIDInit /ProcSet findresource begin
             12 dict begin begincmap
@@ -457,19 +591,19 @@ enum PDFTextRepair {
                 map += "\(group.count) beginbfchar\n" + group.joined(separator: "\n") + "\nendbfchar\n"
             }
             map += "endcmap CMapName currentdict /CMap defineresource pop end end"
-            self.codes = codes
-            self.widths = widths
-            unicode = Data(map.utf8)
+            return Data(map.utf8)
         }
 
         func edit(_ words: [RecognizedWord], geometry: PageGeometry) -> PDFPageEdit {
+            var runs: [(unicode: Data, content: Data)] = []
+            var font = words.first?.text.first.flatMap { codes[$0]?.font } ?? 0
             var content = Data()
-            var start = words.startIndex
-            while start < words.endIndex {
-                var end = start + 1
-                while end < words.endIndex, words[end - 1].trailingSpace, words[end].line == words[start].line { end += 1 }
-                let line = words[start..<end].map(geometry.place)
-                start = end
+            let rows = lineGroups(words).map { group in
+                let first = group[group.startIndex]
+                return (words: group, box: geometry.pageRect(for: first.line ?? first.corners))
+            }
+            for row in rows {
+                let line = row.words.map(geometry.place)
                 guard let first = line.first, let last = line.last, first.height > 0 else { continue }
                 let dx = cos(first.angle), dy = sin(first.angle)
                 func offset(_ word: Word) -> CGFloat {
@@ -480,21 +614,41 @@ enum PDFTextRepair {
                 let width = offset(last) + last.width
                 let scale = width / advances.reduce(0, +)
                 guard scale.isFinite, scale > 0 else { continue }
-                let height = first.height
-                let x = geometry.crop.minX + first.origin.x - dy * height * 0.22
-                let y = geometry.crop.minY + first.origin.y + dx * height * 0.22
+                // PDFKit merges overlapping rows of the shared font into one
+                // selection. Keep each centered on its print with a gap to the
+                // next row in the same column, including on rotated pages.
+                let vertical = abs(dy) > abs(dx)
+                var height = first.height
+                for other in rows {
+                    let overlaps = vertical
+                        ? other.box.minY < row.box.maxY && other.box.maxY > row.box.minY
+                        : other.box.minX < row.box.maxX && other.box.maxX > row.box.minX
+                    guard overlaps else { continue }
+                    let distance = vertical ? abs(other.box.midX - row.box.midX) : abs(other.box.midY - row.box.midY)
+                    if distance > first.height * 0.4 { height = min(height, distance * 0.75) }
+                }
+                let baseline = (first.height - height) / 2 + height * 0.22
+                let x = geometry.crop.minX + first.origin.x - dy * baseline
+                let y = geometry.crop.minY + first.origin.y + dx * baseline
                 let matrix = [dx * scale, dy * scale, -dy * height, dx * height, x, y].map { String(Int(($0 * 10).rounded())) }
                 content.append(contentsOf: (matrix.joined(separator: " ") + " Tm[(").utf8)
                 var pen: CGFloat = 0
                 for (index, word) in line.enumerated() {
                     let delta = pen - offset(word)
-                    if abs(delta) > height * 0.28 {
+                    if abs(delta) > first.height * 0.28 {
                         let move = Int((delta * 1000 / scale).rounded())
                         content.append(contentsOf: ")\(move)(".utf8)
                         pen -= CGFloat(move) * scale / 1000
                     }
                     for character in strings[index] {
-                        let code = codes[character]!
+                        let glyph = codes[character]!
+                        if let next = glyph.font, next != font {
+                            content.append(contentsOf: ")]TJ\n".utf8)
+                            runs.append((unicode[font], content))
+                            font = next
+                            content = Data("[(".utf8)
+                        }
+                        let code = glyph.byte
                         if code == 40 || code == 41 || code == 92 { content.append(92) }
                         content.append(code)
                     }
@@ -502,7 +656,8 @@ enum PDFTextRepair {
                 }
                 content.append(contentsOf: " )]TJ\n".utf8)
             }
-            return .selection(content: content, unicode: unicode)
+            runs.append((unicode[font], content))
+            return .selection(runs: runs)
         }
     }
 
@@ -606,12 +761,13 @@ enum PDFTextRepair {
         let trailingSpace: Bool
         /// The same corners of the word's whole line.
         var line: [CGPoint]? = nil
+        var confidence: Float = 1
     }
 
     struct RecognizedLine: Sendable {
         let text: String
-        let confidence: Float
         let words: [RecognizedWord]
+        var confidence: Float { words.first?.confidence ?? 0 }
 
         var bounds: CGRect? {
             guard let corners = words.first?.line else { return nil }
@@ -627,6 +783,16 @@ enum PDFTextRepair {
     private static func recognize(_ image: CGImage, language: String) async throws -> [RecognizedLine] {
         let bands = [CGRect(x: 0, y: 0.45, width: 1, height: 0.55), CGRect(x: 0, y: 0, width: 1, height: 0.55)]
         let lines = try recognize(image, language: language, bands: bands)
+        // Sideways lines can cross both horizontal bands and be discarded as
+        // cut at both edges. Read the whole image before giving up on them.
+        let sideways = lines.filter { line in
+            guard let corners = line.words.first?.line else { return false }
+            return abs(corners[1].y - corners[0].y) > abs(corners[1].x - corners[0].x)
+        }
+        if lines.isEmpty || sideways.count * 2 >= lines.count {
+            let whole = try recognize(image, language: language, bands: [CGRect(x: 0, y: 0, width: 1, height: 1)])
+            return quality(whole) > quality(lines) ? whole : lines
+        }
         // Dot leaders can cause Vision to flip one half of a contents page.
         // Recheck with different boundaries. Leave genuinely rotated pages alone.
         func reversed(_ line: RecognizedLine) -> Bool {
@@ -649,6 +815,10 @@ enum PDFTextRepair {
         }
         guard !replacements.isEmpty else { return lines }
         return (original + replacements).sorted { ($0.bounds?.midY ?? 0) > ($1.bounds?.midY ?? 0) }
+    }
+
+    private static func quality(_ lines: [RecognizedLine]) -> Float {
+        lines.reduce(0) { $0 + $1.confidence * Float(significantCount($1.text)) }
     }
 
     private static func recognize(_ image: CGImage, language: String, bands: [CGRect]) throws -> [RecognizedLine] {
@@ -689,12 +859,12 @@ enum PDFTextRepair {
                 for (offset, range) in ranges.enumerated() {
                     guard let word = try? candidate.boundingBox(for: range) else { words = []; break }
                     words.append(RecognizedWord(text: String(text[range]), corners: [page(word.bottomLeft), page(word.bottomRight), page(word.topLeft)],
-                                                trailingSpace: offset < ranges.count - 1, line: lineCorners))
+                                                trailingSpace: offset < ranges.count - 1, line: lineCorners, confidence: candidate.confidence))
                 }
                 if words.isEmpty {
-                    words = [RecognizedWord(text: text, corners: lineCorners, trailingSpace: false, line: lineCorners)]
+                    words = [RecognizedWord(text: text, corners: lineCorners, trailingSpace: false, line: lineCorners, confidence: candidate.confidence)]
                 }
-                let line = RecognizedLine(text: text, confidence: candidate.confidence, words: words)
+                let line = RecognizedLine(text: text, words: words)
                 if let twin = merged.firstIndex(where: { overlapRatio($0.box, box) > 0.5 }) {
                     if text.count > merged[twin].line.text.count { merged[twin] = (line, box) }
                 } else { merged.append((line, box)) }
@@ -770,7 +940,7 @@ enum PDFTextRepair {
             }
         }
 
-        var isValid: Bool { crop.width >= 1 && crop.height >= 1 }
+        var isValid: Bool { crop.width.isFinite && crop.height.isFinite && crop.width >= 1 && crop.height >= 1 }
 
         private func uprightPoint(_ normalized: CGPoint) -> CGPoint {
             CGPoint(x: normalized.x * upright.width, y: normalized.y * upright.height)
@@ -810,8 +980,9 @@ enum PDFTextRepair {
 
     private static func render(_ page: PDFPage, geometry: PageGeometry, scale: CGFloat, color: Bool) -> CGImage? {
         guard let pageRef = page.pageRef else { return nil }
-        let width = Int((geometry.upright.width * scale).rounded()), height = Int((geometry.upright.height * scale).rounded())
-        guard width > 0, height > 0, width * height <= 60_000_000 else { return nil }
+        guard let width = Int(exactly: (geometry.upright.width * scale).rounded()),
+              let height = Int(exactly: (geometry.upright.height * scale).rounded()),
+              width > 0, height > 0, width <= 60_000_000 / height else { return nil }
         let space = color ? CGColorSpaceCreateDeviceRGB() : CGColorSpaceCreateDeviceGray()
         let info = color ? CGImageAlphaInfo.noneSkipLast.rawValue : CGImageAlphaInfo.none.rawValue
         guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
