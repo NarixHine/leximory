@@ -380,11 +380,13 @@ struct BrowserWorkspaceView: View {
                 workspace?.setSnapshot(image, for: id)
             }
         }
-        .task(id: [visibleReaderID, colorScheme == .dark ? "dark" : "light"]) {
+        .task(id: [visibleReaderID, colorScheme == .dark ? "dark" : "light", scenePhase == .active ? "active" : "inactive"]) {
             guard let id = visibleReaderID else { return }
-            do { try await Task.sleep(for: .milliseconds(750)) } catch { return }
-            guard !Task.isCancelled, id == visibleReaderID else { return }
-            workspace.captureLeavingReader?(id)
+            for _ in 0..<3 {
+                do { try await Task.sleep(for: .milliseconds(750)) } catch { return }
+                guard !Task.isCancelled, id == visibleReaderID, scenePhase == .active else { return }
+                if let image = window.readerSnapshot(), workspace.setSnapshot(image, for: id) { return }
+            }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .inactive, let id = visibleReaderID { workspace.captureLeavingReader?(id) }
@@ -792,11 +794,17 @@ struct BrowserWorkspaceView: View {
             try? await Task.sleep(for: .milliseconds(20))
             let format = UIGraphicsImageRendererFormat(for: window.traitCollection)
             format.scale = min(2, displayScale)
+            var drawn = false
             let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
-                window.drawHierarchy(in: window.bounds, afterScreenUpdates: false)
+                drawn = window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
             }
-            tabsScreen = image
-            if let id, id == workspace.currentTabID { workspace.setSnapshot(image, for: id) }
+            if drawn, id == workspace.currentTabID {
+                if let id {
+                    if workspace.setSnapshot(image, for: id) { tabsScreen = image }
+                } else {
+                    tabsScreen = image
+                }
+            }
             showingTabs = true; capturingTabs = false
         }
     }
@@ -818,14 +826,20 @@ struct BrowserWorkspaceView: View {
         let configuration = WKSnapshotConfiguration()
         // About two pixels per point of the overview's widest sheet.
         configuration.snapshotWidth = NSNumber(value: Double(BrowserWorkspaceModel.snapshotPixels / max(1, displayScale)))
-        configuration.afterScreenUpdates = false
+        configuration.afterScreenUpdates = true
         let navigation = browser.navigationID
         Task { [workspace] in
-            if let image = try? await browser.web.takeSnapshot(configuration: configuration),
-               browser.navigationID == navigation, browser === workspace.browser {
-                workspace.setSnapshot(image, for: id)
+            defer { finish?() }
+            for attempt in 0...1 {
+                if attempt > 0 {
+                    try? await Task.sleep(for: .milliseconds(300))
+                    guard workspace.currentTabID == id else { return }
+                }
+                guard browser.navigationID == navigation, browser === workspace.browser else { return }
+                let image = try? await browser.web.takeSnapshot(configuration: configuration)
+                guard browser.navigationID == navigation, browser === workspace.browser else { return }
+                if let image, workspace.setSnapshot(image, for: id) { return }
             }
-            finish?()
         }
     }
     private func chromeButton(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {

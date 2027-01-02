@@ -1,4 +1,5 @@
 import CryptoKit
+import ImageIO
 import SwiftUI
 import WebKit
 import LeximoryCore
@@ -183,6 +184,46 @@ struct BrowserEntry: Identifiable {
     var isWeb: Bool { if case .web = resource { true } else { false } }
 }
 
+/// A successful UIKit or WebKit capture can still contain only paper and browser controls.
+enum TabPreviewContent {
+    nonisolated static func isVisible(_ image: CGImage) -> Bool {
+        let width = 128, height = 160
+        var pixels = [UInt8](repeating: 255, count: width * height)
+        return pixels.withUnsafeMutableBytes { bytes in
+            guard let context = CGContext(data: bytes.baseAddress, width: width, height: height,
+                bitsPerComponent: 8, bytesPerRow: width, space: CGColorSpaceCreateDeviceGray(),
+                bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
+            context.interpolationQuality = .medium
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            // Ignore the status bar, bottom toolbar and scroll indicators. A single line of
+            // type is enough, but a solid fill or a horizontal divider is not.
+            var detailedRows = 0
+            for row in 10..<132 {
+                let start = row * width
+                let line = bytes[(start + 4)..<(start + width - 4)]
+                if Int(line.max() ?? 0) - Int(line.min() ?? 0) > 12 {
+                    detailedRows += 1
+                    if detailedRows >= 2 { return true }
+                }
+            }
+            return false
+        }
+    }
+
+    nonisolated static func read(_ file: URL) -> Data? {
+        guard let data = try? Data(contentsOf: file) else { return nil }
+        let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                                        kCGImageSourceThumbnailMaxPixelSize: 384]
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
+              isVisible(image) else {
+            try? FileManager.default.removeItem(at: file)
+            return nil
+        }
+        return data
+    }
+}
+
 /// An open resource. It stays open, apart from Back and Forward, until the reader closes it.
 struct BrowserTab: Identifiable {
     let id: String
@@ -338,10 +379,10 @@ struct AnnotationActivity: Identifiable, Codable {
         for tab in tabs {
             guard let file = snapshotFile(tab) else { continue }
             loadSnapshot(for: tab.id) {
-                if let data = try? Data(contentsOf: file) { return data }
+                if let data = TabPreviewContent.read(file) { return data }
                 // Only migrate the exact account, origin and destination saved in this workspace.
                 let legacy = Self.legacyFile(for: file)
-                guard let data = try? Data(contentsOf: legacy) else { return nil }
+                guard let data = TabPreviewContent.read(legacy) else { return nil }
                 let manager = FileManager.default
                 try? manager.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try? manager.moveItem(at: legacy, to: file)
@@ -789,8 +830,9 @@ struct AnnotationActivity: Identifiable, Codable {
     /// Wide enough for the overview's largest sheet at two pixels per point.
     static let snapshotPixels: CGFloat = 1100
     /// Keeps how a tab looks, scaled to its sheet and compressed away from the main thread.
-    func setSnapshot(_ image: UIImage, for id: String) {
-        guard let tab = tabs.first(where: { $0.id == id }) else { return }
+    @discardableResult func setSnapshot(_ image: UIImage, for id: String) -> Bool {
+        guard let tab = tabs.first(where: { $0.id == id }),
+              let bitmap = image.cgImage, TabPreviewContent.isVisible(bitmap) else { return false }
         let limit = Self.snapshotPixels, file = snapshotFile(tab)
         loadSnapshot(for: id) {
             let pixels = image.size.width * image.scale
@@ -810,6 +852,7 @@ struct AnnotationActivity: Identifiable, Codable {
             }
             return data
         }
+        return true
     }
     /// Shows a webpage the history already holds, from WebKit's back list when it still has it.
     private func show(_ page: WebResource, enteringWeb: Bool) {

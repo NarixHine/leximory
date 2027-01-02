@@ -653,7 +653,8 @@ private struct TabThumbnail: View {
     @ViewBuilder private var content: some View {
         if let image {
             LeximoryPalette.paper.overlay(alignment: .top) {
-                Image(uiImage: image).resizable().scaledToFill()
+                Image(uiImage: image).resizable()
+                    .aspectRatio(contentMode: (image.size.width > image.size.height) == (page.width > page.height) ? .fill : .fit)
             }
             .clipped()
         } else if case .document(let document) = tab.resource {

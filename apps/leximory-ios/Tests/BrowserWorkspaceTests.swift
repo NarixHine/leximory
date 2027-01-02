@@ -722,8 +722,19 @@ private final class ScrollHistoryServer: Sendable {
         let image = UIGraphicsImageRenderer(size: CGSize(width: 24, height: 32)).image { context in
             UIColor.blue.setFill()
             context.fill(CGRect(x: 0, y: 0, width: 24, height: 32))
+            UIColor.white.setFill()
+            context.fill(CGRect(x: 3, y: 9, width: 15, height: 5))
         }
-        for tab in first.tabs { first.setSnapshot(image, for: tab.id) }
+        let empty = UIGraphicsImageRenderer(size: CGSize(width: 320, height: 640)).image { context in
+            UIColor.white.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 320, height: 640))
+            UIColor.black.setFill()
+            context.fill(CGRect(x: 40, y: 572, width: 240, height: 42))
+        }
+        for tab in first.tabs {
+            #expect(first.setSnapshot(image, for: tab.id))
+            #expect(!first.setSnapshot(empty, for: tab.id))
+        }
         let calls = await transport.calls
         let restored = launch()
         #expect(restored.current.destination == "home")
@@ -738,6 +749,10 @@ private final class ScrollHistoryServer: Sendable {
         try FileManager.default.createDirectory(at: legacy, withIntermediateDirectories: true)
         for file in files {
             try FileManager.default.moveItem(at: directory.appending(path: file), to: legacy.appending(path: file))
+        }
+        // A blank capture in the new directory must not hide a usable older preview.
+        for file in files {
+            try #require(empty.jpegData(compressionQuality: 0.72)).write(to: directory.appending(path: file))
         }
         let migrated = launch()
         for _ in 0..<500 where migrated.tabSnapshots.count < 2 { try await Task.sleep(for: .milliseconds(10)) }
