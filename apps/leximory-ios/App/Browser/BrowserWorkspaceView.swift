@@ -553,7 +553,6 @@ struct BrowserWorkspaceView: View {
                     .frame(height: 48)
             } else {
                 if showsTabsButton { tabsButton }
-                // Collapsed, the first tap brings the controls back, as in Safari; the next one edits.
                 // The button lies beneath the label so the page position stays its own element for VoiceOver.
                 HStack(spacing: minimized ? 4 : 6) {
                     Group {
@@ -575,7 +574,7 @@ struct BrowserWorkspaceView: View {
                     .padding(.leading, offersDarkMode && !showsTabsButton ? Self.accessoryWidth : 0)
                     .padding(.trailing, showsTabsButton && !offersDarkMode ? Self.accessoryWidth : 0)
                     .background {
-                        Button { if minimized { setChromeMinimized(false) } else { beginEditing() } } label: {
+                        Button(action: beginEditing) {
                             Color.clear.contentShape(Rectangle())
                         }.buttonStyle(.plain).accessibilityLabel("地址").accessibilityIdentifier("browser-address")
                     }
@@ -850,7 +849,10 @@ struct BrowserWorkspaceView: View {
         if let id = visibleReaderID { workspace.captureLeavingReader?(id) }
         if case .web(let page) = workspace.current.resource { address = BrowserAddressDisplay.editable(page.url) } else { address = "" }
         addressQuery = address
-        withAnimation(motion) { editingAddress = true }
+        withAnimation(motion) {
+            chromeMinimized = false
+            editingAddress = true
+        }
     }
     private func finishEditing() {
         let field = addressEditor.field
